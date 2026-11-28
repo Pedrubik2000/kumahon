@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,7 +29,6 @@ import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.StatsSection
 import eu.kanade.presentation.more.stats.collectionLoadState
 import eu.kanade.presentation.more.stats.formatGoalValue
-import eu.kanade.presentation.more.stats.goalTypeLabel
 import eu.kanade.presentation.more.stats.pluralCount
 import eu.kanade.tachiyomi.ui.stats.StatsGoalForecastPresentation
 import eu.kanade.tachiyomi.ui.stats.StatsScreenModel
@@ -38,6 +38,10 @@ import tachiyomi.domain.immersion.model.ImmersionGoal
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.ceil
 
 /** The goal whose forecast is [isAvailable] and whose [epochDay] is earliest; null when no goal has a forecast date. */
 internal fun <T> soonestForecast(items: List<T>, isAvailable: (T) -> Boolean, epochDay: (T) -> Long?): T? =
@@ -55,36 +59,15 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
     var checkingIn by remember { mutableStateOf<ImmersionGoal?>(null) }
     TabList(listState) {
         refreshLine(section.refreshingOverContent())
-        if (goals.isNotEmpty()) {
-            block {
-                val today = goals.filter { it.todayTarget > 0.0 }
-                val soonest = soonestForecast(
-                    goals,
-                    { statsGoalForecastPresentation(it) == StatsGoalForecastPresentation.AVAILABLE },
-                    { it.projectedCompletionDate?.epochDay },
-                )
-                Tiles(
-                    buildList {
-                        if (today.isNotEmpty()) {
-                            add(Tile(stringResource(MR.strings.glass_stats_of, today.count { it.todayAchieved >= it.todayTarget }, today.size), stringResource(MR.strings.glass_stats_goals_on_track), null))
-                        }
-                        add(
-                            Tile(
-                                goals.maxOf { it.currentStreakDays }.toString(),
-                                stringResource(MR.strings.glass_stats_streak),
-                                stringResource(MR.strings.glass_stats_longest, goals.maxOf { it.longestStreakDays }),
-                            ),
-                        )
-                        soonest?.projectedCompletionDate?.let { add(Tile(shortDate(it), stringResource(MR.strings.glass_stats_forecast_at, goalTypeLabel(soonest.goal.type)), null)) }
-                    },
-                    narrow,
-                    3,
-                )
-            }
-        }
         block {
+            val today = goals.filter { it.todayTarget > 0.0 }
+            val streak = goals.maxOfOrNull { it.currentStreakDays } ?: 0
+            val parts = buildList {
+                if (today.isNotEmpty()) add(stringResource(MR.strings.glass_stats_g_summary, today.count { it.todayAchieved >= it.todayTarget }, today.size))
+                if (streak > 0) add(stringResource(MR.strings.glass_stats_g_summary_streak, pluralCount(KMR.plurals.stats_day_count, streak)))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(MR.strings.glass_stats_goals), Modifier.weight(1f), fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
+                Text(parts.joinToString(" · "), Modifier.weight(1f), fontSize = Glass.body)
                 Pill(stringResource(MR.strings.glass_stats_new_goal), { editing = null; showEditor = true }, small = true, icon = "plus")
             }
         }
@@ -107,7 +90,7 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
             }
             loadState.showError -> block { Pill(stringResource(KMR.strings.stats_retry_section), { model.retrySection(StatsSection.GOALS) }, small = true) }
             loadState.showLoading -> block { Text(stringResource(MR.strings.glass_stats_loading), color = Glass.secondary, fontSize = Glass.body) }
-            else -> block { Text(stringResource(KMR.strings.stats_no_goals), color = Glass.secondary, fontSize = Glass.body) }
+            else -> block { Text(stringResource(MR.strings.glass_stats_g_none), color = Glass.secondary, fontSize = Glass.body) }
         }
     }
     if (showEditor) {
@@ -136,46 +119,106 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
     }
 }
 
-/** One goal card: name and actions, the ice progress bar, then the pace, forecast and streak lines of the Classic card. */
+/** One goal card (mockup B): what the goal is, a headline with its state, the bar, a few plain sentences, then the buttons. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () -> Unit, onArchive: () -> Unit, onCheckIn: () -> Unit) {
-    val metric = g.goal.metric
-    val fraction = if (g.targetToDate > 0) (g.achieved / g.targetToDate).coerceIn(0.0, 1.0).toFloat() else 0f
+    val goal = g.goal
+    val metric = goal.metric
+    val manual = goal.type == "MANUAL" || metric == "manual"
+    val daily = goal.period == "DAILY" || goal.type == "PERPETUAL_DAILY"
     val forecast = statsGoalForecastPresentation(g)
+    val perDay = manual || daily
+    val fraction = when {
+        perDay && g.todayTarget > 0.0 -> (g.todayAchieved / g.todayTarget).coerceIn(0.0, 1.0).toFloat()
+        g.targetToDate > 0 -> (g.achieved / g.targetToDate).coerceIn(0.0, 1.0).toFloat()
+        else -> 0f
+    }
+    val label = plainGoalMetric(metric)
+    val line = when {
+        manual -> stringResource(MR.strings.glass_stats_g_line_manual)
+        daily -> stringResource(MR.strings.glass_stats_g_line_daily, label, formatGoalValue(metric, goal.target))
+        goal.endDate != null -> stringResource(MR.strings.glass_stats_g_line_by, label, formatGoalValue(metric, goal.target), shortDate(goal.endDate!!))
+        else -> stringResource(MR.strings.glass_stats_g_line_total, label, formatGoalValue(metric, goal.target))
+    }
+    val today = LocalDate.now()
+    val startsLater = goal.startDate?.let { it.toLocalDate() > today } == true
+    val headline = when {
+        startsLater -> stringResource(MR.strings.glass_stats_g_starts_later, shortDate(goal.startDate!!))
+        perDay && g.todayTarget <= 0.0 -> stringResource(MR.strings.glass_stats_g_rest_today)
+        perDay && g.todayAchieved >= g.todayTarget -> stringResource(MR.strings.glass_stats_g_done_today)
+        manual -> stringResource(MR.strings.glass_stats_g_not_done)
+        perDay -> stringResource(MR.strings.glass_stats_g_left_today, formatGoalValue(metric, g.todayTarget - g.todayAchieved))
+        g.achieved >= g.target -> stringResource(MR.strings.glass_stats_g_reached)
+        else -> stringResource(MR.strings.glass_stats_g_left, formatGoalValue(metric, g.target - g.achieved))
+    }
     Column(modifier.glassPanel(Glass.r16).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(goalTypeLabel(g.goal.type), fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (g.goal.type == "MANUAL" || metric == "manual") Pill(stringResource(KMR.strings.stats_goal_check_in), onCheckIn, small = true, icon = "check")
-            Pill(stringResource(KMR.strings.stats_goal_edit), onEdit, small = true, icon = "pencil")
-            Pill(stringResource(KMR.strings.stats_goal_archive), onArchive, small = true, icon = "folder")
-        }
-        Text(stringResource(KMR.strings.stats_goal_progress, formatGoalValue(metric, g.achieved), formatGoalValue(metric, g.targetToDate)), fontSize = Glass.body)
+        Text(line, color = Glass.secondary, fontSize = Glass.caption)
+        Text(headline, fontSize = Glass.heading, fontWeight = FontWeight.SemiBold)
         Meter(fraction, Modifier.fillMaxWidth(), color = Glass.ice)
-        if (g.todayTarget > 0.0) {
-            Text(stringResource(MR.strings.glass_stats_goal_today, formatGoalValue(metric, g.todayAchieved), formatGoalValue(metric, g.todayTarget)), color = Glass.secondary, fontSize = Glass.caption)
+        if (manual && g.todayTarget > 0.0 && g.todayTarget < 1.0) {
+            Sentence(stringResource(MR.strings.glass_stats_g_light_day))
+        } else if (daily && g.todayTarget > 0.0) {
+            Sentence(stringResource(MR.strings.glass_stats_g_today, formatGoalValue(metric, g.todayAchieved), formatGoalValue(metric, g.todayTarget)))
         }
-        g.pacePerDay?.let { Line(stringResource(KMR.strings.stats_goal_pace_label), stringResource(KMR.strings.stats_per_active_day, formatGoalValue(metric, it))) }
-        g.rollingSevenDayPace?.let { Line(stringResource(KMR.strings.stats_goal_rolling_seven_label), stringResource(KMR.strings.stats_per_active_day, formatGoalValue(metric, it))) }
-        g.rollingThirtyDayPace?.let { Line(stringResource(KMR.strings.stats_goal_rolling_thirty_label), stringResource(KMR.strings.stats_per_active_day, formatGoalValue(metric, it))) }
+        if (manual) {
+            Unit
+        } else if (perDay) {
+            if (g.targetToDate > 0.0) Sentence(stringResource(MR.strings.glass_stats_g_since, formatGoalValue(metric, g.achieved), formatGoalValue(metric, g.targetToDate)), dim = true)
+        } else {
+            Sentence(stringResource(MR.strings.glass_stats_g_have, formatGoalValue(metric, g.achieved), formatGoalValue(metric, g.target)))
+        }
+        if (!manual) g.pacePerDay?.let { Sentence(stringResource(MR.strings.glass_stats_g_since_pace, formatGoalValue(metric, it)), dim = true) }
+        val seven = g.rollingSevenDayPace
+        val thirty = g.rollingThirtyDayPace
+        when {
+            manual -> Unit
+            seven != null && thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_both, formatGoalValue(metric, seven), formatGoalValue(metric, thirty)), dim = true)
+            seven != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_7, formatGoalValue(metric, seven)), dim = true)
+            thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_30, formatGoalValue(metric, thirty)), dim = true)
+        }
         g.requiredPacePerActiveDay?.let {
-            Line(
-                stringResource(KMR.strings.stats_goal_required_pace_label),
-                stringResource(KMR.strings.stats_goal_required_pace_value, formatGoalValue(metric, it), pluralCount(KMR.plurals.stats_remaining_active_day_count, g.remainingActiveDays ?: 0)),
+            val left = pluralCount(KMR.plurals.stats_day_count, g.remainingActiveDays ?: 0)
+            val end = goal.endDate
+            Sentence(
+                if (end != null) {
+                    stringResource(MR.strings.glass_stats_g_need_by, shortDate(end), formatGoalValue(metric, ceil(it)), left)
+                } else {
+                    stringResource(MR.strings.glass_stats_g_need, formatGoalValue(metric, ceil(it)), left)
+                },
             )
         }
         when (forecast) {
-            StatsGoalForecastPresentation.AVAILABLE -> g.projectedCompletionDate?.let { Line(stringResource(KMR.strings.stats_goal_projection_label), shortDate(it)) }
-            StatsGoalForecastPresentation.PARTIAL -> Note(stringResource(KMR.strings.stats_goal_forecast_partial))
-            StatsGoalForecastPresentation.UNAVAILABLE -> Note(stringResource(KMR.strings.stats_goal_forecast_unavailable))
-            StatsGoalForecastPresentation.STALE -> Note(stringResource(KMR.strings.stats_goal_forecast_stale))
+            StatsGoalForecastPresentation.AVAILABLE -> g.projectedCompletionDate?.let { Sentence(stringResource(MR.strings.glass_stats_g_finish_on, shortDate(it)), dim = true) }
+            StatsGoalForecastPresentation.PARTIAL -> Sentence(stringResource(MR.strings.glass_stats_g_finish_partial), dim = true)
+            StatsGoalForecastPresentation.UNAVAILABLE -> Sentence(stringResource(MR.strings.glass_stats_g_finish_none), dim = true)
+            StatsGoalForecastPresentation.STALE -> Sentence(stringResource(MR.strings.glass_stats_g_finish_stale), dim = true)
             StatsGoalForecastPresentation.NONE -> Unit
         }
-        Line(stringResource(KMR.strings.stats_current_streak), pluralCount(KMR.plurals.stats_day_count, g.currentStreakDays))
-        Line(stringResource(KMR.strings.stats_longest_streak), pluralCount(KMR.plurals.stats_day_count, g.longestStreakDays))
-        if (g.isRestDay) Note(stringResource(KMR.strings.stats_goal_rest_day))
+        if (g.longestStreakDays > 0) {
+            Sentence(
+                stringResource(
+                    MR.strings.glass_stats_g_streak,
+                    pluralCount(KMR.plurals.stats_day_count, g.currentStreakDays),
+                    pluralCount(KMR.plurals.stats_day_count, g.longestStreakDays),
+                ),
+                dim = true,
+            )
+        }
+        if (g.isRestDay && goal.endDate?.let { it.toLocalDate() < today } != true) {
+            Sentence(stringResource(MR.strings.glass_stats_g_rest_day, today.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())), dim = true)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (manual) Pill(stringResource(MR.strings.glass_stats_g_check_in), onCheckIn, small = true, icon = "check")
+            Pill(stringResource(MR.strings.glass_stats_g_edit), onEdit, small = true, icon = "pencil")
+            Pill(stringResource(MR.strings.glass_stats_g_archive), onArchive, small = true, icon = "folder")
+        }
     }
 }
+
+@Composable
+private fun Sentence(text: String, dim: Boolean = false) =
+    Text(text, color = if (dim) Glass.secondary else Color.White, fontSize = Glass.body)
 
 @Composable
 internal fun Line(label: String, value: String) {
