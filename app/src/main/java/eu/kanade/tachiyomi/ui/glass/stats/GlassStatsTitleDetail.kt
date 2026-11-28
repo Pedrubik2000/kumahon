@@ -90,6 +90,7 @@ import tachiyomi.domain.immersion.model.AnalyticsResult
 import tachiyomi.domain.immersion.model.AnalyticsSourceOccurrence
 import tachiyomi.domain.immersion.model.AnalyticsTitleRow
 import tachiyomi.domain.immersion.model.MediaKind
+import tachiyomi.domain.immersion.model.ProvenanceState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -587,15 +588,28 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                     if (details.titleMutationError) Note(stringResource(KMR.strings.stats_title_mutation_error))
                 },
                 rows = {
-                    Line(stringResource(MR.strings.glass_stats_p_in_library), titleLinkStatus(metadata?.linkState))
-                    Line(stringResource(MR.strings.glass_stats_p_title_id), title.sourceKey)
+                    val oldImport = metadata?.linkState == StatsTitleLinkState.LEGACY_ONLY
+                    Line(
+                        stringResource(MR.strings.glass_stats_p_in_library),
+                        if (oldImport) stringResource(MR.strings.glass_stats_p_not_linked) else titleLinkStatus(metadata?.linkState),
+                    )
                     Line(stringResource(MR.strings.glass_stats_p_state), titleStateLabel(title.completed))
-                    if (title.profileId.isNotBlank()) Line(stringResource(KMR.strings.stats_profile_label), title.profileId)
-                    titleLinkExplanation(metadata?.linkState)?.let { Note(it) }
+                    if (oldImport) {
+                        Note(stringResource(MR.strings.glass_stats_p_old_import))
+                    } else {
+                        titleLinkExplanation(metadata?.linkState)?.let { Note(it) }
+                    }
                     Line(stringResource(MR.strings.glass_stats_p_text_found), title.coverage.indexingCompletion?.let(::formatPercent) ?: unavailable)
                     Line(stringResource(MR.strings.glass_stats_p_text_kept), title.coverage.textCoverage?.let(::formatPercent) ?: unavailable)
                     Line(stringResource(MR.strings.glass_stats_p_text_ocr), title.coverage.ocrTextCoverage?.let(::formatPercent) ?: unavailable)
-                    Line(stringResource(MR.strings.glass_stats_p_counts_from), provenanceLabel(title.coverage.provenanceState))
+                    Line(
+                        stringResource(MR.strings.glass_stats_p_counts_from),
+                        if (title.coverage.provenanceState == ProvenanceState.LEGACY_AGGREGATE) {
+                            stringResource(MR.strings.glass_stats_p_old_totals)
+                        } else {
+                            provenanceLabel(title.coverage.provenanceState)
+                        },
+                    )
                 },
             )
         }

@@ -167,7 +167,6 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
                 rows = {
                     Line(stringResource(KMR.strings.stats_started_label), formatInstant(session.startedAtEpochMillis))
                     Line(stringResource(KMR.strings.stats_status_label), sessionStatusLabel(session.status))
-                    if (session.profileId.isNotBlank()) Line(stringResource(KMR.strings.stats_profile_label), session.profileId)
                 },
             )
         }

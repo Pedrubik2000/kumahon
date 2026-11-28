@@ -2703,7 +2703,9 @@
     <string name="glass_stats_p_stop_counting">Stop counting this title from now on</string>
     <string name="glass_stats_p_stop_counting_sum">What is counted so far stays.</string>
     <string name="glass_stats_p_in_library">In your library</string>
-    <string name="glass_stats_p_title_id">Title id</string>
+    <string name="glass_stats_p_not_linked">Not linked</string>
+    <string name="glass_stats_p_old_import">These numbers come from an older version of kumahon, which did not note which title in your library they belong to.</string>
+    <string name="glass_stats_p_old_totals">Totals from an older version</string>
     <string name="glass_stats_p_state">State</string>
     <string name="glass_stats_p_text_found">Pages where text was found</string>
     <string name="glass_stats_p_text_kept">Text kept for search</string>
