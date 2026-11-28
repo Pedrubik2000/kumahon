@@ -257,7 +257,8 @@ internal fun SourceRows(items: List<AnalyticsSourceOccurrence>, hasNextPage: Boo
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val unavailable = stringResource(KMR.strings.stats_source_open_unavailable)
-    var shown by remember { mutableIntStateOf(firstShown) }
+    // keyed by the first row: another title / character / session starts folded again
+    var shown by remember(items.firstOrNull()) { mutableIntStateOf(firstShown) }
     if (items.isEmpty()) {
         Text(stringResource(MR.strings.glass_stats_none), color = Glass.secondary, fontSize = Glass.body)
         return

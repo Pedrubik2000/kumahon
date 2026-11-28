@@ -162,7 +162,7 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
                         ManageAction("arrowUp", stringResource(MR.strings.glass_stats_d_move_session)) { correctTitle = true }
                     }
                     ManageAction("close", stringResource(KMR.strings.stats_delete_session)) { confirmDelete = true }
-                    if (session.legacyImport) Note(stringResource(KMR.strings.stats_legacy_session_detail))
+                    if (session.legacyImport) Note(stringResource(MR.strings.glass_stats_p_old_session))
                 },
                 rows = {
                     Line(stringResource(KMR.strings.stats_started_label), formatInstant(session.startedAtEpochMillis))
@@ -185,23 +185,20 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
             onDismiss = { confirmDelete = false },
         ) {
             val p = preview.value
-            Text(
-                when {
-                    p != null -> stringResource(
-                        KMR.strings.stats_delete_scoped_preview,
-                        formatCount(p.sessions),
-                        formatDuration(p.activeDurationMillis),
-                        formatCount(p.grossCharacters),
-                        formatCount(p.sourceUnits),
-                        formatCount(p.characters),
-                        formatCount(p.goals),
-                    )
-                    preview.error -> stringResource(KMR.strings.stats_delete_preview_failed)
-                    else -> stringResource(KMR.strings.stats_loading_section)
-                },
-                color = Glass.secondary,
-                fontSize = Glass.body,
-            )
+            when {
+                // what the deletion takes away, one line each (Classic packs the six numbers into one sentence)
+                p != null -> Column {
+                    Note(stringResource(MR.strings.glass_stats_p_delete_takes))
+                    Line(stringResource(KMR.strings.stats_sessions), formatCount(p.sessions))
+                    Line(stringResource(MR.strings.glass_stats_time), formatDuration(p.activeDurationMillis))
+                    Line(stringResource(MR.strings.glass_stats_m_chars), formatCount(p.grossCharacters))
+                    Line(stringResource(MR.strings.glass_stats_d_pages_seen), formatCount(p.sourceUnits))
+                    Line(stringResource(MR.strings.glass_stats_p_diff_chars), formatCount(p.characters))
+                    Line(stringResource(MR.strings.glass_stats_p_goals_changed), formatCount(p.goals))
+                }
+                preview.error -> Text(stringResource(KMR.strings.stats_delete_preview_failed), color = Glass.secondary, fontSize = Glass.body)
+                else -> Text(stringResource(KMR.strings.stats_loading_section), color = Glass.secondary, fontSize = Glass.body)
+            }
         }
     }
     if (correctTitle) {

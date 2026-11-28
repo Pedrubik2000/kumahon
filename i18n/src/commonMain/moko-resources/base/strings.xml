@@ -2709,6 +2709,9 @@
     <string name="glass_stats_p_text_kept">Text kept for search</string>
     <string name="glass_stats_p_text_ocr">Text read from the picture</string>
     <string name="glass_stats_p_counts_from">Counts come from</string>
+    <string name="glass_stats_p_old_session">This session comes from an older version: only its totals were kept, not its timeline or where you read.</string>
+    <string name="glass_stats_p_delete_takes">This removes from your statistics:</string>
+    <string name="glass_stats_p_goals_changed">Goals that change</string>
     <string name="glass_stats_totals">Since the start of this period</string>
     <string name="glass_stats_mature_cards">on learned cards</string>
     <string name="glass_stats_of_chars">%1$s of %2$s</string>
