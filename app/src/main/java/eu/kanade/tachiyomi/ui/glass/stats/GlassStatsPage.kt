@@ -186,6 +186,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
         // a narrow page (the tablet upright, split screen): the periods go under the title, the tiles two a row, the panels one a row
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
         val narrow = maxWidth < NARROW
+        val detailNarrow = maxWidth < DETAIL_NARROW
         Column(Modifier.fillMaxSize().padding(start = 32.dp, top = 28.dp, end = 32.dp)) {
             if (success == null) return@Column
             if (!detailOpen) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -208,7 +209,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                 if (success.selectedTab == StatsTab.OVERVIEW) {
                     GlassStatsOverview(success, onTab = model::selectTab, onRetry = model::retrySection, narrow = narrow)
                 } else if (detailOpen) {
-                    GlassStatsDetail(success, model, navigator, narrow)
+                    GlassStatsDetail(success, model, navigator, detailNarrow)
                 } else {
                     when (success.selectedTab) {
                         StatsTab.ACTIVITY -> GlassStatsActivity(success, model, narrow, listStates.getValue(StatsTab.ACTIVITY))
@@ -227,6 +228,9 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
 
 /** Under this width of the Stats content the layout is the narrow one. */
 private val NARROW = 600.dp
+
+/** A detail page has three panels a row: under this width they go one under the other. */
+private val DETAIL_NARROW = 840.dp
 
 /** Two panels side by side (3 : 2), or one under the other on a [narrow] page. */
 @Composable

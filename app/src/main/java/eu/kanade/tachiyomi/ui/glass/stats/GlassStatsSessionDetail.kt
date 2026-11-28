@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.glass.Glass
-import eu.kanade.presentation.more.stats.SessionTitleCorrectionDialog
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.formatCount
 import eu.kanade.presentation.more.stats.formatDuration
@@ -66,8 +65,10 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
         block {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(width = 56.dp, height = 80.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
-                        cover?.let { AsyncImage(it, name, Modifier.fillMaxWidth().fillMaxHeight(), contentScale = ContentScale.Crop) }
+                    cover?.let {
+                        Box(Modifier.size(width = 56.dp, height = 80.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
+                            AsyncImage(it, name, Modifier.fillMaxWidth().fillMaxHeight(), contentScale = ContentScale.Crop)
+                        }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(name ?: stringResource(KMR.strings.stats_session_detail), fontSize = Glass.heading, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -204,8 +205,7 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
         }
     }
     if (correctTitle) {
-        // the Classic box (it holds a search field and the exact preview); only its opening is new
-        SessionTitleCorrectionDialog(
+        GlassSessionRelink(
             session = session,
             titleOptions = state.titleOptions,
             preview = details.sessionRelinkPreview,

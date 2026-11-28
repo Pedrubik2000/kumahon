@@ -339,8 +339,8 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
         }
         block {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
-                    metadata?.coverLocation?.let {
+                metadata?.coverLocation?.let {
+                    Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
                         AsyncImage(it, name, Modifier.fillMaxWidth().fillMaxHeight(), contentScale = ContentScale.Crop)
                     }
                 }
@@ -390,26 +390,26 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                         DetailPanel(stringResource(KMR.strings.stats_section_reading), m) {
                             Line(stringResource(MR.strings.glass_stats_d_pages_seen), formatCount(title.metrics.sourceUnits.value))
                             Line(stringResource(KMR.strings.stats_sessions), formatCount(title.metrics.sessions.value))
-                            Line(stringResource(KMR.strings.stats_distinct_characters), formatCount(title.metrics.distinctCharacters.value))
+                            Line(stringResource(MR.strings.glass_stats_p_diff_chars), formatCount(title.metrics.distinctCharacters.value))
                             Line(stringResource(KMR.strings.stats_new_characters), formatCount(title.metrics.newCharacters.value))
-                            Line(stringResource(KMR.strings.stats_character_coverage), title.metrics.characterCoverage.ratio()?.let(::formatPercent) ?: unavailable)
+                            Line(stringResource(MR.strings.glass_stats_p_on_cards), title.metrics.characterCoverage.ratio()?.let(::formatPercent) ?: unavailable)
                         }
                     },
                     { m ->
                         DetailPanel(stringResource(MR.strings.glass_stats_d_cards), m) {
                             Line(stringResource(KMR.strings.stats_cards_created), formatCount(title.metrics.cardsCreated.value))
                             Line(stringResource(KMR.strings.stats_cards_updated), formatCount(title.metrics.cardsUpdated.value))
-                            Line(stringResource(KMR.strings.stats_mining_rate), title.metrics.miningRatePerTenThousandGrossCharacters()?.let(::formatDecimal) ?: unavailable)
+                            Line(stringResource(MR.strings.glass_stats_c_cards_10k), title.metrics.miningRatePerTenThousandGrossCharacters()?.let(::formatDecimal) ?: unavailable)
                         }
                     },
                     { m ->
                         DetailPanel(stringResource(MR.strings.glass_stats_d_days), m) {
-                            Line(stringResource(KMR.strings.stats_first_active_label), formatLocalDate(title.firstActiveDate))
-                            Line(stringResource(KMR.strings.stats_last_active_label), formatLocalDate(title.lastActiveDate))
-                            Line(stringResource(KMR.strings.stats_active_days), formatCount(title.activeDays.toLong()))
-                            Line(stringResource(KMR.strings.stats_calendar_span), pluralCount(KMR.plurals.stats_day_count, title.calendarSpanDays))
+                            Line(stringResource(MR.strings.glass_stats_p_first_read), formatLocalDate(title.firstActiveDate))
+                            Line(stringResource(MR.strings.glass_stats_p_last_read), formatLocalDate(title.lastActiveDate))
+                            Line(stringResource(MR.strings.glass_stats_p_days_read), formatCount(title.activeDays.toLong()))
+                            Line(stringResource(MR.strings.glass_stats_p_span), pluralCount(KMR.plurals.stats_day_count, title.calendarSpanDays))
                             Line(
-                                stringResource(KMR.strings.stats_average_per_active_day),
+                                stringResource(MR.strings.glass_stats_p_per_day),
                                 stringResource(
                                     KMR.strings.stats_day_value,
                                     formatCount(title.averageCharactersPerActiveDay.roundToLong()),
@@ -428,18 +428,18 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                 listOfNotNull<@Composable (Modifier) -> Unit>(
                     { m ->
                         DetailPanel(stringResource(MR.strings.glass_stats_d_finishing), m) {
-                            title.totalUnits?.let { Line(stringResource(KMR.strings.stats_title_total_units), titleUnitCount(title.mediaKind, it)) }
+                            title.totalUnits?.let { Line(stringResource(MR.strings.glass_stats_p_length), titleUnitCount(title.mediaKind, it)) }
                             Line(
-                                stringResource(KMR.strings.stats_title_completed_units),
+                                stringResource(MR.strings.glass_stats_d_finished),
                                 if (title.unitProgress.hasTrustworthyIdentity) titleUnitCount(title.mediaKind, title.unitProgress.completedUnits) else unavailable,
                             )
                             if (!title.unitProgress.hasTrustworthyIdentity) {
                                 Note(
                                     stringResource(
                                         if (title.unitProgress.identityAvailable) {
-                                            KMR.strings.stats_title_completed_units_incomplete
+                                            MR.strings.glass_stats_p_units_some
                                         } else {
-                                            KMR.strings.stats_title_completed_units_unavailable
+                                            MR.strings.glass_stats_p_units_none
                                         },
                                     ),
                                 )
@@ -447,7 +447,7 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                             Line(stringResource(KMR.strings.stats_progress), title.progress?.let(::formatPercent) ?: unavailable)
                             val estimate = title.estimate
                             if (estimate != null) {
-                                Line(stringResource(KMR.strings.stats_estimated_remaining), formatDuration(estimate.estimatedActiveTimeMillis))
+                                Line(stringResource(MR.strings.glass_stats_p_time_left), formatDuration(estimate.estimatedActiveTimeMillis))
                                 Note(estimateRemainingAmount(title.mediaKind, estimate))
                                 Note(
                                     stringResource(
@@ -457,8 +457,8 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                                     ),
                                 )
                             } else {
-                                Line(stringResource(KMR.strings.stats_estimated_remaining), unavailable)
-                                Note(stringResource(KMR.strings.stats_estimate_unavailable))
+                                Line(stringResource(MR.strings.glass_stats_p_time_left), unavailable)
+                                Note(stringResource(MR.strings.glass_stats_p_no_estimate))
                             }
                         }
                     },
@@ -466,14 +466,14 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                         { m ->
                             DetailPanel(stringResource(MR.strings.glass_stats_d_best_days), m) {
                                 highlights.characters?.let {
-                                    Line(stringResource(KMR.strings.stats_best_characters_day), stringResource(KMR.strings.stats_day_value, formatLocalDate(it.date), formatCount(it.value.roundToLong())))
+                                    Line(stringResource(MR.strings.glass_stats_p_best_chars), stringResource(KMR.strings.stats_day_value, formatLocalDate(it.date), formatCount(it.value.roundToLong())))
                                 }
                                 highlights.activeTime?.let {
-                                    Line(stringResource(KMR.strings.stats_best_time_day), stringResource(KMR.strings.stats_day_value, formatLocalDate(it.date), formatDuration(it.value.roundToLong())))
+                                    Line(stringResource(MR.strings.glass_stats_p_best_time), stringResource(KMR.strings.stats_day_value, formatLocalDate(it.date), formatDuration(it.value.roundToLong())))
                                 }
                                 highlights.speed?.let {
                                     Line(
-                                        stringResource(KMR.strings.stats_best_speed_day),
+                                        stringResource(MR.strings.glass_stats_p_best_speed),
                                         stringResource(KMR.strings.stats_day_value, formatLocalDate(it.date), stringResource(KMR.strings.stats_per_hour, formatRate(it.value))),
                                     )
                                 }
@@ -563,7 +563,7 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                 actions = {
                     if (linked) ManageAction("undo", stringResource(KMR.strings.stats_title_unlink), !busy) { confirmUnlink = true }
                     ManageAction("gear", stringResource(KMR.strings.stats_title_manage), !busy) { navigator.push(StatsTitleMaintenanceScreen(title.titleId.value)) }
-                    ManageAction("eye", stringResource(KMR.strings.stats_title_delete_raw_text), !busy) {
+                    ManageAction("eye", stringResource(MR.strings.glass_stats_p_delete_text), !busy) {
                         navigator.push(StatsMaintenanceScreen(initialTitleId = title.titleId.value, initialAction = StatsMaintenanceInitialAction.DELETE_RAW_TEXT))
                     }
                     ManageAction("close", stringResource(KMR.strings.stats_title_delete_stats), !busy) {
@@ -573,8 +573,8 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                         val locked = details.titleCaptureExcluded.refreshing
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(KMR.strings.stats_capture_title_toggle), fontSize = Glass.body)
-                                Note(stringResource(KMR.strings.stats_capture_title_toggle_summary))
+                                Text(stringResource(MR.strings.glass_stats_p_stop_counting), fontSize = Glass.body)
+                                Note(stringResource(MR.strings.glass_stats_p_stop_counting_sum))
                             }
                             GlassToggle(excluded, { if (!locked) model.setSelectedTitleCaptureExcluded(it) })
                         }
@@ -586,15 +586,15 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                     if (details.titleMutationError) Note(stringResource(KMR.strings.stats_title_mutation_error))
                 },
                 rows = {
-                    Line(stringResource(KMR.strings.stats_title_link), titleLinkStatus(metadata?.linkState))
-                    Line(stringResource(KMR.strings.stats_title_identity), title.sourceKey)
-                    Line(stringResource(KMR.strings.stats_title_status), titleStateLabel(title.completed))
+                    Line(stringResource(MR.strings.glass_stats_p_in_library), titleLinkStatus(metadata?.linkState))
+                    Line(stringResource(MR.strings.glass_stats_p_title_id), title.sourceKey)
+                    Line(stringResource(MR.strings.glass_stats_p_state), titleStateLabel(title.completed))
                     if (title.profileId.isNotBlank()) Line(stringResource(KMR.strings.stats_profile_label), title.profileId)
                     titleLinkExplanation(metadata?.linkState)?.let { Note(it) }
-                    Line(stringResource(KMR.strings.stats_indexing_coverage), title.coverage.indexingCompletion?.let(::formatPercent) ?: unavailable)
-                    Line(stringResource(KMR.strings.stats_text_coverage), title.coverage.textCoverage?.let(::formatPercent) ?: unavailable)
-                    Line(stringResource(KMR.strings.stats_ocr_coverage), title.coverage.ocrTextCoverage?.let(::formatPercent) ?: unavailable)
-                    Line(stringResource(KMR.strings.stats_provenance_state), provenanceLabel(title.coverage.provenanceState))
+                    Line(stringResource(MR.strings.glass_stats_p_text_found), title.coverage.indexingCompletion?.let(::formatPercent) ?: unavailable)
+                    Line(stringResource(MR.strings.glass_stats_p_text_kept), title.coverage.textCoverage?.let(::formatPercent) ?: unavailable)
+                    Line(stringResource(MR.strings.glass_stats_p_text_ocr), title.coverage.ocrTextCoverage?.let(::formatPercent) ?: unavailable)
+                    Line(stringResource(MR.strings.glass_stats_p_counts_from), provenanceLabel(title.coverage.provenanceState))
                 },
             )
         }
