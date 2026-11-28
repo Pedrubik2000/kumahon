@@ -27,6 +27,9 @@ enum class StatsGoalKind {
     DAILY,
     DATE_BOUND_TOTAL,
     FINISH_TITLE_BY_DATE,
+
+    /** A total with no deadline: stored as type "TOTAL", which Classic already lists as a lifetime goal. */
+    TOTAL,
     MANUAL,
 }
 
@@ -169,7 +172,11 @@ internal fun ImmersionGoal.toStatsGoalEditorValues(
         "DATE_BOUND_TOTAL" -> StatsGoalKind.DATE_BOUND_TOTAL
         "FINISH_TITLE_BY_DATE" -> StatsGoalKind.FINISH_TITLE_BY_DATE
         "MANUAL" -> StatsGoalKind.MANUAL
-        else -> if (period == "DAILY") StatsGoalKind.DAILY else StatsGoalKind.DATE_BOUND_TOTAL
+        else -> when {
+            period == "DAILY" -> StatsGoalKind.DAILY
+            endDate == null -> StatsGoalKind.TOTAL
+            else -> StatsGoalKind.DATE_BOUND_TOTAL
+        }
     }
     return StatsGoalEditorValues(
         kind = kind,
@@ -239,6 +246,7 @@ private fun buildStatsGoal(
         StatsGoalKind.DATE_BOUND_TOTAL,
         StatsGoalKind.FINISH_TITLE_BY_DATE,
         -> values.endDate ?: return null
+        StatsGoalKind.TOTAL -> null
         StatsGoalKind.DAILY,
         StatsGoalKind.MANUAL,
         -> values.endDate
@@ -260,6 +268,7 @@ private fun buildStatsGoal(
             StatsGoalKind.DAILY -> "PERPETUAL_DAILY"
             StatsGoalKind.DATE_BOUND_TOTAL -> "DATE_BOUND_TOTAL"
             StatsGoalKind.FINISH_TITLE_BY_DATE -> "FINISH_TITLE_BY_DATE"
+            StatsGoalKind.TOTAL -> "TOTAL"
             StatsGoalKind.MANUAL -> "MANUAL"
         },
         metric = metric,
@@ -270,6 +279,7 @@ private fun buildStatsGoal(
             -> "DAILY"
             StatsGoalKind.DATE_BOUND_TOTAL,
             StatsGoalKind.FINISH_TITLE_BY_DATE,
+            StatsGoalKind.TOTAL,
             -> "TOTAL"
         },
         startDate = values.startDate,

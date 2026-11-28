@@ -1038,6 +1038,17 @@ private fun ImmersionGoal.progress(
     }
     val activeWeight = dates.sumOf { multipliers.multiplier(it) }
     val pace = activeWeight.takeIf { it > 0.0 }?.let { achieved / it }
+    val goalStart = startDate
+    val goalEnd = endDate
+    val expectedBeforeToday = if (!dailyGoal && goalStart != null && goalEnd != null) {
+        val weightBeforeToday = dates.filter { it < today }.sumOf { multipliers.multiplier(it) }
+        (goalStart.epochDay..goalEnd.epochDay)
+            .sumOf { multipliers.multiplier(ImmersionLocalDate(it)) }
+            .takeIf { it > 0.0 }
+            ?.let { totalWeight -> target * weightBeforeToday / totalWeight }
+    } else {
+        null
+    }
     val rollingSeven = achievedByDate.robustRollingPace(
         end = effectiveEnd,
         days = GOAL_SHORT_PACE_WINDOW_DAYS,
@@ -1123,6 +1134,7 @@ private fun ImmersionGoal.progress(
         forecastWindowDays = GOAL_FORECAST_WINDOW_DAYS,
         todayAchieved = todayAchieved,
         todayTarget = todayTarget,
+        expectedBeforeToday = expectedBeforeToday,
     )
 }
 

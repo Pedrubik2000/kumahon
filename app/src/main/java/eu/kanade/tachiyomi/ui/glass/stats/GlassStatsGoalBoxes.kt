@@ -212,6 +212,7 @@ private fun plainKind(kind: StatsGoalKind): String = stringResource(
         StatsGoalKind.DAILY -> MR.strings.glass_stats_g_kind_daily
         StatsGoalKind.DATE_BOUND_TOTAL -> MR.strings.glass_stats_g_kind_total
         StatsGoalKind.FINISH_TITLE_BY_DATE -> MR.strings.glass_stats_g_kind_finish
+        StatsGoalKind.TOTAL -> MR.strings.glass_stats_g_kind_open
         StatsGoalKind.MANUAL -> MR.strings.glass_stats_g_kind_manual
     },
 )

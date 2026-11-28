@@ -5228,6 +5228,7 @@ internal fun goalKindLabel(value: StatsGoalKind): String = when (value) {
     StatsGoalKind.DATE_BOUND_TOTAL -> stringResource(KMR.strings.stats_goal_type_date_bound)
     StatsGoalKind.FINISH_TITLE_BY_DATE ->
         stringResource(KMR.strings.stats_goal_type_finish_title)
+    StatsGoalKind.TOTAL -> stringResource(KMR.strings.stats_goal_type_lifetime)
     StatsGoalKind.MANUAL -> stringResource(KMR.strings.stats_goal_manual)
 }
 

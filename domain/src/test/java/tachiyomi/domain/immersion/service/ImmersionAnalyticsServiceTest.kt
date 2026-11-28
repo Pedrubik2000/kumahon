@@ -761,6 +761,8 @@ class ImmersionAnalyticsServiceTest {
         progress.forecastWindowDays shouldBe 30
         progress.remainingActiveDays shouldBe 6
         progress.requiredPacePerActiveDay shouldBe (9_450.0 / 5.5)
+        // 5.5 of the goal's 12 weighted reading days were over before today
+        progress.expectedBeforeToday shouldBe (20_000.0 * 5.5 / 12.0)
         progress.projectedCompletionDate shouldBe date("2026-11-24")
     }
 

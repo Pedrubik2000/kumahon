@@ -63,6 +63,16 @@ class StatsGoalFactoryTest {
     }
 
     @Test
+    fun `total without a deadline drops the end date and opens as the same kind`() {
+        val goal = createGoal(values = values(kind = StatsGoalKind.TOTAL, endDate = date("2026-08-31")))
+
+        goal?.type shouldBe "TOTAL"
+        goal?.period shouldBe "TOTAL"
+        goal?.endDate shouldBe null
+        goal?.toStatsGoalEditorValues(date("2026-07-01"))?.kind shouldBe StatsGoalKind.TOTAL
+    }
+
+    @Test
     fun `finish-title goal requires title scope and uses source-unit progress`() {
         createGoal(
             values = values(kind = StatsGoalKind.FINISH_TITLE_BY_DATE),

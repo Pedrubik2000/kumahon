@@ -42,6 +42,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.round
 
 /** The goal whose forecast is [isAvailable] and whose [epochDay] is earliest; null when no goal has a forecast date. */
 internal fun <T> soonestForecast(items: List<T>, isAvailable: (T) -> Boolean, epochDay: (T) -> Long?): T? =
@@ -143,6 +144,7 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
     }
     val today = LocalDate.now()
     val startsLater = goal.startDate?.let { it.toLocalDate() > today } == true
+    val expected = g.expectedBeforeToday
     val headline = when {
         startsLater -> stringResource(MR.strings.glass_stats_g_starts_later, shortDate(goal.startDate!!))
         perDay && g.todayTarget <= 0.0 -> stringResource(MR.strings.glass_stats_g_rest_today)
@@ -150,7 +152,9 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
         manual -> stringResource(MR.strings.glass_stats_g_not_done)
         perDay -> stringResource(MR.strings.glass_stats_g_left_today, formatGoalValue(metric, g.todayTarget - g.todayAchieved))
         g.achieved >= g.target -> stringResource(MR.strings.glass_stats_g_reached)
-        else -> stringResource(MR.strings.glass_stats_g_left, formatGoalValue(metric, g.target - g.achieved))
+        expected == null -> stringResource(MR.strings.glass_stats_g_left, formatGoalValue(metric, g.target - g.achieved))
+        g.achieved >= expected -> stringResource(MR.strings.glass_stats_g_on_track)
+        else -> stringResource(MR.strings.glass_stats_g_behind, formatGoalValue(metric, ceil(expected - g.achieved)))
     }
     Column(modifier.glassPanel(Glass.r16).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(line, color = Glass.secondary, fontSize = Glass.caption)
@@ -158,7 +162,7 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
         Meter(fraction, Modifier.fillMaxWidth(), color = Glass.ice)
         if (manual && g.todayTarget > 0.0 && g.todayTarget < 1.0) {
             Sentence(stringResource(MR.strings.glass_stats_g_light_day))
-        } else if (daily && g.todayTarget > 0.0) {
+        } else if (!manual && daily && g.todayTarget > 0.0) {
             Sentence(stringResource(MR.strings.glass_stats_g_today, formatGoalValue(metric, g.todayAchieved), formatGoalValue(metric, g.todayTarget)))
         }
         if (manual) {
@@ -167,15 +171,16 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
             if (g.targetToDate > 0.0) Sentence(stringResource(MR.strings.glass_stats_g_since, formatGoalValue(metric, g.achieved), formatGoalValue(metric, g.targetToDate)), dim = true)
         } else {
             Sentence(stringResource(MR.strings.glass_stats_g_have, formatGoalValue(metric, g.achieved), formatGoalValue(metric, g.target)))
+            if (expected != null && expected > 0.0 && g.achieved < g.target && goal.endDate?.let { it.toLocalDate() < today } != true) Sentence(stringResource(MR.strings.glass_stats_g_should_have, formatGoalValue(metric, ceil(expected))), dim = true)
         }
-        if (!manual) g.pacePerDay?.let { Sentence(stringResource(MR.strings.glass_stats_g_since_pace, formatGoalValue(metric, it)), dim = true) }
+        if (!manual) g.pacePerDay?.let { Sentence(stringResource(MR.strings.glass_stats_g_since_pace, formatGoalValue(metric, round(it))), dim = true) }
         val seven = g.rollingSevenDayPace
         val thirty = g.rollingThirtyDayPace
         when {
             manual -> Unit
-            seven != null && thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_both, formatGoalValue(metric, seven), formatGoalValue(metric, thirty)), dim = true)
-            seven != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_7, formatGoalValue(metric, seven)), dim = true)
-            thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_30, formatGoalValue(metric, thirty)), dim = true)
+            seven != null && thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_both, formatGoalValue(metric, round(seven)), formatGoalValue(metric, round(thirty))), dim = true)
+            seven != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_7, formatGoalValue(metric, round(seven))), dim = true)
+            thirty != null -> Sentence(stringResource(MR.strings.glass_stats_g_lately_30, formatGoalValue(metric, round(thirty))), dim = true)
         }
         g.requiredPacePerActiveDay?.let {
             val left = pluralCount(KMR.plurals.stats_day_count, g.remainingActiveDays ?: 0)

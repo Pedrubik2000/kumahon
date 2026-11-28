@@ -698,6 +698,12 @@ data class AnalyticsGoalProgress(
     val forecastWindowDays: Int = 30,
     val todayAchieved: Double = 0.0,
     val todayTarget: Double = 0.0,
+    /**
+     * For a total with a start and an end date: the share of [target] that the reading days before today
+     * make of all its reading days (today's own share is not due until the day is over). Null for daily
+     * goals and goals without both dates.
+     */
+    val expectedBeforeToday: Double? = null,
 ) {
     init {
         require(remainingActiveDays == null || remainingActiveDays >= 0)

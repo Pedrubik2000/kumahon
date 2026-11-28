@@ -2773,6 +2773,10 @@
     <string name="glass_stats_g_not_done">Not done today</string>
     <string name="glass_stats_g_rest_today">Rest day today</string>
     <string name="glass_stats_g_none">No goals yet. Tap New goal to make one.</string>
+    <string name="glass_stats_g_behind">Behind by %1$s</string>
+    <string name="glass_stats_g_on_track">On track</string>
+    <string name="glass_stats_g_should_have">By yesterday you should have reached %1$s.</string>
+    <string name="glass_stats_g_kind_open">A total, no end date</string>
     <string name="glass_stats_g_left">%1$s left</string>
     <string name="glass_stats_g_starts_later">Starts on %1$s</string>
     <string name="glass_stats_g_reached">Goal reached</string>
