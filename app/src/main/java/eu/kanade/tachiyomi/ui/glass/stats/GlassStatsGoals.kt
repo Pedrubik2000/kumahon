@@ -58,6 +58,7 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ImmersionGoal?>(null) }
     var checkingIn by remember { mutableStateOf<ImmersionGoal?>(null) }
+    var archiving by remember { mutableStateOf<ImmersionGoal?>(null) }
     TabList(listState) {
         refreshLine(section.refreshingOverContent())
         block {
@@ -81,7 +82,7 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
                                 g,
                                 Modifier.weight(1f),
                                 onEdit = { editing = g.goal; showEditor = true },
-                                onArchive = { model.archiveGoal(g.goal) },
+                                onArchive = { archiving = g.goal },
                                 onCheckIn = { checkingIn = g.goal },
                             )
                         }
@@ -93,6 +94,18 @@ internal fun GlassStatsGoals(state: StatsScreenState.Success, model: StatsScreen
             loadState.showLoading -> block { Text(stringResource(MR.strings.glass_stats_loading), color = Glass.secondary, fontSize = Glass.body) }
             else -> block { Text(stringResource(MR.strings.glass_stats_g_none), color = Glass.secondary, fontSize = Glass.body) }
         }
+    }
+    archiving?.let { goal ->
+        GlassConfirm(
+            stringResource(MR.strings.glass_stats_g_archive_ask),
+            stringResource(MR.strings.glass_stats_g_archive),
+            confirmEnabled = true,
+            onConfirm = {
+                archiving = null
+                model.archiveGoal(goal)
+            },
+            onDismiss = { archiving = null },
+        ) { Note(stringResource(MR.strings.glass_stats_g_archive_sum)) }
     }
     if (showEditor) {
         GlassGoalEditor(

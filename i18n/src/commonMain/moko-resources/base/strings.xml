@@ -2772,6 +2772,8 @@
     <string name="glass_stats_g_done_today">Done for today</string>
     <string name="glass_stats_g_not_done">Not done today</string>
     <string name="glass_stats_g_rest_today">Rest day today</string>
+    <string name="glass_stats_g_archive_ask">Archive this goal?</string>
+    <string name="glass_stats_g_archive_sum">The goal leaves this list and stops counting. What you read stays in your statistics.</string>
     <string name="glass_stats_g_none">No goals yet. Tap New goal to make one.</string>
     <string name="glass_stats_g_behind">Behind by %1$s</string>
     <string name="glass_stats_g_on_track">On track</string>
