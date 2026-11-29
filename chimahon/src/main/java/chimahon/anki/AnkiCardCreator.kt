@@ -331,10 +331,18 @@ object AnkiCardCreator {
         }
         return try {
             val card = withContext(Dispatchers.IO) {
+                // kumahon: a NEW own card counts in Stats ("cards from reading") as an AnkiDroid note does in addToAnkiOnly;
+                // a word that already has a card only gets a context. Stats reads this counter (LegacyStatsImporter).
+                val isNew = Cards.find(context, word, reading) == null
                 Cards.addMined(
                     context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
                     page = null, image = screenshotBytes,
-                )
+                ).also {
+                    if (isNew) {
+                        runCatching { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = profileId, titleId = titleId) }
+                            .onFailure { android.util.Log.w("kumahon", "own card not counted in Stats: $it") }
+                    }
+                }
             }
             chimahon.srs.SyncTrigger.request(context, "mined")
             if (answer is AnkiResult.NotConfigured || answer is AnkiResult.PermissionDenied) AnkiResult.Success(card.id, own = true) else answer
