@@ -7,6 +7,16 @@ import org.junit.jupiter.api.Test
 class RealDebridImportJobTest {
 
     @Test
+    fun `a torrent whose state does not change for the limit is stuck`() {
+        val stall = RealDebridImportJob.Companion.Stall(limitMs = 20)
+        stall.stuck("downloading 0", now = 100) shouldBe false
+        stall.stuck("downloading 0", now = 119) shouldBe false
+        stall.stuck("downloading 1", now = 121) shouldBe false // it moved: the wait starts again
+        stall.stuck("downloading 1", now = 140) shouldBe false
+        stall.stuck("downloading 1", now = 141) shouldBe true
+    }
+
+    @Test
     fun `a pack labelled 1-5 that held only 3-5 already here misses 1 and 2`() {
         // MASHLE_01s-05.rar on the tablet, 2026-11-21: vol. 3, 4, 5 skipped, nothing written
         RealDebridImportJob.missingVolumes(

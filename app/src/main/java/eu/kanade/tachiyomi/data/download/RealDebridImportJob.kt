@@ -581,6 +581,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         val id = JSONObject(api("/torrents/addMagnet", "magnet" to magnet)).getString("id")
         torrents += id // chimahon: deleted on Real-Debrid when this run is cancelled
         api("/torrents/selectFiles/$id", "files" to "all")
+        val stall = Stall(RD_STALL_MINUTES * 60_000)
         while (true) {
             val info = JSONObject(api("/torrents/info/$id"))
             when (val s = info.getString("status")) {
@@ -598,6 +599,11 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 "magnet_error", "error", "virus", "dead" -> throw DeadLinkException("Real-Debrid: $s")
                 else -> {
                     checkCancelled()
+                    // kumahon: a torrent nobody shares stood at "downloading 0%" all night and held the torrent queue (tablet, 2026-11-29)
+                    // not a dead link: it stays on Real-Debrid and may be there on the next try
+                    if (stall.stuck("$s ${info.optInt("progress")}", System.currentTimeMillis())) {
+                        error("Real-Debrid got nothing more of this torrent for $RD_STALL_MINUTES minutes (${info.optInt("progress")}%). Maybe nobody is sharing it: try another source, or again later.")
+                    }
                     status("Real-Debrid: $s ${info.optInt("progress")}%")
                     progress(STEP_WAITING, info.optLong("progress"), 100)
                 }
@@ -1057,6 +1063,23 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         private const val KEY_ON_DEVICE = "on_device"
         private const val PEER_WAIT_MS = 120_000L
         private const val STALL_MINUTES = 3L
+
+        // ponytail: one fixed limit for every Real-Debrid state; a setting if slow-but-alive torrents get cut
+        private const val RD_STALL_MINUTES = 20L
+
+        /** True once [stuck] has been given the same key for [limitMs] (a new key starts the wait again). */
+        internal class Stall(private val limitMs: Long) {
+            private var key: String? = null
+            private var since = 0L
+
+            fun stuck(key: String, now: Long): Boolean {
+                if (key != this.key) {
+                    this.key = key
+                    since = now
+                }
+                return now - since >= limitMs
+            }
+        }
 
 
         /** chimahon: each fallback link's volumes, "1,2,3" (parallel to [KEY_FALLBACKS]). */
