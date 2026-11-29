@@ -2661,6 +2661,7 @@
     <string name="glass_stats_missing">Common characters not on a card yet</string>
     <string name="glass_stats_open_list">Open the list</string>
     <string name="glass_stats_no_snapshot">No Anki inventory yet. Refresh to read your cards.</string>
+    <string name="glass_stats_own_cards_only">These numbers count the cards you make in kumahon. To also see the characters you know, turn on Anki (kuma3 or AnkiDroid) in your Mining profile.</string>
     <string name="glass_stats_titles_in_period">Titles in this period</string>
     <string name="glass_stats_read_in">read in %1$d of %2$d</string>
     <string name="glass_stats_c_local_time">Hours and weekdays follow the tablet\'s clock.</string>

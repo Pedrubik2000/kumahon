@@ -38,7 +38,11 @@ import eu.kanade.presentation.more.stats.formatDurationCompact
 import eu.kanade.presentation.more.stats.formatInstant
 import eu.kanade.tachiyomi.ui.stats.StatsScreenModel
 import eu.kanade.tachiyomi.ui.stats.ankiPresentationCapabilityState
+import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import mihon.feature.stats.anki.AnkiInventorySyncJob
+import mihon.feature.stats.anki.AnkiKnownWords
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -51,6 +55,14 @@ internal fun GlassStatsAnki(state: StatsScreenState.Success, model: StatsScreenM
     val context = LocalContext.current
     // the Classic "Inventory refresh requested" line: shown until a new inventory arrives
     var refreshRequested by remember(state.sections.anki.value?.value?.snapshot?.id) { mutableStateOf(false) }
+    // kumahon: is there an Anki app the inventory would read (installed, and a Mining profile with Anki on)? Without one
+    // the card counts still come from kumahon's own cards, and "Refresh to read your cards" would promise nothing
+    val readsAnki = remember {
+        runCatching {
+            AnkiKnownWords.state(context) != AnkiKnownWords.State.NOT_INSTALLED &&
+                Injekt.get<DictionaryPreferences>().profileStore.getProfiles().any { it.ankiEnabled }
+        }.getOrDefault(true)
+    }
     TabList(listState) {
         refreshLine(state.sections.anki.refreshingOverContent())
         block {
@@ -79,7 +91,11 @@ internal fun GlassStatsAnki(state: StatsScreenState.Success, model: StatsScreenM
                         4,
                     )
                     if (snapshot == null) {
-                        Text(stringResource(MR.strings.glass_stats_no_snapshot), color = Glass.secondary, fontSize = Glass.body)
+                        Text(
+                            stringResource(if (readsAnki) MR.strings.glass_stats_no_snapshot else MR.strings.glass_stats_own_cards_only),
+                            color = Glass.secondary,
+                            fontSize = Glass.body,
+                        )
                     } else if (snapshot.isStale) {
                         Text(stringResource(KMR.strings.stats_anki_snapshot_stale), color = Glass.secondary, fontSize = Glass.caption)
                     }
