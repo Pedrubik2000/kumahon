@@ -79,6 +79,14 @@ class RealDebridImportJobTest {
         RealDebridImportJob.loneVolumeName("Some Title", "Some Title", 3, japanese = false) shouldBe "Vol. 03"
         RealDebridImportJob.loneVolumeName("Some Title", "Some Title", 3, japanese = true) shouldBe "第03巻"
         RealDebridImportJob.loneVolumeName("Vol. 05", "Some Title", 3, japanese = false) shouldBe "Vol. 05"
+        // loose-page folders inside one volume belong to it; everything else keeps its own folder
+        RealDebridImportJob.imageHome(listOf("Pack 第01-05巻", "Title 第03巻", "単ページ"), "Title") shouldBe ("Title 第03巻" to "単ページ_")
+        RealDebridImportJob.imageHome(listOf("Title 第03巻", "単ページ"), "Title") shouldBe ("Title 第03巻" to "単ページ_")
+        RealDebridImportJob.imageHome(listOf("Title v01-05", "extras"), "Title") shouldBe ("extras" to "")
+        RealDebridImportJob.imageHome(listOf("Title v01-05", "Title v03"), "Title") shouldBe ("Title v03" to "")
+        RealDebridImportJob.imageHome(listOf("Title v03", "Chapter 12"), "Title") shouldBe ("Chapter 12" to "")
+        RealDebridImportJob.imageHome(listOf("Title", "extras"), "Title") shouldBe ("extras" to "")
+        RealDebridImportJob.imageHome(listOf("Title v03"), "Title") shouldBe ("Title v03" to "")
     }
 
     @Test

@@ -701,7 +701,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             ext in BUNDLES -> mangaDir to name
             ext in IMAGES -> {
-                val original = parts.getOrNull(parts.size - 2) ?: defaultChapter
+                val (original, prefix) = imageHome(listOf(defaultChapter) + parts.dropLast(1), seriesTitle)
                 if (originals.lastOrNull() != original) originals += original
                 val chapter = MangaImportUtil.getSafeFolderName(
                     loneName(MangaImportUtil.restyle(MangaImportUtil.volumeName(original), japanese), original),
@@ -710,7 +710,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 val existed = mangaDir.findFile(chapter) != null
                 val dir = mangaDir.createDirectory(chapter) ?: error("Can't create $chapter")
                 if (!existed) createdDirs += dir
-                dir to name
+                dir to prefix + name
             }
             else -> null
         }
@@ -1114,6 +1114,24 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             } else {
                 MangaImportUtil.restyle("Vol. %02d".format(wanted), japanese)
             }
+
+        private val volumeRange = Regex("""\d\s*[-~〜～]\s*\d""")
+
+        /**
+         * The folder name an image in a pack is stored under, and a prefix for its file name. [folders] = the pack's
+         * name, then the folders down to the image. A folder without any digit ("単ページ", "extras") right inside one
+         * numbered volume is part of that volume, not a chapter of its own: its pages go there as "<folder>_<page>",
+         * so they never replace a page of the volume (the tablet got a 4-page chapter "単ページ", 2026-11-28).
+         */
+        // ponytail: a pack "Title 第03巻.zip" whose pages all sit in a folder "Title" gets every page prefixed
+        // "Title_": right volume, long names; strip the prefix when the folder is the pack's only one if it bothers
+        internal fun imageHome(folders: List<String>, seriesTitle: String): Pair<String, String> {
+            val own = folders.last()
+            val parent = folders.getOrNull(folders.size - 2)
+            if (parent == null || own.any { it.isDigit() } || volumeRange.containsMatchIn(parent)) return own to ""
+            val isVolume = MangaImportUtil.volumeNumber(seriesTitle, MangaImportUtil.volumeName(parent)) != null
+            return if (isVolume) parent to "${own}_" else own to ""
+        }
 
         // chimahon --> pure parts, for RealDebridImportJobTest
         /** [promised] volumes neither [written] nor [skipped] by this job, nor in the folder now ([present]). */

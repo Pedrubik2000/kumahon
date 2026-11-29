@@ -51,6 +51,8 @@ object MangaImportUtil {
 
     private val jpVolume = Regex("""第?\s*(\d+)\s*巻\s*([a-z])?(?![a-z])""", RegexOption.IGNORE_CASE)
     private val volume = Regex("""(?:^|[\s\-_])(?:v|vol\.?|volume|tome)\s*(\d+)([a-z])?(?![a-z0-9])""", RegexOption.IGNORE_CASE)
+    // "第06巻" as a pack stores it when its Shift-JIS names were read as code page 437: "æµ06è¬" (2026-11-28)
+    private val garbledJpVolume = Regex("""(?:æµ)?\s*(\d{1,3})\s*è¬""")
     private val chapters = Regex("""\d\s*話|(?:^|[\s\-_])(?:ch\.?|chapter|c)\s*\d""", RegexOption.IGNORE_CASE)
     private val lastNumber = Regex("""(?:^|[\s\-_])(\d{1,3})([a-z])?$""", RegexOption.IGNORE_CASE)
 
@@ -65,6 +67,7 @@ object MangaImportUtil {
     fun volumeName(name: String): String {
         val bare = tags.replace(archiveExt.replace(name, ""), " ").replace(Regex("""\s+"""), " ").trim()
         jpVolume.find(bare)?.let { m -> return label("第%02d巻", m) }
+        garbledJpVolume.find(bare)?.let { m -> return "第%02d巻".format(m.groupValues[1].toInt()) }
         if (chapters.containsMatchIn(bare)) return bare // "第153-162話": chapters, not a volume
         (volume.find(bare) ?: lastNumber.find(bigTail.replace(bare, "")))?.let { m -> return label("Vol. %02d", m) }
         return bare.ifBlank { archiveExt.replace(name, "") }

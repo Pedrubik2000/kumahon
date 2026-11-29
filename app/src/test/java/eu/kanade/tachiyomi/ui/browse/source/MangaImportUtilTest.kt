@@ -40,6 +40,8 @@ class MangaImportUtilTest {
         MangaImportUtil.volumeName("Maoujou de Oyasumi_01_1200") shouldBe "Vol. 01"
         MangaImportUtil.volumeName("01_1200") shouldBe "Vol. 01"
         MangaImportUtil.volumeName("Title 2019") shouldBe "Title 2019"
+        // the tablet's folder: "魔王城でおやすみ 第06巻" in Shift-JIS, read as code page 437
+        MangaImportUtil.volumeName("ûéëñÅTé+é¿éGé+é¦ æµ06è¬") shouldBe "第06巻"
         MangaImportUtil.volumeName("Extras (Digital).cbz") shouldBe "Extras"
     }
 
