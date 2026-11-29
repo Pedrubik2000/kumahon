@@ -120,6 +120,9 @@ class GlassTitleStateTest {
         GlassTitleState.volumeCount(18, emptyList(), listOf(vol(3), vol(153))) shouldBe 18
         GlassTitleState.cells(2, listOf(vol(1), vol(153)), emptyMap()).map { it.number } shouldBe listOf(1, 2, 153)
         GlassTitleState.volumeCount(null, emptyList(), emptyList()) shouldBe 0
+        // a folder misread as volume 1200 next to 1-33 does not make 1200 volumes; it keeps its own cell
+        GlassTitleState.volumeCount(null, listOf(excnn), listOf(vol(33), vol(1200))) shouldBe 33
+        GlassTitleState.cells(3, listOf(vol(1200)), emptyMap()).map { it.number } shouldBe listOf(1, 2, 3, 1200)
 
         val cells = GlassTitleState.cells(
             4,

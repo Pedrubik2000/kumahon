@@ -183,12 +183,20 @@ object GlassTitleState {
     /**
      * Volumes 1..N: AniList's count; unknown → the highest any source or the tablet has. A file on the tablet numbered
      * above AniList's count (a chapter pack read as "153") does not stretch the range, and gets no cell ([cells]).
+     * Unknown count: a number far above the rest (a folder misread as "1200" next to volumes 1-33) does not stretch
+     * the range either; it keeps its own cell.
      */
     fun volumeCount(aniListVolumes: Int?, coverages: Collection<Coverage>, local: List<LocalVolume>): Int {
         aniListVolumes?.takeIf { it > 0 }?.let { return it }
-        val sources = coverages.flatMap { it.volumes.keys }.maxOrNull() ?: 0
-        return maxOf(sources, local.maxOfOrNull { it.number } ?: 0)
+        val numbers = (coverages.flatMap { it.volumes.keys } + local.map { it.number }).filter { it > 0 }.distinct().sorted()
+        // ponytail: the range ends before the first gap of more than STRAY_GAP; a series that really jumps that far
+        // (no source and no file for 100 volumes in a row) would be cut short: raise it then
+        var count = 0
+        for (n in numbers) if (n - count > STRAY_GAP) break else count = n
+        return count
     }
+
+    private const val STRAY_GAP = 100
 
     /**
      * The "volumes read on AniList" slider's top: AniList's count; ongoing (null/0) → the higher of the current progress

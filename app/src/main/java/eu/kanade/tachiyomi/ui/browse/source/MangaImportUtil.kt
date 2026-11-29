@@ -52,7 +52,10 @@ object MangaImportUtil {
     private val jpVolume = Regex("""第?\s*(\d+)\s*巻\s*([a-z])?(?![a-z])""", RegexOption.IGNORE_CASE)
     private val volume = Regex("""(?:^|[\s\-_])(?:v|vol\.?|volume|tome)\s*(\d+)([a-z])?(?![a-z0-9])""", RegexOption.IGNORE_CASE)
     private val chapters = Regex("""\d\s*話|(?:^|[\s\-_])(?:ch\.?|chapter|c)\s*\d""", RegexOption.IGNORE_CASE)
-    private val lastNumber = Regex("""(?:^|[\s\-_])(\d+)([a-z])?$""", RegexOption.IGNORE_CASE)
+    private val lastNumber = Regex("""(?:^|[\s\-_])(\d{1,3})([a-z])?$""", RegexOption.IGNORE_CASE)
+
+    // a trailing number of four or more digits is a page size or a year ("Title_01_1200"), never a volume
+    private val bigTail = Regex("""[\s\-_]+\d{4,}$""")
 
     /**
      * Chapter name of a volume file or folder: "[十五夜] Title 第02巻s.zip" -> "第02巻 s", "Title v03.cbz" -> "Vol. 03",
@@ -63,7 +66,7 @@ object MangaImportUtil {
         val bare = tags.replace(archiveExt.replace(name, ""), " ").replace(Regex("""\s+"""), " ").trim()
         jpVolume.find(bare)?.let { m -> return label("第%02d巻", m) }
         if (chapters.containsMatchIn(bare)) return bare // "第153-162話": chapters, not a volume
-        (volume.find(bare) ?: lastNumber.find(bare))?.let { m -> return label("Vol. %02d", m) }
+        (volume.find(bare) ?: lastNumber.find(bigTail.replace(bare, "")))?.let { m -> return label("Vol. %02d", m) }
         return bare.ifBlank { archiveExt.replace(name, "") }
     }
 

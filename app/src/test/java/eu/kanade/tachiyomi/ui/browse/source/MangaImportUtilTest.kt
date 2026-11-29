@@ -36,6 +36,10 @@ class MangaImportUtilTest {
         MangaImportUtil.volumeName("Yotsuba&! Vol. 12.cbz") shouldBe "Vol. 12"
         MangaImportUtil.volumeName("Yotsuba&! 2w.cbz") shouldBe "Vol. 02 w"
         MangaImportUtil.volumeName("Mob Psycho 100 v01.cbz") shouldBe "Vol. 01"
+        // a page size after the number is not the volume (the tablet got a "第1200巻", 2026-11-28)
+        MangaImportUtil.volumeName("Maoujou de Oyasumi_01_1200") shouldBe "Vol. 01"
+        MangaImportUtil.volumeName("01_1200") shouldBe "Vol. 01"
+        MangaImportUtil.volumeName("Title 2019") shouldBe "Title 2019"
         MangaImportUtil.volumeName("Extras (Digital).cbz") shouldBe "Extras"
     }
 
