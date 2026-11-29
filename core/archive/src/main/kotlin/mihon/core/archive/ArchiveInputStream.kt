@@ -46,10 +46,18 @@ class ArchiveInputStream(
         return if (oneByteBuffer.hasRemaining()) oneByteBuffer.get().toUByte().toInt() else -1
     }
 
+    /**
+     * Reads into b[off, off + len) only. It used to clear() the wrapped buffer, which made libarchive fill the
+     * whole array from index 0 and return up to b.size bytes for a smaller request: a caller that trusts the
+     * count (BitmapFactory's native stream adaptor) then copied past its own buffer and the process died with
+     * SIGSEGV a moment later (the page-bar preview on a .cbz volume, 2026-11-28).
+     */
     override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (len == 0) return 0
         val buffer = ByteBuffer.wrap(b, off, len)
-        read(buffer)
-        return if (buffer.hasRemaining()) buffer.remaining() else -1
+        Archive.readData(archive, buffer)
+        val count = buffer.position() - off
+        return if (count > 0) count else -1
     }
 
     private fun read(buffer: ByteBuffer) {
