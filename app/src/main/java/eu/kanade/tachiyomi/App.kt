@@ -249,6 +249,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             LegacyStatsImportJob.start(this)
         }
         mihon.feature.stats.anki.AnkiKnownWords.refreshOnStart(this)
+        mihon.feature.stats.anki.OwnCardsBackfill.runOnStart(this)
         eu.kanade.tachiyomi.data.releases.ReleasesWorker.schedule(this)
         // Chimahon <--
     }
