@@ -193,6 +193,9 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                                     openAnkiWhenOn = true
                                     mihon.feature.stats.anki.AnkiInventorySyncJob.setEnabled(context, true)
                                 } else {
+                                    // another tab was tapped before Goals / Anki came on: do not jump there afterwards
+                                    openGoalsWhenOn = false
+                                    openAnkiWhenOn = false
                                     model.selectTab(tab)
                                 }
                             }

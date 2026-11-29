@@ -21,6 +21,8 @@ object AnkiStatsStorage {
         chimahon.widget.ImmersionWidgetSignals.notifyStatsChanged()
     }
 
+    // kumahon: load-change-save of one file from several threads (mining, restore, the own cards' one-time count): one lock
+    @Synchronized
     fun addCard(context: Context, type: String? = null, date: LocalDate = LocalDate.now(), profileId: String = "", titleId: String? = null) {
         val dateKey = date.toString()
         val allStats = loadAll(context).toMutableList()
@@ -46,6 +48,7 @@ object AnkiStatsStorage {
         saveAll(context, allStats)
     }
 
+    @Synchronized
     fun merge(context: Context, incoming: List<AnkiStats>) {
         if (incoming.isEmpty()) return
         val local = loadAll(context).toMutableList()

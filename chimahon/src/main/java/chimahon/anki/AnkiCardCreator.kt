@@ -333,12 +333,17 @@ object AnkiCardCreator {
             val card = withContext(Dispatchers.IO) {
                 // kumahon: a NEW own card counts in Stats ("cards from reading") as an AnkiDroid note does in addToAnkiOnly;
                 // a word that already has a card only gets a context. Stats reads this counter (LegacyStatsImporter).
-                val isNew = Cards.find(context, word, reading) == null
-                Cards.addMined(
-                    context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
-                    page = null, image = screenshotBytes,
-                ).also {
-                    if (isNew) {
+                // One lock for "is it new" and the insert (addMined's own, re-entrant): two quick taps are one card, one count.
+                val (isNew, mined) = synchronized(Cards) {
+                    (Cards.find(context, word, reading) == null) to Cards.addMined(
+                        context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
+                        page = null, image = screenshotBytes,
+                    )
+                }
+                // not when the Anki step made (and counted) a note, or found one: without kumapie this branch runs for those too
+                val ankiLeftIt = answer is AnkiResult.NotConfigured || answer is AnkiResult.PermissionDenied || answer is AnkiResult.Error
+                mined.also {
+                    if (isNew && ankiLeftIt) {
                         runCatching { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = profileId, titleId = titleId) }
                             .onFailure { android.util.Log.w("kumahon", "own card not counted in Stats: $it") }
                     }

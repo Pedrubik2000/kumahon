@@ -26,19 +26,24 @@ object OwnCardsBackfill {
         Cards.later {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getBoolean(DONE, false)) return@later
-            val own = perDay(Cards.store(app).cards().map { it.created }, started, ZoneId.systemDefault())
-            val all = AnkiStatsStorage.loadAll(app).toMutableList()
-            val add = missing(own, all.groupBy { it.dateKey }.mapValues { (_, day) -> day.sumOf { it.mangaCards + it.novelCards } })
-            if (add.isNotEmpty()) {
-                // the active Mining profile, as a card mined today gets; no title: the card only knows its title's name
-                val profile = runCatching { Injekt.get<DictionaryPreferences>().profileStore.getActiveProfile().id }.getOrDefault("")
-                add.forEach { (day, n) ->
-                    val entry = all.find { it.dateKey == day && it.profileId == profile && it.titleId == null }
-                    if (entry != null) entry.mangaCards += n else all += AnkiStats(day, mangaCards = n, profileId = profile)
+            // a card without a meaning is the local copy of a kumapie card made by rating it in the popup, not a mined one
+            val own = perDay(Cards.store(app).cards().filter { it.meaning.isNotBlank() }.map { it.created }, started, ZoneId.systemDefault())
+            var add = emptyMap<String, Int>()
+            synchronized(AnkiStatsStorage) { // AnkiStatsStorage.addCard's lock: a card mined right now is neither lost nor overwritten
+                val all = AnkiStatsStorage.loadAll(app).toMutableList()
+                add = missing(own, all.groupBy { it.dateKey }.mapValues { (_, day) -> day.sumOf { it.mangaCards + it.novelCards } })
+                if (add.isNotEmpty()) {
+                    // the active Mining profile, as a card mined today gets; no title: the card only knows its title's name
+                    val profile = runCatching { Injekt.get<DictionaryPreferences>().profileStore.getActiveProfile().id }.getOrDefault("")
+                    add.forEach { (day, n) ->
+                        val entry = all.find { it.dateKey == day && it.profileId == profile && it.titleId == null }
+                        if (entry != null) entry.mangaCards += n else all += AnkiStats(day, mangaCards = n, profileId = profile)
+                    }
+                    AnkiStatsStorage.saveAll(app, all)
                 }
-                AnkiStatsStorage.saveAll(app, all)
-                mihon.feature.stats.legacy.LegacyStatsImportJob.start(app) // Stats reads the counter again
             }
+            // ponytail: dropped when the start-up import still runs (unique work, KEEP): the numbers then show after the next start
+            if (add.isNotEmpty()) mihon.feature.stats.legacy.LegacyStatsImportJob.start(app)
             // ponytail: a crash between the save and this line counts the days again at the next start; `missing` then adds 0
             prefs.edit().putBoolean(DONE, true).apply()
             android.util.Log.i("kumahon", "own cards counted in Stats: ${add.values.sum()} on ${add.size} days")
