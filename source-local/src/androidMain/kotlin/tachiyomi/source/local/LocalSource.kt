@@ -403,9 +403,13 @@ class LocalSource(
                     }
                 }
             }
+            // kumahon --> by volume number first: a "Vol. 13" between "第12巻" and "第14巻" is read in its place, not
+            // before them all (the reader went from 12 to 14, "Skipping 1 chapter", 2026-11-28); the name breaks ties
             .sortedWith { c1, c2 ->
-                c2.name.compareToCaseInsensitiveNaturalOrder(c1.name)
+                val byNumber = c2.chapter_number.compareTo(c1.chapter_number)
+                if (byNumber != 0) byNumber else c2.name.compareToCaseInsensitiveNaturalOrder(c1.name)
             }
+            // kumahon <--
 
         // Copy the cover from the first chapter found if not available
         if (coverManager.find(manga.url) == null) {
