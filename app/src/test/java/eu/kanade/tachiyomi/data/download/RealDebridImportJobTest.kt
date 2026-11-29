@@ -87,6 +87,11 @@ class RealDebridImportJobTest {
         RealDebridImportJob.imageHome(listOf("Title v03", "Chapter 12"), "Title") shouldBe ("Chapter 12" to "")
         RealDebridImportJob.imageHome(listOf("Title", "extras"), "Title") shouldBe ("extras" to "")
         RealDebridImportJob.imageHome(listOf("Title v03"), "Title") shouldBe ("Title v03" to "")
+        RealDebridImportJob.imageHome(listOf("Title v01-v10", "extras"), "Title") shouldBe ("extras" to "")
+        RealDebridImportJob.imageHome(listOf("Title 第01巻～第05巻", "表紙"), "Title") shouldBe ("表紙" to "")
+        RealDebridImportJob.imageHome(listOf("Kaiju No. 8", "extras"), "Kaiju No. 8") shouldBe ("extras" to "")
+        RealDebridImportJob.imageHome(listOf("Mob Psycho 100", "extras"), "Mob Psycho") shouldBe ("extras" to "")
+        RealDebridImportJob.imageHome(listOf("Title v03", "a:b?"), "Title").second.none { it in ":?|" + "\\" } shouldBe true
     }
 
     @Test

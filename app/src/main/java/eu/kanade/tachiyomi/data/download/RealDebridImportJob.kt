@@ -1117,10 +1117,17 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
         private val volumeRange = Regex("""\d\s*[-~〜～]\s*\d""")
 
+        // a volume written out: "第03巻", "v03", "Vol. 3" (a bare last number does not count: "Kaiju No. 8" is a title)
+        private val volumeMark = Regex(
+            """第\s*\d+\s*巻|(?:^|[\s\-_])(?:v|vol\.?|volume)\s*\d+""",
+            RegexOption.IGNORE_CASE,
+        )
+
         /**
          * The folder name an image in a pack is stored under, and a prefix for its file name. [folders] = the pack's
          * name, then the folders down to the image. A folder without any digit ("単ページ", "extras") right inside one
-         * numbered volume is part of that volume, not a chapter of its own: its pages go there as "<folder>_<page>",
+         * volume (its name says so once: "Title 第03巻", not "v01-v10", not a title ending in a number) is part of
+         * that volume, not a chapter of its own: its pages go there as "<folder>_<page>",
          * so they never replace a page of the volume (the tablet got a 4-page chapter "単ページ", 2026-11-28).
          */
         // ponytail: a pack "Title 第03巻.zip" whose pages all sit in a folder "Title" gets every page prefixed
@@ -1129,8 +1136,10 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val own = folders.last()
             val parent = folders.getOrNull(folders.size - 2)
             if (parent == null || own.any { it.isDigit() } || volumeRange.containsMatchIn(parent)) return own to ""
-            val isVolume = MangaImportUtil.volumeNumber(seriesTitle, MangaImportUtil.volumeName(parent)) != null
-            return if (isVolume) parent to "${own}_" else own to ""
+            val isVolume = volumeMark.findAll(parent).count() == 1 &&
+                MangaImportUtil.volumeNumber(seriesTitle, MangaImportUtil.volumeName(parent)) != null
+            // the prefix becomes part of a file name: the same cleaning as the folder names get
+            return if (isVolume) parent to MangaImportUtil.getSafeFolderName(own) + "_" else own to ""
         }
 
         // chimahon --> pure parts, for RealDebridImportJobTest
