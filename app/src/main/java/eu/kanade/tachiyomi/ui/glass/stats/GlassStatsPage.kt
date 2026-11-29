@@ -126,6 +126,15 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
     StatsExportEffect(model)
     StatsRawTextDisclosure(model)
     val success = state as? StatsScreenState.Success
+    // Goals is off by default and its switch lives in Classic only: Glass always lists the tab, and the first tap
+    // turns goals on, then opens the tab once the model has seen the change (selectTab refuses a disabled tab)
+    var openGoalsWhenOn by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openGoalsWhenOn, success?.goalsEnabled) {
+        if (openGoalsWhenOn && success?.goalsEnabled == true) {
+            openGoalsWhenOn = false
+            model.selectTab(StatsTab.GOALS)
+        }
+    }
     // one scroll position per tab, kept here so closing a Classic detail returns to the same place
     val listStates = StatsTab.entries.associateWith { rememberLazyListState() }
     val detailOpen = success != null && isDetailOpen(success.selectedTab, success.selection.title != null, success.selection.character != null, success.selection.session != null)
@@ -158,7 +167,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                 fontWeight = FontWeight.SemiBold,
             )
             StatsTab.entries
-                .filter { (it != StatsTab.GOALS || success?.goalsEnabled != false) && (it != StatsTab.ANKI || success?.ankiEnabled != false) }
+                .filter { it != StatsTab.ANKI || success?.ankiEnabled != false }
                 .forEach { tab ->
                     val on = success?.selectedTab == tab
                     Row(
@@ -167,7 +176,14 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                             .height(Glass.button)
                             .clip(CircleShape)
                             .background(if (on) Color.White else Color.Transparent)
-                            .clickable { model.selectTab(tab) }
+                            .clickable {
+                                if (tab == StatsTab.GOALS && success?.goalsEnabled == false) {
+                                    openGoalsWhenOn = true
+                                    prefs.goalsEnabled().set(true)
+                                } else {
+                                    model.selectTab(tab)
+                                }
+                            }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
