@@ -135,6 +135,16 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
             model.selectTab(StatsTab.GOALS)
         }
     }
+    // the same for Anki: its switch (off by default) lives in Classic only. The first tap turns it on as Classic's
+    // switch does, plus the daily card count job, then opens the tab
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var openAnkiWhenOn by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openAnkiWhenOn, success?.ankiEnabled) {
+        if (openAnkiWhenOn && success?.ankiEnabled == true) {
+            openAnkiWhenOn = false
+            model.selectTab(StatsTab.ANKI)
+        }
+    }
     // one scroll position per tab, kept here so closing a Classic detail returns to the same place
     val listStates = StatsTab.entries.associateWith { rememberLazyListState() }
     val detailOpen = success != null && isDetailOpen(success.selectedTab, success.selection.title != null, success.selection.character != null, success.selection.session != null)
@@ -167,7 +177,6 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                 fontWeight = FontWeight.SemiBold,
             )
             StatsTab.entries
-                .filter { it != StatsTab.ANKI || success?.ankiEnabled != false }
                 .forEach { tab ->
                     val on = success?.selectedTab == tab
                     Row(
@@ -180,6 +189,9 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                                 if (tab == StatsTab.GOALS && success?.goalsEnabled == false) {
                                     openGoalsWhenOn = true
                                     prefs.goalsEnabled().set(true)
+                                } else if (tab == StatsTab.ANKI && success?.ankiEnabled == false) {
+                                    openAnkiWhenOn = true
+                                    mihon.feature.stats.anki.AnkiInventorySyncJob.setEnabled(context, true)
                                 } else {
                                     model.selectTab(tab)
                                 }
@@ -223,7 +235,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
             Spacer(Modifier.height(16.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (success.selectedTab == StatsTab.OVERVIEW) {
-                    GlassStatsOverview(success, onTab = model::selectTab, onRetry = model::retrySection, narrow = narrow)
+                    GlassStatsOverview(success, onTab = model::selectTab, onRetry = model::retrySection, narrow = narrow, onGoalsOn = { prefs.goalsEnabled().set(true) })
                 } else if (detailOpen) {
                     GlassStatsDetail(success, model, navigator, detailNarrow)
                 } else {
@@ -284,7 +296,13 @@ private fun periodLine(state: StatsScreenState.Success): String? {
 
 /** The Overview tab in Glass (canvas option-b): six tiles, the last 14 days, goals, titles, Anki. Data = the Classic sections. */
 @Composable
-internal fun GlassStatsOverview(state: StatsScreenState.Success, onTab: (StatsTab) -> Unit, onRetry: (StatsSection) -> Unit, narrow: Boolean = false) {
+internal fun GlassStatsOverview(
+    state: StatsScreenState.Success,
+    onTab: (StatsTab) -> Unit,
+    onRetry: (StatsSection) -> Unit,
+    narrow: Boolean = false,
+    onGoalsOn: () -> Unit = {},
+) {
     val overview = state.sections.overview.value?.value
     val metric = state.filter.characterMetric
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -324,7 +342,7 @@ internal fun GlassStatsOverview(state: StatsScreenState.Success, onTab: (StatsTa
             { m ->
                 Panel(stringResource(MR.strings.glass_stats_goals), m, action = {
                     if (state.goalsEnabled) Text(stringResource(KMR.strings.stats_view_all), color = Glass.ice, fontSize = Glass.body, modifier = Modifier.clickable { onTab(StatsTab.GOALS) })
-                }) { Goals(state, onTab) }
+                }) { Goals(state, onTab, onGoalsOn) }
             },
         )
         PanelRow(
@@ -432,11 +450,17 @@ private fun Bars(state: StatsScreenState.Success) {
 
 /** Today's goals from the Classic goals section: the first one as a ring, all as lines. */
 @Composable
-private fun Goals(state: StatsScreenState.Success, onTab: (StatsTab) -> Unit) {
+private fun Goals(state: StatsScreenState.Success, onTab: (StatsTab) -> Unit, onGoalsOn: () -> Unit) {
     val goals = state.sections.goals.value?.value.orEmpty().filter { it.todayTarget > 0.0 }.take(3)
-    if (!state.goalsEnabled || goals.isEmpty()) {
+    if (!state.goalsEnabled) {
+        // goals are off (their switch is in Classic): say so and offer it here, as the Goals tab's first tap does
+        Text(stringResource(MR.strings.glass_stats_goals_off), color = Glass.secondary, fontSize = Glass.body)
+        Pill(stringResource(MR.strings.glass_stats_goals_turn_on), onGoalsOn, small = true)
+        return
+    }
+    if (goals.isEmpty()) {
         Text(stringResource(MR.strings.glass_stats_no_goals), color = Glass.secondary, fontSize = Glass.body)
-        if (state.goalsEnabled) Pill(stringResource(MR.strings.glass_stats_new_goal), { onTab(StatsTab.GOALS) }, small = true, icon = "plus")
+        Pill(stringResource(MR.strings.glass_stats_new_goal), { onTab(StatsTab.GOALS) }, small = true, icon = "plus")
         return
     }
     val first = goals.first()
