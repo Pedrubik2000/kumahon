@@ -88,11 +88,11 @@ object GlassProblems {
                 ),
             )
         }
-        // signed out wins: refresh() then fails with "Not logged in" too
+        // expired first, as Settings > Accounts says it: a token past its date is signed out AND flagged expired, a
+        // refused one stays signed in. Then signed out, which wins over the error: refresh() fails with "Not logged in" too
         when {
-            !signedIn -> add(Problem("anilist", ProblemKind.ANILIST_SIGNED_OUT, "home", listOf(ProblemAction.SIGN_IN)))
-            // AniList refused the token: every call fails until a new sign in, so "No connection" would be wrong
             expired -> add(Problem("anilist", ProblemKind.ANILIST_EXPIRED, "home", listOf(ProblemAction.SIGN_IN)))
+            !signedIn -> add(Problem("anilist", ProblemKind.ANILIST_SIGNED_OUT, "home", listOf(ProblemAction.SIGN_IN)))
             aniListError != null -> add(
                 Problem(
                     "anilist",

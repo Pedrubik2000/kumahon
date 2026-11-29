@@ -109,6 +109,8 @@ class GlassProblemsTest {
             it.kind shouldBe ProblemKind.ANILIST_EXPIRED
             it.actions shouldBe listOf(ProblemAction.SIGN_IN)
         }
+        // a token past its date is signed out as well: still "Login expired", as Settings > Accounts shows it
+        build(signedIn = false, expired = true).single().kind shouldBe ProblemKind.ANILIST_EXPIRED
     }
 
     @Test

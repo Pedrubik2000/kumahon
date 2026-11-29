@@ -427,6 +427,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val here = titleDir?.let { runCatching { volumesIn(it) }.getOrNull() }.orEmpty()
             val vols = missingVolumes(pack, emptySet(), emptySet(), here)
             val text = when {
+                // the last link was a torrent Real-Debrid could not get: its own words, it may work later
+                e.stalled -> e.message.orEmpty()
                 pack.isEmpty() -> "Dead link: ${e.message}"
                 vols.isEmpty() -> "Dead link: ${deadSources().joinToString()}"
                 else -> missingReason(vols, emptyList(), deadSources())
@@ -600,9 +602,10 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 else -> {
                     checkCancelled()
                     // kumahon: a torrent nobody shares stood at "downloading 0%" all night and held the torrent queue (tablet, 2026-11-29)
-                    // not a dead link: it stays on Real-Debrid and may be there on the next try
-                    if (stall.stuck("$s ${info.optInt("progress")}", System.currentTimeMillis())) {
-                        error("Real-Debrid got nothing more of this torrent for $RD_STALL_MINUTES minutes (${info.optInt("progress")}%). Maybe nobody is sharing it: try another source, or again later.")
+                    // dead for this run only (not "gone"): the next source is tried, the coverage keeps the link, and the
+                    // torrent stays on Real-Debrid. "queued" is Real-Debrid's own line (the account's slots are full): no limit
+                    if (s != "queued" && stall.stuck("$s ${info.optInt("progress")}", System.currentTimeMillis())) {
+                        throw DeadLinkException("Real-Debrid got nothing more of this torrent for $RD_STALL_MINUTES minutes (${info.optInt("progress")}%). Maybe nobody is sharing it: try another source, or again later.", stalled = true)
                     }
                     status("Real-Debrid: $s ${info.optInt("progress")}%")
                     progress(STEP_WAITING, info.optLong("progress"), 100)
@@ -1035,7 +1038,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     private fun JSONObject.str(key: String) = if (isNull(key)) null else optString(key).ifBlank { null }
 
     /** Real-Debrid can't serve this link (file gone, hoster unsupported or down): the next source's may work. */
-    private class DeadLinkException(message: String, val gone: Boolean = false) : IllegalStateException(message)
+    private class DeadLinkException(message: String, val gone: Boolean = false, val stalled: Boolean = false) :
+        IllegalStateException(message)
 
     /** The job was cancelled from RealDebridQueue: it ends as success with the error "Cancelled". */
     private class CancelledException : Exception("Cancelled")
