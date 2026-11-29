@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -97,6 +98,13 @@ class RealDebridImportJobTest {
         RealDebridImportJob.imageHome(listOf("Title v03", "Chapter 12"), "Title") shouldBe ("Chapter 12" to "")
         RealDebridImportJob.imageHome(listOf("Title", "extras"), "Title") shouldBe ("extras" to "")
         RealDebridImportJob.imageHome(listOf("Title v03"), "Title") shouldBe ("Title v03" to "")
+        // a cover folder inside one volume opens the volume, other loose pages close it (the reader's own order)
+        val cover = RealDebridImportJob.imageHome(listOf("Title 第03巻", "表紙"), "Title").second + "01.jpg"
+        val loose = RealDebridImportJob.imageHome(listOf("Title 第03巻", "単ページ"), "Title").second + "03_066.jpg"
+        for (pages in listOf(listOf("001.jpg", "002.jpg"), listOf("0001.jpg", "0010.jpg"), listOf("WS000000.JPG", "WS000001.JPG"))) {
+            val read = (pages + loose + cover).sortedWith { a, b -> a.compareToCaseInsensitiveNaturalOrder(b) }
+            read shouldBe listOf(cover) + pages + loose
+        }
         RealDebridImportJob.imageHome(listOf("Title v01-v10", "extras"), "Title") shouldBe ("extras" to "")
         RealDebridImportJob.imageHome(listOf("Title 第01巻～第05巻", "表紙"), "Title") shouldBe ("表紙" to "")
         RealDebridImportJob.imageHome(listOf("Kaiju No. 8", "extras"), "Kaiju No. 8") shouldBe ("extras" to "")

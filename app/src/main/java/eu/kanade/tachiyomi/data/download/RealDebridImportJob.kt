@@ -1152,6 +1152,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
          * volume (its name says so once: "Title 第03巻", not "v01-v10", not a title ending in a number) is part of
          * that volume, not a chapter of its own: its pages go there as "<folder>_<page>",
          * so they never replace a page of the volume (the tablet got a 4-page chapter "単ページ", 2026-11-28).
+         * They sort after the volume's pages; a cover folder ([coverFolders]) gets "000_" in front and sorts first.
          */
         // ponytail: a pack "Title 第03巻.zip" whose pages all sit in a folder "Title" gets every page prefixed
         // "Title_": right volume, long names; strip the prefix when the folder is the pack's only one if it bothers
@@ -1162,8 +1163,13 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val isVolume = volumeMark.findAll(parent).count() == 1 &&
                 MangaImportUtil.volumeNumber(seriesTitle, MangaImportUtil.volumeName(parent)) != null
             // the prefix becomes part of a file name: the same cleaning as the folder names get
-            return if (isVolume) parent to MangaImportUtil.getSafeFolderName(own) + "_" else own to ""
+            if (!isVolume) return own to ""
+            // ponytail: "000_" is first in the reader's natural order unless a page is itself named 0 ("000.jpg")
+            val first = if (own.trim().lowercase() in coverFolders) "000_" else ""
+            return parent to first + MangaImportUtil.getSafeFolderName(own) + "_"
         }
+
+        private val coverFolders = setOf("表紙", "カバー", "cover", "covers")
 
         // chimahon --> pure parts, for RealDebridImportJobTest
         /** [promised] volumes neither [written] nor [skipped] by this job, nor in the folder now ([present]). */
