@@ -188,12 +188,20 @@ object GlassTitleState {
      */
     fun volumeCount(aniListVolumes: Int?, coverages: Collection<Coverage>, local: List<LocalVolume>): Int {
         aniListVolumes?.takeIf { it > 0 }?.let { return it }
-        val numbers = (coverages.flatMap { it.volumes.keys } + local.map { it.number }).filter { it > 0 }.distinct().sorted()
-        // ponytail: the range ends before the first gap of more than STRAY_GAP; a series that really jumps that far
-        // (no source and no file for 100 volumes in a row) would be cut short: raise it then
-        var count = 0
-        for (n in numbers) if (n - count > STRAY_GAP) break else count = n
-        return count
+        return rangeEnd(coverages.flatMap { it.volumes.keys } + local.map { it.number })
+    }
+
+    /**
+     * The highest of [numbers] before the first gap of more than [STRAY_GAP] between two of them: 1-33 and a folder
+     * misread as "1200" → 33. Gaps count from the lowest number, so volumes 101-120 alone still end at 120.
+     */
+    // ponytail: a series that really jumps that far (no source and no file for 100 volumes in a row) would be cut
+    // short: raise STRAY_GAP then
+    fun rangeEnd(numbers: Collection<Int>): Int {
+        val sorted = numbers.filter { it > 0 }.distinct().sorted()
+        var end = sorted.firstOrNull() ?: return 0
+        for (n in sorted) if (n - end > STRAY_GAP) break else end = n
+        return end
     }
 
     private const val STRAY_GAP = 100
@@ -204,7 +212,7 @@ object GlassTitleState {
      */
     fun volumeSliderMax(aniListVolumes: Int?, progress: Int, local: List<LocalVolume>): Int =
         aniListVolumes?.takeIf { it > 0 }?.let { maxOf(it, progress) }
-            ?: (maxOf(progress, local.maxOfOrNull { it.number } ?: 0) + 5)
+            ?: (maxOf(progress, rangeEnd(local.map { it.number })) + 5)
 
     /** MangaDex covers are wanted unless every volume 1..N (AniList's count) is on the tablet; unknown N → wanted. */
     fun needsMangaDex(aniListVolumes: Int?, local: List<LocalVolume>): Boolean {

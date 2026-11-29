@@ -123,6 +123,11 @@ class GlassTitleStateTest {
         // a folder misread as volume 1200 next to 1-33 does not make 1200 volumes; it keeps its own cell
         GlassTitleState.volumeCount(null, listOf(excnn), listOf(vol(33), vol(1200))) shouldBe 33
         GlassTitleState.cells(3, listOf(vol(1200)), emptyMap()).map { it.number } shouldBe listOf(1, 2, 3, 1200)
+        GlassTitleState.rangeEnd(listOf(101, 120)) shouldBe 120
+        GlassTitleState.rangeEnd(listOf(153)) shouldBe 153
+        GlassTitleState.rangeEnd(listOf(33, 133, 234, 0, -1)) shouldBe 133
+        GlassTitleState.rangeEnd(emptyList()) shouldBe 0
+        GlassTitleState.volumeSliderMax(null, 1, listOf(vol(2), vol(1200))) shouldBe 7
 
         val cells = GlassTitleState.cells(
             4,

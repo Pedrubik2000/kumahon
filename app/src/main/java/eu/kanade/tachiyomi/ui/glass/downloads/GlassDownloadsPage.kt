@@ -421,7 +421,7 @@ private fun TitleCard(
                     val count = GlassDownloads.volumeCount(
                         title?.entry?.volumes,
                         title?.volumesRead ?: 0,
-                        here.maxOrNull() ?: 0,
+                        eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.rangeEnd(here), // a stray "1200" is no bar end
                         group.rows,
                     )
                     VolumeBar(
