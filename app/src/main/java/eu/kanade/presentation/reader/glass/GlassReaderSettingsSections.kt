@@ -185,6 +185,9 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
     GlassCap(stringResource(MR.strings.pref_zoom_start))
     GlassPrefPills(prefs.zoomStart(), ReaderPreferences.ZoomStart.mapIndexed { i, r -> stringResource(r) to i + 1 })
     GlassPrefToggle(stringResource(MR.strings.pref_crop_borders), prefs.cropBorders())
+    val sharper by prefs.sharperPages().collectAsState()
+    GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages), prefs.sharperPages(), stringResource(MR.strings.glass_reader_sharper_pages_hint))
+    if (sharper) GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
     if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())
     }

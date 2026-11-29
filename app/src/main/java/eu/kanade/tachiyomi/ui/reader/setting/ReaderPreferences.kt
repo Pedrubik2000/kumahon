@@ -79,6 +79,11 @@ class ReaderPreferences(
 
     fun cropBorders() = preferenceStore.getBoolean("crop_borders", false)
 
+    /** Low-resolution pages are redrawn at twice their size (PageUpscaler). */
+    fun sharperPages() = preferenceStore.getBoolean("sharper_pages", false)
+
+    fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", false)
+
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)
