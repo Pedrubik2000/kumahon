@@ -1084,7 +1084,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
         /** chimahon: each fallback link's volumes, "1,2,3" (parallel to [KEY_FALLBACKS]). */
         private const val KEY_FALLBACK_VOLUMES = "fallback_volumes"
-        private const val ID_TORRENT_PROGRESS = -2205
+        const val ID_TORRENT_PROGRESS = -2205
         const val NO_SOURCE = -1L
 
         /** Tags on every request; the others: "al:<AniList media id>", "vol:<n>", "src:<source id>". */

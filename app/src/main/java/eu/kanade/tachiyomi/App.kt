@@ -173,6 +173,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         setupNotificationChannels()
 
+        // kumahon: when two imports run, WorkManager shows the second one's progress as a plain notification, and
+        // that one outlives a killed process ("Real-Debrid: downloading 0%" stood for hours, tablet 2026-11-29).
+        // No worker runs yet at this point; a job that is restarted shows its own again.
+        cancelNotification(eu.kanade.tachiyomi.data.download.RealDebridImportJob.ID_TORRENT_PROGRESS)
+        cancelNotification(Notifications.ID_REAL_DEBRID_PROGRESS)
+
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
