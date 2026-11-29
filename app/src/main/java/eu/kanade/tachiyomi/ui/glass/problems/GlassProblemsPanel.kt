@@ -44,6 +44,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun GlassProblemsPanel(
     problems: List<Problem>,
     onClose: () -> Unit,
+    phone: Boolean = false,
     onAction: (Problem, ProblemAction) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -64,7 +65,8 @@ fun GlassProblemsPanel(
         ) {
             Box(Modifier.width(1.dp).fillMaxHeight().background(Glass.line))
             Column(
-                Modifier.weight(1f).fillMaxHeight().padding(24.dp),
+                // phone: the bar (64dp, 16dp above the edge) is drawn over the panel; it covered the footer (2026-11-29)
+                Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = if (phone) 92.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -108,7 +110,7 @@ fun GlassProblemsPanel(
                     problems.forEachIndexed { i, p -> ProblemCard(p, first = i == 0, onAction = { onAction(p, it) }) }
                 }
                 Text(
-                    stringResource(MR.strings.glass_problems_footer),
+                    stringResource(if (phone) MR.strings.glass_problems_footer_phone else MR.strings.glass_problems_footer),
                     color = Glass.secondary,
                     fontSize = Glass.caption,
                     lineHeight = 16.sp,

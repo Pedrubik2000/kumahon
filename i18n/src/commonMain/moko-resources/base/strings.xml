@@ -1236,6 +1236,7 @@
     <string name="glass_problems_sub">Reading keeps working while these wait.</string>
     <string name="glass_problems_none">Nothing needs attention right now.</string>
     <string name="glass_problems_footer">The dot on the rail shows where each problem is. Hidden ones come back if they happen again.</string>
+    <string name="glass_problems_footer_phone">The dot on the bar shows where each problem is. Hidden ones come back if they happen again.</string>
     <string name="glass_problems_alert">Needs attention, %1$d</string>
     <string name="glass_problems_close">Close</string>
     <string name="glass_problems_rd_rejected">Real-Debrid no longer accepts your key</string>

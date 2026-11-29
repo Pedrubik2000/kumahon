@@ -179,7 +179,7 @@ object GlassHomeScreen : Screen() {
             if (problemsOpen) {
                 // composed after the pages' own BackHandlers, so it wins while the panel is open
                 BackHandler { problemsOpen = false }
-                GlassProblemsPanel(problems, onClose = { problemsOpen = false }) { p, action ->
+                GlassProblemsPanel(problems, onClose = { problemsOpen = false }, phone = phone) { p, action ->
                     when (action) {
                         ProblemAction.CHANGE_KEY -> {
                             glassSettingsSection.value = "sources"
