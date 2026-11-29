@@ -233,7 +233,9 @@ object LocalSeriesSync {
                     }
                 }
             }
-            if (failed == 0) _adopting.value = null
+            // the count stays only while the rest waits out AniList's rate limit; any other failure (login expired,
+            // no network) would leave "2 of 3" on Home for good (emulator, 2026-11-29)
+            if (failed == 0 || AniListPacing.blockedUntil <= System.currentTimeMillis()) _adopting.value = null
             Adopted((local.map { it.id } - before + linked).distinct(), linked, failed)
         } catch (e: CancellationException) {
             throw e

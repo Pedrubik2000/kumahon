@@ -6,7 +6,7 @@ import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.ui.glass.downloads.GlassDownloads
 
 /** What went wrong; the panel turns it into its title and detail lines (canvas `Err-3`). */
-enum class ProblemKind { RD_REJECTED, RD_NOT_PREMIUM, DOWNLOAD_FAILED, ANILIST_OFFLINE, ANILIST_SIGNED_OUT }
+enum class ProblemKind { RD_REJECTED, RD_NOT_PREMIUM, DOWNLOAD_FAILED, ANILIST_OFFLINE, ANILIST_SIGNED_OUT, ANILIST_EXPIRED }
 
 /** The panel's pills, first = primary. */
 enum class ProblemAction { CHANGE_KEY, HIDE, OPEN_TITLE, TRY_AGAIN, RETRY_ANILIST, OPEN_LIBRARY, SIGN_IN }
@@ -45,6 +45,7 @@ object GlassProblems {
         aniListError: String?,
         hidden: Set<String>,
         gaveUp: List<FetchAttempt> = emptyList(),
+        expired: Boolean = false,
     ): List<Problem> = buildList {
         val key = listOf(ProblemAction.CHANGE_KEY, ProblemAction.HIDE)
         when {
@@ -90,6 +91,8 @@ object GlassProblems {
         // signed out wins: refresh() then fails with "Not logged in" too
         when {
             !signedIn -> add(Problem("anilist", ProblemKind.ANILIST_SIGNED_OUT, "home", listOf(ProblemAction.SIGN_IN)))
+            // AniList refused the token: every call fails until a new sign in, so "No connection" would be wrong
+            expired -> add(Problem("anilist", ProblemKind.ANILIST_EXPIRED, "home", listOf(ProblemAction.SIGN_IN)))
             aniListError != null -> add(
                 Problem(
                     "anilist",

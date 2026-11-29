@@ -31,7 +31,8 @@ class GlassProblemsTest {
         error: String? = null,
         hidden: Set<String> = emptySet(),
         here: Map<Long, Set<Int>> = emptyMap(),
-    ) = GlassProblems.build(account, rows, here, mapOf(1L to "神のみぞ知るセカイ"), signedIn, error, hidden)
+        expired: Boolean = false,
+    ) = GlassProblems.build(account, rows, here, mapOf(1L to "神のみぞ知るセカイ"), signedIn, error, hidden, expired = expired)
 
     @Test
     fun `nothing wrong, no key or no network for the key check gives no problems`() {
@@ -102,6 +103,11 @@ class GlassProblemsTest {
             it.kind shouldBe ProblemKind.ANILIST_OFFLINE
             it.area shouldBe "discover"
             it.detail shouldBe "Unable to resolve host"
+        }
+        // a refused token is not "No connection": one entry, Sign in (the emulator's Home said nothing, 2026-11-29)
+        build(expired = true, error = "AniList token expired, please login again").single().let {
+            it.kind shouldBe ProblemKind.ANILIST_EXPIRED
+            it.actions shouldBe listOf(ProblemAction.SIGN_IN)
         }
     }
 

@@ -5,6 +5,7 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import android.app.Application
 import chimahon.releases.AutoFetchPlan
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.releases.ReleasesWorker
 import eu.kanade.tachiyomi.data.download.RealDebridImportJob
@@ -63,14 +64,18 @@ class GlassProblemsModel(
         combine(account, rows, hidden) { a, r, h -> Triple(a, r, h) },
         combine(
             flow { emitAll(aniList.entries) }, // first access reads the cache file: keep it off the main thread
-            trackerManager.aniList.isLoggedInFlow,
+            combine(
+                trackerManager.aniList.isLoggedInFlow,
+                Injekt.get<TrackPreferences>().trackAuthExpired(trackerManager.aniList).changes(),
+            ) { signedIn, expired -> signedIn to expired },
             aniList.error,
         ) { e, s, err -> Triple(e, s, err) },
         here,
-    ) { (acc, rs, hid), (entries, signedIn, error), h ->
+    ) { (acc, rs, hid), (entries, login, error), h ->
+        val (signedIn, expired) = login
         // the Releases store is a plain file read, no flow: it is looked at whenever a queue row changes (a job's end writes it first)
         val gaveUp = runCatching { ReleasesWorker.store(Injekt.get<Application>()).get().let { AutoFetchPlan.gaveUp(it.attempts, it.series) } }.getOrDefault(emptyList())
-        GlassProblems.build(acc, rs, h, entries.associate { it.mediaId to GlassTitle(it).name }, signedIn, error, hid, gaveUp)
+        GlassProblems.build(acc, rs, h, entries.associate { it.mediaId to GlassTitle(it).name }, signedIn, error, hid, gaveUp, expired)
     }
         .flowOn(Dispatchers.IO)
         .stateIn(screenModelScope, SharingStarted.Eagerly, emptyList())

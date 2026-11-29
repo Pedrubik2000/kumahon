@@ -168,6 +168,7 @@ private fun title(p: Problem): String = when (p.kind) {
     }
     ProblemKind.ANILIST_OFFLINE -> stringResource(MR.strings.glass_problems_offline)
     ProblemKind.ANILIST_SIGNED_OUT -> stringResource(MR.strings.glass_problems_signed_out)
+    ProblemKind.ANILIST_EXPIRED -> stringResource(MR.strings.glass_acc_expired_badge)
 }
 
 @Composable
@@ -178,6 +179,7 @@ private fun detail(p: Problem): String? = when (p.kind) {
     // the error's own text stays on Home's header line
     ProblemKind.ANILIST_OFFLINE -> stringResource(MR.strings.glass_problems_offline_detail, glassDevice())
     ProblemKind.ANILIST_SIGNED_OUT -> stringResource(MR.strings.glass_problems_signed_out_detail, glassDevice())
+    ProblemKind.ANILIST_EXPIRED -> stringResource(MR.strings.glass_acc_expired_body)
 }
 
 @Composable
