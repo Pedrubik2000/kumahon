@@ -197,7 +197,8 @@ object PageUpscaler {
     /** A touch or a pager move: a redraw in progress on this device leaves the GPU to the screen for a moment. */
     fun moved() {
         try {
-            if (worker != null && enabled) Upscaler.rest(REST_MS)
+            // with a PC nothing is redrawn here: no rest to set, and the engine's library stays unloaded
+            if (worker != null && enabled && pc().isEmpty()) Upscaler.rest(REST_MS)
         } catch (e: Throwable) {
             Log.w(TAG, "no rest", e)
         }
@@ -232,6 +233,9 @@ object PageUpscaler {
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(3, TimeUnit.MINUTES) // a limited PC (someone plays) can need a while for a page
+            // a redirect would carry the code (X-Token) and the page to whatever host the answer names
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 
