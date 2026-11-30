@@ -1329,7 +1329,17 @@ fun OcrLookupPopup(
                     dismissOnClickOutside = dismissOnOutsideTap,
                 ),
             ) {
-                PopupContent()
+                // The popup is its own window: its touches never reach the activity.
+                Box(
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                PageUpscaler.moved()
+                            }
+                        }
+                    },
+                ) { PopupContent() }
             }
         } else {
             // Offscreen — keeps composable alive

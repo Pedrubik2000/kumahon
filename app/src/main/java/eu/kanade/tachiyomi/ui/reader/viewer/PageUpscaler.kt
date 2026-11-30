@@ -56,8 +56,12 @@ object PageUpscaler {
      */
     private const val MAX_WAITING = 5
 
-    /** How long a redraw leaves the GPU alone after the pager moved. */
-    private const val REST_MS = 1200
+    /**
+     * How long a redraw on this device leaves the GPU alone after the last touch or pager move (menus, popups and
+     * flings lagged while it ran). A tile in progress still ends first (about 0.2 s).
+     * ponytail: a finger held perfectly still sends no events, so the redraw goes on under it after this time.
+     */
+    private const val REST_MS = 2000
 
     private const val TAG = "KumahonUpscale"
 
@@ -190,10 +194,10 @@ object PageUpscaler {
         }
     }
 
-    /** The pager moves: a redraw in progress leaves the GPU to it for a moment. */
+    /** A touch or a pager move: a redraw in progress on this device leaves the GPU to the screen for a moment. */
     fun moved() {
         try {
-            if (enabled && worker != null) Upscaler.rest(REST_MS)
+            if (worker != null && enabled) Upscaler.rest(REST_MS)
         } catch (e: Throwable) {
             Log.w(TAG, "no rest", e)
         }
