@@ -272,12 +272,12 @@ class PagerPageHolder(
                         null
                     }.use { source2 ->
                         val itemSource = if (viewer.config.dualPageSplit) {
-                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source)))
+                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source), ::reloadSharper))
                         } else {
-                            mergePages(
-                                PageUpscaler.maybe(context, Buffer().readFrom(source)),
-                                source2?.let { PageUpscaler.maybe(context, Buffer().readFrom(it)) },
+                            val (first, second) = PageUpscaler.pair(
+                                context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) }, ::reloadSharper,
                             )
+                            mergePages(first, second)
                         }
                         // SY <--
                         val isAnimated = ImageUtil.isAnimatedAndSupported(itemSource)
@@ -327,6 +327,11 @@ class PagerPageHolder(
                 setError(e)
             }
         }
+    }
+
+    /** The sharper version of this page was made in the background: load the page again (PageUpscaler). */
+    private fun reloadSharper() {
+        scope.launch { if (isAttachedToWindow && page.status is Page.State.Ready) setImage() }
     }
 
     private fun process(page: ReaderPage, imageSource: BufferedSource): BufferedSource {

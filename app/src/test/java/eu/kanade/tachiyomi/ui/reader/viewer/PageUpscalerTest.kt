@@ -17,6 +17,8 @@ class PageUpscalerTest {
         assertFalse(PageUpscaler.shouldUpscale(1350, 1920))
         // a long strip: narrow, but too many pixels at twice the size
         assertFalse(PageUpscaler.shouldUpscale(800, 12000))
+        // a sliver has less picture than the model reads around a tile
+        assertFalse(PageUpscaler.shouldUpscale(1100, 5))
         // bounds that could not be read
         assertFalse(PageUpscaler.shouldUpscale(-1, -1))
     }

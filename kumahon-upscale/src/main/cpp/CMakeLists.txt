@@ -9,10 +9,13 @@ FetchContent_Declare(ncnn_sdk
     URL https://github.com/Tencent/ncnn/releases/download/20260113/ncnn-20260113-android-vulkan.zip
     URL_HASH SHA256=41944630a7b305b190e7caea4b405bc6d103c6383dc4988e9e85616058e3cccd
 )
+# Several ABIs can be configured at the same time.
+file(LOCK "${FETCHCONTENT_BASE_DIR}/ncnn.lock" TIMEOUT 600)
 FetchContent_GetProperties(ncnn_sdk)
 if(NOT ncnn_sdk_POPULATED)
     FetchContent_Populate(ncnn_sdk)
 endif()
+file(LOCK "${FETCHCONTENT_BASE_DIR}/ncnn.lock" RELEASE)
 
 set(ncnn_DIR "${ncnn_sdk_SOURCE_DIR}/${ANDROID_ABI}/lib/cmake/ncnn")
 find_package(ncnn REQUIRED)

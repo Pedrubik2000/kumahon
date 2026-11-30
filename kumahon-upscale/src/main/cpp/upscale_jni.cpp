@@ -5,9 +5,12 @@
 #include <android/bitmap.h>
 #include <android/log.h>
 #include <jni.h>
+#include <sys/system_properties.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <mutex>
+#include <string>
 
 #include "gpu.h"
 #include "layer.h"
@@ -18,14 +21,22 @@
 namespace {
 
 const int SCALE = 2;
-const int PREPADDING = 18; // what the 2x models need
 // ponytail: tiles are processed independently (the reference's "syncgap 0"). On a test page the tone difference
 // between tiles was about 1/255; if seams ever show, feed the averaged gap0..gap3 blobs like the reference does.
-const int TILE = 200;
+int TILE = 200;
+
+// Tuning without a rebuild: `adb shell setprop debug.kumahon.upscale.<name> <n>`, read when a model is loaded.
+int tuning(const char* name, int fallback) {
+    char value[PROP_VALUE_MAX] = {0};
+    return __system_property_get(name, value) > 0 ? atoi(value) : fallback;
+}
 
 std::mutex g_lock;
 ncnn::Net* g_net = nullptr;
 int g_model = -1;
+std::string g_in, g_out;
+int g_pad = 18;        // context a tile needs on every side
+bool g_self_crop = true; // true: the net returns the tile only (Real-CUGAN, waifu2x); false: tile + context
 
 // Bitmap lock that always unlocks.
 struct Pixels {
@@ -52,7 +63,8 @@ extern "C" {
 // Loads the model `model` (any id the caller chooses) from the assets, unless it is the loaded one.
 // Returns 1 = runs on the GPU, 0 = runs on the CPU, -1 = the model could not be loaded.
 JNIEXPORT jint JNICALL
-Java_kumahon_upscale_Upscaler_nativeLoad(JNIEnv* env, jobject, jobject assetManager, jint model, jstring paramPath, jstring binPath) {
+Java_kumahon_upscale_Upscaler_nativeLoad(JNIEnv* env, jobject, jobject assetManager, jint model, jstring paramPath, jstring binPath,
+                                         jstring inBlob, jstring outBlob, jint pad, jboolean selfCrop) {
     std::lock_guard<std::mutex> guard(g_lock);
     if (g_net && g_model == model) return g_net->opt.use_vulkan_compute ? 1 : 0;
 
@@ -68,7 +80,8 @@ Java_kumahon_upscale_Upscaler_nativeLoad(JNIEnv* env, jobject, jobject assetMana
     net->opt.use_vulkan_compute = gpu;
     net->opt.use_fp16_packed = true;
     net->opt.use_fp16_storage = gpu;
-    net->opt.use_fp16_arithmetic = false;
+    net->opt.use_fp16_arithmetic = gpu && tuning("debug.kumahon.upscale.fp16a", 0) == 1;
+    TILE = std::clamp(tuning("debug.kumahon.upscale.tile", 200), 64, 1024);
     net->opt.use_int8_storage = true;
 
     const char* param = env->GetStringUTFChars(paramPath, nullptr);
@@ -81,6 +94,14 @@ Java_kumahon_upscale_Upscaler_nativeLoad(JNIEnv* env, jobject, jobject assetMana
         delete net;
         return -1;
     }
+    const char* in = env->GetStringUTFChars(inBlob, nullptr);
+    const char* out = env->GetStringUTFChars(outBlob, nullptr);
+    g_in = in;
+    g_out = out;
+    env->ReleaseStringUTFChars(inBlob, in);
+    env->ReleaseStringUTFChars(outBlob, out);
+    g_pad = pad;
+    g_self_crop = selfCrop;
     g_net = net;
     g_model = model;
     return gpu ? 1 : 0;
@@ -99,6 +120,7 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
     const int h = (int)src.info.height;
     if ((int)dst.info.width != w * SCALE || (int)dst.info.height != h * SCALE) return -3;
 
+    const int PREPADDING = g_pad;
     const int xtiles = (w + TILE - 1) / TILE;
     const int ytiles = (h + TILE - 1) / TILE;
 
@@ -131,16 +153,17 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
             ncnn::Mat out;
             {
                 ncnn::Extractor ex = g_net->create_extractor();
-                if (ex.input("in0", padded) != 0 || ex.extract("out0", out) != 0) return -4;
+                if (ex.input(g_in.c_str(), padded) != 0 || ex.extract(g_out.c_str(), out) != 0) return -4;
             }
-            if (out.w < tile_w * SCALE || out.h < tile_h * SCALE || out.c != 3) {
+            const int skip = g_self_crop ? 0 : PREPADDING * SCALE; // the context this net gives back
+            if (out.w < skip + tile_w * SCALE || out.h < skip + tile_h * SCALE || out.c != 3) {
                 LOGW("tile %d,%d: got %dx%dx%d, wanted %dx%d", xi, yi, out.w, out.h, out.c, tile_w * SCALE, tile_h * SCALE);
                 return -5;
             }
 
             // Odd tile sizes come back one pixel larger: keep the tile itself.
             ncnn::Mat tile;
-            ncnn::copy_cut_border(out, tile, 0, out.h - tile_h * SCALE, 0, out.w - tile_w * SCALE, g_net->opt);
+            ncnn::copy_cut_border(out, tile, skip, out.h - skip - tile_h * SCALE, skip, out.w - skip - tile_w * SCALE, g_net->opt);
             const float mean[3] = {-0.5f / 255.f, -0.5f / 255.f, -0.5f / 255.f}; // (v + 0.5/255) * 255 = v * 255 + 0.5
             const float scale255[3] = {255.f, 255.f, 255.f};
             tile.substract_mean_normalize(mean, scale255);

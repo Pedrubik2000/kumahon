@@ -1,13 +1,30 @@
 package kumahon.upscale
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.graphics.Bitmap
 
 /**
- * Real-CUGAN 2x (models from bilibili/ailab, MIT) on ncnn: the GPU through Vulkan when the device has it,
- * the CPU otherwise. One page at a time; every call blocks until the page is done.
+ * 2x redraw of a page on ncnn: the GPU through Vulkan when the device has a real one, the CPU otherwise.
+ * One page at a time; every call blocks until the page is done.
  */
 object Upscaler {
+
+    /**
+     * A 2x ncnn model in the assets: its files without extension, its input and output blobs, the context a tile
+     * needs on every side, and whether the net returns the tile alone or with that context.
+     */
+    data class Model(
+        val asset: String,
+        val input: String,
+        val output: String,
+        val pad: Int,
+        val selfCrop: Boolean,
+    )
+
+    /** Real-CUGAN (bilibili/ailab, MIT): the best lines, heavy. */
+    val CUGAN = Model("realcugan/up2x-no-denoise", "in0", "out0", 18, true)
+    val CUGAN_DENOISE = Model("realcugan/up2x-denoise3x", "in0", "out0", 18, true)
 
     init {
         System.loadLibrary("kumahon_upscale")
@@ -23,9 +40,11 @@ object Upscaler {
      * [src] must be an ARGB_8888 bitmap that is not a hardware bitmap.
      */
     @Synchronized
-    fun upscale(context: Context, src: Bitmap, denoise: Boolean): Bitmap? {
-        val name = if (denoise) "up2x-denoise3x" else "up2x-no-denoise"
-        val loaded = nativeLoad(context.assets, if (denoise) 1 else 0, "realcugan/$name.param", "realcugan/$name.bin")
+    fun upscale(context: Context, src: Bitmap, model: Model): Bitmap? {
+        val loaded = nativeLoad(
+            context.assets, model.asset.hashCode(), model.asset + ".param", model.asset + ".bin",
+            model.input, model.output, model.pad, model.selfCrop,
+        )
         if (loaded < 0) return null
         onGpu = loaded == 1
         val dst = Bitmap.createBitmap(src.width * 2, src.height * 2, Bitmap.Config.ARGB_8888)
@@ -36,7 +55,16 @@ object Upscaler {
         return dst
     }
 
-    private external fun nativeLoad(assets: android.content.res.AssetManager, model: Int, param: String, bin: String): Int
+    private external fun nativeLoad(
+        assets: AssetManager,
+        model: Int,
+        param: String,
+        bin: String,
+        input: String,
+        output: String,
+        pad: Int,
+        selfCrop: Boolean,
+    ): Int
 
     private external fun nativeProcess(src: Bitmap, dst: Bitmap): Int
 }

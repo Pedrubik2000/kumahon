@@ -35,9 +35,13 @@ class UpscalerTest {
             paint.textSize = 34f
             for (i in 0 until 12) drawText("あんなにたくさん $i", 12f, 40f + i * 40f, paint)
         }
-        for (denoise in listOf(false, true)) {
+        val models = listOf(
+            Upscaler.CUGAN, Upscaler.CUGAN_DENOISE,
+        )
+        for (model in models) {
+            val denoise = model.asset
             val start = SystemClock.elapsedRealtime()
-            val out = Upscaler.upscale(context, src, denoise)
+            val out = Upscaler.upscale(context, src, model)
             Log.i("KumahonUpscale", "test denoise=$denoise gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
             assertNotNull(out)
             out!!
