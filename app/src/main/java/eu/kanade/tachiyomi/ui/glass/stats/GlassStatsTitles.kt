@@ -14,13 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -202,7 +201,7 @@ private fun TitleRow(state: StatsScreenState.Success, t: AnalyticsTitleRow, frac
 @Composable
 internal fun BarRow(name: String, sub: String?, value: String, fraction: Float, first: Boolean, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Glass.r8)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clip(RectangleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -210,7 +209,7 @@ internal fun BarRow(name: String, sub: String?, value: String, fraction: Float, 
             Text(name, fontSize = Glass.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.weight(3f).height(10.dp).clip(CircleShape).background(Glass.line)) {
+        Box(Modifier.weight(3f).height(10.dp).clip(RectangleShape).background(Glass.track)) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(if (first) Glass.ice else Glass.secondary))
         }
         Text(value, Modifier.width(72.dp), fontSize = Glass.body, textAlign = TextAlign.End, maxLines = 1)

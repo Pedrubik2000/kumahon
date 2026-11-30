@@ -158,7 +158,7 @@ internal fun GlassBackupCard() {
         }
         // only when the app has sync set up
         if (syncService != 0) {
-            BackupRow(narrow, "restore", stringResource(MR.strings.glass_backup_sync)) {
+            BackupRow(narrow, "refresh", stringResource(MR.strings.glass_backup_sync)) {
                 if (lastSync > 0L) {
                     Text(
                         stringResource(SYMR.strings.last_synchronization, relativeTimeSpanString(lastSync)),

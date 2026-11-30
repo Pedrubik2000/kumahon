@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,7 +115,7 @@ fun GlassLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
                     fontSize = Glass.body,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(RectangleShape)
                         .clickable {
                             model.filters = TitleFilters()
                             model.sort = GlassSort.LAST_READ
@@ -227,7 +226,7 @@ internal fun sortLabel(s: GlassSort): String = when (s) {
 /** Cover with the "↓ here / total" badge and the ice read bar, one-line title. */
 @Composable
 private fun Cell(t: GlassTitle, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r10)
+    val shape = RectangleShape
     val total = t.total
     val badge = when {
         total != null -> "${t.volumesHere} / $total"
@@ -255,7 +254,7 @@ private fun Cell(t: GlassTitle, onClick: () -> Unit) {
                         .align(Alignment.BottomStart)
                         .padding(start = 6.dp, bottom = 10.dp)
                         .height(24.dp)
-                        .clip(CircleShape)
+                        .clip(RectangleShape)
                         .background(Glass.scrim)
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

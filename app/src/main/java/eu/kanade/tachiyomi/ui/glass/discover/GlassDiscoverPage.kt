@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +41,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,7 +189,7 @@ internal fun HomeButton(model: GlassDiscoverModel, entry: Entry, primary: Boolea
 
 @Composable
 private fun Cover(e: Entry, width: Int, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r12)
+    val shape = RectangleShape
     AsyncImage(
         model = e.coverLarge ?: e.cover,
         contentDescription = e.name(),
@@ -296,16 +295,16 @@ private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, o
                     Modifier
                         .padding(top = 8.dp)
                         .widthIn(max = 640.dp)
-                        .clip(RoundedCornerShape(Glass.r16))
+                        .clip(RectangleShape)
                         .background(Glass.page.copy(alpha = 0.72f))
-                        .border(1.dp, Glass.line, RoundedCornerShape(Glass.r16))
+                        .border(1.dp, Glass.line, RectangleShape)
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(stringResource(MR.strings.glass_discover_why), fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                     why.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(Glass.ice))
+                            Box(Modifier.padding(top = 7.dp).size(6.dp).clip(RectangleShape).background(Glass.ice))
                             Text(reasonText(r), color = Color.White.copy(alpha = 0.85f), fontSize = Glass.body, lineHeight = 20.sp)
                         }
                     }
@@ -380,9 +379,9 @@ private fun DuelTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator:
                         Modifier
                             .padding(horizontal = 4.dp)
                             .size(56.dp)
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .background(Glass.page)
-                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), RectangleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("VS", color = Glass.ice, fontSize = Glass.body, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -401,7 +400,7 @@ private fun DuelTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator:
 @Composable
 private fun DuelCard(p: Pick, modifier: Modifier, open: (Entry) -> Unit, onKeep: () -> Unit) {
     val e = p.entry
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Box(modifier.fillMaxHeight().clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape)) {
         AsyncImage(
             model = e.coverLarge ?: e.cover,
@@ -432,7 +431,7 @@ private fun DuelCard(p: Pick, modifier: Modifier, open: (Entry) -> Unit, onKeep:
                 .padding(24.dp)
                 .fillMaxWidth()
                 .height(Glass.button)
-                .clip(CircleShape)
+                .clip(RectangleShape)
                 .background(Color.White)
                 .clickable(onClick = onKeep),
             contentAlignment = Alignment.Center,
@@ -471,7 +470,7 @@ private fun Strip(d: Duel) {
         Text(stringResource(MR.strings.glass_discover_duel_hint), color = Glass.secondary, fontSize = Glass.body)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             d.all.forEach { p ->
-                val shape = RoundedCornerShape(Glass.r8)
+                val shape = RectangleShape
                 val out = p.mediaId in d.out
                 Box(
                     Modifier
@@ -640,7 +639,7 @@ internal fun tagHints(b: BrowseState, f: BrowseFilters): List<Pair<String, Int>>
 /** Cover with the AniList score (top) and volume count (bottom), title, strongest non-spoiler tag. */
 @Composable
 internal fun BrowseCell(e: Entry, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r10)
+    val shape = RectangleShape
     val tag = e.tags.filter { !it.spoiler }.maxByOrNull { it.rank }
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -28,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -119,7 +118,7 @@ internal fun AniListCard() {
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(Glass.line), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).clip(RectangleShape).background(Glass.track), contentAlignment = Alignment.Center) {
                     Text(name.take(1).uppercase().ifEmpty { "A" }, fontSize = Glass.heading)
                 }
                 Column(Modifier.weight(1f)) {
@@ -186,7 +185,7 @@ internal fun AniListCard() {
     if (confirmOut) {
         AlertDialog(
             onDismissRequest = { confirmOut = false },
-            shape = RoundedCornerShape(Glass.r16),
+            shape = RectangleShape,
             containerColor = Glass.panel,
             titleContentColor = Color.White,
             textContentColor = Glass.secondary,

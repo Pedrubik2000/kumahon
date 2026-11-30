@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -183,7 +182,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
                         fontSize = Glass.body,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .clickable {
                                 model.filters = TitleFilters()
                                 model.sort = GlassSort.LAST_READ
@@ -220,7 +219,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
 /** Cover, one-line title, ice read bar, "N/M on this phone". */
 @Composable
 private fun PhoneCell(t: GlassTitle, device: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r10)
+    val shape = RectangleShape
     val total = t.total
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(

@@ -70,7 +70,7 @@ fun GlassStatsPanel(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             GlassCap(stringResource(MR.strings.glass_stats_session))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(number.format(sessionCharacters), fontSize = Glass.title, fontFamily = FontFamily.Serif)
+                Text(number.format(sessionCharacters), fontSize = Glass.title, fontFamily = Glass.font)
                 Text(stringResource(MR.strings.glass_stats_chars_read), Modifier.padding(bottom = 6.dp), color = Glass.secondary, fontSize = Glass.body)
             }
             GlassDivider()

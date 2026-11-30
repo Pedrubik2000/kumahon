@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +32,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -114,7 +114,7 @@ private fun Header(model: GlassTitlesModel, navigator: Navigator) {
 /** Banner (or the cover blurred and dimmed when AniList has none) on the right 3/4, gradients, the big cover. */
 @Composable
 private fun BoxScope.Backdrop(t: GlassTitle) {
-    val shape = RoundedCornerShape(Glass.r10)
+    val shape = RectangleShape
     val cover = t.entry.coverLarge ?: t.entry.cover
     Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.75f).fillMaxHeight().background(Glass.panel)) {
         val banner = t.entry.banner

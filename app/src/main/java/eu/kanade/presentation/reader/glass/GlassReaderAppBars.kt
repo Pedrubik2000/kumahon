@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -41,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -302,7 +301,7 @@ private fun GlassReaderHeader(
     onClickSettings: () -> Unit,
 ) {
     val narrow = LocalConfiguration.current.screenWidthDp < 640
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     val ocrPill: @Composable () -> Unit = {
         onToggleOcr?.let { toggle ->
             // One pill, two touch targets: "OCR" turns it on or off, "Auto v" opens the source panel.
@@ -311,8 +310,8 @@ private fun GlassReaderHeader(
             Row(
                 Modifier
                     .height(36.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, if (ocrEnabled) Glass.ice else Glass.line, CircleShape),
+                    .clip(RectangleShape)
+                    .border(1.dp, if (ocrEnabled) Glass.ice else Glass.line, RectangleShape),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -344,7 +343,7 @@ private fun GlassReaderHeader(
                 mangaTitle.orEmpty(),
                 Modifier.clickable(onClick = onClickTitle),
                 color = Color.White,
-                fontFamily = FontFamily.Serif,
+                fontFamily = Glass.font,
                 fontSize = 18.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -355,8 +354,8 @@ private fun GlassReaderHeader(
                         "$it \u25BE",
                         Modifier
                             .weight(1f, fill = false) // a long volume name shrinks before the stats do
-                            .clip(CircleShape)
-                            .border(1.dp, Glass.line, CircleShape)
+                            .clip(RectangleShape)
+                            .border(1.dp, Glass.line, RectangleShape)
                             .clickable(onClick = onClickChapterList)
                             .padding(horizontal = 10.dp, vertical = 2.dp),
                         color = Color.White,
@@ -434,7 +433,7 @@ private fun GlassReaderHeader(
 @Composable
 private fun PageSwitch(state: PageSwitchState) {
     Row(
-        Modifier.height(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape),
+        Modifier.height(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Segment("page1", "1", !state.double, stringResource(SYMR.strings.page_layout)) { if (state.double) state.onToggle() }
@@ -449,7 +448,7 @@ private fun Segment(icon: String, label: String?, selected: Boolean, description
     Row(
         Modifier
             .fillMaxHeight()
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .then(if (selected) Modifier.background(Color.White) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = if (label == null) 12.dp else 14.dp),
@@ -462,7 +461,7 @@ private fun Segment(icon: String, label: String?, selected: Boolean, description
 }
 
 /** The mockup's `.ibtn`: 44dp round, page-coloured fill (the outline comes from GlassRoundButton). */
-private val glassRound = Modifier.size(44.dp).background(Glass.page, CircleShape)
+private val glassRound = Modifier.size(44.dp).background(Glass.page, RectangleShape)
 /** The pill's word: "Auto", "Lens", "Local", "Mokuro". */
 internal fun ReaderOcrSource.shortLabel() = when (this) {
     ReaderOcrSource.AUTOMATIC -> MR.strings.glass_ocr_short_auto

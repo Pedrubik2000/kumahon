@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -88,7 +87,7 @@ internal fun VolumeTile(
     val style = colours.of(state)
     val here = colours.of(VolState.HERE)
     val mini = number == null
-    val shape = RoundedCornerShape(if (mini) 4.dp else Glass.r8)
+    val shape = RectangleShape
     val ring = current
     val border = if (ring) Glass.ice else style.border
     val width = if (ring) 2.dp else if (mini) style.borderWidth.coerceAtMost(1.5.dp) else style.borderWidth
@@ -130,7 +129,7 @@ internal fun VolumeTile(
                     .padding(4.dp)
                     .heightIn(min = 20.dp)
                     .widthIn(min = 20.dp)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .background(Glass.scrim)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -143,7 +142,7 @@ internal fun VolumeTile(
                     .align(Alignment.TopEnd)
                     .padding(if (mini) 2.dp else 4.dp)
                     .size(badge)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .background(style.badgeFill ?: Glass.scrim),
                 contentAlignment = Alignment.Center,
             ) {
@@ -157,7 +156,7 @@ internal fun VolumeTile(
                     .align(Alignment.BottomStart)
                     .padding(if (mini) 1.dp else 4.dp)
                     .size(badge)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .background(here.badgeFill ?: Glass.scrim),
                 contentAlignment = Alignment.Center,
             ) {
@@ -185,19 +184,19 @@ internal fun VolumeTile(
 }
 
 /** A border drawn over the content, solid or dashed; none when [color] is null. */
-internal fun Modifier.dashedBorder(color: Color?, width: Dp, dashed: Boolean, shape: RoundedCornerShape): Modifier =
+/** The volume status mark (the one border the look keeps): square. [shape] is kept for its callers. */
+@Suppress("UNUSED_PARAMETER")
+internal fun Modifier.dashedBorder(color: Color?, width: Dp, dashed: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier =
     if (color == null) {
         this
     } else {
         drawWithContent {
             drawContent()
             val w = width.toPx()
-            val radius = (shape.topStart.toPx(size, this) - w / 2).coerceAtLeast(0f)
-            drawRoundRect(
+            drawRect(
                 color = color,
                 topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
                 size = Size(size.width - w, size.height - w),
-                cornerRadius = CornerRadius(radius),
                 style = Stroke(w, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(w * 3, w * 2)) else null),
             )
         }

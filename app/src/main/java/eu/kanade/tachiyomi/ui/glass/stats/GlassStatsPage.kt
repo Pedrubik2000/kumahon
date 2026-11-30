@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +182,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                         Modifier
                             .fillMaxWidth()
                             .height(Glass.button)
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .background(if (on) Color.White else Color.Transparent)
                             .clickable {
                                 if (tab == StatsTab.GOALS && success?.goalsEnabled == false) {
@@ -228,7 +227,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                         Pill(stringResource(MR.strings.glass_stats_filtered), { model.clearHiddenFilters() }, small = true, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
-                eu.kanade.presentation.glass.GlassRoundButton("restore", model::refresh, description = stringResource(KMR.strings.stats_refresh), iconSize = 20.dp)
+                eu.kanade.presentation.glass.GlassRoundButton("refresh", model::refresh, description = stringResource(KMR.strings.stats_refresh), iconSize = 20.dp)
                 if (!narrow) FlowPills(success.filter.rangePreset, model::selectRange)
             }
             if (narrow && !detailOpen) {
@@ -380,7 +379,7 @@ internal fun delta(ratio: Double?): String? = ratio?.let {
 
 @Composable
 internal fun StatTile(t: Tile, modifier: Modifier) {
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Column(
         modifier
             .heightIn(min = 112.dp)
@@ -442,7 +441,7 @@ private fun Bars(state: StatsScreenState.Success) {
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                         .height((110 * values[i].toFloat() / max).dp.coerceAtLeast(2.dp))
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                        .clip(RectangleShape)
                         .background(if (i == points.lastIndex) Glass.ice else Glass.secondary),
                 )
                 Text(p.range.start.toLocalDate().dayOfMonth.toString(), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
@@ -474,7 +473,7 @@ private fun Goals(state: StatsScreenState.Success, onTab: (StatsTab) -> Unit, on
                 val w = 8.dp.toPx()
                 val inset = Offset(w / 2, w / 2)
                 val s = Size(size.width - w, size.height - w)
-                drawArc(Glass.line, 0f, 360f, false, inset, s, style = Stroke(w))
+                drawArc(Glass.track, 0f, 360f, false, inset, s, style = Stroke(w))
                 drawArc(Glass.ice, -90f, 360f * fraction, false, inset, s, style = Stroke(w, cap = StrokeCap.Round))
             }
             Text(NumberFormat.getPercentInstance().format(fraction.toDouble()), fontSize = Glass.body, fontWeight = FontWeight.SemiBold)
@@ -509,7 +508,7 @@ private fun TitlesList(state: StatsScreenState.Success) {
                 Text(r.displayTitle, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(formatCount(r.metrics.characterValue(state.filter.characterMetric)), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
             }
-            Box(Modifier.weight(2f).height(6.dp).clip(CircleShape).background(Glass.line)) {
+            Box(Modifier.weight(2f).height(6.dp).clip(RectangleShape).background(Glass.track)) {
                 Box(Modifier.fillMaxWidth(r.metrics.activeTime.value.toFloat() / max).fillMaxHeight().background(Color.White))
             }
             Text(formatDurationCompact(r.metrics.activeTime.value), Modifier.width(72.dp), fontSize = Glass.body, maxLines = 1)
@@ -584,7 +583,7 @@ internal fun LazyListScope.refreshLine(show: Boolean) {
     if (show) {
         item(key = "refresh") {
             Box(Modifier.padding(bottom = 12.dp)) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Glass.ice, trackColor = Glass.line)
+                LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Glass.ice, trackColor = Glass.track)
             }
         }
     }
@@ -640,7 +639,7 @@ internal fun PanelSlice(top: Boolean, bottom: Boolean, modifier: Modifier = Modi
                         arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
                     }
                 }
-                drawPath(line, Glass.line, style = Stroke(1.dp.toPx()))
+                drawPath(line, Glass.track, style = Stroke(1.dp.toPx()))
             }
             .padding(start = 18.dp, end = 18.dp, top = if (top) 18.dp else 0.dp, bottom = if (bottom) 18.dp else 0.dp),
     ) { content() }
@@ -661,7 +660,7 @@ internal fun <T> LoadableBody(section: StatsLoadable<AnalyticsResult<T>>, onRetr
 @Composable
 internal fun GlassSearchBox(query: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(Glass.chip).clip(CircleShape).background(Glass.page).border(1.dp, Glass.line, CircleShape).padding(horizontal = 14.dp),
+        modifier.height(Glass.chip).clip(RectangleShape).background(Glass.page).border(1.dp, Glass.line, RectangleShape).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

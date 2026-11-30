@@ -1,0 +1,15 @@
+{
+  "uniqueId": "rsms:inter",
+  "name": "Inter",
+  "artifactVersion": "4",
+  "description": "The typeface of the app (res/font/inter.ttf).",
+  "website": "https://github.com/rsms/inter",
+  "developers": [
+    {
+      "name": "The Inter Project Authors"
+    }
+  ],
+  "licenses": [
+    "kumahon_inter_ofl"
+  ]
+}

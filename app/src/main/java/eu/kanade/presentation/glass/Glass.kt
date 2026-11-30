@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,13 +43,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,16 +62,29 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.R
 
-/** kumapie's "Glass" look for chimahon (canvas rules in plans/chimahon_ui_plan.md). Panels are solid, no blur. */
+/** The look in DESIGN.md (2026-11-30): square, neutral greys, no outlines, Inter. Dark values only so far. */
 object Glass {
-    val page = Color(0xFF07090D)
-    val panel = Color(0xFF14171D)
-    val line = Color.White.copy(alpha = 0.18f)
+    val page = Color(0xFF080808)
+    val panel = Color(0xFF151515)
+
+    /** The popup and other things that float over a page. */
+    val raised = Color(0xFF1E1E1E)
+
+    /** The soft block behind secondary buttons and fields; [soft2] is the same on a raised surface. */
+    val soft = Color(0xFF2A2A2A)
+    val soft2 = Color(0xFF3D3D3D)
+
+    /** No outlines: every 1dp border and divider drawn with this is invisible. Fills that used it are [track]. */
+    val line = Color.Transparent
+
+    /** Progress tracks, the toggle when off, a disabled button. */
+    val track = Color.White.copy(alpha = 0.17f)
     val ice = Color(0xFF9CC9FF)
-    val secondary = Color.White.copy(alpha = 0.62f)
-    val glass = Color(0xFF07090D).copy(alpha = 0.55f)
-    val scrim = Color(0xFF07090D).copy(alpha = 0.85f)
+    val secondary = Color(0xFFA6A6A6)
+    val glass = Color(0xFF080808).copy(alpha = 0.55f)
+    val scrim = Color(0xFF080808).copy(alpha = 0.85f)
     val bear = Color(0xFFC98A4B)
 
     /** Review: new / again / due counts and the due badge (canvas Review option C). */
@@ -84,23 +103,28 @@ object Glass {
     val title = 32.sp
     val hero = 40.sp
 
-    val r8 = 8.dp
-    val r10 = 10.dp
-    val r12 = 12.dp
-    val r16 = 16.dp
+    /** Radius 0 everywhere; the four names stay for the screens that still pass them. */
+    val r8 = 0.dp
+    val r10 = 0.dp
+    val r12 = 0.dp
+    val r16 = 0.dp
 
     val button = 48.dp
     val chip = 40.dp
     val rail = 56.dp
+
+    /** Inter (SIL OFL 1.1, res/font/inter.ttf, a variable font); Japanese falls back to the system face. */
+    @OptIn(ExperimentalTextApi::class)
+    val font = FontFamily(
+        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+            Font(R.font.inter, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+        },
+    )
 }
 
-fun Modifier.glassPanel(radius: Dp = Glass.r16): Modifier {
-    val shape = RoundedCornerShape(radius)
-    return clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape)
-}
-
-private fun Modifier.outlined(shape: Shape, border: Color = Glass.line) =
-    clip(shape).background(Glass.glass).border(1.dp, border, shape)
+/** A panel: its tone only, no line. [radius] is ignored (radius 0 everywhere). */
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.glassPanel(radius: Dp = Glass.r16): Modifier = background(Glass.panel)
 
 val GlassRailItems = listOf(
     Triple("home", "Home", "home"),
@@ -130,7 +154,7 @@ fun GlassPage(content: @Composable BoxScope.() -> Unit) {
     GlassMaterialTheme {
         CompositionLocalProvider(
             LocalContentColor provides Color.White,
-            LocalTextStyle provides TextStyle(fontFamily = FontFamily.SansSerif, color = Color.White),
+            LocalTextStyle provides TextStyle(fontFamily = Glass.font, fontFeatureSettings = "tnum", color = Color.White),
         ) {
             Box(
                 Modifier
@@ -180,18 +204,30 @@ private val GlassColorScheme = darkColorScheme(
     surfaceContainer = Glass.panel,
     surfaceContainerHigh = Glass.panel,
     surfaceContainerHighest = Glass.panel,
-    outline = Glass.line,
+    outline = Glass.track,
     outlineVariant = Color.White.copy(alpha = 0.08f),
     inverseSurface = Color.White,
     inverseOnSurface = Color.Black,
 )
 
+/** The stock Material type scale in Inter (dialogs, menus, sheets inside the glass UI). */
+private val GlassTypography = Typography().let { t ->
+    fun TextStyle.inter() = copy(fontFamily = Glass.font)
+    t.copy(
+        displayLarge = t.displayLarge.inter(), displayMedium = t.displayMedium.inter(), displaySmall = t.displaySmall.inter(),
+        headlineLarge = t.headlineLarge.inter(), headlineMedium = t.headlineMedium.inter(), headlineSmall = t.headlineSmall.inter(),
+        titleLarge = t.titleLarge.inter(), titleMedium = t.titleMedium.inter(), titleSmall = t.titleSmall.inter(),
+        bodyLarge = t.bodyLarge.inter(), bodyMedium = t.bodyMedium.inter(), bodySmall = t.bodySmall.inter(),
+        labelLarge = t.labelLarge.inter(), labelMedium = t.labelMedium.inter(), labelSmall = t.labelSmall.inter(),
+    )
+}
+
 @Composable
 fun GlassMaterialTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = GlassColorScheme,
-        shapes = MaterialTheme.shapes.copy(extraLarge = RoundedCornerShape(Glass.r16)),
-        typography = MaterialTheme.typography,
+        shapes = RoundedCornerShape(0.dp).let { Shapes(it, it, it, it, it) },
+        typography = GlassTypography,
         content = content,
     )
 }
@@ -217,7 +253,6 @@ fun GlassRail(
             Modifier
                 .padding(bottom = 26.dp)
                 .size(Glass.rail)
-                .clip(CircleShape)
                 .background(Glass.bear)
                 .combinedClickable(onClick = {}, onLongClick = onBearLongClick)
                 .semantics { contentDescription = "chimahon" },
@@ -243,7 +278,7 @@ fun GlassRail(
     bottom?.invoke()
 }
 
-/** One 56dp round rail button: white when [on]; [dot] = 14dp ice dot top right; [badge] = ice count top right. */
+/** One 56dp rail button: a plain icon, on a solid white square when [on]; [dot] = 14dp ice square top right; [badge] = ice count top right. */
 @Composable
 fun GlassRailButton(
     icon: String,
@@ -255,12 +290,12 @@ fun GlassRailButton(
     badge: String? = null,
     badgeColor: Color = Glass.ice,
 ) {
-    // the dot and badge sit outside the button's circle clip
+    // the dot and badge sit on the button's corner
     Box(modifier.size(Glass.rail)) {
         Box(
             Modifier
                 .matchParentSize()
-                .then(if (on) Modifier.clip(CircleShape).background(Color.White) else Modifier.outlined(CircleShape))
+                .then(if (on) Modifier.background(Color.White) else Modifier)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -273,10 +308,8 @@ fun GlassRailButton(
                     .align(Alignment.TopEnd)
                     .offset(x = (-1).dp, y = 1.dp)
                     .size(14.dp)
-                    .clip(CircleShape)
                     .background(Glass.page)
                     .padding(2.dp)
-                    .clip(CircleShape)
                     .background(Glass.ice),
             )
         }
@@ -287,10 +320,8 @@ fun GlassRailButton(
                     .offset(x = 4.dp, y = (-4).dp)
                     .heightIn(min = 24.dp)
                     .widthIn(min = 24.dp)
-                    .clip(CircleShape)
                     .background(Glass.page)
                     .padding(2.dp)
-                    .clip(CircleShape)
                     .background(badgeColor)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
@@ -301,7 +332,7 @@ fun GlassRailButton(
     }
 }
 
-/** White = primary; otherwise dark glass with the 18% line. [small] = the 40dp Back/secondary size; [centered] = content centred in the width it is given; a disabled one is the 18% fill with 62% text. */
+/** White block = primary; otherwise the soft block with bold text ([onRaised] = inside the popup: one step lighter). [small] = the 40dp Back/secondary size; [centered] = content centred in the width it is given; a disabled one is the track fill with quiet text. */
 @Composable
 fun Pill(
     text: String,
@@ -315,6 +346,7 @@ fun Pill(
     centered: Boolean = false,
     /** unspecified = 14 for small and centered pills, 16 otherwise */
     fontSize: TextUnit = TextUnit.Unspecified,
+    onRaised: Boolean = false,
 ) {
     val ink = when {
         !enabled -> Glass.secondary
@@ -326,9 +358,9 @@ fun Pill(
             .height(if (small) Glass.chip else Glass.button)
             .then(
                 when {
-                    !enabled -> Modifier.clip(CircleShape).background(Glass.line)
-                    primary -> Modifier.clip(CircleShape).background(Color.White)
-                    else -> Modifier.outlined(CircleShape)
+                    !enabled -> Modifier.background(Glass.track)
+                    primary -> Modifier.background(Color.White)
+                    else -> Modifier.background(if (onRaised) Glass.soft2 else Glass.soft)
                 },
             )
             .clickable(enabled = enabled, onClick = onClick)
@@ -350,7 +382,7 @@ fun Pill(
             text,
             color = ink,
             fontSize = fontSize.takeIf { it != TextUnit.Unspecified } ?: if (small || centered) Glass.body else Glass.label,
-            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -358,7 +390,7 @@ fun Pill(
     }
 }
 
-/** The 48dp round icon button: [on] = white fill, [outlined] = 18% line, neither = bare icon. A disabled one dims to 18%. */
+/** The 48dp icon button: a bare icon, on a white square when [on]. [outlined] is kept for its callers and draws nothing (no outlines). A disabled one dims to 18%. */
 @Composable
 fun GlassRoundButton(
     icon: String,
@@ -374,14 +406,7 @@ fun GlassRoundButton(
     Box(
         modifier
             .size(Glass.button)
-            .clip(CircleShape)
-            .then(
-                when {
-                    on -> Modifier.background(Color.White)
-                    outlined -> Modifier.border(1.dp, Glass.line, CircleShape)
-                    else -> Modifier
-                },
-            )
+            .then(if (on) Modifier.background(Color.White) else Modifier)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -401,14 +426,13 @@ fun GlassBadge(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         modifier
             .padding(6.dp)
             .heightIn(min = 24.dp)
-            .clip(CircleShape)
             .background(Glass.scrim)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
-/** A chip; selected = white. [detail] is the ice number after the text (AniList tag rank). */
+/** A chip is bare text: selected = white, bold, one size up; the others quiet. [detail] is the ice number after the text (AniList tag rank). */
 @Composable
 fun GlassChip(
     text: String,
@@ -416,23 +440,22 @@ fun GlassChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
-    /** a count after the text, in the text colour at 62% (Library "Reading 56") */
+    /** a count after the text, in the accent (Library "Reading 56") */
     count: String? = null,
     /** trailing icon ("chevDown" for menus) */
     icon: String? = null,
     /** leading icon ("plus" on a tag chip) */
     leading: String? = null,
     strike: Boolean = false,
-    /** the outline of an unselected chip */
+    /** an unselected chip that stands out (a half day, a tag that is filtered out): its text colour. Was its outline; nothing is outlined any more. */
     borderColor: Color = Glass.line,
 ) {
-    val ink = if (selected) Color.Black else Color.White
+    val ink = if (selected) Color.White else if (borderColor != Glass.line) borderColor else Glass.secondary
     Row(
         modifier
             .height(Glass.chip)
-            .then(if (selected) Modifier.clip(CircleShape).background(Color.White) else Modifier.outlined(CircleShape, borderColor))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -440,13 +463,13 @@ fun GlassChip(
         Text(
             text,
             color = ink,
-            fontSize = Glass.body,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = if (selected) Glass.label else Glass.body,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             textDecoration = if (strike) TextDecoration.LineThrough else null,
             maxLines = 1,
         )
         detail?.let { Text(it, color = Glass.ice, fontSize = Glass.caption) }
-        count?.let { Text(it, color = ink.copy(alpha = 0.62f), fontSize = Glass.body, maxLines = 1) }
+        count?.let { Text(it, color = Glass.ice, fontSize = Glass.caption, maxLines = 1) }
         icon?.let { GlassIcon(it, size = 16.dp, tint = ink) }
     }
 }
@@ -460,7 +483,7 @@ fun Meter(
     label: String? = null,
 ) {
     val bar: @Composable (Modifier) -> Unit = { m ->
-        Box(m.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Glass.line)) {
+        Box(m.height(4.dp).background(Glass.track)) {
             Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(color))
         }
     }
@@ -474,7 +497,7 @@ fun Meter(
     }
 }
 
-/** 2:3 cover (radius 10, no shadow), title under it; optional top-left badge, bottom progress bar, meter slot. */
+/** 2:3 cover (square, no shadow, no line), title under it; optional top-left badge, bottom progress bar, meter slot. */
 @Composable
 fun CoverCard(
     cover: Any?,
@@ -486,15 +509,13 @@ fun CoverCard(
     progressColor: Color = Glass.ice,
     meter: (@Composable () -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(Glass.r10)
     Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(shape)
-                .background(Glass.panel)
-                .border(1.dp, Glass.line, shape),
+                .clip(RectangleShape)
+                .background(Glass.panel),
         ) {
             AsyncImage(
                 model = cover,
@@ -512,7 +533,6 @@ fun CoverCard(
                         .padding(4.dp)
                         .heightIn(min = 20.dp)
                         .widthIn(min = 20.dp)
-                        .clip(CircleShape)
                         .background(Glass.scrim)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -538,25 +558,23 @@ fun CoverCard(
 @Composable
 fun CoverageBar(cells: List<Color>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        cells.forEach { Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(2.dp)).background(it)) }
+        cells.forEach { Box(Modifier.weight(1f).height(12.dp).background(it)) }
     }
 }
 
-/** 44x24 switch: ice when on. */
+/** 52x30 square switch: ice when on. */
 @Composable
 fun GlassToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(44.dp, 24.dp)
-            .clip(CircleShape)
-            .background(if (checked) Glass.ice else Glass.line)
+            .size(52.dp, 30.dp)
+            .background(if (checked) Glass.ice else Glass.track)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
     ) {
         Box(
             Modifier
-                .offset(x = if (checked) 23.dp else 3.dp, y = 3.dp)
-                .size(18.dp)
-                .clip(CircleShape)
+                .offset(x = if (checked) 26.dp else 4.dp, y = 4.dp)
+                .size(22.dp)
                 .background(if (checked) Glass.page else Color.White),
         )
     }

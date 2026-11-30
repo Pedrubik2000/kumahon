@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.glass.Glass
@@ -75,7 +74,7 @@ private fun isWebtoon(screenModel: ReaderSettingsScreenModel): Boolean {
 private fun SeriesTag() {
     Text(
         stringResource(MR.strings.glass_rset_scope),
-        Modifier.clip(CircleShape).border(1.dp, Glass.ice, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.clip(RectangleShape).border(1.dp, Glass.ice, RectangleShape).padding(horizontal = 8.dp, vertical = 2.dp),
         color = Glass.ice,
         fontSize = 11.sp,
         maxLines = 1,
@@ -105,7 +104,7 @@ internal fun GlassReadingSection(screenModel: ReaderSettingsScreenModel, extras:
     val webtoon = isWebtoon(screenModel)
     val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
     val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
-    val box = RoundedCornerShape(Glass.r12)
+    val box = RectangleShape
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).border(1.dp, Glass.ice.copy(alpha = 0.6f), box).padding(horizontal = 10.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassCap(stringResource(MR.strings.pref_category_reading_mode), Modifier.weight(1f))
@@ -315,7 +314,7 @@ private fun GlassPageBarRows(screenModel: ReaderSettingsScreenModel) {
 /** The page picture of one tap-zone layout: ice = next page, dark = previous, plain = the bars (inversion applied). */
 @Composable
 private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(Glass.r8)
+    val shape = RectangleShape
     Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(
             Modifier
@@ -344,7 +343,7 @@ private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, s
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(color).border(1.dp, Glass.line, CircleShape))
+        Box(Modifier.size(7.dp).clip(RectangleShape).background(color).border(1.dp, Glass.line, RectangleShape))
         Text(label, color = Glass.secondary, fontSize = Glass.caption)
     }
 }

@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,7 +134,7 @@ fun GlassSettingsPage(navigator: Navigator) {
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 60.dp)
-                        .clip(RoundedCornerShape(Glass.r12))
+                        .clip(RectangleShape)
                         .background(if (on) Color.White else Color.Transparent)
                         .clickable { section = s.id }
                         .padding(horizontal = 14.dp, vertical = 8.dp),

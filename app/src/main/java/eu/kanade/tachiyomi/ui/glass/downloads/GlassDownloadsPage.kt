@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -50,6 +49,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -357,7 +357,7 @@ private fun TitleCard(
     onLetOthersGo: (() -> Unit)?,
     onOpen: (GlassTitle) -> Unit,
 ) {
-    val shape = RoundedCornerShape(if (expanded) Glass.r16 else Glass.r12)
+    val shape = RectangleShape
     val failed = group.failed
     val border = when {
         expanded -> Modifier.border(2.dp, Glass.ice, shape)
@@ -388,7 +388,7 @@ private fun TitleCard(
                 model = title?.entry?.cover,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(coverW, coverW * 1.5f).clip(RoundedCornerShape(Glass.r8)).background(Glass.page)
+                modifier = Modifier.size(coverW, coverW * 1.5f).clip(RectangleShape).background(Glass.page)
                     // the cover opens the title page; the chevron keeps expand/collapse
                     .then(if (title != null && group.mediaId != null) Modifier.clickable { onOpen(title) } else Modifier),
             )
@@ -484,7 +484,7 @@ private fun VolumeRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Glass.r12))
+            .clip(RectangleShape)
             .background(Glass.page)
             .padding(start = 62.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -543,7 +543,7 @@ private fun PositionNumber(n: Int, now: Boolean) {
 private fun Tag(text: String, ice: Boolean = false) {
     Text(
         text,
-        Modifier.border(1.dp, if (ice) Glass.ice else Glass.line, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.border(1.dp, if (ice) Glass.ice else Glass.line, RectangleShape).padding(horizontal = 12.dp, vertical = 4.dp),
         color = if (ice) Glass.ice else Color.White.copy(alpha = 0.85f),
         fontSize = Glass.caption,
         maxLines = 1,
@@ -616,7 +616,7 @@ private fun MangaCard(
     val manga = downloads.first().manga
     val current = downloads.firstOrNull { it.status == Download.State.DOWNLOADING }
     val failed = downloads.count { it.status == Download.State.ERROR }
-    val shape = RoundedCornerShape(if (expanded) Glass.r16 else Glass.r12)
+    val shape = RectangleShape
 
     // drag: the handle moves the card, on release it jumps as many places as it was dragged (one place = this card's height)
     var dy by remember { mutableFloatStateOf(0f) }
@@ -660,7 +660,7 @@ private fun MangaCard(
                 model = manga.asMangaCover(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(coverW, coverW * 1.5f).clip(RoundedCornerShape(Glass.r8)).background(Glass.page),
+                modifier = Modifier.size(coverW, coverW * 1.5f).clip(RectangleShape).background(Glass.page),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -713,7 +713,7 @@ private fun MangaRow(d: Download, onCancel: (Download) -> Unit, onTryAgain: (Dow
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Glass.r12))
+            .clip(RectangleShape)
             .background(Glass.page)
             .padding(start = 62.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +806,7 @@ private fun rowLine(row: RealDebridQueue.Row, context: Context): String = when (
 /** One box per volume in the status colours (the tiles' border colour, dashed when the tile's is); failed = hatched. */
 @Composable
 private fun VolumeBar(cells: List<Cell>, colours: StatusColours, height: androidx.compose.ui.unit.Dp) {
-    val shape = RoundedCornerShape(2.dp)
+    val shape = RectangleShape
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         cells.forEach { c ->
             val style = colours.of(volState(c))
@@ -916,7 +916,7 @@ private fun Aside(sourceIds: List<Long>, sourceNames: Map<Long, String>, modifie
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val s = storage
-            Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.1f))) {
+            Row(Modifier.fillMaxWidth().height(10.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.1f))) {
                 if (s != null && s.total > 0) {
                     val manga = s.manga ?: 0
                     val other = (s.total - s.free - manga).coerceAtLeast(0)

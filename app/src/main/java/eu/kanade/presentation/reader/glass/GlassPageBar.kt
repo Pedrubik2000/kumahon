@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
@@ -47,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -140,7 +139,7 @@ private suspend fun decodeThumb(open: (() -> InputStream)?): ImageBitmap? = with
     }.getOrNull()
 }
 
-private val barShape = RoundedCornerShape(Glass.r16)
+private val barShape = RectangleShape
 private val trackLine = Color.White.copy(alpha = 0.2f)
 
 /**
@@ -219,7 +218,7 @@ internal fun GlassPageBar(
                     )
                     Text(
                         buildAnnotatedString {
-                            withStyle(SpanStyle(fontFamily = FontFamily.Serif, fontSize = 22.sp, color = Color.White)) { append(spreadText ?: currentPage.toString()) }
+                            withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Color.White)) { append(spreadText ?: currentPage.toString()) }
                             withStyle(SpanStyle(fontSize = 15.sp, color = Glass.secondary)) { append(" / $totalPages") }
                         },
                         modifier = Modifier.align(Alignment.Center),
@@ -230,8 +229,8 @@ internal fun GlassPageBar(
                             Modifier
                                 .align(Alignment.CenterEnd)
                                 .height(28.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, Glass.ice, CircleShape)
+                                .clip(RectangleShape)
+                                .border(1.dp, Glass.ice, RectangleShape)
                                 .clickable {
                                     origin = null
                                     landed = back
@@ -304,9 +303,9 @@ private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, lab
     Box(
         Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .background(Glass.page)
-            .border(1.dp, Glass.line, CircleShape)
+            .border(1.dp, Glass.line, RectangleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -431,9 +430,9 @@ private fun PageTrack(
                 Column(
                     Modifier
                         .widthIn(min = 120.dp)
-                        .clip(RoundedCornerShape(Glass.r12))
+                        .clip(RectangleShape)
                         .background(Glass.panel)
-                        .border(1.dp, Glass.line, RoundedCornerShape(Glass.r12))
+                        .border(1.dp, Glass.line, RectangleShape)
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -442,7 +441,7 @@ private fun PageTrack(
                         // Mockup: a big page above the finger (~260dp tall); a spread gets wider, not smaller.
                         val ratio = it.width.toFloat() / it.height.coerceAtLeast(1)
                         val h = minOf(260.dp, 400.dp / ratio)
-                        Image(it, null, Modifier.size(h * ratio, h).clip(RoundedCornerShape(Glass.r8)), contentScale = ContentScale.Fit)
+                        Image(it, null, Modifier.size(h * ratio, h).clip(RectangleShape), contentScale = ContentScale.Fit)
                     }
                     Text("p. $page", color = Color.White, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                     chapterTitle?.let { Text(it, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }

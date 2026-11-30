@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +66,7 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     cover?.let {
-                        Box(Modifier.size(width = 56.dp, height = 80.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
+                        Box(Modifier.size(width = 56.dp, height = 80.dp).clip(RectangleShape).background(Glass.panel)) {
                             AsyncImage(it, name, Modifier.fillMaxWidth().fillMaxHeight(), contentScale = ContentScale.Crop)
                         }
                     }

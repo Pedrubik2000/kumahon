@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -151,7 +150,7 @@ class GlassKitScreen : Screen() {
         Column(
             Modifier
                 .glassPanel(Glass.r12)
-                .then(if (selected) Modifier.border(2.dp, Glass.ice, RoundedCornerShape(Glass.r12)) else Modifier)
+                .then(if (selected) Modifier.border(2.dp, Glass.ice, RectangleShape) else Modifier)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,11 +159,11 @@ class GlassKitScreen : Screen() {
                 Box(
                     Modifier
                         .size(20.dp)
-                        .clip(CircleShape)
-                        .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), CircleShape),
+                        .clip(RectangleShape)
+                        .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), RectangleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Glass.ice))
+                    if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
                 }
                 Text(name, color = Color.White, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text("fast", color = Glass.secondary, fontSize = Glass.caption)

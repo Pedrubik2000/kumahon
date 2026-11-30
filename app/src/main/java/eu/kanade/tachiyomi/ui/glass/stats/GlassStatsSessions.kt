@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -182,14 +182,14 @@ internal fun GlassStatsSessions(state: StatsScreenState.Success, model: StatsScr
                             },
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            Box(Modifier.fillMaxWidth().height(20.dp).background(Glass.line, RoundedCornerShape(4.dp)))
+                            Box(Modifier.fillMaxWidth().height(20.dp).background(Glass.track, RectangleShape))
                             line.blocks.forEach { b ->
                                 Box(
                                     Modifier
                                         .offset(x = maxWidth * b.startFraction)
                                         .width((maxWidth * b.widthFraction).coerceAtLeast(6.dp))
                                         .height(20.dp)
-                                        .background(Glass.ice, RoundedCornerShape(3.dp)),
+                                        .background(Glass.ice, RectangleShape),
                                 )
                             }
                         }
@@ -237,7 +237,7 @@ private fun dayLabel(date: LocalDate, today: LocalDate): String =
 private fun SessionRow(state: StatsScreenState.Success, s: ImmersionSession, onClick: () -> Unit) {
     val time = Instant.ofEpochMilli(s.startedAtEpochMillis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Glass.r8)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clip(RectangleShape).clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

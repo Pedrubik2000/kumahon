@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
@@ -185,7 +185,7 @@ internal fun GlassWhatsNewPage(phone: Boolean, onBack: () -> Unit) {
                                 if (s.items > 0) "${s.title} · ${s.items}" else s.title!!,
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(Glass.r8))
+                                    .clip(RectangleShape)
                                     .clickable { scope.launch { scroll.animateScrollTo(tops[i] ?: 0) } }
                                     .padding(horizontal = 12.dp, vertical = 12.dp),
                                 fontSize = Glass.body,
@@ -208,7 +208,7 @@ internal fun GlassWhatsNewPage(phone: Boolean, onBack: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(stringResource(MR.strings.glass_dl_try_again), { attempt++ }, primary = true, small = true, icon = "restore")
+                    Pill(stringResource(MR.strings.glass_dl_try_again), { attempt++ }, primary = true, small = true, icon = "refresh")
                     Pill(stringResource(MR.strings.update_check_open), openGitHub, small = true, icon = "external")
                 }
             }
@@ -219,7 +219,7 @@ internal fun GlassWhatsNewPage(phone: Boolean, onBack: () -> Unit) {
             ) {
                 Text(stringResource(MR.strings.glass_whats_new_loading), color = Glass.secondary, fontSize = Glass.body)
                 listOf(0.8f, 0.2f, 1f, 0.9f, 0.6f, 0.2f, 1f, 0.7f).forEach {
-                    Box(Modifier.fillMaxWidth(it).height(14.dp).clip(RoundedCornerShape(Glass.r8)).background(Color.White.copy(alpha = 0.08f)))
+                    Box(Modifier.fillMaxWidth(it).height(14.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.08f)))
                 }
                 Spacer(Modifier.height(1.dp))
             }

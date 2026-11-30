@@ -96,6 +96,18 @@ Phosphor, regular (MIT, phosphor-icons/core; the mockups use commit `2b75f3a`, S
 `plans\mockups\kumahon-whole-look\icons\phosphor`). **The licence text must ship with the app.** One set only:
 no Material icons, no unicode glyphs as icons.
 
+Three "on" states use the same icon in Phosphor's fill weight so that on and off still differ: the rated star,
+the set bookmark, the dot (Ramón's reading of the rule, 2026-11-30; not shown to Pedro as a mockup).
+
+## Built so far (2026-11-30, dark mode only)
+
+The base is in the app: the tokens in `presentation/glass/Glass.kt` (`Glass.line` is transparent on purpose, so
+every 1dp border and divider drawn with it is gone; fills use `Glass.track`), square shapes in every Glass
+screen, the shared components (Pill, GlassChip, GlassToggle, rail, covers), Inter (`Glass.font`), Phosphor
+(`GlassIcon.kt`, generated), both licences in About › Licences (`app/config`).
+Not built: light mode, the accent setting and the Look step, the screens' own segmented controls and tabs (still a
+white block when selected), the ice "selected" borders inside screens, cards without a fill.
+
 ## The colour picker ("C · Live screen")
 
 - **First setup**: a sixth step, "Look", optional, with Skip next to Continue. Title "Pick a colour", text "Used

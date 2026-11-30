@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -187,7 +187,7 @@ internal fun ShowMore(loaded: Int, shown: Int, hasNextPage: Boolean, loading: Bo
     } else {
         Text(
             stringResource(MR.strings.glass_stats_d_show_more),
-            Modifier.clip(RoundedCornerShape(Glass.r8)).clickable(onClick = onMore).padding(vertical = 6.dp),
+            Modifier.clip(RectangleShape).clickable(onClick = onMore).padding(vertical = 6.dp),
             color = Glass.ice,
             fontSize = Glass.body,
         )
@@ -198,7 +198,7 @@ internal fun ShowMore(loaded: Int, shown: Int, hasNextPage: Boolean, loading: Bo
 @Composable
 internal fun ManageAction(icon: String, text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(Glass.r8)).clickable(enabled = enabled, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RectangleShape).clickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -342,7 +342,7 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
         block {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                 metadata?.coverLocation?.let {
-                    Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.panel)) {
+                    Box(Modifier.size(width = 96.dp, height = 136.dp).clip(RectangleShape).background(Glass.panel)) {
                         AsyncImage(it, name, Modifier.fillMaxWidth().fillMaxHeight(), contentScale = ContentScale.Crop)
                     }
                 }
@@ -493,7 +493,7 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                                 }
                                 page.items.take(shown).forEach { s ->
                                     Row(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Glass.r8)).clickable {
+                                        Modifier.fillMaxWidth().clip(RectangleShape).clickable {
                                             model.selectTab(eu.kanade.presentation.more.stats.StatsTab.SESSIONS)
                                             model.selectSession(s)
                                         }.padding(vertical = 6.dp),
@@ -582,7 +582,7 @@ internal fun GlassStatsTitleDetail(state: StatsScreenState.Success, title: Analy
                         }
                     }
                     if (details.titleCaptureExcluded.refreshing || busy) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Glass.ice, trackColor = Glass.line)
+                        LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Glass.ice, trackColor = Glass.track)
                     }
                     if (details.titleCaptureExcluded.error) Note(stringResource(KMR.strings.stats_capture_title_error_summary))
                     if (details.titleMutationError) Note(stringResource(KMR.strings.stats_title_mutation_error))

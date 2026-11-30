@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -46,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -119,7 +119,7 @@ private fun PhoneHeader(model: GlassDiscoverModel) {
             Spacer(Modifier.weight(1f))
             Text(stringResource(MR.strings.glass_phone_from_anilist), color = Glass.secondary, fontSize = Glass.caption)
         }
-        Row(Modifier.fillMaxWidth().height(Glass.button).border(1.dp, Glass.line, CircleShape).padding(4.dp)) {
+        Row(Modifier.fillMaxWidth().height(Glass.button).border(1.dp, Glass.line, RectangleShape).padding(4.dp)) {
             listOf(
                 DiscoverTab.PICK to MR.strings.glass_discover_pick,
                 DiscoverTab.DUEL to MR.strings.glass_discover_duel,
@@ -130,7 +130,7 @@ private fun PhoneHeader(model: GlassDiscoverModel) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(CircleShape)
+                        .clip(RectangleShape)
                         .background(if (on) Color.White else Color.Transparent)
                         .clickable { model.tab = tab },
                     contentAlignment = Alignment.Center,
@@ -337,7 +337,7 @@ private fun SwipeHint(text: String, before: String? = null, after: String? = nul
     Row(
         Modifier
             .height(Glass.chip)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .background(Glass.scrim)
             .padding(start = if (before != null) 6.dp else 12.dp, end = if (after != null) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -559,7 +559,7 @@ private fun PhoneBrowse(model: GlassDiscoverModel, open: (Entry) -> Unit) {
                         fontSize = Glass.body,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .clickable { model.filters = BrowseFilters(search = model.filters.search) }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                     )
@@ -599,7 +599,7 @@ private fun PhoneBrowse(model: GlassDiscoverModel, open: (Entry) -> Unit) {
                         fontSize = Glass.body,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .clickable { model.filters = model.filters.cleared(facet) }
                             .padding(horizontal = 12.dp, vertical = 14.dp),
                     )

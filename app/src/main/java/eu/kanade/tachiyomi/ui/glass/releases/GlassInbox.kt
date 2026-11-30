@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -199,7 +198,7 @@ fun GlassInboxBand(model: UpdatesScreenModel, phone: Boolean) {
     if (newCount == 0 && !showSeen) {
         // folded: one line
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(Glass.r12)).border(1.dp, Glass.line, RoundedCornerShape(Glass.r12)).padding(12.dp),
+            Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -215,7 +214,7 @@ fun GlassInboxBand(model: UpdatesScreenModel, phone: Boolean) {
         return
     }
 
-    val box = RoundedCornerShape(Glass.r16)
+    val box = RectangleShape
     Column(
         Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(box).border(1.dp, Glass.ice, box).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -267,7 +266,7 @@ private fun InboxCard(
     onSelect: () -> Unit,
     model: UpdatesScreenModel,
 ) {
-    val shape = RoundedCornerShape(Glass.r8)
+    val shape = RectangleShape
     var menu by remember { mutableStateOf(false) }
     val downloaded = item.downloadStateProvider() == Download.State.DOWNLOADED
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -298,14 +297,14 @@ private fun InboxCard(
                         .fillMaxWidth()
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
                         .padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontFamily = eu.kanade.presentation.glass.Glass.font,
                     fontWeight = FontWeight.Bold,
                     fontSize = Glass.heading,
                     color = Color.White,
                 )
             }
             if (item.selected) {
-                GlassIcon("check", Modifier.padding(4.dp).size(20.dp).clip(CircleShape).background(Glass.ice).padding(3.dp), tint = Color.Black)
+                GlassIcon("check", Modifier.padding(4.dp).size(20.dp).clip(RectangleShape).background(Glass.ice).padding(3.dp), tint = Color.Black)
             }
             if (item.update.bookmark) {
                 GlassIcon("bookmark", Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp), tint = Glass.ice)
@@ -321,7 +320,7 @@ private fun InboxCard(
                 model.markUpdatesRead(listOf(item), !item.update.read)
             }
             Box {
-                CardButton("grip", Color.White, stringResource(MR.strings.glass_inbox_more)) { menu = true }
+                CardButton("more", Color.White, stringResource(MR.strings.glass_inbox_more)) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(if (item.update.bookmark) MR.strings.glass_inbox_unbookmark else MR.strings.glass_inbox_bookmark)) },
@@ -348,7 +347,7 @@ private fun InboxCard(
 @Composable
 private fun CardButton(icon: String, tint: Color, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(28.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable(onClick = onClick),
+        Modifier.size(28.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, size = 14.dp, tint = tint, contentDescription = description) }
 }
@@ -366,7 +365,7 @@ fun GlassInboxSelectionBar(model: UpdatesScreenModel, modifier: Modifier = Modif
     val shownIds = InboxSeen.shown.value
     val listed = state.items.filter { it.update.chapterId in shownIds }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Glass.r16)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RectangleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

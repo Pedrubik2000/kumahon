@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -126,7 +126,7 @@ internal fun GlassStatsAnki(state: StatsScreenState.Success, model: StatsScreenM
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 missing.forEach { c ->
-                                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(44.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape), contentAlignment = Alignment.Center) {
                                         Text(c.rendered, fontSize = Glass.label, maxLines = 1)
                                     }
                                 }

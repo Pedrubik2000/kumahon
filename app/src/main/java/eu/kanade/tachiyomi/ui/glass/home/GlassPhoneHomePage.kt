@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -112,13 +112,13 @@ fun GlassPhoneHomePage(
                 slides.forEachIndexed { i, hero ->
                     val on = i == pager.currentPage
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable { scope.launch { pager.animateScrollToPage(i) } },
+                        Modifier.size(48.dp).clip(RectangleShape).clickable { scope.launch { pager.animateScrollToPage(i) } },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             Modifier
                                 .size(if (on) 24.dp else 8.dp, 8.dp)
-                                .clip(CircleShape)
+                                .clip(RectangleShape)
                                 .background(if (on) Glass.ice else Color.White.copy(alpha = 0.4f)),
                         )
                     }
@@ -247,9 +247,9 @@ private fun Stat(n: Int, label: String, color: Color = Color.White) {
     Row(
         Modifier
             .height(Glass.chip)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .background(Glass.panel)
-            .border(1.dp, Glass.line, CircleShape)
+            .border(1.dp, Glass.line, RectangleShape)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -302,7 +302,7 @@ private fun Shelf(
         Spacer(Modifier.weight(1f))
         if (historyModel != null) CoversHistorySwitch(history) { history = it }
         Row(
-            Modifier.height(48.dp).clip(CircleShape).clickable(onClick = onSeeAll).padding(start = 12.dp, end = 8.dp),
+            Modifier.height(48.dp).clip(RectangleShape).clickable(onClick = onSeeAll).padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(MR.strings.glass_phone_see_all), color = Glass.ice, fontSize = Glass.body)

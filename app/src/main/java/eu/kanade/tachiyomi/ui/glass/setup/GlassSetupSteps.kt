@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -30,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.RectangleShape
 import chimahon.srs.Cards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,14 +113,14 @@ internal fun RealDebridStep(model: GlassSetupModel) {
     val empty = model.key.isEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(stringResource(MR.strings.glass_setup_api_key))
-        val shape = RoundedCornerShape(Glass.r12)
+        val shape = RectangleShape
         Row(
             Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .height(56.dp)
                 .clip(shape)
-                .background(Glass.panel)
+                .background(Glass.soft)
                 .border(1.dp, if (rd == Rd.REJECTED) Color.White else Glass.line, shape)
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -153,7 +152,7 @@ internal fun RealDebridStep(model: GlassSetupModel) {
             } else {
                 // empties the field; onKey also drops the rejected / not Premium line
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { model.onKey("") },
+                    Modifier.size(48.dp).clip(RectangleShape).clickable { model.onKey("") },
                     contentAlignment = Alignment.Center,
                 ) {
                     GlassIcon("close", size = 18.dp, tint = Glass.secondary, contentDescription = stringResource(MR.strings.glass_setup_clear_key))
@@ -474,7 +473,7 @@ internal fun QuietButton(text: String, onClick: () -> Unit, enabled: Boolean = t
     Row(
         Modifier
             .height(Glass.button)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

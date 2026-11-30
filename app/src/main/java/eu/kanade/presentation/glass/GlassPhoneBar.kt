@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,9 +39,9 @@ fun GlassPhoneBar(
     Row(
         modifier
             .height(64.dp)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .background(Glass.panel.copy(alpha = 0.94f))
-            .border(1.dp, Glass.line, CircleShape)
+            .border(1.dp, Glass.line, RectangleShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         // seven 48dp items + 16dp padding = 352dp: fits a 360dp phone, no gap between the touch targets
@@ -51,9 +51,9 @@ fun GlassPhoneBar(
             val on = id == active
             val dot = id in dots
             val due = (if (id == "review") glassReviewDue.intValue else 0) + (if (id == "releases") glassReleasesNew.intValue else 0)
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onSelect(id) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(RectangleShape).clickable { onSelect(id) }, contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(42.dp).then(if (on) Modifier.clip(CircleShape).background(Color.White) else Modifier),
+                    Modifier.size(42.dp).then(if (on) Modifier.clip(RectangleShape).background(Color.White) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     GlassIcon(
@@ -70,7 +70,7 @@ fun GlassPhoneBar(
                             .padding(top = 6.dp, end = 6.dp)
                             .heightIn(min = 18.dp)
                             .widthIn(min = 18.dp)
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .background(if (id == "releases") Glass.ice else Glass.green)
                             .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
@@ -84,7 +84,7 @@ fun GlassPhoneBar(
                             .align(Alignment.TopEnd)
                             .padding(top = 13.dp, end = 13.dp)
                             .size(8.dp)
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .background(Glass.ice),
                     )
                 }

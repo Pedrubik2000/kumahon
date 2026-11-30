@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -69,13 +68,13 @@ internal fun readTime(millis: Long): String = TIME.format(Instant.ofEpochMilli(m
 /** The "Covers | History" switch on the Reading shelf header. */
 @Composable
 fun CoversHistorySwitch(history: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.height(36.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.height(36.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape), verticalAlignment = Alignment.CenterVertically) {
         listOf(false to MR.strings.glass_hist_covers, true to MR.strings.glass_hist_history).forEach { (value, label) ->
             val on = value == history
             Box(
                 Modifier
                     .height(36.dp)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .then(if (on) Modifier.background(Color.White) else Modifier)
                     .clickable { onChange(value) }
                     .padding(horizontal = 14.dp),
@@ -133,7 +132,7 @@ fun GlassHistoryList(model: HistoryScreenModel, titles: List<GlassTitle>, naviga
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
-                Modifier.weight(1f).height(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).padding(horizontal = 14.dp),
+                Modifier.weight(1f).height(40.dp).background(Glass.soft).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (state.searchQuery.isNullOrEmpty()) Text(stringResource(MR.strings.glass_hist_search), color = Glass.secondary, fontSize = Glass.body)
@@ -148,9 +147,9 @@ fun GlassHistoryList(model: HistoryScreenModel, titles: List<GlassTitle>, naviga
             }
             Box {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable { menu = true },
+                    Modifier.size(40.dp).background(Glass.soft).clickable { menu = true },
                     contentAlignment = Alignment.Center,
-                ) { GlassIcon("grip", size = 18.dp, contentDescription = stringResource(MR.strings.glass_inbox_more)) }
+                ) { GlassIcon("more", size = 18.dp, contentDescription = stringResource(MR.strings.glass_inbox_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(MR.strings.glass_hist_select)) }, onClick = { menu = false; model.toggleSelectionMode(true) })
                     DropdownMenuItem(text = { Text(stringResource(MR.strings.glass_hist_clear)) }, onClick = { menu = false; model.setDialog(HistoryScreenModel.Dialog.DeleteAll) })
@@ -208,7 +207,7 @@ private fun HistoryRow(
     navigator: Navigator,
     onResume: (Long) -> Unit,
 ) {
-    val shape = RoundedCornerShape(Glass.r12)
+    val shape = RectangleShape
     Row(
         Modifier
             .fillMaxWidth()
@@ -228,7 +227,7 @@ private fun HistoryRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AsyncImage(item.coverData, null, Modifier.size(40.dp, 58.dp).clip(RoundedCornerShape(Glass.r8)), contentScale = ContentScale.Crop)
+        AsyncImage(item.coverData, null, Modifier.size(40.dp, 58.dp).clip(RectangleShape), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f)) {
             Text(
                 item.title,
@@ -254,7 +253,7 @@ private fun HistoryRow(
                 icon = "play",
             )
             Box(
-                Modifier.size(36.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable { model.setDialog(HistoryScreenModel.Dialog.Delete(item)) },
+                Modifier.size(36.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable { model.setDialog(HistoryScreenModel.Dialog.Delete(item)) },
                 contentAlignment = Alignment.Center,
             ) { GlassIcon("close", size = 14.dp, contentDescription = stringResource(MR.strings.glass_hist_remove)) }
         }

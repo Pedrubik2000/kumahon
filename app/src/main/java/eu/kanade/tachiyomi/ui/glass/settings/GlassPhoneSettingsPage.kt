@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,7 +119,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                Modifier.size(Glass.button).clip(CircleShape).background(Glass.ice),
+                Modifier.size(Glass.button).clip(RectangleShape).background(Glass.ice),
                 contentAlignment = Alignment.Center,
             ) { GlassIcon("person", size = 24.dp, tint = Color.Black) }
             SectionText(stringResource(accounts.name), stringResource(accounts.summary), Modifier.weight(1f))

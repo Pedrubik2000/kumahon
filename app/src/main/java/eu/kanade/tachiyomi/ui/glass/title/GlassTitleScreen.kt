@@ -35,8 +35,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -54,6 +52,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.core.net.toUri
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
@@ -623,9 +622,9 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(16.dp)
-                    .clip(RoundedCornerShape(Glass.r16))
+                    .clip(RectangleShape)
                     .background(Glass.panel)
-                    .border(1.dp, Glass.line, RoundedCornerShape(Glass.r16))
+                    .border(1.dp, Glass.line, RectangleShape)
                     .padding(10.dp),
             ) { selectActions() }
             deleteAsk?.let { goes ->
@@ -760,7 +759,7 @@ internal fun TopRow(
         Pill(stringResource(MR.strings.glass_back), onClick = onBack, icon = "chevLeft", small = true)
         Spacer(Modifier.weight(1f))
         Box {
-            GlassChip(stringResource(MR.strings.glass_more), selected = false, onClick = { open = true }, icon = "chevDown")
+            Pill(stringResource(MR.strings.glass_more), onClick = { open = true }, small = true, trailingIcon = "chevDown")
             GlassMenu(open, { open = false }) {
                 MenuItem(stringResource(MR.strings.glass_title_refresh_sources)) {
                     open = false
@@ -787,7 +786,7 @@ internal fun TopRow(
 
 @Composable
 private fun Heading(entry: AniListLibrary.Entry?, fallbackTitle: String?) {
-    val shape = RoundedCornerShape(Glass.r10)
+    val shape = RectangleShape
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
         AsyncImage(
             model = entry?.let { it.coverLarge ?: it.cover },
@@ -837,7 +836,7 @@ private fun SourceCard(
     onSelect: () -> Unit,
     onVisit: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(Glass.r12)
+    val shape = RectangleShape
     val found = GlassTitleState.showBoxes(coverage)
     Column(
         Modifier
@@ -852,11 +851,11 @@ private fun SourceCard(
             Box(
                 Modifier
                     .size(20.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), CircleShape),
+                    .clip(RectangleShape)
+                    .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), RectangleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Glass.ice))
+                if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
             }
             Text(name, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (coverage?.state == Coverage.State.NEEDS_VISIT) {
@@ -868,7 +867,7 @@ private fun SourceCard(
                 SourceBoxes(boxes, colours)
             } else {
                 // checking / not on the source / needs a visit / error / no volume numbers: no boxes, no label
-                Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.08f)))
+                Box(Modifier.fillMaxWidth().height(22.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.08f)))
             }
         }
         Text(stateText(coverage, count), color = Glass.secondary, fontSize = Glass.caption)
@@ -946,7 +945,7 @@ private fun AniListPanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.size(28.dp).clip(RoundedCornerShape(Glass.r8)).background(Color(0xFF02A9FF)),
+                Modifier.size(28.dp).clip(RectangleShape).background(Color(0xFF02A9FF)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("AL", color = Glass.page, fontSize = Glass.caption, fontWeight = FontWeight.ExtraBold)
@@ -989,7 +988,7 @@ private fun AniListPanel(
                 }
             }
             Box(
-                Modifier.size(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable(onClick = onOpen),
+                Modifier.size(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable(onClick = onOpen),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassIcon("external", size = 18.dp, contentDescription = stringResource(MR.strings.glass_title_open_anilist))
@@ -1004,7 +1003,7 @@ private fun AniListPanel(
             tags.forEach { GlassChip(it.name, selected = false, onClick = {}, detail = "${it.rank}%") }
             Spacer(Modifier.weight(1f))
             Row(
-                Modifier.height(Glass.chip).clip(CircleShape).clickable(onClick = onOpen).padding(start = 12.dp, end = 6.dp),
+                Modifier.height(Glass.chip).clip(RectangleShape).clickable(onClick = onOpen).padding(start = 12.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -1044,8 +1043,7 @@ private fun VolumePopover(
     }
     Popup(popupPositionProvider = above, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.width(340.dp).clip(RoundedCornerShape(Glass.r16)).background(Glass.panel)
-                .border(1.dp, Glass.line, RoundedCornerShape(Glass.r16)).padding(16.dp),
+            Modifier.width(340.dp).background(Glass.raised).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(MR.strings.glass_title_volumes_read), color = Glass.secondary, fontSize = Glass.caption)
@@ -1062,7 +1060,7 @@ private fun VolumePopover(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("−" to -1, "+" to 1).forEach { (sign, d) ->
                         Box(
-                            Modifier.size(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable {
+                            Modifier.size(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable {
                                 val next = (n + d).coerceIn(0, max)
                                 if (next != n) {
                                     n = next
@@ -1217,7 +1215,7 @@ private fun FetchDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Glass.r16),
+        shape = RectangleShape,
         containerColor = Glass.panel,
         titleContentColor = Color.White,
         textContentColor = Color.White,
@@ -1273,11 +1271,10 @@ internal fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Compo
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Glass.r12),
-        containerColor = Glass.panel,
+        shape = RectangleShape,
+        containerColor = Glass.raised,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, Glass.line),
+        shadowElevation = 8.dp,
     ) { content() }
 }
 

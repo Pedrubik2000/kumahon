@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -262,7 +261,7 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                 Modifier
                     .fillMaxWidth()
                     .glassPanel()
-                    .then(if (on) Modifier.border(1.dp, Glass.ice, RoundedCornerShape(Glass.r16)) else Modifier)
+                    .then(if (on) Modifier.border(1.dp, Glass.ice, RectangleShape) else Modifier)
                     .clickable { model.selected = i }
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -282,10 +281,10 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else Color.White, CircleShape),
+                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else Color.White, RectangleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (on) Box(Modifier.size(10.dp).clip(CircleShape).background(Glass.ice))
+                            if (on) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
                         }
                     }
                 }
@@ -382,7 +381,7 @@ private fun Running(model: TorrentModel) {
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             ok -> {
-                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, RectangleShape), contentAlignment = Alignment.Center) {
                     GlassIcon("check", size = 28.dp, tint = Glass.ice)
                 }
                 Text(

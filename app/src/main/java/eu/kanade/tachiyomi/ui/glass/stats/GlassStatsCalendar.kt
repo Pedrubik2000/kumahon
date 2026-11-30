@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
@@ -80,11 +80,11 @@ internal fun GlassCalendar(selected: LocalDate, today: LocalDate, minDate: Local
                             Box(
                                 Modifier
                                     .size(36.dp)
-                                    .clip(CircleShape)
+                                    .clip(RectangleShape)
                                     .then(
                                         when {
                                             isSelected -> Modifier.background(Color.White)
-                                            date == today -> Modifier.border(1.5.dp, Glass.ice, CircleShape)
+                                            date == today -> Modifier.border(1.5.dp, Glass.ice, RectangleShape)
                                             else -> Modifier
                                         },
                                     )
@@ -113,7 +113,7 @@ internal fun GlassCalendar(selected: LocalDate, today: LocalDate, minDate: Local
 @Composable
 private fun MonthButton(icon: String, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable(onClick = onClick),
+        Modifier.size(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, size = 18.dp, contentDescription = description) }
 }

@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -39,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -218,7 +217,7 @@ class GlassManualScreen(
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
-                shape = RoundedCornerShape(Glass.r16),
+                shape = RectangleShape,
                 containerColor = Glass.panel,
                 titleContentColor = Color.White,
                 textContentColor = Color.White,
@@ -388,7 +387,7 @@ private class ManualModel(
 @Composable
 internal fun TopBar(title: String, vols: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(64.dp).padding(end = 16.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(Glass.button).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Glass.button).clip(RectangleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
             GlassIcon("chevLeft", size = 24.dp)
         }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -432,7 +431,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                 Modifier
                     .fillMaxWidth()
                     .glassPanel()
-                    .then(if (on) Modifier.border(1.dp, Glass.ice, RoundedCornerShape(Glass.r16)) else Modifier)
+                    .then(if (on) Modifier.border(1.dp, Glass.ice, RectangleShape) else Modifier)
                     .clickable(enabled = !dead) { model.selected = i }
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -465,10 +464,10 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.line else Color.White, CircleShape),
+                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.track else Color.White, RectangleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (on) Box(Modifier.size(10.dp).clip(CircleShape).background(Glass.ice))
+                            if (on) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
                         }
                     }
                 }
@@ -541,7 +540,7 @@ private fun StepsBody(model: ManualModel, o: ManualDownload.Option, context: Con
             Dim(optionLine(o) + " · " + host)
         }
         Box(
-            Modifier.height(48.dp).clip(CircleShape).clickable { model.step = Step.PICK }.padding(horizontal = 12.dp),
+            Modifier.height(48.dp).clip(RectangleShape).clickable { model.step = Step.PICK }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(MR.strings.glass_manual_change), fontSize = Glass.body, color = Glass.ice)
@@ -584,8 +583,8 @@ private fun NumberedStep(n: Int, on: Boolean, title: String, body: String, extra
         Box(
             Modifier
                 .size(32.dp)
-                .clip(CircleShape)
-                .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, CircleShape)),
+                .clip(RectangleShape)
+                .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, RectangleShape)),
             contentAlignment = Alignment.Center,
         ) {
             Text(n.toString(), fontSize = Glass.body, fontWeight = FontWeight.SemiBold, color = if (on) Color.Black else Color.White)
@@ -608,9 +607,9 @@ private fun FoundBody(model: ManualModel, context: Context) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(Glass.r16))
+                    .clip(RectangleShape)
                     .background(Glass.panel)
-                    .border(1.dp, Glass.ice, RoundedCornerShape(Glass.r16))
+                    .border(1.dp, Glass.ice, RectangleShape)
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -643,7 +642,7 @@ private fun DoneBody(model: ManualModel, context: Context, askDelete: () -> Unit
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             ok || partial -> {
-                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, RectangleShape), contentAlignment = Alignment.Center) {
                     GlassIcon("check", size = 28.dp, tint = Glass.ice)
                 }
                 // a finished job that delivered nothing copied nothing: every volume was here already

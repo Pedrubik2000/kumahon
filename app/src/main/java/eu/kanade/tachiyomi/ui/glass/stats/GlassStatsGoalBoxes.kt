@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
@@ -178,9 +178,9 @@ internal fun GlassField(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
-                .clip(RoundedCornerShape(Glass.r12))
+                .clip(RectangleShape)
                 .background(Glass.page)
-                .border(1.dp, if (invalid) Glass.ice else Glass.line, RoundedCornerShape(Glass.r12))
+                .border(1.dp, if (invalid) Glass.ice else Glass.line, RectangleShape)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -224,9 +224,9 @@ private fun DateBox(text: String) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = Glass.button)
-            .clip(RoundedCornerShape(Glass.r12))
+            .clip(RectangleShape)
             .background(Glass.page)
-            .border(1.dp, Glass.ice, RoundedCornerShape(Glass.r12))
+            .border(1.dp, Glass.ice, RectangleShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { Text(text, fontSize = Glass.label) }

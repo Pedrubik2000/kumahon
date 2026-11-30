@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,7 +171,7 @@ internal fun GlassLookupCard(
                 if (result != null) {
                     PitchRows(reading, result, showPitchDiagram, showPitchNumber, showPitchText)
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(stateColour(state)))
+                        Box(Modifier.size(8.dp).clip(RectangleShape).background(stateColour(state)))
                         val p = word?.preview?.card
                         Text(
                             note ?: if (state == null) "" else PopupLogic.statusLine(state, p?.created, p?.due, System.currentTimeMillis()),
@@ -185,7 +184,7 @@ internal fun GlassLookupCard(
                 GlassRoundButton("check", ::mark, outlined = true, description = "Marked known", tint = if (word?.marked == true) Glass.green else null)
                 val openable = ankiEnabled && added
                 Box(
-                    Modifier.size(Glass.button).clip(CircleShape).border(1.dp, Glass.blue, CircleShape).clickable(enabled = openable) { press("open") },
+                    Modifier.size(Glass.button).clip(RectangleShape).border(1.dp, Glass.blue, RectangleShape).clickable(enabled = openable) { press("open") },
                     contentAlignment = Alignment.Center,
                 ) { GlassIcon("cards", size = 22.dp, tint = Glass.blue, contentDescription = "Card") }
             }
@@ -250,7 +249,7 @@ private fun Arrows(enabled: Boolean, step: (Int) -> Unit, small: Boolean = false
 /** One of Again / Hard / Good / Easy with its interval (when kumahon has the card's FSRS state); Good is the white one. */
 @Composable
 private fun RateButton(label: String, interval: String?, good: Boolean, again: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Column(
         modifier.fillMaxWidth().height(60.dp).clip(shape)
             .then(if (good) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, shape))
@@ -291,7 +290,7 @@ private fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, n
                 }
             }
             if (number) Text("[$n]", color = Color.White.copy(alpha = 0.85f), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(Glass.r8)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
+                modifier = Modifier.clip(RectangleShape).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
             if (text) Text(pitch.name, color = Glass.secondary, fontSize = Glass.caption)
         }
     }
@@ -310,7 +309,7 @@ internal fun GlassAnchorOutline(anchorX: Float, anchorY: Float, anchorW: Float, 
         val bottom = anchorY + anchorH + pad
         Box(
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(left.toDp(), top.toDp()).size((right - left).toDp(), (bottom - top).toDp())
-                .border(2.dp, Glass.ice, RoundedCornerShape(Glass.r10)),
+                .border(2.dp, Glass.ice, RectangleShape),
         )
         val t = 2.dp.toPx()
         val cx = (anchorX + anchorW / 2f)

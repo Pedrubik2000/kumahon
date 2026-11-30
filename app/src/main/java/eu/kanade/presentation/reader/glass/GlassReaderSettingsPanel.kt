@@ -96,7 +96,7 @@ internal fun GlassSidePanel(
 @Composable
 internal fun GlassPanelTitle(title: String, onClose: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.weight(1f), fontSize = Glass.heading, fontFamily = FontFamily.Serif)
+        Text(title, Modifier.weight(1f), fontSize = Glass.heading, fontFamily = Glass.font)
         trailing()
         GlassRoundButton("close", onClose, outlined = true)
     }

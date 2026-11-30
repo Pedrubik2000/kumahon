@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -157,7 +156,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                     Modifier
                         .offset(x = edge, y = if (phone) 24.dp else 32.dp)
                         .size(if (phone) 44.dp else 56.dp)
-                        .clip(CircleShape)
+                        .clip(RectangleShape)
                         .background(Glass.bear)
                         .semantics { contentDescription = "chimahon" },
                     contentAlignment = Alignment.Center,
@@ -183,13 +182,13 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Box(
-                                (if (weighted) Modifier.fillMaxWidth() else Modifier.width(96.dp)).height(4.dp).clip(CircleShape)
+                                (if (weighted) Modifier.fillMaxWidth() else Modifier.width(96.dp)).height(4.dp).clip(RectangleShape)
                                     .background(
                                         when {
                                             on -> Glass.ice
                                             ok -> Color.White
                                             skipped -> SkippedBar
-                                            else -> Glass.line
+                                            else -> Glass.track
                                         },
                                     ),
                             )
@@ -369,7 +368,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
 
 private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library")
 
-/** A step left with "Not now": between done (white) and not started ([Glass.line]). */
+/** A step left with "Not now": between done (white) and not started ([Glass.track]). */
 private val SkippedBar = Color.White.copy(alpha = 0.38f)
 
 private val CoverX = listOf(0, 138, 276, 414)
@@ -408,7 +407,7 @@ private fun Covers(signedIn: Boolean, entries: List<AniListLibrary.Entry>, empty
         for (i in 0 until 8) {
             val x = left + CoverX[i % 4]
             val y = 136 + (if (i < 4) 0 else 202) + CoverDy[i % 4]
-            val shape = RoundedCornerShape(Glass.r10)
+            val shape = RectangleShape
             val m = Modifier.offset(x = x.dp, y = y.dp).width(124.dp).height(186.dp).clip(shape)
             val entry = shown.getOrNull(i)
             if (on && entry != null) {

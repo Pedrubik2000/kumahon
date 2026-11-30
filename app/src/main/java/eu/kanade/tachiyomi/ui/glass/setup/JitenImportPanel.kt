@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -182,15 +182,15 @@ private fun StopSlider(index: Int, count: Int, onChange: (Int) -> Unit, enabled:
             .pointerInput(enabled, count, width) { if (enabled) detectHorizontalDragGestures { change, _ -> onChange(at(change.position.x)) } },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Glass.line))
-        Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(Glass.ice))
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RectangleShape).background(Glass.track))
+        Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(RectangleShape).background(Glass.ice))
         for (i in 0 until count) {
             if (i == index) continue
             Box(
                 Modifier
                     .offset { IntOffset((width * i / (count - 1f) - 3.dp.toPx()).roundToInt(), 0) }
                     .size(6.dp)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .background(if (i < index) Glass.page else Color.White.copy(alpha = 0.45f)),
             )
         }
@@ -198,7 +198,7 @@ private fun StopSlider(index: Int, count: Int, onChange: (Int) -> Unit, enabled:
             Modifier
                 .offset { IntOffset((width * fraction - thumb / 2).roundToInt(), 0) }
                 .size(24.dp)
-                .clip(CircleShape)
+                .clip(RectangleShape)
                 .background(if (enabled) Color.White else Glass.secondary),
         )
     }
@@ -218,12 +218,12 @@ private fun Tally(l: KnownLayers) {
             Text(n(l.total), fontSize = Glass.heading, fontWeight = FontWeight.Bold)
             Text(stringResource(MR.strings.jiten_known_sub), color = Glass.secondary, fontSize = Glass.body, modifier = Modifier.padding(bottom = 2.dp))
         }
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Glass.line)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RectangleShape).background(Glass.track)) {
             rows.forEach { (c, _, v) -> if (v > 0) Box(Modifier.weight(v.toFloat()).height(8.dp).background(c)) }
         }
         rows.forEach { (c, name, v) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+                Box(Modifier.size(10.dp).clip(RectangleShape).background(c))
                 Text(name, Modifier.weight(1f), color = Glass.secondary, fontSize = Glass.body)
                 Text("+ " + n(v), fontSize = Glass.body, fontWeight = FontWeight.SemiBold)
             }

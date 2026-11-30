@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -118,7 +118,7 @@ internal fun GlassStatsCharacterDetail(state: StatsScreenState.Success, characte
                                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
                                         maturityLabel(item.maturityTier),
-                                        Modifier.border(1.dp, Glass.ice, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+                                        Modifier.border(1.dp, Glass.ice, RectangleShape).padding(horizontal = 12.dp, vertical = 4.dp),
                                         color = Glass.ice,
                                         fontSize = Glass.caption,
                                         maxLines = 1,

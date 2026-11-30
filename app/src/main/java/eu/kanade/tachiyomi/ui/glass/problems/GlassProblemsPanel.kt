@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,8 +81,8 @@ fun GlassProblemsPanel(
                     Box(
                         Modifier
                             .size(Glass.button)
-                            .clip(CircleShape)
-                            .border(1.dp, Glass.line, CircleShape)
+                            .clip(RectangleShape)
+                            .border(1.dp, Glass.line, RectangleShape)
                             .clickable(onClick = onClose),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -98,7 +97,7 @@ fun GlassProblemsPanel(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, Glass.line, RoundedCornerShape(Glass.r12))
+                                .border(1.dp, Glass.line, RectangleShape)
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -123,7 +122,7 @@ fun GlassProblemsPanel(
 /** First card: ice line; the others: the 18% line at 62% (canvas). Status colours are white and ice only. */
 @Composable
 private fun ProblemCard(problem: Problem, first: Boolean, onAction: (ProblemAction) -> Unit) {
-    val shape = RoundedCornerShape(Glass.r12)
+    val shape = RectangleShape
     Row(
         Modifier
             .fillMaxWidth()

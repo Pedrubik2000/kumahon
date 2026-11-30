@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
@@ -100,9 +99,9 @@ internal fun BoxScope.CellOverlay(select: CellSelect?, bookmarked: Boolean) {
                 .padding(6.dp)
                 .padding(bottom = 4.dp)
                 .size(22.dp)
-                .clip(CircleShape)
+                .clip(RectangleShape)
                 .background(if (select.picked) Glass.ice else Glass.scrim)
-                .border(1.5.dp, if (select.picked) Glass.ice else Color.White.copy(alpha = 0.8f), CircleShape),
+                .border(1.5.dp, if (select.picked) Glass.ice else Color.White.copy(alpha = 0.8f), RectangleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (select.picked) GlassIcon("check", size = 14.dp, tint = Color.Black)
@@ -115,7 +114,7 @@ internal fun BoxScope.CellOverlay(select: CellSelect?, bookmarked: Boolean) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 10.dp)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .background(Glass.scrim)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
@@ -128,13 +127,13 @@ internal fun BoxScope.CellOverlay(select: CellSelect?, bookmarked: Boolean) {
 /** Select mode's header: ✕ and "N selected", [actions] beside them (tablet; the phone has a dock), the quick picks below. */
 @Composable
 internal fun SelectBar(title: String, onClose: () -> Unit, actions: (@Composable () -> Unit)?, picks: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).clip(RectangleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                 GlassIcon("close", size = 18.dp)
             }
             Text(title, fontSize = Glass.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
@@ -227,7 +226,7 @@ internal fun BoxScope.DeleteSheet(
 ) {
     val sum = GlassTitleState.deleteSummary(cells, goes, reading)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onCancel))
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Column(
         Modifier
             .align(Alignment.BottomCenter)
@@ -264,11 +263,11 @@ internal fun BoxScope.DeleteSheet(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             cells.forEach { c ->
                 val n = c.number
-                val box = Modifier.size(26.dp).clip(RoundedCornerShape(4.dp))
+                val box = Modifier.size(26.dp).clip(RectangleShape)
                 val (modifier, ink) = when {
                     n in sum.goes -> box.background(Color.White) to Color.Black
-                    n in sum.reading -> box.border(2.dp, Glass.ice, RoundedCornerShape(4.dp)) to Color.White
-                    n in sum.stays -> box.border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(4.dp)) to Color.White
+                    n in sum.reading -> box.border(2.dp, Glass.ice, RectangleShape) to Color.White
+                    n in sum.stays -> box.border(1.dp, Color.White.copy(alpha = 0.5f), RectangleShape) to Color.White
                     else -> box to Glass.secondary
                 }
                 Box(modifier, contentAlignment = Alignment.Center) { Text("$n", color = ink, fontSize = Glass.caption) }

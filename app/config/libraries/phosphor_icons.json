@@ -1,0 +1,15 @@
+{
+  "uniqueId": "phosphor-icons:core",
+  "name": "Phosphor Icons",
+  "artifactVersion": "2b75f3a",
+  "description": "The icons of the app (regular weight; three filled states).",
+  "website": "https://github.com/phosphor-icons/core",
+  "developers": [
+    {
+      "name": "Phosphor Icons"
+    }
+  ],
+  "licenses": [
+    "kumahon_phosphor_mit"
+  ]
+}

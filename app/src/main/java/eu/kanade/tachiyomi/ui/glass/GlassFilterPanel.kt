@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -31,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -115,7 +114,7 @@ private fun FilterSection(panel: @Composable () -> Unit, headerAction: @Composab
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 360.dp)
-                    .clip(RoundedCornerShape(Glass.r12))
+                    .clip(RectangleShape)
                     .background(Glass.panel)
                     .verticalScroll(rememberScrollState())
                     .padding(18.dp),
@@ -167,9 +166,7 @@ fun GlassSearchField(value: String, onValueChange: (String) -> Unit, placeholder
     Row(
         modifier
             .height(Glass.button)
-            .clip(CircleShape)
-            .background(Glass.panel)
-            .border(1.dp, Glass.line, CircleShape)
+            .background(Glass.soft)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -187,7 +184,7 @@ fun GlassSearchField(value: String, onValueChange: (String) -> Unit, placeholder
             )
         }
         if (value.isNotEmpty()) {
-            GlassIcon("close", size = 18.dp, modifier = Modifier.clip(CircleShape).clickable { onValueChange("") })
+            GlassIcon("close", size = 18.dp, modifier = Modifier.clip(RectangleShape).clickable { onValueChange("") })
         }
     }
 }

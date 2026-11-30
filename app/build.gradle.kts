@@ -17,6 +17,13 @@ val hasLocalOcr = file("../chimahon-local-ocr/build.gradle.kts").exists()
 val releaseVersionName = providers.gradleProperty("releaseVersionName").orNull
 val releaseVersionCode = providers.gradleProperty("releaseVersionCode").orNull?.toIntOrNull()
 
+// the font and the icon set are not Gradle dependencies: their licences come from app/config
+aboutLibraries {
+    collect {
+        configPath = file("config")
+    }
+}
+
 android {
     namespace = "eu.kanade.tachiyomi"
 

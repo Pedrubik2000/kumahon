@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -326,7 +326,7 @@ private fun characterCoverageAvailable(state: StatsScreenState.Success): Boolean
 @Composable
 private fun Swatch(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.size(12.dp).clip(RectangleShape).background(color))
         Text(label, color = Glass.secondary, fontSize = Glass.caption)
     }
 }
@@ -355,7 +355,7 @@ private fun glyphText(c: AnalyticsCharacterRow): String {
 @Composable
 private fun GridCell(c: AnalyticsCharacterRow, mode: StatsCharacterGridMode, max: Long, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val (fill, ink) = cellColours(c, mode, max)
-    val shape = RoundedCornerShape(Glass.r8)
+    val shape = RectangleShape
     Column(
         Modifier
             .size(64.dp)
@@ -376,7 +376,7 @@ private fun GridCell(c: AnalyticsCharacterRow, mode: StatsCharacterGridMode, max
 @Composable
 private fun ListRow(c: AnalyticsCharacterRow, mode: StatsCharacterGridMode, max: Long, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val (fill, ink) = cellColours(c, mode, max)
-    val shape = RoundedCornerShape(Glass.r8)
+    val shape = RectangleShape
     val level = characterFrequencyLevel(c.occurrenceCount, max)
     val detail = when (mode) {
         StatsCharacterGridMode.FREQUENCY -> stringResource(KMR.strings.stats_character_frequency_level, level, 5)

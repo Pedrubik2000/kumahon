@@ -10,14 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
@@ -217,7 +216,7 @@ private fun HourCells(hours: Map<Int, Long>, peak: Int?) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RectangleShape)
                         .background(if (h == peak) Glass.ice else Color.White.copy(alpha = 0.12f + 0.5f * v / max)),
                 )
             }
@@ -243,7 +242,7 @@ private fun WeekdayRows(activity: AnalyticsTemporalActivity, metric: CharacterMe
             val v = byDay[d] ?: 0L
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, Locale.getDefault()), Modifier.width(40.dp), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
-                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Glass.line)) {
+                Box(Modifier.weight(1f).height(6.dp).clip(RectangleShape).background(Glass.track)) {
                     Box(Modifier.fillMaxWidth(v.toFloat() / max).fillMaxHeight().background(if (v == max) Glass.ice else Glass.secondary))
                 }
                 Text(if (useTime) formatDurationCompact(v) else formatCount(v), Modifier.width(64.dp), fontSize = Glass.caption, textAlign = TextAlign.End, maxLines = 1)

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -28,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
@@ -74,7 +73,7 @@ internal fun <T> GlassPrefPills(pref: Preference<T>, options: List<Pair<String, 
 @Composable
 internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(Glass.page).border(1.dp, Glass.line, CircleShape).padding(3.dp),
+        Modifier.fillMaxWidth().clip(RectangleShape).background(Glass.page).border(1.dp, Glass.line, RectangleShape).padding(3.dp),
     ) {
         options.forEach { (label, value) ->
             val on = value == selected
@@ -82,7 +81,7 @@ internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onS
                 Modifier
                     .weight(1f)
                     .height(36.dp)
-                    .clip(CircleShape)
+                    .clip(RectangleShape)
                     .then(if (on) Modifier.background(Color.White) else Modifier)
                     .clickable { onSelect(value) },
                 contentAlignment = Alignment.Center,
@@ -130,7 +129,7 @@ internal fun GlassSliderRow(label: String, value: Int, range: IntRange, valueTex
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = Color.White,
-                inactiveTrackColor = Glass.line,
+                inactiveTrackColor = Glass.track,
             ),
         )
         Text(valueText, Modifier.width(44.dp), fontSize = Glass.caption, color = Glass.secondary, textAlign = TextAlign.End, maxLines = 1)
@@ -159,8 +158,8 @@ internal fun GlassModeTiles(selected: ReadingMode, onSelect: (ReadingMode) -> Un
                         Modifier
                             .weight(1f)
                             .height(78.dp)
-                            .clip(RoundedCornerShape(Glass.r12))
-                            .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, RoundedCornerShape(Glass.r12)))
+                            .clip(RectangleShape)
+                            .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, RectangleShape))
                             .clickable { onSelect(mode) }
                             .padding(horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

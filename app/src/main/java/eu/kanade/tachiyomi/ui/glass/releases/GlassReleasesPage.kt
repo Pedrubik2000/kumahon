@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -265,7 +264,7 @@ private fun TodayLine(text: String, phone: Boolean) {
             fontSize = Glass.body,
             maxLines = 1,
         )
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).clip(CircleShape).background(Color.White)) }
+        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).clip(RectangleShape).background(Color.White)) }
         Column(Modifier.weight(1f)) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White))
             Text(text, Modifier.padding(top = 4.dp), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -302,10 +301,10 @@ private fun TimelineRow(
         }
         // the timeline: one line through every row, a dot near the row's top
         Box(Modifier.width(26.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.width(2.dp).fillMaxHeight().background(Glass.line))
-            Box(Modifier.padding(top = 26.dp).size(10.dp).clip(CircleShape).background(stateColor(row.state)))
+            Box(Modifier.width(2.dp).fillMaxHeight().background(Glass.track))
+            Box(Modifier.padding(top = 26.dp).size(10.dp).clip(RectangleShape).background(stateColor(row.state)))
         }
-        val shape = RoundedCornerShape(Glass.r12)
+        val shape = RectangleShape
         Row(
             Modifier
                 .weight(1f)
@@ -319,7 +318,7 @@ private fun TimelineRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(width = 44.dp, height = 64.dp).clip(RoundedCornerShape(Glass.r8)).background(Glass.page)) {
+            Box(Modifier.size(width = 44.dp, height = 64.dp).clip(RectangleShape).background(Glass.page)) {
                 AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
@@ -343,7 +342,7 @@ private fun TimelineRow(
             }
             Box {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).border(1.dp, Glass.line, CircleShape).clickable(onClick = bell),
+                    Modifier.size(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable(onClick = bell),
                     contentAlignment = Alignment.Center,
                 ) {
                     GlassIcon("bell", size = 20.dp, contentDescription = stringResource(MR.strings.glass_rel_bell, title))
@@ -418,9 +417,9 @@ private fun BellPopover(item: ReleaseItem, rows: List<VolumeRow>, title: String,
     }
 
     Popup(alignment = Alignment.TopEnd, onDismissRequest = ::close, properties = PopupProperties(focusable = true)) {
-        val shape = RoundedCornerShape(Glass.r16)
+        val shape = RectangleShape
         Column(
-            Modifier.width(300.dp).clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape).padding(16.dp),
+            Modifier.width(300.dp).background(Glass.raised).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
@@ -458,7 +457,7 @@ private fun BellPopover(item: ReleaseItem, rows: List<VolumeRow>, title: String,
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(MR.strings.glass_rel_search_title), fontSize = Glass.label)
                 Box(
-                    Modifier.fillMaxWidth().height(Glass.chip).clip(CircleShape).background(Glass.page).border(1.dp, Glass.line, CircleShape).padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().height(Glass.chip).clip(RectangleShape).background(Glass.page).border(1.dp, Glass.line, RectangleShape).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     BasicTextField(

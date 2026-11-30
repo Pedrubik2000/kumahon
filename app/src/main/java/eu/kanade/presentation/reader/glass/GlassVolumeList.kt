@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -189,7 +188,7 @@ fun GlassVolumeList(
                 val chapter = item.chapter
                 val number = volumeNumber(chapter, chapters.indexOf(item))
                 val ring = item.isCurrent
-                val shape = RoundedCornerShape(Glass.r8)
+                val shape = RectangleShape
                 Column(
                     Modifier.combinedClickable(onLongClick = { onBookmark(chapter) }, onClick = { onClickChapter(chapter) }),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -218,7 +217,7 @@ fun GlassVolumeList(
                             Text(
                                 number,
                                 Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp),
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = Glass.font,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = Glass.heading,
                             )
@@ -226,7 +225,7 @@ fun GlassVolumeList(
                         if (chapter.read) {
                             GlassIcon(
                                 "check",
-                                Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp).clip(CircleShape).background(Color.White).padding(3.dp),
+                                Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp).clip(RectangleShape).background(Color.White).padding(3.dp),
                                 tint = Color.Black,
                             )
                         }
@@ -240,7 +239,7 @@ fun GlassVolumeList(
                         if (item.chapter.id in tablet && item.manga.isLocal().not()) {
                             GlassIcon(
                                 "phone",
-                                Modifier.align(Alignment.BottomEnd).padding(4.dp).size(16.dp).clip(CircleShape).background(Glass.scrim).padding(2.dp),
+                                Modifier.align(Alignment.BottomEnd).padding(4.dp).size(16.dp).clip(RectangleShape).background(Glass.scrim).padding(2.dp),
                             )
                         }
                     }

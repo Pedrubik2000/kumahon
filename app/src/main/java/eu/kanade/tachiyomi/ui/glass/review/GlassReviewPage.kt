@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +38,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -170,7 +169,7 @@ private fun Modifier.tapText(onClick: () -> Unit): Modifier =
  */
 @Composable
 private fun ReviewAudioButton(label: String, state: String, active: Boolean, making: Boolean, dim: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     val ink = when {
         active -> Color.Black
         dim -> Glass.secondary
@@ -279,7 +278,7 @@ internal fun ReviewCounts(session: ReviewLogic.Session, size: androidx.compose.u
 @Composable
 internal fun ReviewShowButton(onClick: () -> Unit, modifier: Modifier, compact: Boolean) {
     Box(
-        modifier.clip(RoundedCornerShape(Glass.r16)).background(Color.White).clickable(onClick = onClick),
+        modifier.clip(RectangleShape).background(Color.White).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (compact) {
@@ -300,7 +299,7 @@ internal fun ReviewShowButton(onClick: () -> Unit, modifier: Modifier, compact: 
 @Composable
 internal fun ReviewAnswer(model: GlassReviewModel, rating: Int, modifier: Modifier) {
     val good = rating == 3
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Column(
         modifier
             .clip(shape)
@@ -388,7 +387,7 @@ internal fun ReviewCardStack(model: GlassReviewModel, phone: Boolean, modifier: 
 
 @Composable
 private fun BoxScope.StackEdge(dx: Dp, dy: Dp, rotation: Float, color: Color) {
-    val shape = RoundedCornerShape(Glass.r16)
+    val shape = RectangleShape
     Box(
         Modifier
             .matchParentSize()
@@ -461,7 +460,7 @@ private fun ColumnScope.ReviewCardBody(model: GlassReviewModel, wordRaw: String,
                 Box(
                     Modifier
                         .size(8.dp)
-                        .clip(CircleShape)
+                        .clip(RectangleShape)
                         .background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.3f)),
                 )
             }
@@ -474,7 +473,7 @@ private fun ColumnScope.ReviewCardBody(model: GlassReviewModel, wordRaw: String,
 private fun ReviewFaceView(model: GlassReviewModel, face: ReviewFace, spelling: String, phone: Boolean) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 24.dp)) {
         face.image?.let { file ->
-            val shape = RoundedCornerShape(Glass.r12)
+            val shape = RectangleShape
             Box(
                 Modifier
                     .width(if (phone) 120.dp else 300.dp)
@@ -527,9 +526,9 @@ internal fun ReviewSoundIcon(model: GlassReviewModel) {
     Box(
         Modifier
             .size(Glass.chip)
-            .clip(CircleShape)
+            .clip(RectangleShape)
             .background(if (on) Color.White else Glass.panel)
-            .border(1.dp, if (on) Color.White else Glass.line, CircleShape)
+            .border(1.dp, if (on) Color.White else Glass.line, RectangleShape)
             .semantics { contentDescription = "Sound: ${model.sound}" }
             .clickable(role = Role.Button, onClick = model::cycleSound),
         contentAlignment = Alignment.Center,

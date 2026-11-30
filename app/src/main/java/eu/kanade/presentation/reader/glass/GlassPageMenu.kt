@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -31,8 +32,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -98,7 +97,7 @@ fun GlassPageMenu(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 preview?.let {
-                    Image(it, null, Modifier.height(56.dp).clip(RoundedCornerShape(Glass.r8)), contentScale = ContentScale.Fit)
+                    Image(it, null, Modifier.height(56.dp).clip(RectangleShape), contentScale = ContentScale.Fit)
                 }
                 Text(
                     stringResource(MR.strings.glass_press_vol_page, shown.chapter.chapter.name, shown.number),
@@ -208,7 +207,7 @@ private fun BubbleSection(text: String, onLookupWord: (String, Int, Rect) -> Uni
 @Composable
 private fun Legend(colour: Color, label: dev.icerock.moko.resources.StringResource) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(colour))
+        Box(Modifier.size(6.dp).clip(RectangleShape).background(colour))
         Text(stringResource(label), color = Glass.secondary, fontSize = Glass.caption)
     }
 }
