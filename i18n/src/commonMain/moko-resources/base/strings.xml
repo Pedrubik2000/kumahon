@@ -2623,7 +2623,7 @@
     <string name="glass_reader_sharper_pages_clean">Also clean up the dirt</string>
     <string name="glass_reader_sharper_pages_fast">Faster</string>
     <string name="glass_reader_sharper_pages_fast_hint">About half the wait, softer lines</string>
-    <string name="glass_reader_sharper_pages_max">Only pages up to this width (larger ones take too long)</string>
+    <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
     <string name="glass_stats_anki">Anki · cards from reading</string>
     <string name="glass_stats_bucket_day">Day</string>

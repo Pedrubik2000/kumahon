@@ -91,7 +91,7 @@ Three ways to find what to read next, based on what you finished:
 </p>
 
 - **Reader**: a top bar (volume, single / double pages, OCR, page bookmark) and a slim page bar that says where you are. Settings, statistics, volumes and the long-press menu open in a side panel.
-- **Sharper pages** (reader settings › Reading › Page, off by default): small, blurry pages are redrawn at twice their size on the device's graphics chip while you read. A page shows at once and its sharp version takes its place 5-20 seconds later; the next pages are prepared ahead and kept. It works only while kumahon is in front and the device is cool, and it uses battery.
+- **Sharper pages** (reader settings › Reading › Page, off by default): small, blurry pages (up to 800 pixels wide, or 1000 / 1200 if you choose) are redrawn at twice their size on the device's graphics chip while you read, starting with the page you are on. A page shows at once and its sharp version takes its place about 5 seconds later (longer for larger pages); the next pages are prepared ahead and kept. It works only while kumahon is in front and the device is cool, and it uses battery.
 - **Stats** on the tablet rail: reading time, characters read, speed, streak and cards mined, by day, week, month, year or all time.
 - **Backup** in Settings › Library and storage: back up now, restore, how often and where.
 
