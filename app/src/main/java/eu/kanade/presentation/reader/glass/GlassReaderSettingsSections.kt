@@ -192,6 +192,9 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
         GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_fast), prefs.sharperPagesFast(), stringResource(MR.strings.glass_reader_sharper_pages_fast_hint))
         GlassCap(stringResource(MR.strings.glass_reader_sharper_pages_max))
         GlassPrefPills(prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it })
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
+            Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
+        }
     }
     if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())

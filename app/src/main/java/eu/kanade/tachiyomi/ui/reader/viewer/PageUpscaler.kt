@@ -83,6 +83,14 @@ object PageUpscaler {
      */
     private fun rank(job: Job): Int = if (job.index >= reading) job.index - reading else 1000 + reading - job.index
 
+    /** Pixel sizes of the pages looked at lately, by index in the volume. */
+    private val sizes = object : LinkedHashMap<Int, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, String>?) = size > 40
+    }
+
+    /** "1125 × 1600" for the page being read, when it was looked at (the settings panel shows it). */
+    fun readingSize(): String? = synchronized(sizes) { sizes[reading] }
+
     /** The reader shows the page with this index now. */
     fun reading(index: Int) {
         reading = index
@@ -152,6 +160,7 @@ object PageUpscaler {
     private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: (() -> Unit)?, index: Int): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
+        if (bounds.outWidth > 0) synchronized(sizes) { sizes[index] = "${bounds.outWidth} × ${bounds.outHeight}" }
         if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return null
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
