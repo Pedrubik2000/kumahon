@@ -82,9 +82,9 @@ class ReaderPreferences(
     /** Low-resolution pages are redrawn at twice their size (PageUpscaler). */
     fun sharperPages() = preferenceStore.getBoolean("sharper_pages", false)
 
-    fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", false)
+    fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", true)
 
-    fun sharperPagesFast() = preferenceStore.getBoolean("sharper_pages_fast", false)
+    fun sharperPagesFast() = preferenceStore.getBoolean("sharper_pages_fast", true)
 
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
