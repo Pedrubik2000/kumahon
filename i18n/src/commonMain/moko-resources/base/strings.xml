@@ -2619,7 +2619,7 @@
     <string name="glass_stats_goals_off">Goals are off.</string>
     <string name="glass_stats_goals_turn_on">Turn on goals</string>
     <string name="glass_reader_sharper_pages">Sharper pages</string>
-    <string name="glass_reader_sharper_pages_hint">Small, blurry pages are redrawn at twice their size</string>
+    <string name="glass_reader_sharper_pages_hint">Redraws small, blurry pages in the background</string>
     <string name="glass_reader_sharper_pages_clean">Also clean up the dirt</string>
     <string name="glass_stats_anki">Anki · cards from reading</string>
     <string name="glass_stats_bucket_day">Day</string>
