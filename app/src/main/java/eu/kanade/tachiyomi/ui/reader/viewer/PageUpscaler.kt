@@ -17,26 +17,30 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * "Sharper pages": a low-resolution page is redrawn at twice its size (Real-CUGAN, [Upscaler]) and kept in the
- * cache folder. A redraw takes seconds even on a good tablet GPU, so the reader never waits for it: the page is
- * shown as it is, redrawn in the background, and the caller is told when the sharper one can be loaded.
+ * "Sharper pages": a low-resolution page is redrawn at twice its size ([Upscaler]) and kept in the cache folder.
+ * A redraw takes 5-20 seconds even on a good tablet GPU, so the reader never waits for it: the page is shown as
+ * it is, redrawn in the background, and the caller is told when the sharper one can be loaded. The pages that
+ * come next are redrawn ahead of the reader ([prepare]).
  * Whatever goes wrong, the page stays as it is.
  */
 object PageUpscaler {
 
     /** Pages whose shorter side is larger than this are already sharp enough on a tablet. */
-    private const val MAX_SHORT_SIDE = 1100
+    private const val MAX_SHORT_SIDE = 1200
 
     /** Slivers have less picture than the context the model reads around a tile. */
     private const val MIN_SHORT_SIDE = 64
 
     /** Larger pages (long strips) would need too much memory at twice their size. */
-    private const val MAX_PIXELS = 1_800_000
+    private const val MAX_PIXELS = 2_100_000
 
-    private const val CACHE_BYTES = 400L * 1024 * 1024
+    private const val CACHE_BYTES = 600L * 1024 * 1024
 
-    /** Pages waiting for the one worker; with more, the oldest request is dropped (he has flipped past it). */
-    private const val MAX_WAITING = 4
+    /**
+     * Pages waiting for the one worker. With more, the last one is dropped: that is the page furthest ahead.
+     * ponytail: a dropped page that a view asked for is only asked for again when that view loads it again.
+     */
+    private const val MAX_WAITING = 12
 
     private const val TAG = "KumahonUpscale"
 
@@ -51,8 +55,19 @@ object PageUpscaler {
     private var working: Job? = null
     private var worker: Thread? = null
 
+    val enabled: Boolean
+        get() = prefs.sharperPages().get()
+
     fun shouldUpscale(width: Int, height: Int): Boolean =
         minOf(width, height) in MIN_SHORT_SIDE..MAX_SHORT_SIDE && width.toLong() * height <= MAX_PIXELS
+
+    private fun model(): Upscaler.Model {
+        val denoise = prefs.sharperPagesDenoise().get()
+        return when {
+            prefs.sharperPagesFast().get() -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
+            else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
+        }
+    }
 
     /**
      * [image] itself, or its sharper version when that is in the cache. When the switch is on and the page is a
@@ -69,16 +84,12 @@ object PageUpscaler {
     fun pair(context: Context, image: Buffer, image2: Buffer?, onReady: () -> Unit): Pair<Buffer, Buffer?> {
         val original = image to image2
         return try {
-            if (!prefs.sharperPages().get()) return original
-            val denoise = prefs.sharperPagesDenoise().get()
-            val model = when {
-                prefs.sharperPagesFast().get() -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
-                else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
-            }
-            val first = lookUp(context, image, model, onReady) ?: return original
-            if (image2 == null) return first to null
-            val second = lookUp(context, image2, model, onReady) ?: return original
-            first to second
+            if (!enabled) return original
+            val model = model()
+            // Both are asked for before deciding, so that the second page is not queued only after the first is done.
+            val first = lookUp(context, image, model, onReady, first = true)
+            val second = image2?.let { lookUp(context, it, model, onReady, first = true) }
+            if (first == null || (image2 != null && second == null)) original else first to second
         } catch (e: Throwable) {
             // OutOfMemoryError and a missing native library included: the reader must still open the page.
             Log.w(TAG, "page left as it is", e)
@@ -86,8 +97,22 @@ object PageUpscaler {
         }
     }
 
-    /** The sharper version from the cache; null when the page does not get one or it is not made yet (then queued). */
-    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: () -> Unit): Buffer? {
+    /** The pages the reader reaches next, in reading order: redrawn after everything a page view asked for. */
+    fun prepare(context: Context, images: List<Buffer>) {
+        try {
+            if (!enabled) return
+            val model = model()
+            images.forEach { lookUp(context, it, model, null, first = false) }
+        } catch (e: Throwable) {
+            Log.w(TAG, "nothing prepared ahead", e)
+        }
+    }
+
+    /**
+     * The sharper version from the cache; null when the page does not get one or it is not made yet. Then it is
+     * queued: before the other waiting pages when [first] (a page on screen), behind them otherwise.
+     */
+    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: (() -> Unit)?, first: Boolean): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
         if (!shouldUpscale(bounds.outWidth, bounds.outHeight)) return null
@@ -96,18 +121,26 @@ object PageUpscaler {
 
         val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/')
         val file = File(File(context.cacheDir, "sharper_pages"), "$key.jpg")
-        if (file.length() > 0) {
+        fun cached(): Buffer? {
+            if (file.length() == 0L) return null
             file.setLastModified(System.currentTimeMillis())
             return Buffer().apply { file.inputStream().use { readFrom(it) } }
         }
+        cached()?.let { return it }
         synchronized(lock) {
+            // The worker may have finished this page since the look above.
+            cached()?.let { return it }
             if (key in failed) return null
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
-            known?.onReady?.add(onReady)
-            if (known !== working || known == null) {
-                // The page asked for last is the one on screen: it goes first.
-                known?.let { waiting.remove(it) }
-                waiting.addFirst(known ?: Job(key, file, image.clone(), model, mutableListOf(onReady)))
+            val job = known ?: Job(key, file, image.clone(), model, mutableListOf())
+            if (onReady != null && onReady !in job.onReady) job.onReady.add(onReady)
+            if (job !== working) {
+                if (first) {
+                    waiting.remove(job)
+                    waiting.addFirst(job)
+                } else if (known == null) {
+                    waiting.addLast(job)
+                }
             }
             while (waiting.size > MAX_WAITING) waiting.removeLast()
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }

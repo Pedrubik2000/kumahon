@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import okio.Buffer
@@ -242,7 +244,10 @@ class PagerPageHolder(
     /**
      * Called when the page is ready.
      */
-    private suspend fun setImage() {
+    private suspend fun setImage(reload: Boolean = false) = imageMutex.withLock { setImageNow(reload) }
+
+    /** One at a time ([imageMutex]): two runs in parallel left the older picture and the other run's margins. */
+    private suspend fun setImageNow(reload: Boolean) {
         // spinner stays up while decoding/merging (it may not exist yet when the page was Ready at once)
         initProgressIndicator()
         progressIndicator?.show()
@@ -272,10 +277,10 @@ class PagerPageHolder(
                         null
                     }.use { source2 ->
                         val itemSource = if (viewer.config.dualPageSplit) {
-                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source), ::reloadSharper))
+                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source), reloadSharper))
                         } else {
                             val (first, second) = PageUpscaler.pair(
-                                context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) }, ::reloadSharper,
+                                context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) }, reloadSharper,
                             )
                             mergePages(first, second)
                         }
@@ -298,6 +303,7 @@ class PagerPageHolder(
                 }
             }
             Log.i("KumahonLag", "setImage page=${page.index} extra=${extraPage?.index} ready after ${SystemClock.elapsedRealtime() - tSet}ms x=$left")
+            scope.launch { withIOContext { sharperAhead() } }
             withUIContext {
                 setImage(
                     source,
@@ -323,15 +329,33 @@ class PagerPageHolder(
             }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
-            withUIContext {
-                setError(e)
+            // a failed reload for the sharper page must not put an error over the page that is shown
+            if (!reload) {
+                withUIContext {
+                    setError(e)
+                }
             }
         }
     }
 
+    private val imageMutex = Mutex()
+
     /** The sharper version of this page was made in the background: load the page again (PageUpscaler). */
-    private fun reloadSharper() {
-        scope.launch { if (isAttachedToWindow && page.status is Page.State.Ready) setImage() }
+    private val reloadSharper: () -> Unit = {
+        scope.launch { if (isAttachedToWindow && page.status is Page.State.Ready) setImage(reload = true) }
+    }
+
+    /** The next pages of the volume are redrawn while this one is read (PageUpscaler). */
+    private fun sharperAhead() {
+        if (!PageUpscaler.enabled) return
+        val pages = page.chapter.pages ?: return
+        val from = (extraPage ?: page).index + 1
+        val next = (from until minOf(from + 4, pages.size)).mapNotNull { i ->
+            pages[i].takeIf { it.status is Page.State.Ready }?.stream?.let { open ->
+                runCatching { open().use { Buffer().readFrom(it) } }.getOrNull()
+            }
+        }
+        PageUpscaler.prepare(context, next)
     }
 
     private fun process(page: ReaderPage, imageSource: BufferedSource): BufferedSource {

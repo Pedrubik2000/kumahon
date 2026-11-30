@@ -21,7 +21,7 @@
 namespace {
 
 const int SCALE = 2;
-// ponytail: tiles are processed independently (the reference's "syncgap 0"). On a test page the tone difference
+// ponytail: tiles are processed independently (no "syncgap" as in the reference's GPU path). On a test page the tone difference
 // between tiles was about 1/255; if seams ever show, feed the averaged gap0..gap3 blobs like the reference does.
 int TILE = 200;
 
@@ -148,7 +148,9 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
             const int pad_left = std::max(PREPADDING - xi * TILE, 0);
             const int pad_right = std::max(std::min((xi + 1) * TILE + pad_right_want - w, pad_right_want), 0);
             ncnn::Mat padded;
-            ncnn::copy_make_border(in, padded, pad_top, pad_bottom, pad_left, pad_right, ncnn::BORDER_REFLECT, 0.f, g_net->opt);
+            // A tile one pixel deep has nothing to mirror: ncnn would read before the row.
+            const int border = (tile_w == 1 || tile_h == 1) ? ncnn::BORDER_REPLICATE : ncnn::BORDER_REFLECT;
+            ncnn::copy_make_border(in, padded, pad_top, pad_bottom, pad_left, pad_right, border, 0.f, g_net->opt);
 
             ncnn::Mat out;
             {

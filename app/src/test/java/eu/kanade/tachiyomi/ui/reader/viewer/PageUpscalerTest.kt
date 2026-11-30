@@ -12,8 +12,10 @@ class PageUpscalerTest {
         assertTrue(PageUpscaler.shouldUpscale(720, 1024))
         // a spread of two small pages
         assertTrue(PageUpscaler.shouldUpscale(1300, 912))
+        // the usual blurry black-and-white scan
+        assertTrue(PageUpscaler.shouldUpscale(1125, 1600))
         // already sharp
-        assertFalse(PageUpscaler.shouldUpscale(1125, 1600))
+        assertFalse(PageUpscaler.shouldUpscale(1250, 1780))
         assertFalse(PageUpscaler.shouldUpscale(1350, 1920))
         // a long strip: narrow, but too many pixels at twice the size
         assertFalse(PageUpscaler.shouldUpscale(800, 12000))
