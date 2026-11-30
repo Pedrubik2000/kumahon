@@ -148,14 +148,14 @@ object PageUpscaler {
             while (waiting.size > MAX_WAITING) waiting.removeLast()
             if (known == null) Log.i(TAG, "queued ${bounds.outWidth}x${bounds.outHeight} ${if (first) "on screen" else "ahead"}, ${waiting.size} waiting")
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }
+            lock.notifyAll()
         }
         return null
     }
 
     /**
-     * Seen on the Tab S7+ (2026-11-29): with the app in the background a redraw span on the CPU for minutes without
-     * finishing, and seven pages in a row took the tablet to thermal status 2. So nothing is redrawn unless the app
-     * is in front and the device is cool; the pages are asked for again when they are next loaded.
+     * Redrawing heats a tablet (Tab S7+: thermal status 2 after a minute of large pages), so nothing is redrawn
+     * unless the app is in front and the device is cool; the pages are asked for again when they are next loaded.
      */
     private fun mayWork(context: Context): String? {
         val state = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
@@ -167,24 +167,25 @@ object PageUpscaler {
         return null
     }
 
+    /**
+     * ONE thread for the life of the app, asleep while nothing waits. Seen three times on the Tab S7+ (2026-11-29):
+     * when the worker ended with an empty queue and a new thread used the loaded model, that thread span at 100 %
+     * CPU for minutes and finished nothing.
+     */
     private fun work(context: Context) {
         while (true) {
-            mayWork(context)?.let { why ->
-                synchronized(lock) {
-                    Log.i(TAG, "stopped, $why: ${waiting.size} waiting pages dropped")
-                    waiting.clear()
-                    working = null
-                    worker = null
-                }
-                return
-            }
             val job = synchronized(lock) {
                 working = null
-                waiting.removeFirstOrNull()?.also { working = it } ?: run {
-                    worker = null
-                    return
+                while (waiting.isEmpty()) lock.wait()
+                val why = mayWork(context)
+                if (why != null) {
+                    Log.i(TAG, "paused, $why: ${waiting.size} waiting pages dropped")
+                    waiting.clear()
+                    null
+                } else {
+                    waiting.removeFirst().also { working = it }
                 }
-            }
+            } ?: continue
             val made = try {
                 redraw(context, job)
             } catch (e: Throwable) {
