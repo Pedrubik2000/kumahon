@@ -195,6 +195,27 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
             Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
         }
+        val pc by prefs.sharperPagesPc().collectAsState()
+        val pcToken by prefs.sharperPagesPcToken().collectAsState()
+        eu.kanade.tachiyomi.ui.glass.stats.GlassField(
+            value = pc,
+            onChange = { prefs.sharperPagesPc().set(it) },
+            label = stringResource(MR.strings.glass_reader_sharper_pc),
+            hint = stringResource(MR.strings.glass_reader_sharper_pc_hint),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+        )
+        if (pc.isNotBlank()) {
+            eu.kanade.tachiyomi.ui.glass.stats.GlassField(
+                value = pcToken,
+                onChange = { prefs.sharperPagesPcToken().set(it) },
+                label = stringResource(MR.strings.glass_reader_sharper_pc_token),
+            )
+            GlassPrefToggle(
+                stringResource(MR.strings.glass_reader_sharper_pc_janai),
+                prefs.sharperPagesPcJanai(),
+                stringResource(MR.strings.glass_reader_sharper_pc_janai_hint),
+            )
+        }
         val volume by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumeProgress.collectAsState()
         val context = androidx.compose.ui.platform.LocalContext.current
         GlassChip(

@@ -2626,6 +2626,11 @@
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
     <string name="glass_reader_sharper_pages_this">This page: %1$s pixels</string>
+    <string name="glass_reader_sharper_pc">A PC does the work (address, or empty)</string>
+    <string name="glass_reader_sharper_pc_hint">Like 192.168.0.10:8805, of a PC that runs kumahon-sharpen. Pages of any width are sent to it.</string>
+    <string name="glass_reader_sharper_pc_token">Its code (token.txt on the PC)</string>
+    <string name="glass_reader_sharper_pc_janai">MangaJaNai</string>
+    <string name="glass_reader_sharper_pc_janai_hint">Made for black-and-white scans; slower</string>
     <string name="glass_reader_sharper_volume">Sharpen this volume now</string>
     <string name="glass_reader_sharper_volume_stop">Stop sharpening</string>
     <string name="glass_reader_sharper_volume_progress">%1$d of %2$d pages done</string>

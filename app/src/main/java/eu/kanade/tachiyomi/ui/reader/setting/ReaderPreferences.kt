@@ -89,6 +89,14 @@ class ReaderPreferences(
     /** Pages with a shorter side above this many pixels are not redrawn (PageUpscaler). */
     fun sharperPagesMaxSide() = preferenceStore.getInt("sharper_pages_max_side", 800)
 
+    /** "host:port" of a PC that runs kumahon-sharpen; empty = the device redraws the pages itself. */
+    fun sharperPagesPc() = preferenceStore.getString("sharper_pages_pc", "")
+
+    fun sharperPagesPcToken() = preferenceStore.getString("sharper_pages_pc_token", "")
+
+    /** MangaJaNai instead of Real-CUGAN / waifu2x; only the PC helper has it. */
+    fun sharperPagesPcJanai() = preferenceStore.getBoolean("sharper_pages_pc_janai", false)
+
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)

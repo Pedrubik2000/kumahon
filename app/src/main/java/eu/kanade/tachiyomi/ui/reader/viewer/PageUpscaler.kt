@@ -12,15 +12,19 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kumahon.upscale.Upscaler
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import tachiyomi.core.common.util.system.ImageUtil
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -195,11 +199,57 @@ object PageUpscaler {
         }
     }
 
+    /** "host:port" of a PC that runs kumahon-sharpen, or empty: then this device redraws the pages itself. */
+    private fun pc(): String = prefs.sharperPagesPc().get().trim().removePrefix("http://").trimEnd('/')
+
+    /** A model of the PC helper is an [Upscaler.Model] whose asset is "pc/<the helper's model name>". */
+    private val Upscaler.Model.onPc: Boolean get() = asset.startsWith("pc/")
+
     private fun model(): Upscaler.Model {
         val denoise = prefs.sharperPagesDenoise().get()
+        val fast = prefs.sharperPagesFast().get()
+        if (pc().isNotEmpty()) {
+            val name = when {
+                prefs.sharperPagesPcJanai().get() -> "mangajanai"
+                fast -> if (denoise) "waifu2x-clean" else "waifu2x"
+                else -> if (denoise) "cugan-clean" else "cugan"
+            }
+            return Upscaler.Model("pc/$name", "", "", 0, true)
+        }
         return when {
-            prefs.sharperPagesFast().get() -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
+            fast -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
             else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
+        }
+    }
+
+    private val pcClient by lazy {
+        Injekt.get<NetworkHelper>().client.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.MINUTES) // a limited PC (someone plays) can need a while for a page
+            .build()
+    }
+
+    /** The page as it is on disk goes to the PC, the 2x page comes back as a JPEG. */
+    private fun redrawOnPc(job: Job): Boolean {
+        val start = SystemClock.elapsedRealtime()
+        val request = Request.Builder()
+            .url("http://${pc()}/sharpen?model=${job.model.asset.removePrefix("pc/")}")
+            .header("X-Token", prefs.sharperPagesPcToken().get().trim())
+            .post(job.image.clone().readByteArray().toRequestBody())
+            .build()
+        pcClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.w(TAG, "page ${job.index}: the PC answered ${response.code} ${response.body.string().take(120)}")
+                return false
+            }
+            val dir = job.file.parentFile!!
+            dir.mkdirs()
+            val tmp = File(dir, job.file.name + ".tmp")
+            tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+            if (tmp.length() == 0L || !tmp.renameTo(job.file)) return false
+            Log.i(TAG, "page ${job.index} ${job.model.asset} ${SystemClock.elapsedRealtime() - start} ms")
+            trim(dir)
+            return true
         }
     }
 
@@ -252,7 +302,7 @@ object PageUpscaler {
         model: Upscaler.Model,
         onReady: (() -> Unit)?,
         index: Int,
-        maxSide: Int = prefs.sharperPagesMaxSide().get(),
+        maxSide: Int = if (model.onPc) Int.MAX_VALUE else prefs.sharperPagesMaxSide().get(),
         keep: Boolean = false,
         /** Told the page's key when it waits to be redrawn (or is being redrawn) after this call. */
         queued: ((String) -> Unit)? = null,
@@ -359,13 +409,16 @@ object PageUpscaler {
             }
         } ?: return
         val made = try {
-            redraw(context, job)
+            if (job.model.onPc) redrawOnPc(job) else redraw(context, job)
         } catch (e: Throwable) {
             Log.w(TAG, "page left as it is", e)
             false
         }
+        // A PC that does not answer (off, asleep, another network) must not be asked page after page at once,
+        // and its pages are not marked failed: they are asked for again when they are next loaded.
+        if (!made && job.model.onPc) Thread.sleep(5_000)
         // A page that failed while the app was leaving the front or the device got warm gets another try later.
-        val forGood = !made && mayWork(context) == null
+        val forGood = !made && !job.model.onPc && mayWork(context) == null
         val waitingViews = synchronized(lock) {
             working = null
             if (forGood) failed += job.key
