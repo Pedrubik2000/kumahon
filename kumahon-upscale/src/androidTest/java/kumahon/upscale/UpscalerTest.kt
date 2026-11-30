@@ -36,7 +36,7 @@ class UpscalerTest {
             for (i in 0 until 12) drawText("あんなにたくさん $i", 12f, 40f + i * 40f, paint)
         }
         val models = listOf(
-            Upscaler.CUGAN, Upscaler.CUGAN_DENOISE,
+            Upscaler.CUGAN, Upscaler.CUGAN_DENOISE, Upscaler.FAST, Upscaler.FAST_DENOISE,
         )
         for (model in models) {
             val denoise = model.asset

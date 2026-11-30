@@ -43,7 +43,7 @@ object PageUpscaler {
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
     /** [onReady]: every page view that asked for this page (read and changed under [lock]). */
-    private class Job(val key: String, val file: File, val image: Buffer, val denoise: Boolean, val onReady: MutableList<() -> Unit>)
+    private class Job(val key: String, val file: File, val image: Buffer, val model: Upscaler.Model, val onReady: MutableList<() -> Unit>)
 
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
@@ -71,9 +71,13 @@ object PageUpscaler {
         return try {
             if (!prefs.sharperPages().get()) return original
             val denoise = prefs.sharperPagesDenoise().get()
-            val first = lookUp(context, image, denoise, onReady) ?: return original
+            val model = when {
+                prefs.sharperPagesFast().get() -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
+                else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
+            }
+            val first = lookUp(context, image, model, onReady) ?: return original
             if (image2 == null) return first to null
-            val second = lookUp(context, image2, denoise, onReady) ?: return original
+            val second = lookUp(context, image2, model, onReady) ?: return original
             first to second
         } catch (e: Throwable) {
             // OutOfMemoryError and a missing native library included: the reader must still open the page.
@@ -83,14 +87,14 @@ object PageUpscaler {
     }
 
     /** The sharper version from the cache; null when the page does not get one or it is not made yet (then queued). */
-    private fun lookUp(context: Context, image: Buffer, denoise: Boolean, onReady: () -> Unit): Buffer? {
+    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: () -> Unit): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
         if (!shouldUpscale(bounds.outWidth, bounds.outHeight)) return null
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
-        val key = image.sha256().hex() + if (denoise) "-d" else ""
+        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/')
         val file = File(File(context.cacheDir, "sharper_pages"), "$key.jpg")
         if (file.length() > 0) {
             file.setLastModified(System.currentTimeMillis())
@@ -103,7 +107,7 @@ object PageUpscaler {
             if (known !== working || known == null) {
                 // The page asked for last is the one on screen: it goes first.
                 known?.let { waiting.remove(it) }
-                waiting.addFirst(known ?: Job(key, file, image.clone(), denoise, mutableListOf(onReady)))
+                waiting.addFirst(known ?: Job(key, file, image.clone(), model, mutableListOf(onReady)))
             }
             while (waiting.size > MAX_WAITING) waiting.removeLast()
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }
@@ -150,7 +154,7 @@ object PageUpscaler {
         }
         val size = "${page.width}x${page.height}"
         val out = try {
-            Upscaler.upscale(context, page, if (job.denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN)
+            Upscaler.upscale(context, page, job.model)
         } finally {
             page.recycle()
         } ?: return false
@@ -161,7 +165,7 @@ object PageUpscaler {
         tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         out.recycle()
         if (!tmp.renameTo(job.file)) return false
-        Log.i(TAG, "$size gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
+        Log.i(TAG, "$size ${job.model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
         trim(dir)
         return true
     }

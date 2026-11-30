@@ -26,6 +26,10 @@ object Upscaler {
     val CUGAN = Model("realcugan/up2x-no-denoise", "in0", "out0", 18, true)
     val CUGAN_DENOISE = Model("realcugan/up2x-denoise3x", "in0", "out0", 18, true)
 
+    /** waifu2x upconv7 (nagadomi, MIT): about half the time of Real-CUGAN on a tablet GPU, softer lines. */
+    val FAST = Model("waifu2x/scale2.0x_model", "Input1", "Eltwise4", 7, true)
+    val FAST_DENOISE = Model("waifu2x/noise2_scale2.0x_model", "Input1", "Eltwise4", 7, true)
+
     init {
         System.loadLibrary("kumahon_upscale")
     }

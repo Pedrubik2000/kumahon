@@ -2621,6 +2621,8 @@
     <string name="glass_reader_sharper_pages">Sharper pages</string>
     <string name="glass_reader_sharper_pages_hint">Redraws small, blurry pages in the background</string>
     <string name="glass_reader_sharper_pages_clean">Also clean up the dirt</string>
+    <string name="glass_reader_sharper_pages_fast">Faster</string>
+    <string name="glass_reader_sharper_pages_fast_hint">About half the wait, softer lines</string>
     <string name="glass_stats_anki">Anki · cards from reading</string>
     <string name="glass_stats_bucket_day">Day</string>
     <string name="glass_stats_bucket_week">Week</string>

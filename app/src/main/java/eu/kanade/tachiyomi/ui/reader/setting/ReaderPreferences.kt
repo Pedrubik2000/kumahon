@@ -84,6 +84,8 @@ class ReaderPreferences(
 
     fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", false)
 
+    fun sharperPagesFast() = preferenceStore.getBoolean("sharper_pages_fast", false)
+
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)
