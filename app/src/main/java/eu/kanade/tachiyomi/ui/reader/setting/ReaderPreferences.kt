@@ -84,7 +84,8 @@ class ReaderPreferences(
 
     fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", true)
 
-    fun sharperPagesFast() = preferenceStore.getBoolean("sharper_pages_fast", false)
+    /** "best" (Real-CUGAN), "fast" (waifu2x) or "mangajanai" (only a PC helper has it; else it means "best"). */
+    fun sharperPagesModel() = preferenceStore.getString("sharper_pages_model", "best")
 
     /** Pages with a shorter side above this many pixels are not redrawn (PageUpscaler). */
     fun sharperPagesMaxSide() = preferenceStore.getInt("sharper_pages_max_side", 800)
@@ -93,9 +94,6 @@ class ReaderPreferences(
     fun sharperPagesPc() = preferenceStore.getString("sharper_pages_pc", "")
 
     fun sharperPagesPcToken() = preferenceStore.getString("sharper_pages_pc_token", "")
-
-    /** MangaJaNai instead of Real-CUGAN / waifu2x; only the PC helper has it. */
-    fun sharperPagesPcJanai() = preferenceStore.getBoolean("sharper_pages_pc_janai", false)
 
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 

@@ -188,14 +188,36 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
     val sharper by prefs.sharperPages().collectAsState()
     GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages), prefs.sharperPages(), stringResource(MR.strings.glass_reader_sharper_pages_hint))
     if (sharper) {
-        GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
-        GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_fast), prefs.sharperPagesFast(), stringResource(MR.strings.glass_reader_sharper_pages_fast_hint))
+        // One choice of model (his wish: three switches were confusing). MangaJaNai exists only on a PC helper.
+        val pc by prefs.sharperPagesPc().collectAsState()
+        val picked by prefs.sharperPagesModel().collectAsState()
+        val model = if (picked == "mangajanai" && pc.isBlank()) "best" else picked
+        GlassCap(stringResource(MR.strings.glass_reader_sharper_model))
+        GlassPills(
+            buildList {
+                add(stringResource(MR.strings.glass_reader_sharper_model_best) to "best")
+                add(stringResource(MR.strings.glass_reader_sharper_model_fast) to "fast")
+                if (pc.isNotBlank()) add("MangaJaNai" to "mangajanai")
+            },
+            model,
+        ) { prefs.sharperPagesModel().set(it) }
+        Text(
+            stringResource(
+                when (model) {
+                    "fast" -> MR.strings.glass_reader_sharper_model_fast_hint
+                    "mangajanai" -> MR.strings.glass_reader_sharper_model_janai_hint
+                    else -> MR.strings.glass_reader_sharper_model_best_hint
+                },
+            ),
+            color = Glass.secondary,
+            fontSize = Glass.caption,
+        )
+        if (model != "mangajanai") GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
         GlassCap(stringResource(MR.strings.glass_reader_sharper_pages_max))
         GlassPrefPills(prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it })
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
             Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
         }
-        val pc by prefs.sharperPagesPc().collectAsState()
         val pcToken by prefs.sharperPagesPcToken().collectAsState()
         eu.kanade.tachiyomi.ui.glass.stats.GlassField(
             value = pc,
@@ -209,11 +231,6 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
                 value = pcToken,
                 onChange = { prefs.sharperPagesPcToken().set(it) },
                 label = stringResource(MR.strings.glass_reader_sharper_pc_token),
-            )
-            GlassPrefToggle(
-                stringResource(MR.strings.glass_reader_sharper_pc_janai),
-                prefs.sharperPagesPcJanai(),
-                stringResource(MR.strings.glass_reader_sharper_pc_janai_hint),
             )
         }
         val volume by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumeProgress.collectAsState()

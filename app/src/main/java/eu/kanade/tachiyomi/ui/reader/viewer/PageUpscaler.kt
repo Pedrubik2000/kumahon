@@ -207,10 +207,11 @@ object PageUpscaler {
 
     private fun model(): Upscaler.Model {
         val denoise = prefs.sharperPagesDenoise().get()
-        val fast = prefs.sharperPagesFast().get()
+        val picked = prefs.sharperPagesModel().get()
+        val fast = picked == "fast"
         if (pc().isNotEmpty()) {
             val name = when {
-                prefs.sharperPagesPcJanai().get() -> "mangajanai"
+                picked == "mangajanai" -> "mangajanai"
                 fast -> if (denoise) "waifu2x-clean" else "waifu2x"
                 else -> if (denoise) "cugan-clean" else "cugan"
             }
