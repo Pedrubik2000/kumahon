@@ -1,10 +1,13 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -143,13 +146,38 @@ object PageUpscaler {
                 }
             }
             while (waiting.size > MAX_WAITING) waiting.removeLast()
+            if (known == null) Log.i(TAG, "queued ${bounds.outWidth}x${bounds.outHeight} ${if (first) "on screen" else "ahead"}, ${waiting.size} waiting")
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }
+        }
+        return null
+    }
+
+    /**
+     * Seen on the Tab S7+ (2026-11-29): with the app in the background a redraw span on the CPU for minutes without
+     * finishing, and seven pages in a row took the tablet to thermal status 2. So nothing is redrawn unless the app
+     * is in front and the device is cool; the pages are asked for again when they are next loaded.
+     */
+    private fun mayWork(context: Context): String? {
+        val state = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+        if (state.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return "the app is not in front"
+        val power = context.getSystemService(PowerManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
+            return "the device is warm (thermal status ${power.currentThermalStatus})"
         }
         return null
     }
 
     private fun work(context: Context) {
         while (true) {
+            mayWork(context)?.let { why ->
+                synchronized(lock) {
+                    Log.i(TAG, "stopped, $why: ${waiting.size} waiting pages dropped")
+                    waiting.clear()
+                    working = null
+                    worker = null
+                }
+                return
+            }
             val job = synchronized(lock) {
                 working = null
                 waiting.removeFirstOrNull()?.also { working = it } ?: run {
@@ -175,7 +203,8 @@ object PageUpscaler {
     private fun redraw(context: Context, job: Job): Boolean {
         val start = SystemClock.elapsedRealtime()
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val src = BitmapFactory.decodeStream(job.image.inputStream(), null, options) ?: return false
+        val src = BitmapFactory.decodeStream(job.image.inputStream(), null, options)
+            ?: return false.also { Log.w(TAG, "page could not be decoded") }
         // The model knows no transparency: a see-through page is put on white, as paper.
         val page = if (src.config == Bitmap.Config.ARGB_8888 && !src.hasAlpha()) {
             src
@@ -190,14 +219,14 @@ object PageUpscaler {
             Upscaler.upscale(context, page, job.model)
         } finally {
             page.recycle()
-        } ?: return false
+        } ?: return false.also { Log.w(TAG, "$size: the model gave nothing") }
 
         val dir = job.file.parentFile!!
         dir.mkdirs()
         val tmp = File(dir, job.file.name + ".tmp")
         tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         out.recycle()
-        if (!tmp.renameTo(job.file)) return false
+        if (!tmp.renameTo(job.file)) return false.also { Log.w(TAG, "$size: could not be saved") }
         Log.i(TAG, "$size ${job.model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
         trim(dir)
         return true

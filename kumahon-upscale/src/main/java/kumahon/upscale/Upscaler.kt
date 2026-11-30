@@ -3,6 +3,7 @@ package kumahon.upscale
 import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.util.Log
 
 /**
  * 2x redraw of a page on ncnn: the GPU through Vulkan when the device has a real one, the CPU otherwise.
@@ -49,10 +50,12 @@ object Upscaler {
             context.assets, model.asset.hashCode(), model.asset + ".param", model.asset + ".bin",
             model.input, model.output, model.pad, model.selfCrop,
         )
-        if (loaded < 0) return null
+        if (loaded < 0) return null.also { Log.w("KumahonUpscale", "model ${model.asset} not loaded") }
         onGpu = loaded == 1
         val dst = Bitmap.createBitmap(src.width * 2, src.height * 2, Bitmap.Config.ARGB_8888)
-        if (nativeProcess(src, dst) != 0) {
+        val code = nativeProcess(src, dst)
+        if (code != 0) {
+            Log.w("KumahonUpscale", "redraw failed with code $code")
             dst.recycle()
             return null
         }

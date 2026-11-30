@@ -8,6 +8,7 @@
 #include <sys/system_properties.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <mutex>
 #include <string>
@@ -121,6 +122,9 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
     if ((int)dst.info.width != w * SCALE || (int)dst.info.height != h * SCALE) return -3;
 
     const int PREPADDING = g_pad;
+    // A page that is not done after this long is given up (seen: minutes without an end when the GPU was
+    // not available to the app). Checked between tiles.
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(tuning("debug.kumahon.upscale.seconds", 45));
     const int xtiles = (w + TILE - 1) / TILE;
     const int ytiles = (h + TILE - 1) / TILE;
 
@@ -131,6 +135,7 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
         const int y1 = std::min((yi + 1) * TILE + pad_bottom_want, h);
 
         for (int xi = 0; xi < xtiles; xi++) {
+            if (std::chrono::steady_clock::now() > give_up) return -6;
             const int tile_w = std::min((xi + 1) * TILE, w) - xi * TILE;
             const int pad_right_want = PREPADDING + (tile_w + 1) / 2 * 2 - tile_w;
             const int x0 = std::max(xi * TILE - PREPADDING, 0);

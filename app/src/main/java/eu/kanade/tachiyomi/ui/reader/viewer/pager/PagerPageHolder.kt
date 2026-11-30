@@ -346,14 +346,15 @@ class PagerPageHolder(
     }
 
     /** The next pages of the volume are redrawn while this one is read (PageUpscaler). */
-    private fun sharperAhead() {
+    private suspend fun sharperAhead() {
         if (!PageUpscaler.enabled) return
         val pages = page.chapter.pages ?: return
         val from = (extraPage ?: page).index + 1
         val next = (from until minOf(from + 4, pages.size)).mapNotNull { i ->
-            pages[i].takeIf { it.status is Page.State.Ready }?.stream?.let { open ->
-                runCatching { open().use { Buffer().readFrom(it) } }.getOrNull()
-            }
+            // the loader makes the following pages Ready a moment after this one: seen on the tablet, pages
+            // checked at once were not ready and nothing was prepared
+            withTimeoutOrNull(10_000) { pages[i].statusFlow.first { it is Page.State.Ready } } ?: return@mapNotNull null
+            pages[i].stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
         }
         PageUpscaler.prepare(context, next)
     }
