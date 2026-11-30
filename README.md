@@ -26,9 +26,9 @@ How it works:
 The new screens are made for tablets, and phones get their own narrow version (Settings › Appearance › *New look on phones* switches it off). The classic Chimahon screens stay one tap away (Settings › About › Classic view).
 
 Since 1.4.49 the new screens have their own look: square, no outlines, the Inter typeface and Phosphor icons, in dark
-and in light (Settings › Look: follow the phone, dark or light, and one of five colours). A few pictures below
-(the reader, Stats, Downloads, Needs attention, "Not found", the bell, download by hand and torrents) were taken
-before that and still show the older, rounder look; the screens and what they do are the same.
+and in light (Settings › Look: follow the phone, dark or light, and one of five colours). Three pictures below
+(Stats, Needs attention and "Not found") were taken before that and still show the older, rounder look; the
+screens and what they do are the same.
 
 <p align="center">
   <img src="./.github/readme-images/glass/look-dark.jpg" alt="Settings, Look: dark, with the five colours and a live preview" width="49%" />
