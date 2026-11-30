@@ -195,6 +195,25 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
             Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
         }
+        val volume by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumeProgress.collectAsState()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        GlassChip(
+            stringResource(if (volume == null) MR.strings.glass_reader_sharper_volume else MR.strings.glass_reader_sharper_volume_stop),
+            selected = volume != null,
+            onClick = {
+                if (volume == null) {
+                    eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.sharpenVolume(context)
+                } else {
+                    eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.stopVolume()
+                }
+            },
+        )
+        Text(
+            volume?.let { stringResource(MR.strings.glass_reader_sharper_volume_progress, it.first, it.second) }
+                ?: stringResource(MR.strings.glass_reader_sharper_volume_hint),
+            color = Glass.secondary,
+            fontSize = Glass.caption,
+        )
     }
     if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())

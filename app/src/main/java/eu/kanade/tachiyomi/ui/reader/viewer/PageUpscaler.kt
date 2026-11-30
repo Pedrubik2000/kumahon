@@ -10,7 +10,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
 import kumahon.upscale.Upscaler
 import okio.Buffer
 import tachiyomi.core.common.util.system.ImageUtil
@@ -55,8 +57,19 @@ object PageUpscaler {
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
-    /** [onReady]: every page view that asked for this page (read and changed under [lock]). */
-    private class Job(val key: String, val file: File, val image: Buffer, val model: Upscaler.Model, var index: Int, val onReady: MutableList<() -> Unit>)
+    /**
+     * [onReady]: every page view that asked for this page (read and changed under [lock]).
+     * [keep]: a page of "Sharpen this volume": never dropped for room or for a pause.
+     */
+    private class Job(
+        val key: String,
+        val file: File,
+        val image: Buffer,
+        val model: Upscaler.Model,
+        var index: Int,
+        val onReady: MutableList<() -> Unit>,
+        var keep: Boolean,
+    )
 
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
@@ -91,10 +104,72 @@ object PageUpscaler {
     /** "1125 × 1600" for the page being read, when it was looked at (the settings panel shows it). */
     fun readingSize(): String? = synchronized(sizes) { sizes[reading] }
 
-    /** The reader shows the page with this index now. */
-    fun reading(index: Int) {
+    /** Pages of the volume being read (given by the pager, dropped when the reader closes). */
+    @Volatile
+    private var volume: List<ReaderPage>? = null
+
+    /** The reader shows the page with this index of these [pages] now. */
+    fun reading(index: Int, pages: List<ReaderPage>?) {
         reading = index
+        volume = pages
         moved()
+    }
+
+    /** "Sharpen this volume": pages done and pages in all; null while it does not run. */
+    val volumeProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** Changes when a volume run starts or is stopped: an older run sees it and ends. */
+    @Volatile
+    private var volumeRun = 0
+
+    /**
+     * Every page from the one being read to the end of the volume is redrawn, one after another, large pages too
+     * (the width limit of the live mode does not count here). Pages asked for by the reader still go first.
+     * It stops when the reader closes, and waits like everything else while the device is warm or the app is not
+     * in front. On a Tab S7+ a volume of 1125x1600 pages takes about half an hour.
+     */
+    fun sharpenVolume(context: Context) {
+        val pages = volume ?: return
+        val from = reading
+        val todo = pages.filter { it.index >= from }
+        val run = ++volumeRun
+        volumeProgress.value = 0 to todo.size
+        val app = context.applicationContext
+        thread(name = "sharper-volume", isDaemon = true) {
+            try {
+                todo.forEachIndexed { n, page ->
+                    if (run != volumeRun) return@thread
+                    // a page the reader has not loaded yet (a source on the network) has no stream: left out
+                    val image = page.stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
+                    var key: String? = null
+                    if (image != null) {
+                        lookUp(app, image, model(), null, page.index, maxSide = Int.MAX_VALUE, keep = true) { key = it }
+                    }
+                    key?.let { waitingFor ->
+                        synchronized(lock) {
+                            while (run == volumeRun && (working?.key == waitingFor || waiting.any { it.key == waitingFor })) {
+                                lock.wait(1000)
+                            }
+                        }
+                    }
+                    if (run == volumeRun) volumeProgress.value = (n + 1) to todo.size
+                }
+                Log.i(TAG, "volume done: ${todo.size} pages from page $from")
+            } catch (e: Throwable) {
+                Log.w(TAG, "volume not finished", e)
+            } finally {
+                if (run == volumeRun) volumeProgress.value = null
+            }
+        }
+    }
+
+    fun stopVolume() {
+        volumeRun++
+        volumeProgress.value = null
+        synchronized(lock) {
+            waiting.removeAll { it.keep && it.onReady.isEmpty() }
+            lock.notifyAll()
+        }
     }
 
     /** The pager moves: a redraw in progress leaves the GPU to it for a moment. */
@@ -157,11 +232,22 @@ object PageUpscaler {
      * The sharper version from the cache; null when the page does not get one or it is not made yet. Then it is
      * queued; the worker takes the waiting pages in reading order from the page being read ([rank]).
      */
-    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: (() -> Unit)?, index: Int): Buffer? {
+    private fun lookUp(
+        context: Context,
+        image: Buffer,
+        model: Upscaler.Model,
+        onReady: (() -> Unit)?,
+        index: Int,
+        maxSide: Int = prefs.sharperPagesMaxSide().get(),
+        keep: Boolean = false,
+        /** Told the page's key when it waits to be redrawn (or is being redrawn) after this call. */
+        queued: ((String) -> Unit)? = null,
+    ): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
         if (bounds.outWidth > 0) synchronized(sizes) { sizes[index] = "${bounds.outWidth} × ${bounds.outHeight}" }
-        if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return null
+        // too small or too many pixels for any redraw
+        if (!shouldUpscale(bounds.outWidth, bounds.outHeight, Int.MAX_VALUE)) return null
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
@@ -172,17 +258,23 @@ object PageUpscaler {
             file.setLastModified(System.currentTimeMillis())
             return Buffer().apply { file.inputStream().use { readFrom(it) } }
         }
+        // A page above the live limit is still shown sharp when "Sharpen this volume" made it before.
         cached()?.let { return it }
+        if (!shouldUpscale(bounds.outWidth, bounds.outHeight, maxSide)) return null
         synchronized(lock) {
             // The worker may have finished this page since the look above.
             cached()?.let { return it }
             if (key in failed) return null
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
-            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf())
+            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep)
             job.index = index
+            job.keep = job.keep || keep
             if (onReady != null && onReady !in job.onReady) job.onReady.add(onReady)
             if (known == null) waiting.add(job)
-            while (waiting.size > MAX_WAITING) waiting.remove(waiting.maxBy(::rank))
+            while (waiting.size > MAX_WAITING) {
+                waiting.remove(waiting.filter { !it.keep }.maxByOrNull(::rank) ?: break)
+            }
+            queued?.invoke(key)
             if (known == null) Log.i(TAG, "queued page $index (${bounds.outWidth}x${bounds.outHeight}), reading $reading, ${waiting.size} waiting")
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }
             lock.notifyAll()
@@ -235,7 +327,7 @@ object PageUpscaler {
             val why = mayWork(context)
             if (why != null) {
                 // Pages a page view waits for are kept (that view will not ask again); pages prepared ahead go.
-                waiting.removeAll { it.onReady.isEmpty() }
+                waiting.removeAll { it.onReady.isEmpty() && !it.keep }
                 asked.clear()
                 if (why != pausedFor) Log.i(TAG, "paused, $why: ${waiting.size} pages wait")
                 pausedFor = why
@@ -263,6 +355,7 @@ object PageUpscaler {
         val waitingViews = synchronized(lock) {
             working = null
             if (forGood) failed += job.key
+            lock.notifyAll() // "Sharpen this volume" waits for its page
             job.onReady.toList()
         }
         if (made) waitingViews.forEach { it() }
@@ -276,9 +369,13 @@ object PageUpscaler {
 
     /** The reader was closed: nothing that still waits is redrawn. */
     fun cancelAll() {
+        volumeRun++
+        volumeProgress.value = null
+        volume = null
         synchronized(lock) {
             waiting.clear()
             asked.clear()
+            lock.notifyAll()
         }
     }
 

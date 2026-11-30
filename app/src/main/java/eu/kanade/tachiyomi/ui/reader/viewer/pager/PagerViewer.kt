@@ -322,7 +322,7 @@ abstract class PagerViewer(
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
         activity.onPageSelected(page, hasExtraPage)
-        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.reading(page.index)
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.reading(page.index, pages)
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)

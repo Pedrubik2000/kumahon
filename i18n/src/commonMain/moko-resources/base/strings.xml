@@ -2626,6 +2626,10 @@
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
     <string name="glass_reader_sharper_pages_this">This page: %1$s pixels</string>
+    <string name="glass_reader_sharper_volume">Sharpen this volume now</string>
+    <string name="glass_reader_sharper_volume_stop">Stop sharpening</string>
+    <string name="glass_reader_sharper_volume_progress">%1$d of %2$d pages done</string>
+    <string name="glass_reader_sharper_volume_hint">From this page to the end, large pages too. Keep the reader open; best on the charger.</string>
     <string name="glass_stats_anki">Anki · cards from reading</string>
     <string name="glass_stats_bucket_day">Day</string>
     <string name="glass_stats_bucket_week">Week</string>
