@@ -64,6 +64,7 @@ object PageUpscaler {
     private const val REST_MS = 2000
 
     private const val TAG = "KumahonUpscale"
+    private const val PC_JANAI = "pc/mangajanai"
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
@@ -79,7 +80,20 @@ object PageUpscaler {
         var index: Int,
         val onReady: MutableList<() -> Unit>,
         var keep: Boolean,
+        /** The volume [index] counts in, given by whoever asked for the page (for [textBoxes]). */
+        var pages: List<ReaderPage>?,
     )
+
+    /**
+     * Where the text of a page is, as "x0,y0,x1,y1;..." in fractions of the page; "" when it has no text that is
+     * known; null when that is not known yet (the page is then asked for again later and nothing is kept).
+     * The second argument: true = the page may be read by the OCR now (a page being read or about to be), false =
+     * only what is already stored (a whole-volume run must not send every page to an OCR service).
+     * The reader sets it while it is open. Called on the worker thread and may take a while.
+     * The PC helper redraws these boxes with Real-CUGAN (clean letters) and the rest with MangaJaNai (dot screens).
+     */
+    @Volatile
+    var textBoxes: ((ReaderPage, Boolean) -> String?)? = null
 
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
@@ -163,7 +177,7 @@ object PageUpscaler {
                     val image = page.stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
                     var key: String? = null
                     if (image != null) {
-                        lookUp(app, image, model(), null, page.index, maxSide = Int.MAX_VALUE, keep = true) { key = it }
+                        lookUp(app, image, model(), null, page.index, pages, maxSide = Int.MAX_VALUE, keep = true) { key = it }
                     }
                     key?.let { waitingFor ->
                         synchronized(lock) {
@@ -242,9 +256,21 @@ object PageUpscaler {
     /** The page as it is on disk goes to the PC, the 2x page comes back as a JPEG. */
     private fun redrawOnPc(job: Job): Boolean {
         val start = SystemClock.elapsedRealtime()
+        val hook = textBoxes
+        val page = job.pages?.getOrNull(job.index)
+        val boxes = if (job.model.asset != PC_JANAI || hook == null || page == null) {
+            ""
+        } else {
+            runCatching { hook(page, !job.keep) }.getOrNull() ?: run {
+                // kept for good under the page's name otherwise, with rough letters
+                Log.i(TAG, "page ${job.index}: where its text is, is not known yet; asked again later")
+                return false
+            }
+        }
         val request = Request.Builder()
             .url("http://${pc()}/sharpen?model=${job.model.asset.removePrefix("pc/")}")
             .header("X-Token", prefs.sharperPagesPcToken().get().trim())
+            .apply { if (boxes.isNotEmpty()) header("X-Text-Boxes", boxes) }
             .post(job.image.clone().readByteArray().toRequestBody())
             .build()
         pcClient.newCall(request).execute().use { response ->
@@ -275,21 +301,30 @@ object PageUpscaler {
      * low-resolution one that has no sharper version yet, it is made in the background and [onReady] is called
      * (on the worker thread) once loading the page again would give it.
      */
-    fun maybe(context: Context, image: Buffer, index: Int, onReady: () -> Unit): Buffer =
-        pair(context, image, null, index, index, onReady).first
+    fun maybe(context: Context, image: Buffer, index: Int, pages: List<ReaderPage>?, onReady: () -> Unit): Buffer =
+        pair(context, image, null, index, index, pages, onReady).first
 
     /**
      * The two pages of a spread: both sharper or both as they are, so that they keep the same size next to each
      * other. [onReady] is called when a missing sharper version has been made.
      */
-    fun pair(context: Context, image: Buffer, image2: Buffer?, index: Int, index2: Int, onReady: () -> Unit): Pair<Buffer, Buffer?> {
+    fun pair(
+        context: Context,
+        image: Buffer,
+        image2: Buffer?,
+        index: Int,
+        index2: Int,
+        /** The volume both indexes count in. */
+        pages: List<ReaderPage>?,
+        onReady: () -> Unit,
+    ): Pair<Buffer, Buffer?> {
         val original = image to image2
         return try {
             if (!enabled) return original
             val model = model()
             // Both are asked for before deciding, so that the second page is not queued only after the first is done.
-            val first = lookUp(context, image, model, onReady, index)
-            val second = image2?.let { lookUp(context, it, model, onReady, index2) }
+            val first = lookUp(context, image, model, onReady, index, pages)
+            val second = image2?.let { lookUp(context, it, model, onReady, index2, pages) }
             if (first == null || (image2 != null && second == null)) original else first to second
         } catch (e: Throwable) {
             // OutOfMemoryError and a missing native library included: the reader must still open the page.
@@ -298,12 +333,12 @@ object PageUpscaler {
         }
     }
 
-    /** The pages the reader reaches next, each with its index in the volume. */
-    fun prepare(context: Context, images: List<Pair<Int, Buffer>>) {
+    /** The pages the reader reaches next, each with its index in the volume [pages]. */
+    fun prepare(context: Context, images: List<Pair<Int, Buffer>>, pages: List<ReaderPage>?) {
         try {
             if (!enabled) return
             val model = model()
-            images.forEach { (index, image) -> lookUp(context, image, model, null, index) }
+            images.forEach { (index, image) -> lookUp(context, image, model, null, index, pages) }
         } catch (e: Throwable) {
             Log.w(TAG, "nothing prepared ahead", e)
         }
@@ -319,6 +354,8 @@ object PageUpscaler {
         model: Upscaler.Model,
         onReady: (() -> Unit)?,
         index: Int,
+        /** The volume [index] counts in. */
+        pages: List<ReaderPage>?,
         maxSide: Int = if (model.onPc) Int.MAX_VALUE else prefs.sharperPagesMaxSide().get(),
         keep: Boolean = false,
         /** Told the page's key when it waits to be redrawn (or is being redrawn) after this call. */
@@ -332,7 +369,8 @@ object PageUpscaler {
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
-        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/')
+        // "2": what the helper makes for MangaJaNai changed (levels, text boxes); older copies are not shown again
+        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/') + if (model.asset == PC_JANAI) "2" else ""
         val file = File(File(context.cacheDir, "sharper_pages"), "$key.jpg")
         fun cached(): Buffer? {
             if (file.length() == 0L) return null
@@ -347,8 +385,9 @@ object PageUpscaler {
             cached()?.let { return it }
             if (key in failed) return null
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
-            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep)
+            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep, pages)
             job.index = index
+            job.pages = pages
             job.keep = job.keep || keep
             if (onReady != null && onReady !in job.onReady) job.onReady.add(onReady)
             if (known == null) waiting.add(job)

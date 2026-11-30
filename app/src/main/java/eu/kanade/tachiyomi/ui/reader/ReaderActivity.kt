@@ -255,6 +255,9 @@ class ReaderActivity : BaseActivity() {
 
     private var ocrPopupState by mutableStateOf<OcrPopupState?>(null)
     private var ocrPopupVisible by mutableStateOf(false)
+
+    /** Given to PageUpscaler while this reader is open: the PC that redraws pages wants to know where the text is. */
+    private val textBoxesForUpscaler: (ReaderPage, Boolean) -> String? = { page, fetch -> viewModel.textBoxesFor(page, fetch) }
     private var ocrSelectionPanelState by mutableStateOf<OcrSelectionPanelState?>(null)
 
     private val twoFingerTapSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
@@ -348,6 +351,7 @@ class ReaderActivity : BaseActivity() {
         windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
         super.onCreate(savedInstanceState)
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.textBoxes = textBoxesForUpscaler
 
         val shouldWarmOcrResources = viewModel.isOcrEnabled()
         if (shouldWarmOcrResources) {
@@ -1268,6 +1272,9 @@ class ReaderActivity : BaseActivity() {
      */
     override fun onDestroy() {
         super.onDestroy()
+        if (eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.textBoxes === textBoxesForUpscaler) {
+            eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.textBoxes = null
+        }
         viewModel.state.value.viewer?.destroy()
         releaseOcrResources()
         config = null
