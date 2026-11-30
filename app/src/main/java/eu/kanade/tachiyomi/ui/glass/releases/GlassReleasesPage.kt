@@ -417,7 +417,6 @@ private fun BellPopover(item: ReleaseItem, rows: List<VolumeRow>, title: String,
     }
 
     Popup(alignment = Alignment.TopEnd, onDismissRequest = ::close, properties = PopupProperties(focusable = true)) {
-        val shape = RectangleShape
         Column(
             Modifier.width(300.dp).background(Glass.raised).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

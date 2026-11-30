@@ -102,7 +102,7 @@ internal fun GlassStatsAnki(state: StatsScreenState.Success, model: StatsScreenM
                     // the weekly series does not depend on the inventory snapshot
                     Panel(stringResource(MR.strings.glass_stats_weekly_cards), Modifier.fillMaxWidth(), action = {
                         GlassRoundButton(
-                            "restore",
+                            "refresh",
                             {
                                 AnkiInventorySyncJob.refreshNow(context)
                                 refreshRequested = true
