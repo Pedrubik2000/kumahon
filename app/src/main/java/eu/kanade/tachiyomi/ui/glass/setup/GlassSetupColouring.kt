@@ -123,7 +123,7 @@ internal fun KnownWordsStep(model: GlassSetupModel, phone: Boolean, wide: Boolea
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(if (phone) 16.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Logo("辞", Color.White)
+                Logo("辞", Glass.ink)
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(MR.strings.glass_setup_src_jiten), fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(MR.strings.glass_setup_src_jiten_sub), color = Glass.secondary, fontSize = Glass.body)
@@ -287,10 +287,10 @@ private fun Divider() {
 @Composable
 private fun Radio(selected: Boolean) {
     Box(
-        Modifier.size(22.dp).clip(CircleShape).border(2.dp, if (selected) Color.White else Color.White.copy(alpha = 0.4f), CircleShape),
+        Modifier.size(22.dp).clip(CircleShape).border(2.dp, if (selected) Glass.ink else Glass.ink.copy(alpha = 0.4f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White))
+        if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Glass.ink))
     }
 }
 
@@ -301,8 +301,8 @@ private fun RoleCard(title: String, sub: String, selected: Boolean, enabled: Boo
         modifier
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
-            .background(if (selected) Color.White.copy(alpha = 0.08f) else Glass.panel)
-            .border(1.dp, if (selected) Color.White else Glass.line, shape)
+            .background(if (selected) Glass.ink.copy(alpha = 0.08f) else Glass.panel)
+            .border(1.dp, if (selected) Glass.ink else Glass.line, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -336,7 +336,7 @@ private fun AnkiSource(phone: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Logo("k3", Color.White)
+        Logo("k3", Glass.ink)
         Column(Modifier.weight(1f)) {
             Text(stringResource(MR.strings.glass_setup_src_anki), fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(ui.subtitle, color = Glass.secondary, fontSize = Glass.body, maxLines = if (phone) 2 else 1, overflow = TextOverflow.Ellipsis)
@@ -366,13 +366,13 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
                 Text(stringResource(MR.strings.glass_setup_src_kumapie_sub), color = Glass.secondary, fontSize = Glass.body, maxLines = if (phone) 3 else 1, overflow = TextOverflow.Ellipsis)
             }
             val state = when {
-                model.paired -> stringResource(MR.strings.glass_setup_paired) to Color.White
+                model.paired -> stringResource(MR.strings.glass_setup_paired) to Glass.ink
                 model.pairCode != null -> stringResource(MR.strings.glass_setup_pairing) to Glass.ice
                 else -> null
             }
             // a phone has no room for the word next to the switch
             if (state != null && !(phone && model.paired)) Text(state.first, color = state.second, fontSize = Glass.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            GlassIcon(if (open) "chevUp" else "chevDown", size = 20.dp, tint = if (open) Color.White else Glass.secondary)
+            GlassIcon(if (open) "chevUp" else "chevDown", size = 20.dp, tint = if (open) Glass.ink else Glass.secondary)
             // read-only: pairing is done in the section below, there is no unpair here
             if (model.paired) GlassIcon("check", size = 20.dp, tint = Glass.ice)
         }
@@ -392,8 +392,8 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { model.useHub(address) }),
-                        textStyle = TextStyle(color = Color.White, fontSize = Glass.label),
-                        cursorBrush = SolidColor(Color.White),
+                        textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label),
+                        cursorBrush = SolidColor(Glass.ink),
                         modifier = Modifier.fillMaxWidth().height(Glass.button).clip(shape).background(Glass.page).border(1.dp, Glass.line, shape)
                             .onFocusChanged { if (!it.isFocused) model.useHub(address) },
                         decorationBox = { inner -> Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { inner() } },
@@ -429,7 +429,7 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
                             Text(stringResource(MR.strings.glass_setup_pair_code), Modifier.weight(1f), fontSize = Glass.body, lineHeight = 20.sp)
                         }
                     }
-                    model.pairNote?.let { Text(it, color = Color.White, fontSize = Glass.body) }
+                    model.pairNote?.let { Text(it, color = Glass.ink, fontSize = Glass.body) }
                     SetupButton(
                         stringResource(
                             when {

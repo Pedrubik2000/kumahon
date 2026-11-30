@@ -67,6 +67,7 @@ import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.components.RestoringBannerBackgroundColor
 import eu.kanade.presentation.components.SyncingBannerBackgroundColor
 import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
+import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.glassPagesOnScreen
 import eu.kanade.presentation.more.settings.screen.ConfigureExhDialog
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
@@ -266,13 +267,14 @@ class MainActivity : BaseActivity() {
             // chimahon: dark glass pages need light status bar icons (a banner keeps its own colour)
             val glassOpen by remember { derivedStateOf { glassPagesOnScreen.intValue > 0 } } // only a 0/1 flip recomposes
             val glassUp = glassOpen && statusBarBackgroundColor == MaterialTheme.colorScheme.surface
-            LaunchedEffect(isSystemInDarkTheme, statusBarBackgroundColor, glassUp) {
+            val glassLight = glassUp && !glassDark.value // a light Glass page: dark status and navigation bar icons
+            LaunchedEffect(isSystemInDarkTheme, statusBarBackgroundColor, glassUp, glassLight) {
                 // Draw edge-to-edge and set system bars color to transparent
                 val lightStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                 val darkStyle = SystemBarStyle.dark(Color.TRANSPARENT)
                 enableEdgeToEdge(
-                    statusBarStyle = if (!glassUp && statusBarBackgroundColor.luminance() > 0.5) lightStyle else darkStyle,
-                    navigationBarStyle = if (isSystemInDarkTheme) darkStyle else lightStyle,
+                    statusBarStyle = if (glassLight || (!glassUp && statusBarBackgroundColor.luminance() > 0.5)) lightStyle else darkStyle,
+                    navigationBarStyle = if (glassUp) (if (glassLight) lightStyle else darkStyle) else if (isSystemInDarkTheme) darkStyle else lightStyle,
                 )
             }
 

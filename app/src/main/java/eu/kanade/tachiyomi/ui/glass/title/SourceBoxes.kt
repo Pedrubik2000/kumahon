@@ -97,7 +97,7 @@ internal fun SourceBoxCell(number: Int?, state: BoxState, colours: StatusColours
     val queued = colours.of(VolState.QUEUED).border ?: Glass.queued
     val (fill, ink) = when (state) {
         BoxState.HAVE -> colours.have to colours.haveInk
-        BoxState.HERE -> colours.have.copy(alpha = 0.35f) to Color.White
+        BoxState.HERE -> colours.have.copy(alpha = 0.35f) to Glass.ink
         BoxState.QUEUED -> queued to colours.haveInk
         BoxState.NONE -> colours.missingFill to colours.missing.copy(alpha = 1f)
     }

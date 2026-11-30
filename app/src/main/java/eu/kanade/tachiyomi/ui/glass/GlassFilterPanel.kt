@@ -157,7 +157,7 @@ fun TagChip(name: String, state: TagState, count: Int?, onClick: () -> Unit) {
             TagState.OUT -> "minus"
         },
         strike = state == TagState.OUT,
-        borderColor = if (state == TagState.OUT) Color.White.copy(alpha = 0.7f) else Glass.line,
+        borderColor = if (state == TagState.OUT) Glass.ink.copy(alpha = 0.7f) else Glass.line,
     )
 }
 
@@ -178,8 +178,8 @@ fun GlassSearchField(value: String, onValueChange: (String) -> Unit, placeholder
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = Glass.label),
-                cursorBrush = SolidColor(Color.White),
+                textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label),
+                cursorBrush = SolidColor(Glass.ink),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

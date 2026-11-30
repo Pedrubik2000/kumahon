@@ -122,7 +122,7 @@ internal fun RealDebridStep(model: GlassSetupModel) {
                 .height(56.dp)
                 .clip(shape)
                 .background(Glass.soft)
-                .border(1.dp, if (rd == Rd.REJECTED) Color.White else Glass.line, shape)
+                .border(1.dp, if (rd == Rd.REJECTED) Glass.ink else Glass.line, shape)
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -136,8 +136,8 @@ internal fun RealDebridStep(model: GlassSetupModel) {
                     singleLine = true,
                     visualTransformation = MaskKey,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    textStyle = TextStyle(color = Color.White, fontSize = Glass.label, letterSpacing = 1.sp),
-                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label, letterSpacing = 1.sp),
+                    cursorBrush = SolidColor(Glass.ink),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -401,7 +401,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glassCard().padding(start = 20.dp, end = 16.dp)) {
         names.forEachIndexed { i, n ->
             val fix = !ok[i] && GlassSetupLogic.needed(i)
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.ink.copy(alpha = 0.08f)))
             Row(
                 // chimahon: 44, not the canvas' 52: five rows fit above the buttons on a 800dp-high landscape tablet.
                 // At least 44: on a phone a value takes two lines ("Skipped · add a key in Settings").
@@ -412,7 +412,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
                 GlassIcon(
                     if (ok[i]) "check" else if (fix) "alert" else "minus",
                     size = 20.dp,
-                    tint = if (ok[i] || fix) Color.White else Glass.secondary,
+                    tint = if (ok[i] || fix) Glass.ink else Glass.secondary,
                 )
                 Text(n, Modifier.width(132.dp), fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(
@@ -425,7 +425,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
                         else -> notSet
                     },
                     Modifier.weight(1f),
-                    color = if (fix) Color.White else Glass.secondary,
+                    color = if (fix) Glass.ink else Glass.secondary,
                     fontSize = Glass.body,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -483,7 +483,7 @@ internal fun QuietButton(text: String, onClick: () -> Unit, enabled: Boolean = t
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val ink = if (enabled) Color.White else Glass.secondary
+        val ink = if (enabled) Glass.ink else Glass.secondary
         leading?.let { GlassIcon(it, size = 18.dp, tint = ink) }
         Text(text, color = ink, fontSize = Glass.body, maxLines = 1)
     }
@@ -498,7 +498,7 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
 private fun Alert(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GlassIcon("alert", size = 18.dp)
-        Text(text, color = Color.White, fontSize = Glass.body)
+        Text(text, color = Glass.ink, fontSize = Glass.body)
     }
 }
 

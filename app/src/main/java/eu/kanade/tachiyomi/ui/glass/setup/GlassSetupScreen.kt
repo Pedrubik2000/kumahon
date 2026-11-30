@@ -189,7 +189,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                                     .background(
                                         when {
                                             on -> Glass.ice
-                                            ok -> Color.White
+                                            ok -> Glass.ink
                                             skipped -> SkippedBar
                                             else -> Glass.track
                                         },
@@ -199,7 +199,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             if (!weighted) {
                                 Text(
                                     n,
-                                    color = if (on || ok) Color.White else Glass.secondary,
+                                    color = if (on || ok) Glass.ink else Glass.secondary,
                                     fontSize = Glass.caption,
                                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
@@ -243,7 +243,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                     }
                     val label = if (isEnd) stringResource(MR.strings.glass_setup_summary) else stringResource(MR.strings.glass_setup_step, step + 1, GlassSetupLogic.STEPS)
                     val tagColor = when {
-                        isEnd -> if (missing.isEmpty()) Glass.ice else Color.White
+                        isEnd -> if (missing.isEmpty()) Glass.ice else Glass.ink
                         GlassSetupLogic.needed(step) -> Glass.ice
                         else -> Glass.secondary
                     }
@@ -362,7 +362,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 GlassIcon("alert", size = 18.dp)
-                                Text(GlassSetupLogic.missingLine(missing.map { names[it] }), color = Color.White, fontSize = Glass.body)
+                                Text(GlassSetupLogic.missingLine(missing.map { names[it] }), color = Glass.ink, fontSize = Glass.body)
                             }
                         }
                     }
@@ -375,7 +375,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
 private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library", "eye")
 
 /** A step left with "Not now": between done (white) and not started ([Glass.track]). */
-private val SkippedBar = Color.White.copy(alpha = 0.38f)
+private val SkippedBar: Color get() = Glass.ink.copy(alpha = 0.38f)
 
 private val CoverX = listOf(0, 138, 276, 414)
 private val CoverDy = listOf(0, 48, 16, 64)

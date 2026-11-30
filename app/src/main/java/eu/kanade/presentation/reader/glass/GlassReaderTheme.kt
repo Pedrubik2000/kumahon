@@ -16,7 +16,7 @@ import eu.kanade.presentation.glass.GlassMaterialTheme
 @Composable
 fun GlassReaderTheme(content: @Composable () -> Unit) {
     GlassMaterialTheme {
-        CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+        CompositionLocalProvider(LocalContentColor provides Glass.ink, content = content)
     }
 }
 
@@ -33,5 +33,5 @@ val GlassSheetBorder: Modifier = Modifier.border(1.dp, Glass.line, RectangleShap
 @Composable
 fun GlassPageIndicator(currentPage: String, totalPages: Int, modifier: Modifier = Modifier) {
     if (currentPage.isEmpty() || totalPages <= 0) return
-    Text("$currentPage / $totalPages", modifier, color = Glass.secondary, fontSize = Glass.caption)
+    Text("$currentPage / $totalPages", modifier, color = Color(0xFFA6A6A6), fontSize = Glass.caption) // over the manga page: the dark-mode quiet grey in both modes
 }

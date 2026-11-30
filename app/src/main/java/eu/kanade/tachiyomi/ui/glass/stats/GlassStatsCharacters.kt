@@ -271,7 +271,7 @@ internal fun GlassStatsCharacters(state: StatsScreenState.Success, model: StatsS
                         }
                         if (state.characterGridMode == StatsCharacterGridMode.MATURITY) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Swatch(Color.White, stringResource(MR.strings.glass_stats_legend_learned))
+                                Swatch(Glass.ink, stringResource(MR.strings.glass_stats_legend_learned))
                                 Swatch(Glass.ice, stringResource(MR.strings.glass_stats_legend_young))
                                 Text(stringResource(MR.strings.glass_stats_legend_none), color = Glass.secondary, fontSize = Glass.caption)
                             }
@@ -335,12 +335,12 @@ private fun Swatch(color: Color, label: String) {
 private fun cellColours(c: AnalyticsCharacterRow, mode: StatsCharacterGridMode, max: Long): Pair<Color, Color> =
     if (mode == StatsCharacterGridMode.MATURITY) {
         when (c.maturity) {
-            MaturityTier.MATURE -> Color.White to Color.Black
-            MaturityTier.YOUNG, MaturityTier.LEARNING, MaturityTier.NEW -> Glass.ice to Color.Black
-            else -> Glass.page to Color.White
+            MaturityTier.MATURE -> Glass.ink to Glass.onInk
+            MaturityTier.YOUNG, MaturityTier.LEARNING, MaturityTier.NEW -> Glass.ice to Glass.onAccent
+            else -> Glass.page to Glass.ink
         }
     } else {
-        Color.White.copy(alpha = 0.06f + 0.07f * characterFrequencyLevel(c.occurrenceCount, max)) to Color.White
+        Glass.ink.copy(alpha = 0.06f + 0.07f * characterFrequencyLevel(c.occurrenceCount, max)) to Glass.ink
     }
 
 /** The glyph, or its "U+XXXX" when the font has none. */

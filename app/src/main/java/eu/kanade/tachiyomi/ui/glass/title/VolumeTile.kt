@@ -117,11 +117,12 @@ internal fun VolumeTile(
                 modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(18.dp) else Modifier),
             )
         } else if (image == null) {
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.10f * dim)))
+            Box(Modifier.fillMaxSize().background(Glass.ink.copy(alpha = 0.10f * dim))) // on the tile, no cover
         }
         if (number != null) {
             Text(
                 number.toString(),
+                color = Glass.onImage,
                 fontSize = Glass.caption,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -130,7 +131,7 @@ internal fun VolumeTile(
                     .heightIn(min = 20.dp)
                     .widthIn(min = 20.dp)
                     .clip(RectangleShape)
-                    .background(Glass.scrim)
+                    .background(Glass.imageScrim)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
@@ -143,7 +144,7 @@ internal fun VolumeTile(
                     .padding(if (mini) 2.dp else 4.dp)
                     .size(badge)
                     .clip(RectangleShape)
-                    .background(style.badgeFill ?: Glass.scrim),
+                    .background(style.badgeFill ?: Glass.imageScrim),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassIcon(glyph, size = if (mini) 9.dp else 14.dp, tint = style.ink)
@@ -157,7 +158,7 @@ internal fun VolumeTile(
                     .padding(if (mini) 1.dp else 4.dp)
                     .size(badge)
                     .clip(RectangleShape)
-                    .background(here.badgeFill ?: Glass.scrim),
+                    .background(here.badgeFill ?: Glass.imageScrim),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassIcon(here.glyph, size = if (mini) 5.dp else 10.dp, tint = here.ink)
@@ -169,7 +170,7 @@ internal fun VolumeTile(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .heightIn(min = if (mini) 3.dp else 5.dp)
-                    .background(Color.Black.copy(alpha = 0.6f)),
+                    .background(Color.Black.copy(alpha = 0.6f)), // on a cover
             ) {
                 Box(
                     Modifier

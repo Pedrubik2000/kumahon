@@ -271,7 +271,7 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                         Text(
                             listOfNotNull(stringResource(MR.strings.glass_manual_vol, CoverageMatch.ranges(o.volumes)), o.size)
                                 .joinToString(" · "),
-                            color = if (on) Color.White else Glass.secondary,
+                            color = if (on) Glass.ink else Glass.secondary,
                             fontSize = Glass.label,
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
@@ -281,7 +281,7 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else Color.White, RectangleShape),
+                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else Glass.ink, RectangleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (on) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))

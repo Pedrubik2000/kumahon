@@ -1090,6 +1090,10 @@
     <string name="glass_look_prev_reading">Reading</string>
     <string name="glass_look_prev_plan">Plan to read</string>
     <string name="glass_look_prev_fetch">on X3DL · ready to fetch</string>
+    <string name="glass_look_mode">Light or dark</string>
+    <string name="glass_look_mode_system">Follow the phone</string>
+    <string name="glass_look_mode_dark">Dark</string>
+    <string name="glass_look_mode_light">Light</string>
     <string name="glass_settings_look">Look</string>
     <string name="glass_settings_look_sub">Colour</string>
     <string name="glass_setup_known">Known words</string>

@@ -255,13 +255,13 @@ private fun Cell(t: GlassTitle, onClick: () -> Unit) {
                         .padding(start = 6.dp, bottom = 10.dp)
                         .height(24.dp)
                         .clip(RectangleShape)
-                        .background(Glass.scrim)
+                        .background(Glass.imageScrim)
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    GlassIcon("download", size = 12.dp)
-                    Text(it, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    GlassIcon("download", size = 12.dp, tint = Glass.onImage)
+                    Text(it, color = Glass.onImage, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
             t.readFraction?.takeIf { it > 0f }?.let {
@@ -270,9 +270,9 @@ private fun Cell(t: GlassTitle, onClick: () -> Unit) {
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(Color.Black.copy(alpha = 0.6f)),
+                        .background(Color.Black.copy(alpha = 0.6f)), // on a cover
                 ) {
-                    Box(Modifier.fillMaxWidth(it).fillMaxHeight().background(Glass.ice))
+                    Box(Modifier.fillMaxWidth(it).fillMaxHeight().background(Glass.iceOnImage))
                 }
             }
         }

@@ -191,7 +191,7 @@ private fun StopSlider(index: Int, count: Int, onChange: (Int) -> Unit, enabled:
                     .offset { IntOffset((width * i / (count - 1f) - 3.dp.toPx()).roundToInt(), 0) }
                     .size(6.dp)
                     .clip(RectangleShape)
-                    .background(if (i < index) Glass.page else Color.White.copy(alpha = 0.45f)),
+                    .background(if (i < index) Glass.page else Glass.ink.copy(alpha = 0.45f)),
             )
         }
         Box(
@@ -199,7 +199,7 @@ private fun StopSlider(index: Int, count: Int, onChange: (Int) -> Unit, enabled:
                 .offset { IntOffset((width * fraction - thumb / 2).roundToInt(), 0) }
                 .size(24.dp)
                 .clip(RectangleShape)
-                .background(if (enabled) Color.White else Glass.secondary),
+                .background(if (enabled) Glass.ink else Glass.secondary),
         )
     }
 }
@@ -209,7 +209,7 @@ private fun StopSlider(index: Int, count: Int, onChange: (Int) -> Unit, enabled:
 private fun Tally(l: KnownLayers) {
     val rows = listOf(
         Triple(Glass.ice, stringResource(MR.strings.jiten_layer_jiten), l.jiten),
-        Triple(Color.White, stringResource(MR.strings.jiten_layer_kumapie), l.kumapie),
+        Triple(Glass.ink, stringResource(MR.strings.jiten_layer_kumapie), l.kumapie),
         Triple(Glass.green, stringResource(MR.strings.jiten_layer_marks), l.marks),
         Triple(Glass.secondary, stringResource(MR.strings.jiten_layer_anki), l.anki),
     )

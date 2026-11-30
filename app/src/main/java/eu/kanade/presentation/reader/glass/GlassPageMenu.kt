@@ -197,7 +197,7 @@ private fun BubbleSection(text: String, onLookupWord: (String, Int, Rect) -> Uni
         onTextLayout = { layout = it },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Legend(Color.White, MR.strings.glass_press_known)
+        Legend(Glass.ink, MR.strings.glass_press_known)
         Legend(Glass.red, MR.strings.glass_press_new)
         Legend(Glass.green, MR.strings.glass_press_due)
         Legend(Glass.blue, MR.strings.glass_press_mined)

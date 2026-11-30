@@ -217,7 +217,7 @@ private fun HourCells(hours: Map<Int, Long>, peak: Int?) {
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RectangleShape)
-                        .background(if (h == peak) Glass.ice else Color.White.copy(alpha = 0.12f + 0.5f * v / max)),
+                        .background(if (h == peak) Glass.ice else Glass.ink.copy(alpha = 0.12f + 0.5f * v / max)),
                 )
             }
         }

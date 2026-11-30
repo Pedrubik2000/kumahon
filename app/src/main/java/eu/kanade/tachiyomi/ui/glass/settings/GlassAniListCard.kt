@@ -187,7 +187,7 @@ internal fun AniListCard() {
             onDismissRequest = { confirmOut = false },
             shape = RectangleShape,
             containerColor = Glass.panel,
-            titleContentColor = Color.White,
+            titleContentColor = Glass.ink,
             textContentColor = Glass.secondary,
             title = { Text(stringResource(MR.strings.glass_acc_sign_out_title), fontSize = Glass.heading) },
             text = { Text(stringResource(MR.strings.glass_acc_sign_out_body), fontSize = Glass.body) },

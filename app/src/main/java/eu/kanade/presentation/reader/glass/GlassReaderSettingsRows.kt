@@ -88,7 +88,7 @@ internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onS
             ) {
                 Text(
                     label,
-                    color = if (on) Color.White else Glass.secondary,
+                    color = if (on) Glass.ink else Glass.secondary,
                     fontSize = if (on) Glass.label else Glass.body,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
@@ -134,8 +134,8 @@ internal fun GlassSliderRow(label: String, value: Int, range: IntRange, valueTex
             valueRange = range.first.toFloat()..range.last.toFloat(),
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
+                thumbColor = Glass.ink,
+                activeTrackColor = Glass.ink,
                 inactiveTrackColor = Glass.track,
             ),
         )
@@ -160,7 +160,7 @@ internal fun GlassModeTiles(selected: ReadingMode, onSelect: (ReadingMode) -> Un
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowModes.forEach { mode ->
                     val on = mode == selected
-                    val ink = if (on) Color.White else Glass.secondary
+                    val ink = if (on) Glass.ink else Glass.secondary
                     Column(
                         Modifier
                             .weight(1f)

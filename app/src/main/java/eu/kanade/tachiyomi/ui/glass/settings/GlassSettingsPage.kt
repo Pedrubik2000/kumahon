@@ -144,7 +144,7 @@ fun GlassSettingsPage(navigator: Navigator) {
                 ) {
                     Text(
                         stringResource(s.name),
-                        color = if (on) Color.White else Glass.secondary,
+                        color = if (on) Glass.ink else Glass.secondary,
                         fontSize = if (on) 20.sp else Glass.label,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
@@ -313,7 +313,7 @@ internal fun SourceOrder() {
                 Text(
                     s.name,
                     Modifier.weight(1f).alpha(if (on) 1f else 0.62f),
-                    color = Color.White,
+                    color = Glass.ink,
                     fontSize = Glass.label,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

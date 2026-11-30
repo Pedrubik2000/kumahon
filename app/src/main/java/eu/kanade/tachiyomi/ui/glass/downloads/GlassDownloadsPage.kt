@@ -442,7 +442,7 @@ private fun TitleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Meter(if (running.total > 0) running.bytes.toFloat() / running.total else 0f, Modifier.weight(1f), color = Color.White.copy(alpha = 0.45f))
+                Meter(if (running.total > 0) running.bytes.toFloat() / running.total else 0f, Modifier.weight(1f), color = Glass.ink.copy(alpha = 0.45f))
                 if (onLetOthersGo != null) Pill(stringResource(MR.strings.glass_dl_let_go), onClick = onLetOthersGo, icon = "arrowDown", small = true)
             }
         }
@@ -503,7 +503,7 @@ private fun VolumeRow(
             Meter(fraction, color = Glass.ice)
             Text(
                 if (gone) stringResource(MR.strings.glass_dl_not_on_tablet, glassDevice()) else rowLine(row, context),
-                color = if (row.state == State.FAILED) Color.White else Glass.secondary,
+                color = if (row.state == State.FAILED) Glass.ink else Glass.secondary,
                 fontSize = Glass.caption,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -539,7 +539,7 @@ private fun Tag(text: String, ice: Boolean = false) {
     Text(
         text,
         Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        color = if (ice) Glass.ice else Color.White.copy(alpha = 0.85f),
+        color = if (ice) Glass.ice else Glass.ink.copy(alpha = 0.85f),
         fontSize = Glass.caption,
         maxLines = 1,
     )
@@ -558,7 +558,7 @@ private fun QueueStrip(count: Int, speed: String?, phone: Boolean, paused: Boole
             },
             m,
             fontSize = Glass.label,
-            color = if (count == 0) Glass.secondary else Color.White,
+            color = if (count == 0) Glass.secondary else Glass.ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -723,7 +723,7 @@ private fun MangaRow(d: Download, onCancel: (Download) -> Unit, onTryAgain: (Dow
                         d.pages?.let { stringResource(MR.strings.glass_dl_page_of, d.downloadedImages, it.size) } ?: stringResource(MR.strings.rd_step_downloading)
                     else -> stringResource(MR.strings.glass_dl_queued)
                 },
-                color = if (error) Color.White else Glass.secondary,
+                color = if (error) Glass.ink else Glass.secondary,
                 fontSize = Glass.caption,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -751,7 +751,7 @@ private fun titleLine(g: TitleGroup, sourceNames: Map<Long, String>, here: Set<I
         g.failed.isNotEmpty() -> g.failed.first().let { f ->
             val vols = g.failedVolumes
             val why = GlassDownloads.shownReason(f.reason).ifEmpty { stringResource(MR.strings.glass_dl_not_found) }
-            (if (vols.isEmpty()) f.reason.orEmpty() else stringResource(MR.strings.glass_dl_failed_line, CoverageMatch.ranges(vols), why)) to Color.White
+            (if (vols.isEmpty()) f.reason.orEmpty() else stringResource(MR.strings.glass_dl_failed_line, CoverageMatch.ranges(vols), why)) to Glass.ink
         }
         else -> stringResource(MR.strings.glass_dl_done) to Glass.secondary
     }
@@ -804,7 +804,7 @@ private fun VolumeBar(cells: List<Cell>, colours: StatusColours, height: android
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         cells.forEach { c ->
             val style = colours.of(volState(c))
-            val tone = style.border ?: Color.White
+            val tone = style.border ?: Glass.ink
             Box(
                 Modifier
                     .weight(1f)
@@ -813,14 +813,14 @@ private fun VolumeBar(cells: List<Cell>, colours: StatusColours, height: android
                     .then(
                         when (c) {
                             Cell.FAILED -> Modifier.hatched(tone)
-                            Cell.READ -> Modifier.background(Color.White.copy(alpha = 0.3f))
+                            Cell.READ -> Modifier.background(Glass.ink.copy(alpha = 0.3f))
                             Cell.HERE -> Modifier.background(colours.have)
                             // partial fill: differs from HERE and from the even half-tone of QUEUED in every set
                             Cell.DOWNLOADING -> Modifier.background(tone.copy(alpha = 0.3f)).drawBehind {
                                 drawRect(tone, size = Size(size.width * 0.6f, size.height))
                             }
                             Cell.QUEUED -> Modifier.background(tone.copy(alpha = 0.5f))
-                            Cell.NONE -> Modifier.background(Color.White.copy(alpha = 0.1f))
+                            Cell.NONE -> Modifier.background(Glass.ink.copy(alpha = 0.1f))
                                 .dashedBorder(style.border, 1.dp, style.dashed, shape)
                         },
                     ),
@@ -840,7 +840,7 @@ private fun volState(c: Cell): VolState = when (c) {
 
 /** A failed volume: 10% white under 45° lines in [line]; the bar's segments and the title page's cells (18% white). */
 internal fun Modifier.hatched(line: Color = Glass.have) = drawBehind {
-    drawRect(Color.White.copy(alpha = 0.1f))
+    drawRect(Glass.ink.copy(alpha = 0.1f))
     val step = 5.dp.toPx()
     var x = -size.height
     while (x < size.width) {
@@ -910,12 +910,12 @@ private fun Aside(sourceIds: List<Long>, sourceNames: Map<Long, String>, modifie
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val s = storage
-            Row(Modifier.fillMaxWidth().height(10.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.1f))) {
+            Row(Modifier.fillMaxWidth().height(10.dp).clip(RectangleShape).background(Glass.ink.copy(alpha = 0.1f))) {
                 if (s != null && s.total > 0) {
                     val manga = s.manga ?: 0
                     val other = (s.total - s.free - manga).coerceAtLeast(0)
                     if (s.manga != null) Box(Modifier.weight(manga.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Glass.ice))
-                    Box(Modifier.weight(other.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Color.White.copy(alpha = 0.35f)))
+                    Box(Modifier.weight(other.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Glass.ink.copy(alpha = 0.35f)))
                     Spacer(Modifier.weight(s.free.toFloat().coerceAtLeast(1f)))
                 }
             }
@@ -958,7 +958,7 @@ private fun SourceCard(name: String, line: String, on: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        GlassIcon(if (on) "check" else "minus", size = 18.dp, tint = if (on) Color.White else Glass.secondary)
+        GlassIcon(if (on) "check" else "minus", size = 18.dp, tint = if (on) Glass.ink else Glass.secondary)
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(line, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)

@@ -81,7 +81,7 @@ fun CoversHistorySwitch(history: Boolean, onChange: (Boolean) -> Unit) {
             ) {
                 Text(
                     stringResource(label),
-                    color = if (on) Color.White else Glass.secondary,
+                    color = if (on) Glass.ink else Glass.secondary,
                     fontSize = if (on) Glass.label else Glass.body,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
@@ -146,7 +146,7 @@ fun GlassHistoryList(model: HistoryScreenModel, titles: List<GlassTitle>, naviga
                     value = state.searchQuery.orEmpty(),
                     onValueChange = { model.updateSearchQuery(it.ifEmpty { null }) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = Glass.body),
+                    textStyle = TextStyle(color = Glass.ink, fontSize = Glass.body),
                     cursorBrush = SolidColor(Glass.ice),
                     modifier = Modifier.fillMaxWidth(),
                 )

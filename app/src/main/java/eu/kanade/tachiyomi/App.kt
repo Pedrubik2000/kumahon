@@ -225,6 +225,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         setAppCompatDelegateThemeMode(Injekt.get<UiPreferences>().themeMode().get())
         // the accent colour, before any Glass screen (and the reader) draws its first frame
         eu.kanade.presentation.glass.loadGlassAccent()
+        eu.kanade.presentation.glass.loadGlassMode(
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
+        )
 
         // KMK -->
         MangaCoverMetadata.load()

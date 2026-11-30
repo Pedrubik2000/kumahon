@@ -139,7 +139,7 @@ private suspend fun decodeThumb(open: (() -> InputStream)?): ImageBitmap? = with
 }
 
 private val barShape = RectangleShape
-private val trackLine = Color.White.copy(alpha = 0.2f)
+private val trackLine: Color get() = Glass.ink.copy(alpha = 0.2f)
 
 /**
  * Glass bottom page bar as in the round-2 mockup A: a floating panel, "12 left" / "84 / 196" / chapter on the top
@@ -205,7 +205,7 @@ internal fun GlassPageBar(
                             val i = leftText.indexOf(left.toString())
                             if (i < 0) append(leftText) else {
                                 append(leftText.substring(0, i))
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Medium)) { append(left.toString()) }
+                                withStyle(SpanStyle(color = Glass.ink, fontWeight = FontWeight.Medium)) { append(left.toString()) }
                                 append(leftText.substring(i + left.toString().length))
                             }
                         },
@@ -217,7 +217,7 @@ internal fun GlassPageBar(
                     )
                     Text(
                         buildAnnotatedString {
-                            withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Color.White)) { append(spreadText ?: currentPage.toString()) }
+                            withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Glass.ink)) { append(spreadText ?: currentPage.toString()) }
                             withStyle(SpanStyle(fontSize = 15.sp, color = Glass.secondary)) { append(" / $totalPages") }
                         },
                         modifier = Modifier.align(Alignment.Center),
@@ -244,7 +244,7 @@ internal fun GlassPageBar(
                         chapterTitle?.let {
                             Text(
                                 it,
-                                color = Color.White,
+                                color = Glass.ink,
                                 fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -311,7 +311,7 @@ private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, lab
             if (next) Icons.Outlined.SkipNext else Icons.Outlined.SkipPrevious,
             contentDescription = "$label: $description",
             modifier = Modifier.size(18.dp),
-            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+            tint = if (enabled) Glass.ink else Glass.ink.copy(alpha = 0.3f),
         )
     }
 }
@@ -398,8 +398,8 @@ private fun PageTrack(
             val stroke = 6.dp.toPx()
             drawLine(trackLine, Offset(0f, y), Offset(w, y), stroke, StrokeCap.Round)
             val edge = if (rtl) w else 0f
-            drawLine(Color.White, Offset(edge, y), Offset(pos * w, y), stroke, StrokeCap.Round)
-            ticks.forEach { drawLine(Color.White.copy(alpha = 0.75f), Offset(it * w, y - 13.dp.toPx()), Offset(it * w, y + 7.dp.toPx()), 2.dp.toPx()) }
+            drawLine(Glass.ink, Offset(edge, y), Offset(pos * w, y), stroke, StrokeCap.Round)
+            ticks.forEach { drawLine(Glass.ink.copy(alpha = 0.75f), Offset(it * w, y - 13.dp.toPx()), Offset(it * w, y + 7.dp.toPx()), 2.dp.toPx()) }
             bookmarks.forEach { p ->
                 if (p !in 1..total) return@forEach
                 val x = trackPosition(p, total, rtl) * w
@@ -413,7 +413,7 @@ private fun PageTrack(
                 }
                 drawPath(flag, Glass.ice)
             }
-            drawCircle(Color.White, if (dragging) 13.dp.toPx() else 11.dp.toPx(), Offset(pos * w, y))
+            drawCircle(Glass.ink, if (dragging) 13.dp.toPx() else 11.dp.toPx(), Offset(pos * w, y))
         }
         if (dragging) {
             val fingerX = pos * widthPx
@@ -441,7 +441,7 @@ private fun PageTrack(
                         val h = minOf(260.dp, 400.dp / ratio)
                         Image(it, null, Modifier.size(h * ratio, h).clip(RectangleShape), contentScale = ContentScale.Fit)
                     }
-                    Text("p. $page", color = Color.White, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
+                    Text("p. $page", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                     chapterTitle?.let { Text(it, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }

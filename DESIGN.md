@@ -2,8 +2,7 @@
 
 Pedro picked this look himself over about twenty rounds of mockups on 2026-11-30. Every kumahon Glass screen
 follows it: later mockups vary layout and behaviour only, never colours, fonts, icons or component style.
-**Not in the app yet**: on 2026-11-30 the app still draws the older Glass (rounded, 18 % white lines, Roboto,
-Material icons). This file is the target; change it only on Pedro's word.
+**Built on 2026-11-30** (see "Built so far"); change this file only on Pedro's word.
 
 Reference pictures (`C:\dojo\state\oficina\files\ramon\`): `look11-all-dark.jpg`, `look11-all-light.jpg` (14 tablet
 + 15 phone screens), `look11-phone-dark.jpg`, `look11-phone-light.jpg`, `look12-C.jpg` (the colour picker).
@@ -114,4 +113,10 @@ Since 14:50 also the accent: `GlassAccent` + `glassAccent` in Glass.kt (`Glass.i
 mockup's mini Home), setup step 8 of 8 "Look" (the real setup has eight steps, the mockup drew six), Settings ›
 Look on phone and tablet. Volume and source states keep their fixed colours (`Glass.queued`, `StatusPalette`,
 "on sources" blue in Releases).
-Not built: light mode, and with it the Follow the phone / Dark / Light choice of the Look page.
+Since 15:25 also LIGHT MODE: every token in Glass.kt is a getter on `glassDark` (preference `glass_mode`: system /
+dark / light; "system" = the phone's own setting, not the Classic theme). New tokens: `Glass.ink` (text on the
+page), `onInk` (on the primary block), `onAccent` (on an accent fill), `onImage` and `imageScrim` (on a cover or
+picture: white and dark in both modes), `iceOnImage` (the accent on a cover). No literal `Color.White` /
+`Color.Black` in a Glass screen except on pictures, the drawn manga page, the bear tile and the status palette.
+"Light or dark" sits above the colour picker in Settings › Look and in the setup step.
+Open for Pedro: in light mode the pale ice and amber volume-status marks are faint on the light page.

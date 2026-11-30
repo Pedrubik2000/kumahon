@@ -109,7 +109,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
                                 text = {
                                     Text(
                                         sortLabel(s),
-                                        color = if (model.sort == s) Glass.ice else Color.White,
+                                        color = if (model.sort == s) Glass.ice else Glass.ink,
                                         fontWeight = if (model.sort == s) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 },
@@ -198,7 +198,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
     }
 
     if (sheet) {
-        ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = Glass.panel, contentColor = Color.White) {
+        ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = Glass.panel, contentColor = Glass.ink) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -28,16 +28,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +74,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 
-/** The five accent colours (DESIGN.md "Colours"); [light] is stored for later, only dark mode exists. */
+/** The five accent colours (DESIGN.md "Colours"); [dark] / [light] are the value for each mode. */
 enum class GlassAccent(val key: String, val label: String, val dark: Color, val light: Color) {
     ICE("ice", "Ice", Color(0xFF9CC9FF), Color(0xFF2A6AB5)),
     COPPER("copper", "Copper", Color(0xFFF0A47C), Color(0xFF9C4A1E)),
@@ -92,41 +97,105 @@ fun setGlassAccent(accent: GlassAccent) {
     glassAccent.value = accent
 }
 
-/** The look in DESIGN.md (2026-11-30): square, neutral greys, no outlines, Inter. Dark values only so far. */
+/** Light or dark: "system" (follow the phone), "dark" or "light". */
+val glassMode = mutableStateOf("system")
+
+/** True while the Glass UI is dark. Every colour token reads it, so a change recolours everything live. Written by [ResolveGlassDark] (and once at start by [loadGlassMode]). */
+val glassDark = mutableStateOf(true)
+
+/** Reads the saved mode; App.onCreate calls it with the app context so the first frame already has the right mode. */
+fun loadGlassMode(systemDark: Boolean) {
+    val mode = Injekt.get<UiPreferences>().glassMode().get()
+    glassMode.value = mode
+    glassDark.value = mode == "dark" || (mode != "light" && systemDark)
+}
+
+/** Saves and applies the mode at once ([systemDark] is the phone's current setting, used for "system"). */
+fun setGlassMode(mode: String, systemDark: Boolean) {
+    Injekt.get<UiPreferences>().glassMode().set(mode)
+    glassMode.value = mode
+    glassDark.value = mode == "dark" || (mode != "light" && systemDark)
+}
+
+/** The phone's own dark setting. Not `isSystemInDarkTheme()`: AppCompat overrides the activity's value with the Classic theme choice. */
+@Composable
+fun phoneIsDark(): Boolean {
+    LocalConfiguration.current // recompose when the configuration changes
+    val ui = android.content.res.Resources.getSystem().configuration.uiMode // the system's resources: AppCompat never rewrites them
+    return ui and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+}
+
+/** Keeps [glassDark] in step with [glassMode] and the phone; called by the two Glass roots ([GlassPage], [GlassMaterialTheme]). */
+@Composable
+private fun ResolveGlassDark() {
+    val system = phoneIsDark()
+    val dark = when (glassMode.value) {
+        "dark" -> true
+        "light" -> false
+        else -> system
+    }
+    SideEffect { if (glassDark.value != dark) glassDark.value = dark }
+}
+
+private fun mode(dark: Color, light: Color) = if (glassDark.value) dark else light
+
+/** The look in DESIGN.md (2026-11-30): square, neutral greys, no outlines, Inter. Every colour is a getter on [glassDark]: dark / light values from DESIGN.md. */
 object Glass {
-    val page = Color(0xFF080808)
-    val panel = Color(0xFF151515)
+    val page: Color get() = mode(Color(0xFF080808), Color(0xFFF5F5F5))
+
+    /** The accent drawn on a cover (its black track, a dark scrim): the dark-mode value in both modes. */
+    val iceOnImage: Color get() = glassAccent.value.dark
+    val panel: Color get() = mode(Color(0xFF151515), Color(0xFFFFFFFF))
 
     /** The popup and other things that float over a page. */
-    val raised = Color(0xFF1E1E1E)
+    val raised: Color get() = mode(Color(0xFF1E1E1E), Color(0xFFEBEBEB))
 
     /** The soft block behind secondary buttons and fields; [soft2] is the same on a raised surface. */
-    val soft = Color(0xFF2A2A2A)
-    val soft2 = Color(0xFF3D3D3D)
+    val soft: Color get() = mode(Color(0xFF2A2A2A), Color(0xFFE0E0E0))
+    val soft2: Color get() = mode(Color(0xFF3D3D3D), Color(0xFFC4C4C4))
 
     /** No outlines: every 1dp border and divider drawn with this is invisible. Fills that used it are [track]. */
     val line = Color.Transparent
 
-    /** Progress tracks, the toggle when off, a disabled button. */
-    val track = Color.White.copy(alpha = 0.17f)
+    /** Progress tracks, a disabled button. */
+    val track: Color get() = mode(Color.White.copy(alpha = 0.17f), Color(0xFFD6D6D6))
+
+    /** The toggle when off. */
+    val toggleOff: Color get() = mode(Color.White.copy(alpha = 0.20f), Color(0xFFC4C4C4))
+
+    /** Text and icons on the page: white in dark, near-black in light. */
+    val ink: Color get() = mode(Color.White, Color(0xFF0D0D0D))
+
+    /** Text / icon ON an [ink] block (primary button, selected rail square, a selected cell). */
+    val onInk: Color get() = mode(Color(0xFF080808), Color.White)
+
+    /** Content drawn over a picture (hero title on a banner, a badge on a cover, the page number over a manga page): white in both modes. */
+    val onImage = Color.White
+
+    /** A dark scrim over a picture (white text on it): stays dark in both modes. */
+    val imageScrim = Color(0xFF080808).copy(alpha = 0.85f)
+
     /** The accent the user picked (Settings > Look); the name stays from when it was always ice. Reads the snapshot state, so everything that draws with it recolours live. */
-    val ice: Color get() = glassAccent.value.dark
+    val ice: Color get() = if (glassDark.value) glassAccent.value.dark else glassAccent.value.light
+
+    /** Text / icon on an [ice] fill: black on the light dark-mode accents, white on the dark light-mode ones. */
+    val onAccent: Color get() = mode(Color.Black, Color.White)
 
     /** The "queued" blue of the volume status colours: fixed, does not follow the accent. */
     val queued = Color(0xFF9CC9FF)
-    val secondary = Color(0xFFA6A6A6)
-    val glass = Color(0xFF080808).copy(alpha = 0.55f)
-    val scrim = Color(0xFF080808).copy(alpha = 0.85f)
+    val secondary: Color get() = mode(Color(0xFFA6A6A6), Color(0xFF555555))
+    val glass: Color get() = page.copy(alpha = 0.55f)
+    val scrim: Color get() = page.copy(alpha = 0.85f)
     val bear = Color(0xFFC98A4B)
 
-    /** Review: new / again / due counts and the due badge (canvas Review option C). */
-    val blue = Color(0xFF6FA8FF)
-    val red = Color(0xFFFF6B6B)
-    val green = Color(0xFF7CC47F)
+    /** Review: new / again / due counts and the due badge (canvas Review option C). Darker tones in light so the numbers read on the light page. */
+    val blue: Color get() = mode(Color(0xFF6FA8FF), Color(0xFF1F5FBF))
+    val red: Color get() = mode(Color(0xFFFF6B6B), Color(0xFFB3261E))
+    val green: Color get() = mode(Color(0xFF7CC47F), Color(0xFF1B6E3C))
 
     /** Coverage box states. */
-    val have = Color.White.copy(alpha = 0.85f)
-    val none = Color.White.copy(alpha = 0.12f)
+    val have: Color get() = ink.copy(alpha = 0.85f)
+    val none: Color get() = ink.copy(alpha = 0.12f)
 
     val caption = 12.sp
     val body = 14.sp
@@ -188,8 +257,8 @@ fun GlassPage(content: @Composable BoxScope.() -> Unit) {
     TrackGlassPage()
     GlassMaterialTheme {
         CompositionLocalProvider(
-            LocalContentColor provides Color.White,
-            LocalTextStyle provides TextStyle(fontFamily = Glass.font, fontFeatureSettings = "tnum", color = Color.White),
+            LocalContentColor provides Glass.ink,
+            LocalTextStyle provides TextStyle(fontFamily = Glass.font, fontFeatureSettings = "tnum", color = Glass.ink),
         ) {
             Box(
                 Modifier
@@ -213,37 +282,40 @@ private fun TrackGlassPage() {
     }
 }
 
-/** The one dark Material3 scheme built from the Glass tokens: stock sheets, dialogs, menus, progress, dividers and switches inside the glass UI and the reader inherit it. */
-private fun glassColorScheme(ice: Color) = darkColorScheme(
-    primary = ice, // seek bar, switches, sliders, checkboxes, dialog buttons; the white Pills use Glass colours directly
-    onPrimary = Glass.page,
-    primaryContainer = Color.White,
-    onPrimaryContainer = Color.Black,
-    secondary = ice,
-    onSecondary = Glass.page,
-    secondaryContainer = Color.White.copy(alpha = 0.12f),
-    onSecondaryContainer = Color.White,
-    tertiary = ice,
-    onTertiary = Glass.page,
-    background = Glass.page,
-    onBackground = Color.White,
-    surface = Glass.panel,
-    onSurface = Color.White,
-    surfaceVariant = Glass.panel,
-    onSurfaceVariant = Glass.secondary,
-    surfaceTint = Glass.panel,
-    surfaceBright = Glass.panel,
-    surfaceDim = Glass.page,
-    surfaceContainerLowest = Glass.page,
-    surfaceContainerLow = Glass.panel,
-    surfaceContainer = Glass.panel,
-    surfaceContainerHigh = Glass.panel,
-    surfaceContainerHighest = Glass.panel,
-    outline = Glass.track,
-    outlineVariant = Color.White.copy(alpha = 0.08f),
-    inverseSurface = Color.White,
-    inverseOnSurface = Color.Black,
-)
+/** The one Material3 scheme (dark or light) built from the Glass tokens: stock sheets, dialogs, menus, progress, dividers and switches inside the glass UI and the reader inherit it. */
+private fun glassColorScheme(dark: Boolean, ice: Color): ColorScheme {
+    val onIce = if (dark) Glass.page else Color.White
+    return (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = ice, // seek bar, switches, sliders, checkboxes, dialog buttons; the ink Pills use Glass colours directly
+        onPrimary = onIce,
+        primaryContainer = Glass.ink,
+        onPrimaryContainer = Glass.onInk,
+        secondary = ice,
+        onSecondary = onIce,
+        secondaryContainer = Glass.ink.copy(alpha = 0.12f),
+        onSecondaryContainer = Glass.ink,
+        tertiary = ice,
+        onTertiary = onIce,
+        background = Glass.page,
+        onBackground = Glass.ink,
+        surface = Glass.panel,
+        onSurface = Glass.ink,
+        surfaceVariant = Glass.panel,
+        onSurfaceVariant = Glass.secondary,
+        surfaceTint = Glass.panel,
+        surfaceBright = Glass.panel,
+        surfaceDim = Glass.page,
+        surfaceContainerLowest = Glass.page,
+        surfaceContainerLow = Glass.panel,
+        surfaceContainer = Glass.panel,
+        surfaceContainerHigh = Glass.panel,
+        surfaceContainerHighest = Glass.panel,
+        outline = Glass.track,
+        outlineVariant = Glass.ink.copy(alpha = 0.08f),
+        inverseSurface = Glass.ink,
+        inverseOnSurface = Glass.onInk,
+    )
+}
 
 /** The stock Material type scale in Inter (dialogs, menus, sheets inside the glass UI). */
 private val GlassTypography = Typography().let { t ->
@@ -259,8 +331,9 @@ private val GlassTypography = Typography().let { t ->
 
 @Composable
 fun GlassMaterialTheme(content: @Composable () -> Unit) {
+    ResolveGlassDark()
     MaterialTheme(
-        colorScheme = remember(glassAccent.value) { glassColorScheme(glassAccent.value.dark) },
+        colorScheme = remember(glassAccent.value, glassDark.value) { glassColorScheme(glassDark.value, Glass.ice) },
         shapes = RoundedCornerShape(0.dp).let { Shapes(it, it, it, it, it) },
         typography = GlassTypography,
         content = content,
@@ -330,11 +403,11 @@ fun GlassRailButton(
         Box(
             Modifier
                 .matchParentSize()
-                .then(if (on) Modifier.background(Color.White) else Modifier)
+                .then(if (on) Modifier.background(Glass.ink) else Modifier)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            GlassIcon(icon, size = 24.dp, tint = if (on) Color.Black else Color.White, contentDescription = label)
+            GlassIcon(icon, size = 24.dp, tint = if (on) Glass.onInk else Glass.ink, contentDescription = label)
         }
         // 2dp page-coloured ring around both, as on the canvas
         if (dot) {
@@ -361,7 +434,8 @@ fun GlassRailButton(
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(it, color = Color.Black, fontSize = Glass.caption, fontWeight = FontWeight.Bold, maxLines = 1)
+                // on the accent or the due green: black on the dark-mode tones, white on the light-mode ones
+                Text(it, color = Glass.onAccent, fontSize = Glass.caption, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
@@ -385,8 +459,8 @@ fun Pill(
 ) {
     val ink = when {
         !enabled -> Glass.secondary
-        primary -> Color.Black
-        else -> Color.White
+        primary -> Glass.onInk
+        else -> Glass.ink
     }
     Row(
         modifier
@@ -394,7 +468,7 @@ fun Pill(
             .then(
                 when {
                     !enabled -> Modifier.background(Glass.track)
-                    primary -> Modifier.background(Color.White)
+                    primary -> Modifier.background(Glass.ink)
                     else -> Modifier.background(if (onRaised) Glass.soft2 else Glass.soft)
                 },
             )
@@ -441,14 +515,14 @@ fun GlassRoundButton(
     Box(
         modifier
             .size(Glass.button)
-            .then(if (on) Modifier.background(Color.White) else Modifier)
+            .then(if (on) Modifier.background(Glass.ink) else Modifier)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         GlassIcon(
             icon,
             size = iconSize,
-            tint = tint ?: if (on) Color.Black else if (enabled) Color.White else Color.White.copy(alpha = 0.18f),
+            tint = tint ?: if (on) Glass.onInk else if (enabled) Glass.ink else Glass.ink.copy(alpha = 0.18f),
             contentDescription = description,
         )
     }
@@ -461,7 +535,7 @@ fun GlassBadge(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         modifier
             .padding(6.dp)
             .heightIn(min = 24.dp)
-            .background(Glass.scrim)
+            .background(Glass.imageScrim) // on a cover: stays dark in both modes
             .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -485,7 +559,7 @@ fun GlassChip(
     /** an unselected chip that stands out (a half day, a tag that is filtered out): its text colour. Was its outline; nothing is outlined any more. */
     borderColor: Color = Glass.line,
 ) {
-    val ink = if (selected) Color.White else if (borderColor != Glass.line) borderColor else Glass.secondary
+    val ink = if (selected) Glass.ink else if (borderColor != Glass.line) borderColor else Glass.secondary
     Row(
         modifier
             .height(Glass.chip)
@@ -514,7 +588,7 @@ fun GlassChip(
 fun Meter(
     fraction: Float,
     modifier: Modifier = Modifier,
-    color: Color = Color.White,
+    color: Color = Glass.ink,
     label: String? = null,
 ) {
     val bar: @Composable (Modifier) -> Unit = { m ->
@@ -541,7 +615,7 @@ fun CoverCard(
     modifier: Modifier = Modifier,
     badge: String? = null,
     progress: Float? = null,
-    progressColor: Color = Glass.ice,
+    progressColor: Color = Glass.iceOnImage,
     meter: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -561,14 +635,14 @@ fun CoverCard(
             badge?.let {
                 Text(
                     it,
-                    color = Color.White,
+                    color = Glass.onImage,
                     fontSize = Glass.caption,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .padding(4.dp)
                         .heightIn(min = 20.dp)
                         .widthIn(min = 20.dp)
-                        .background(Glass.scrim)
+                        .background(Glass.imageScrim)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
@@ -578,13 +652,13 @@ fun CoverCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(Color.Black.copy(alpha = 0.6f)),
+                        .background(Color.Black.copy(alpha = 0.6f)), // on a cover
                 ) {
                     Box(Modifier.fillMaxWidth(it.coerceIn(0f, 1f)).fillMaxHeight().background(progressColor))
                 }
             }
         }
-        Text(title, color = Color.White, fontSize = Glass.body, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, color = Glass.ink, fontSize = Glass.body, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         meter?.invoke()
     }
 }
@@ -603,14 +677,14 @@ fun GlassToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
     Box(
         modifier
             .size(52.dp, 30.dp)
-            .background(if (checked) Glass.ice else Glass.track)
+            .background(if (checked) Glass.ice else Glass.toggleOff)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
     ) {
         Box(
             Modifier
                 .offset(x = if (checked) 26.dp else 4.dp, y = 4.dp)
                 .size(22.dp)
-                .background(if (checked) Glass.page else Color.White),
+                .background(if (checked) Glass.page else Glass.ink),
         )
     }
 }

@@ -108,7 +108,7 @@ class GlassKitScreen : Screen() {
                         modifier = Modifier.width(90.dp),
                         badge = "3",
                         progress = 0.4f,
-                        progressColor = Color.White,
+                        progressColor = Glass.ink,
                     ) { Meter(0.9f, label = "90") }
                 }
 
@@ -123,7 +123,7 @@ class GlassKitScreen : Screen() {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Fill gaps from the next source", color = Color.White, fontSize = Glass.body, modifier = Modifier.weight(1f))
+                        Text("Fill gaps from the next source", color = Glass.ink, fontSize = Glass.body, modifier = Modifier.weight(1f))
                         GlassToggle(toggle, { toggle = it })
                     }
                 }
@@ -142,7 +142,7 @@ class GlassKitScreen : Screen() {
 
     @Composable
     private fun Sample(size: TextUnit) {
-        Text("${size.value.toInt()}", color = Color.White, fontSize = size, fontWeight = FontWeight.SemiBold)
+        Text("${size.value.toInt()}", color = Glass.ink, fontSize = size, fontWeight = FontWeight.SemiBold)
     }
 
     @Composable
@@ -159,12 +159,12 @@ class GlassKitScreen : Screen() {
                     Modifier
                         .size(20.dp)
                         .clip(RectangleShape)
-                        .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), RectangleShape),
+                        .border(2.dp, if (selected) Glass.ice else Glass.ink.copy(alpha = 0.5f), RectangleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
                 }
-                Text(name, color = if (selected) Color.White else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                Text(name, color = if (selected) Glass.ink else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
                 Text("fast", color = Glass.secondary, fontSize = Glass.caption)
             }
             CoverageBar(cells)

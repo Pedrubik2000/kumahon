@@ -123,7 +123,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
             Box(
                 Modifier.size(Glass.button).clip(RectangleShape).background(Glass.ice),
                 contentAlignment = Alignment.Center,
-            ) { GlassIcon("person", size = 24.dp, tint = Color.Black) }
+            ) { GlassIcon("person", size = 24.dp, tint = Glass.onAccent) }
             SectionText(stringResource(accounts.name), stringResource(accounts.summary), Modifier.weight(1f))
             GlassIcon("chevRight", size = 20.dp, tint = Glass.secondary)
         }

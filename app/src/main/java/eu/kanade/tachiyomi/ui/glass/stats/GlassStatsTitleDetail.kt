@@ -202,8 +202,8 @@ internal fun ManageAction(icon: String, text: String, enabled: Boolean = true, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        GlassIcon(icon, size = 18.dp, tint = if (enabled) Color.White else Glass.secondary)
-        Text(text, color = if (enabled) Color.White else Glass.secondary, fontSize = Glass.body)
+        GlassIcon(icon, size = 18.dp, tint = if (enabled) Glass.ink else Glass.secondary)
+        Text(text, color = if (enabled) Glass.ink else Glass.secondary, fontSize = Glass.body)
     }
 }
 

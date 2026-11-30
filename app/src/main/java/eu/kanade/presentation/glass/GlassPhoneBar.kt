@@ -53,13 +53,13 @@ fun GlassPhoneBar(
             val due = (if (id == "review") glassReviewDue.intValue else 0) + (if (id == "releases") glassReleasesNew.intValue else 0)
             Box(Modifier.size(48.dp).clip(RectangleShape).clickable { onSelect(id) }, contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(42.dp).then(if (on) Modifier.clip(RectangleShape).background(Color.White) else Modifier),
+                    Modifier.size(42.dp).then(if (on) Modifier.clip(RectangleShape).background(Glass.ink) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     GlassIcon(
                         icon,
                         size = 24.dp,
-                        tint = if (on) Color.Black else Color.White,
+                        tint = if (on) Glass.onInk else Glass.ink,
                         contentDescription = listOfNotNull(label, "needs attention".takeIf { dot }, "$due ${if (id == "releases") "new" else "due"}".takeIf { due > 0 }).joinToString(", "),
                     )
                 }
@@ -75,7 +75,7 @@ fun GlassPhoneBar(
                             .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(it, color = Color.Black, fontSize = Glass.caption, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(it, color = Glass.onAccent, fontSize = Glass.caption, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 if (dot) {

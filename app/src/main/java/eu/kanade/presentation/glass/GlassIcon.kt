@@ -22,7 +22,7 @@ fun GlassIcon(
     name: String,
     modifier: Modifier = Modifier,
     size: Dp = 20.dp,
-    tint: Color = Color.White,
+    tint: Color = Glass.ink,
     contentDescription: String? = null,
 ) {
     Icon(glassIcon(name), contentDescription, modifier.size(size), tint = tint)

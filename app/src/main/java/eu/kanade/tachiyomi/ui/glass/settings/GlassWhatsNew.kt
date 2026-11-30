@@ -219,7 +219,7 @@ internal fun GlassWhatsNewPage(phone: Boolean, onBack: () -> Unit) {
             ) {
                 Text(stringResource(MR.strings.glass_whats_new_loading), color = Glass.secondary, fontSize = Glass.body)
                 listOf(0.8f, 0.2f, 1f, 0.9f, 0.6f, 0.2f, 1f, 0.7f).forEach {
-                    Box(Modifier.fillMaxWidth(it).height(14.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.08f)))
+                    Box(Modifier.fillMaxWidth(it).height(14.dp).clip(RectangleShape).background(Glass.ink.copy(alpha = 0.08f)))
                 }
                 Spacer(Modifier.height(1.dp))
             }

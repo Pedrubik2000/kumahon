@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.glass.Glass
+import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassRailItems
 import eu.kanade.presentation.glass.Meter
@@ -171,20 +172,20 @@ private fun Modifier.tapText(onClick: () -> Unit): Modifier =
 private fun ReviewAudioButton(label: String, state: String, active: Boolean, making: Boolean, dim: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RectangleShape
     val ink = when {
-        active -> Color.Black
+        active -> Glass.onInk
         dim -> Glass.secondary
-        else -> Color.White
+        else -> Glass.ink
     }
     Row(
         modifier
             .clip(shape)
             .then(
                 if (active) {
-                    Modifier.background(Color.White)
+                    Modifier.background(Glass.ink)
                 } else if (dim) {
                     Modifier.background(Glass.panel).drawBehind {
                         drawRoundRect(
-                            color = Color.White.copy(alpha = 0.3f),
+                            color = Glass.ink.copy(alpha = 0.3f),
                             cornerRadius = CornerRadius(16.dp.toPx()),
                             style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
                         )
@@ -207,7 +208,7 @@ private fun ReviewAudioButton(label: String, state: String, active: Boolean, mak
             Text(label, color = ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(
                 state,
-                color = if (making) Glass.ice else if (active) Color.Black.copy(alpha = 0.6f) else Glass.secondary,
+                color = if (making) Glass.ice else if (active) Glass.onInk.copy(alpha = 0.6f) else Glass.secondary,
                 fontSize = Glass.caption,
                 lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -278,18 +279,18 @@ internal fun ReviewCounts(session: ReviewLogic.Session, size: androidx.compose.u
 @Composable
 internal fun ReviewShowButton(onClick: () -> Unit, modifier: Modifier, compact: Boolean) {
     Box(
-        modifier.clip(RectangleShape).background(Color.White).clickable(onClick = onClick),
+        modifier.clip(RectangleShape).background(Glass.ink).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (compact) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassIcon("eye", size = 24.dp, tint = Color.Black)
-                Text("Show", color = Color.Black, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
+                GlassIcon("eye", size = 24.dp, tint = Glass.onInk)
+                Text("Show", color = Glass.onInk, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassIcon("eye", size = 28.dp, tint = Color.Black)
-                Text("Show", color = Color.Black, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
+                GlassIcon("eye", size = 28.dp, tint = Glass.onInk)
+                Text("Show", color = Glass.onInk, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -303,14 +304,14 @@ internal fun ReviewAnswer(model: GlassReviewModel, rating: Int, modifier: Modifi
     Column(
         modifier
             .clip(shape)
-            .background(if (good) Color.White else Glass.soft)
+            .background(if (good) Glass.ink else Glass.soft)
             .clickable { model.answer(rating) },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             model.intervals.getOrNull(rating - 1).orEmpty(),
-            color = if (good) Color.Black else Color.White,
+            color = if (good) Glass.onInk else Glass.ink,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -318,7 +319,7 @@ internal fun ReviewAnswer(model: GlassReviewModel, rating: Int, modifier: Modifi
         Text(
             listOf("Again", "Hard", "Good", "Easy")[rating - 1],
             color = when {
-                good -> Color.Black.copy(alpha = 0.6f)
+                good -> Glass.onInk.copy(alpha = 0.6f)
                 rating == 1 -> Glass.red
                 else -> Glass.secondary
             },
@@ -335,7 +336,7 @@ internal fun ReviewEmpty(model: GlassReviewModel, modifier: Modifier = Modifier)
         modifier
             .drawBehind {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.3f),
+                    color = Glass.ink.copy(alpha = 0.3f),
                     cornerRadius = CornerRadius(16.dp.toPx()),
                     style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f))),
                 )
@@ -371,8 +372,8 @@ internal fun ReviewEmpty(model: GlassReviewModel, modifier: Modifier = Modifier)
 internal fun ReviewCardStack(model: GlassReviewModel, phone: Boolean, modifier: Modifier) {
     val card = model.card ?: return
     Box(modifier.padding(end = 20.dp, bottom = 18.dp)) {
-        StackEdge(24.dp, 16.dp, 2.2f, Color(0xFF0F1116))
-        StackEdge(12.dp, 8.dp, 1.1f, Color(0xFF12151A))
+        StackEdge(24.dp, 16.dp, 2.2f, if (glassDark.value) Color(0xFF0F1116) else Glass.soft2)
+        StackEdge(12.dp, 8.dp, 1.1f, if (glassDark.value) Color(0xFF12151A) else Glass.soft)
         Column(
             Modifier
                 .fillMaxSize()
@@ -461,7 +462,7 @@ private fun ColumnScope.ReviewCardBody(model: GlassReviewModel, wordRaw: String,
                     Modifier
                         .size(8.dp)
                         .clip(RectangleShape)
-                        .background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.3f)),
+                        .background(if (i == pager.currentPage) Glass.ink else Glass.ink.copy(alpha = 0.3f)),
                 )
             }
         }
@@ -527,12 +528,12 @@ internal fun ReviewSoundIcon(model: GlassReviewModel) {
         Modifier
             .size(Glass.chip)
             .clip(RectangleShape)
-            .background(if (on) Color.White else Glass.panel)
-            .border(1.dp, if (on) Color.White else Glass.line, RectangleShape)
+            .background(if (on) Glass.ink else Glass.panel)
+            .border(1.dp, if (on) Glass.ink else Glass.line, RectangleShape)
             .semantics { contentDescription = "Sound: ${model.sound}" }
             .clickable(role = Role.Button, onClick = model::cycleSound),
         contentAlignment = Alignment.Center,
     ) {
-        GlassIcon("speaker", size = 20.dp, tint = if (on) Color.Black else if (off) Glass.secondary else Color.White)
+        GlassIcon("speaker", size = 20.dp, tint = if (on) Glass.onInk else if (off) Glass.secondary else Glass.ink)
     }
 }

@@ -99,7 +99,7 @@ private fun AboutRow(
     icon: String,
     title: String,
     modifier: Modifier = Modifier,
-    titleColor: Color = Color.White,
+    titleColor: Color = Glass.ink,
     trailing: @Composable () -> Unit = {},
     body: @Composable () -> Unit = {},
 ) {

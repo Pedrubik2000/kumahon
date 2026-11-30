@@ -338,7 +338,7 @@ private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, s
                 drawRect(color, Offset(r.rectF.left * size.width, r.rectF.top * size.height), Size(r.rectF.width() * size.width, r.rectF.height() * size.height))
             }
         }
-        Text(label, color = if (selected) Color.White else Glass.secondary, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp)
+        Text(label, color = if (selected) Glass.ink else Glass.secondary, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp)
     }
 }
 

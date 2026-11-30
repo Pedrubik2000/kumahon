@@ -157,7 +157,7 @@ fun GlassVolumeList(
                         Text(
                             item.chapter.name,
                             Modifier.clickable { onClickChapter(item.chapter) },
-                            color = if (item.isCurrent) Glass.ice else Color.White,
+                            color = if (item.isCurrent) Glass.ice else Glass.ink,
                             fontSize = Glass.body,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -211,11 +211,12 @@ fun GlassVolumeList(
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))),
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))), // on a cover
                         ) {
                             Text(
                                 number,
                                 Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp),
+                                color = Glass.onImage, // on the cover's dark gradient
                                 fontFamily = Glass.font,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = Glass.heading,
@@ -224,21 +225,22 @@ fun GlassVolumeList(
                         if (chapter.read) {
                             GlassIcon(
                                 "check",
-                                Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp).clip(RectangleShape).background(Color.White).padding(3.dp),
-                                tint = Color.Black,
+                                Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp).clip(RectangleShape).background(Color.White).padding(3.dp), // a badge on a cover
+                                tint = Color.Black, // on that badge
                             )
                         }
                         if (chapter.bookmark) {
-                            GlassIcon("bookmark", Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp), tint = Glass.ice)
+                            GlassIcon("bookmark", Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp), tint = Glass.iceOnImage)
                         }
                         // a small ice flag under the cover's corner when pages of the volume are bookmarked
                         if (chapter.id in pageBookmarked) {
-                            GlassIcon("bookmarkFilled", Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 30.dp).size(14.dp), tint = Glass.ice)
+                            GlassIcon("bookmarkFilled", Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 30.dp).size(14.dp), tint = Glass.iceOnImage)
                         }
                         if (item.chapter.id in tablet && item.manga.isLocal().not()) {
                             GlassIcon(
                                 "phone",
-                                Modifier.align(Alignment.BottomEnd).padding(4.dp).size(16.dp).clip(RectangleShape).background(Glass.scrim).padding(2.dp),
+                                Modifier.align(Alignment.BottomEnd).padding(4.dp).size(16.dp).clip(RectangleShape).background(Glass.imageScrim).padding(2.dp),
+                                tint = Glass.onImage,
                             )
                         }
                     }

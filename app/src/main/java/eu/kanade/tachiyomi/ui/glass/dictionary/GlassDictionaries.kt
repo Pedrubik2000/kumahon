@@ -96,7 +96,7 @@ private fun DictionaryRow(entry: RecommendedDictionary, state: State?, idle: @Co
                     Text(
                         state.message?.let { stringResource(MR.strings.glass_dict_failed_install, entry.name, it) }
                             ?: stringResource(MR.strings.glass_dict_failed_download, entry.name),
-                        color = Color.White,
+                        color = Glass.ink,
                         fontSize = Glass.body,
                     )
                 }

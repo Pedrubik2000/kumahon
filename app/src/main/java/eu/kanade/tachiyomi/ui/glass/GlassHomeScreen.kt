@@ -168,7 +168,7 @@ object GlassHomeScreen : Screen() {
                 ) {
                     Text(
                         GlassRailItems.first { it.first == page }.second,
-                        color = Color.White,
+                        color = Glass.ink,
                         fontSize = Glass.title,
                         fontWeight = FontWeight.SemiBold,
                     )

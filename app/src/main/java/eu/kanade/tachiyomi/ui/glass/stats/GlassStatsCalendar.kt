@@ -83,7 +83,7 @@ internal fun GlassCalendar(selected: LocalDate, today: LocalDate, minDate: Local
                                     .clip(RectangleShape)
                                     .then(
                                         when {
-                                            isSelected -> Modifier.background(Color.White)
+                                            isSelected -> Modifier.background(Glass.ink)
                                             else -> Modifier
                                         },
                                     )
@@ -93,9 +93,9 @@ internal fun GlassCalendar(selected: LocalDate, today: LocalDate, minDate: Local
                                 Text(
                                     dayNo.toString(),
                                     color = when {
-                                        isSelected -> Color.Black
+                                        isSelected -> Glass.onInk
                                         date == today -> Glass.ice
-                                        pickable -> Color.White
+                                        pickable -> Glass.ink
                                         else -> Glass.secondary.copy(alpha = 0.35f)
                                     },
                                     fontSize = Glass.body,

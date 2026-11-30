@@ -70,7 +70,7 @@ private fun stateColour(state: String?): Color = when (state) {
     "u" -> Glass.red
     "d" -> Glass.green
     "b" -> Glass.blue
-    else -> Color.White
+    else -> Glass.ink
 }
 
 /**
@@ -252,14 +252,14 @@ private fun RateButton(label: String, interval: String?, good: Boolean, again: B
     val shape = RectangleShape
     Column(
         modifier.fillMaxWidth().height(60.dp).clip(shape)
-            .background(if (good) Color.White else Glass.soft2)
+            .background(if (good) Glass.ink else Glass.soft2)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        if (interval != null) Text(interval, color = if (good) Color.Black else Color.White, fontSize = Glass.heading, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (interval != null) Text(interval, color = if (good) Glass.onInk else Glass.ink, fontSize = Glass.heading, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             label, fontSize = if (interval != null) Glass.body else Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip,
-            color = if (good) Color.Black.copy(alpha = 0.6f) else if (again) Glass.red else Glass.secondary,
+            color = if (good) Glass.onInk.copy(alpha = 0.6f) else if (again) Glass.red else Glass.secondary,
         )
     }
 }
@@ -278,19 +278,19 @@ private fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, n
                     val high = diagram && pitch.high[i]
                     val drop = diagram && pitch.drop == i
                     Text(
-                        mora, color = Color.White, fontSize = Glass.label, maxLines = 1,
+                        mora, color = Glass.ink, fontSize = Glass.label, maxLines = 1,
                         modifier = Modifier
                             .drawBehind {
                                 val w = 2.dp.toPx()
-                                if (high) drawLine(Color.White.copy(alpha = 0.85f), Offset(0f, w / 2), Offset(size.width, w / 2), w)
-                                if (drop) drawLine(Color.White.copy(alpha = 0.85f), Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
+                                if (high) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(0f, w / 2), Offset(size.width, w / 2), w)
+                                if (drop) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
                             }
                             .padding(start = 1.dp, end = if (drop) 3.dp else 1.dp, top = 3.dp),
                     )
                 }
             }
-            if (number) Text("[$n]", color = Color.White.copy(alpha = 0.85f), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RectangleShape).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
+            if (number) Text("[$n]", color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RectangleShape).background(Glass.ink.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
             if (text) Text(pitch.name, color = Glass.secondary, fontSize = Glass.caption)
         }
     }

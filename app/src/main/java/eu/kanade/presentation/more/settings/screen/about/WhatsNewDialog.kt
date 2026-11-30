@@ -27,7 +27,7 @@ fun WhatsNewDialog(
             onDismissRequest = onDismissRequest,
             shape = RoundedCornerShape(Glass.r16),
             containerColor = Glass.panel,
-            titleContentColor = Color.White,
+            titleContentColor = Glass.ink,
             textContentColor = Glass.secondary,
             title = { Text(text = stringResource(MR.strings.updated_version, BuildConfig.VERSION_NAME), fontSize = Glass.heading) },
             text = { Text(text = AboutScreen.getVersionName(withBuildDate = true), fontSize = Glass.body) },

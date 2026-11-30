@@ -50,7 +50,7 @@ fun GlassProblemsPanel(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.4f))
+                .background(Color.Black.copy(alpha = 0.4f)) // dims the page behind the panel
                 .clickable(interactionSource = null, indication = null, onClick = onClose),
         )
         Row(

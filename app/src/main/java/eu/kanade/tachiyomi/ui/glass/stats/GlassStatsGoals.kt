@@ -236,7 +236,7 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
 
 @Composable
 private fun Sentence(text: String, dim: Boolean = false) =
-    Text(text, color = if (dim) Glass.secondary else Color.White, fontSize = Glass.body)
+    Text(text, color = if (dim) Glass.secondary else Glass.ink, fontSize = Glass.body)
 
 @Composable
 internal fun Line(label: String, value: String) {

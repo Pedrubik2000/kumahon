@@ -137,7 +137,7 @@ private fun PhoneHeader(model: GlassDiscoverModel) {
                 ) {
                     Text(
                         stringResource(label),
-                        color = if (on) Color.White else Glass.secondary,
+                        color = if (on) Glass.ink else Glass.secondary,
                         fontSize = if (on) Glass.label else Glass.body,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
@@ -339,14 +339,14 @@ private fun SwipeHint(text: String, before: String? = null, after: String? = nul
         Modifier
             .height(Glass.chip)
             .clip(RectangleShape)
-            .background(Glass.scrim)
+            .background(Glass.imageScrim)
             .padding(start = if (before != null) 6.dp else 12.dp, end = if (after != null) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        before?.let { GlassIcon(it, size = 18.dp) }
-        Text(text, color = Color.White.copy(alpha = 0.86f), fontSize = Glass.caption, maxLines = 1)
-        after?.let { GlassIcon(it, size = 18.dp) }
+        before?.let { GlassIcon(it, size = 18.dp, tint = Glass.onImage) }
+        Text(text, color = Glass.onImage.copy(alpha = 0.86f), fontSize = Glass.caption, maxLines = 1)
+        after?.let { GlassIcon(it, size = 18.dp, tint = Glass.onImage) }
     }
 }
 
@@ -581,7 +581,7 @@ private fun PhoneBrowse(model: GlassDiscoverModel, open: (Entry) -> Unit) {
     }
 
     sheet?.let { facet ->
-        ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Glass.panel, contentColor = Color.White) {
+        ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Glass.panel, contentColor = Glass.ink) {
             Column(
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -589,7 +589,7 @@ private fun PhoneBrowse(model: GlassDiscoverModel, open: (Entry) -> Unit) {
                 Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(FACETS.first { it.first == facet }.second),
-                        color = Color.White,
+                        color = Glass.ink,
                         fontSize = Glass.heading,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),

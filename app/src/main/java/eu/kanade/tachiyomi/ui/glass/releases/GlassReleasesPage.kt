@@ -249,7 +249,7 @@ private fun titleOf(library: AniListLibrary, item: ReleaseItem): String {
 
 private fun stateColor(s: VolState) = when (s) {
     VolState.ANNOUNCED, VolState.READ -> Glass.secondary
-    VolState.RELEASED -> Color.White
+    VolState.RELEASED -> Glass.ink
     VolState.ON_SOURCES -> Glass.blue
     VolState.ON_TABLET -> Glass.green
 }
@@ -264,9 +264,9 @@ private fun TodayLine(text: String, phone: Boolean) {
             fontSize = Glass.body,
             maxLines = 1,
         )
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).clip(RectangleShape).background(Color.White)) }
+        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).clip(RectangleShape).background(Glass.ink)) }
         Column(Modifier.weight(1f)) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Glass.ink))
             Text(text, Modifier.padding(top = 4.dp), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -463,8 +463,8 @@ private fun BellPopover(item: ReleaseItem, rows: List<VolumeRow>, title: String,
                         value = jp,
                         onValueChange = { jp = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = Glass.body),
-                        cursorBrush = SolidColor(Color.White),
+                        textStyle = TextStyle(color = Glass.ink, fontSize = Glass.body),
+                        cursorBrush = SolidColor(Glass.ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { close() }),
                         modifier = Modifier.fillMaxWidth(),

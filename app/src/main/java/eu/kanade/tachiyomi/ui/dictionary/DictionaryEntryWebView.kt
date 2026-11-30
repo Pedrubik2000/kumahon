@@ -84,7 +84,7 @@ fun DictionaryEntryWebView(
 
     val systemIsDark = isSystemInDarkTheme()
     val isAmoled = themeMode == "pure_black"
-    val isDark = remember(seedColor, customColor, systemIsDark, forceDefaultTheme, themeMode) {
+    val isDark = if (glassPopup) eu.kanade.presentation.glass.glassDark.value else remember(seedColor, customColor, systemIsDark, forceDefaultTheme, themeMode) {
         when (themeMode) {
             "dark", "pure_black" -> true
             "light" -> false

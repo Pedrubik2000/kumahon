@@ -45,12 +45,12 @@ fun GlassOcrPanel(
             GlassCap(stringResource(MR.strings.glass_ocr_source))
             ReaderOcrSource.availableSources(BuildConfig.HAS_LOCAL_OCR, mokuroAvailable).forEach { source ->
                 val on = source == selected
-                val ink = if (on) Color.Black else Color.White
+                val ink = if (on) Glass.onInk else Glass.ink
                 val shape = RectangleShape
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .then(if (on) Modifier.background(Color.White, shape) else Modifier.border(1.dp, Glass.line, shape))
+                        .then(if (on) Modifier.background(Glass.ink, shape) else Modifier.border(1.dp, Glass.line, shape))
                         .clickable { onSelectSource(source) }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,

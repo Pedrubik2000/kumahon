@@ -100,27 +100,28 @@ internal fun BoxScope.CellOverlay(select: CellSelect?, bookmarked: Boolean) {
                 .padding(bottom = 4.dp)
                 .size(22.dp)
                 .clip(RectangleShape)
-                .background(if (select.picked) Glass.ice else Glass.scrim)
-                .border(1.5.dp, if (select.picked) Glass.ice else Color.White.copy(alpha = 0.8f), RectangleShape),
+                .background(if (select.picked) Glass.ice else Glass.imageScrim)
+                .border(1.5.dp, if (select.picked) Glass.ice else Glass.onImage.copy(alpha = 0.8f), RectangleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (select.picked) GlassIcon("check", size = 14.dp, tint = Color.Black)
+            if (select.picked) GlassIcon("check", size = 14.dp, tint = Glass.onAccent)
         }
         if (select.reading) {
             Text(
                 stringResource(MR.strings.glass_title_reading),
+                color = Glass.onImage,
                 fontSize = Glass.caption,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 10.dp)
                     .clip(RectangleShape)
-                    .background(Glass.scrim)
+                    .background(Glass.imageScrim)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
     } else if (bookmarked) {
-        GlassIcon("bookmark", size = 16.dp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        GlassIcon("bookmark", size = 16.dp, tint = Glass.onImage, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
     }
 }
 
@@ -225,7 +226,7 @@ internal fun BoxScope.DeleteSheet(
     onConfirm: () -> Unit,
 ) {
     val sum = GlassTitleState.deleteSummary(cells, goes, reading)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onCancel))
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onCancel)) // dims the page behind the sheet
     val shape = RectangleShape
     Column(
         Modifier
@@ -265,9 +266,9 @@ internal fun BoxScope.DeleteSheet(
                 val n = c.number
                 val box = Modifier.size(26.dp).clip(RectangleShape)
                 val (modifier, ink) = when {
-                    n in sum.goes -> box.background(Color.White) to Color.Black
-                    n in sum.reading -> box.border(2.dp, Glass.ice, RectangleShape) to Color.White
-                    n in sum.stays -> box.border(1.dp, Color.White.copy(alpha = 0.5f), RectangleShape) to Color.White
+                    n in sum.goes -> box.background(Glass.ink) to Glass.onInk
+                    n in sum.reading -> box.border(2.dp, Glass.ice, RectangleShape) to Glass.ink
+                    n in sum.stays -> box.border(1.dp, Glass.ink.copy(alpha = 0.5f), RectangleShape) to Glass.ink
                     else -> box to Glass.secondary
                 }
                 Box(modifier, contentAlignment = Alignment.Center) { Text("$n", color = ink, fontSize = Glass.caption) }

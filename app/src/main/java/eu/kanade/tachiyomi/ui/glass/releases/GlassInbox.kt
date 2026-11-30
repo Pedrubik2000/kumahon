@@ -294,32 +294,32 @@ private fun InboxCard(
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))) // on a cover
                         .padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
                     fontFamily = eu.kanade.presentation.glass.Glass.font,
                     fontWeight = FontWeight.Bold,
                     fontSize = Glass.heading,
-                    color = Color.White,
+                    color = Glass.onImage,
                 )
             }
             if (item.selected) {
-                GlassIcon("check", Modifier.padding(4.dp).size(20.dp).clip(RectangleShape).background(Glass.ice).padding(3.dp), tint = Color.Black)
+                GlassIcon("check", Modifier.padding(4.dp).size(20.dp).clip(RectangleShape).background(Glass.ice).padding(3.dp), tint = Glass.onAccent)
             }
             if (item.update.bookmark) {
-                GlassIcon("bookmark", Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp), tint = Glass.ice)
+                GlassIcon("bookmark", Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp), tint = Glass.iceOnImage)
             }
         }
         Text(item.update.mangaTitle, fontSize = Glass.caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(item.update.chapterName + " · " + sourceName, color = Glass.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            CardButton("download", if (downloaded) Glass.ice else Color.White, stringResource(MR.strings.glass_inbox_download)) {
+            CardButton("download", if (downloaded) Glass.ice else Glass.ink, stringResource(MR.strings.glass_inbox_download)) {
                 if (!downloaded) model.downloadChapters(listOf(item), ChapterDownloadAction.START)
             }
-            CardButton("check", if (item.update.read) Glass.ice else Color.White, stringResource(MR.strings.glass_inbox_mark_read)) {
+            CardButton("check", if (item.update.read) Glass.ice else Glass.ink, stringResource(MR.strings.glass_inbox_mark_read)) {
                 model.markUpdatesRead(listOf(item), !item.update.read)
             }
             Box {
-                CardButton("more", Color.White, stringResource(MR.strings.glass_inbox_more)) { menu = true }
+                CardButton("more", Glass.ink, stringResource(MR.strings.glass_inbox_more)) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(if (item.update.bookmark) MR.strings.glass_inbox_unbookmark else MR.strings.glass_inbox_bookmark)) },
@@ -364,11 +364,11 @@ fun GlassInboxSelectionBar(model: UpdatesScreenModel, modifier: Modifier = Modif
     val shownIds = InboxSeen.shown.value
     val listed = state.items.filter { it.update.chapterId in shownIds }
     Row(
-        modifier.fillMaxWidth().clip(RectangleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RectangleShape).background(Glass.ink).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(MR.strings.glass_inbox_selected, selected.size), color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = Glass.body)
+        Text(stringResource(MR.strings.glass_inbox_selected, selected.size), color = Glass.onInk, fontWeight = FontWeight.SemiBold, fontSize = Glass.body)
         BarText(stringResource(MR.strings.glass_inbox_select_all)) {
             listed.forEach { model.toggleSelection(it, UpdatesScreenModel.UpdateSelectionOptions(selected = true)) }
         }
@@ -380,7 +380,7 @@ fun GlassInboxSelectionBar(model: UpdatesScreenModel, modifier: Modifier = Modif
         BarText(stringResource(MR.strings.glass_inbox_mark_read), strong = true) { model.markUpdatesRead(selected, true) }
         BarText(stringResource(MR.strings.glass_inbox_bookmark), strong = true) { model.bookmarkUpdates(selected, true) }
         BarText(stringResource(MR.strings.glass_inbox_delete), strong = true) { model.showConfirmDeleteChapters(selected) }
-        GlassIcon("close", Modifier.clickable { model.toggleAllSelection(false) }.padding(4.dp), tint = Color.Black)
+        GlassIcon("close", Modifier.clickable { model.toggleAllSelection(false) }.padding(4.dp), tint = Glass.onInk)
     }
 }
 
@@ -389,7 +389,7 @@ private fun BarText(text: String, strong: Boolean = false, onClick: () -> Unit) 
     Text(
         text,
         Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
-        color = if (strong) Color.Black else Color.Black.copy(alpha = 0.62f),
+        color = if (strong) Glass.onInk else Glass.onInk.copy(alpha = 0.62f),
         fontSize = Glass.caption,
         fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
         maxLines = 1,

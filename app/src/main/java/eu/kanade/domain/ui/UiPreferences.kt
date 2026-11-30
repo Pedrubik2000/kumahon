@@ -64,6 +64,9 @@ class UiPreferences(
     /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
     fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
 
+    /** Light or dark for the Glass UI: "system" (follow the phone), "dark" or "light". */
+    fun glassMode() = preferenceStore.getString("glass_mode", "system")
+
     /** Glass volume status colours: the title grid badges and borders, the legend, the source boxes. */
     fun glassStatusColours() = preferenceStore.getEnum("pref_glass_status_colours", StatusColourSet.DEFAULT)
 

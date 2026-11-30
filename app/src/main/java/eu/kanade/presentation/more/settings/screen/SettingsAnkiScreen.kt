@@ -121,8 +121,8 @@ object SettingsAnkiScreen : SearchableSettings {
                         Column {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Text(stringResource(MR.strings.jiten_known_words), style = MaterialTheme.typography.titleMedium)
-                            // always on a dark Glass surface: the panel is white-on-dark whatever the app theme
-                            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                            // on a Glass surface whatever the app theme: Glass ink
+                            CompositionLocalProvider(LocalContentColor provides eu.kanade.presentation.glass.Glass.ink) {
                                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(Glass.r12)).background(Glass.page).padding(16.dp)) {
                                     JitenImportPanel(withTally = true)
                                 }

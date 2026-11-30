@@ -25,7 +25,10 @@ class TileStyle(
     val glyph: String?,
     val ink: Color,
     val badgeFill: Color? = null,
-)
+) {
+    fun copy(border: Color? = this.border, ink: Color = this.ink, badgeFill: Color? = this.badgeFill) =
+        TileStyle(dim, border, borderWidth, dashed, glyph, ink, badgeFill)
+}
 
 /** One status colour set. The tile rules are the mockup's (plans/mockups/kumahon-status-colours, make_covers.py). */
 class StatusColours(
@@ -38,6 +41,31 @@ class StatusColours(
     val missingDashed: Boolean,
 ) {
     fun of(state: VolState): TileStyle = tiles.getValue(state)
+
+    /**
+     * The same set on the light page (DESIGN.md: neutral greys #8F8F8F / #5E5E5E / #555555): only the near-white and
+     * white-45% marks, which vanish on #F5F5F5, change; the hues (ice, amber, green, red) stay.
+     */
+    fun forLight(): StatusColours {
+        val grey = Color(0xFF8F8F8F)
+        val dark = Color(0xFF555555)
+        val lit = tiles.mapValues { (state, st) ->
+            when {
+                st.border == StatusPalette.white -> st.copy(border = dark, ink = Color.White, badgeFill = dark) // "on device" in the default set
+                state == VolState.NONE -> st.copy(border = grey) // "not asked for"
+                else -> st
+            }
+        }
+        val haveWhite = have == StatusPalette.haveWhite
+        return StatusColours(
+            lit,
+            have = if (haveWhite) Color(0xFF5E5E5E) else have,
+            haveInk = if (haveWhite) Color.White else haveInk,
+            missing = if (missing == StatusPalette.missingWhite) grey else missing,
+            missingFill = missingFill,
+            missingDashed = missingDashed,
+        )
+    }
 }
 
 /** The colours of the three sets, all in one place: everything that shows a volume's state reads these. */
@@ -45,7 +73,9 @@ object StatusPalette {
 
     private val ice = Color(0xFF9CC9FF)
     private val amber = Color(0xFFF2B45A)
-    private val white = Color(0xFFF2F3F5)
+    internal val white = Color(0xFFF2F3F5)
+    internal val haveWhite = Color(0xFFE6E8EC)
+    internal val missingWhite = Color.White.copy(alpha = 0.45f)
     private val ink = Color(0xFF07090D)
 
     private fun tiles(
@@ -70,9 +100,9 @@ object StatusPalette {
             failed = TileStyle(0.3f, amber, 2.dp, false, "bang", ink, badgeFill = amber),
             none = TileStyle(0.22f, Color.White.copy(alpha = 0.45f), 1.5.dp, true, "plus", Color(0xFFC9CDD4)),
         ),
-        have = Color(0xFFE6E8EC),
+        have = haveWhite,
         haveInk = ink,
-        missing = Color.White.copy(alpha = 0.45f),
+        missing = missingWhite,
         missingFill = Color.Transparent,
         missingDashed = true,
     )
@@ -111,7 +141,7 @@ object StatusPalette {
         StatusColourSet.DEFAULT -> default
         StatusColourSet.GREEN_RED -> greenRed
         StatusColourSet.ICE_AMBER -> iceAmber
-    }
+    }.let { if (glassDark.value) it else it.forLight() }
 
     /** The chosen set (Settings, or the setup's storage step); recomposes when it changes. */
     @Composable

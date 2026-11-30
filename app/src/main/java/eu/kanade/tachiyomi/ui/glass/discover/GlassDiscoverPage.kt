@@ -53,6 +53,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.glass.CoverCard
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassBadge
+import eu.kanade.presentation.glass.glassAccent
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
@@ -165,11 +166,11 @@ internal fun metaLine(e: Entry): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
-private fun Score(avg: Int?, size: Int = 16) {
+private fun Score(avg: Int?, size: Int = 16, color: Color = Glass.ice) {
     if (avg == null) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        GlassIcon("star", size = size.dp, tint = Glass.ice)
-        Text("$avg%", color = Glass.ice, fontSize = size.sp, fontWeight = FontWeight.Bold)
+        GlassIcon("star", size = size.dp, tint = color)
+        Text("$avg%", color = color, fontSize = size.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -284,7 +285,7 @@ private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, o
                 Score(e.averageScore)
                 Text(
                     stringResource(MR.strings.glass_discover_match, pick.match),
-                    color = Color.White,
+                    color = Glass.ink,
                     fontSize = Glass.label,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -305,7 +306,7 @@ private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, o
                     why.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.padding(top = 7.dp).size(6.dp).clip(RectangleShape).background(Glass.ice))
-                            Text(reasonText(r), color = Color.White.copy(alpha = 0.85f), fontSize = Glass.body, lineHeight = 20.sp)
+                            Text(reasonText(r), color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.body, lineHeight = 20.sp)
                         }
                     }
                 }
@@ -431,11 +432,11 @@ private fun DuelCard(p: Pick, modifier: Modifier, open: (Entry) -> Unit, onKeep:
                 .fillMaxWidth()
                 .height(Glass.button)
                 .clip(RectangleShape)
-                .background(Color.White)
+                .background(Glass.ink)
                 .clickable(onClick = onKeep),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(MR.strings.glass_discover_keep), color = Color.Black, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(MR.strings.glass_discover_keep), color = Glass.onInk, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -655,11 +656,11 @@ internal fun BrowseCell(e: Entry, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
             e.averageScore?.let {
-                GlassBadge(Modifier.align(Alignment.TopStart)) { Score(it, size = 12) }
+                GlassBadge(Modifier.align(Alignment.TopStart)) { Score(it, size = 12, color = glassAccent.value.dark) } // on a cover scrim: the dark-mode accent
             }
             e.volumes?.let {
                 GlassBadge(Modifier.align(Alignment.BottomStart)) {
-                    Text(stringResource(MR.strings.glass_discover_vols, it), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(MR.strings.glass_discover_vols, it), color = Glass.onImage, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

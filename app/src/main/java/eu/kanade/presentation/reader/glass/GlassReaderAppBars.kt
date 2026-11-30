@@ -66,7 +66,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private val slide = tween<IntOffset>(200)
 private val fade = tween<Float>(150)
-internal val barColor = Glass.panel.copy(alpha = 0.94f)
+internal val barColor: Color get() = Glass.panel.copy(alpha = 0.94f)
 
 /**
  * A3 (pref glassUi): the reader controls in the Glass look. Same actions as [eu.kanade.presentation.reader.appbars.ReaderAppBars]:
@@ -305,7 +305,7 @@ private fun GlassReaderHeader(
         onToggleOcr?.let { toggle ->
             // One pill, two touch targets: "OCR" turns it on or off, "Auto v" opens the source panel.
             val enabled = ocrEnabled || !ocrLoading
-            val ink = if (ocrEnabled) Glass.ice else Color.White
+            val ink = if (ocrEnabled) Glass.ice else Glass.ink
             Row(
                 Modifier
                     .height(36.dp)
@@ -330,7 +330,7 @@ private fun GlassReaderHeader(
                     Modifier.fillMaxHeight().clickable(onClick = onClickOcrSource).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(ocrSource.shortLabel()) + " \u25BE", color = Color.White, fontSize = 14.sp, maxLines = 1)
+                    Text(stringResource(ocrSource.shortLabel()) + " \u25BE", color = Glass.ink, fontSize = 14.sp, maxLines = 1)
                 }
             }
         }
@@ -340,7 +340,7 @@ private fun GlassReaderHeader(
             Text(
                 mangaTitle.orEmpty(),
                 Modifier.clickable(onClick = onClickTitle),
-                color = Color.White,
+                color = Glass.ink,
                 fontFamily = Glass.font,
                 fontSize = 18.sp,
                 maxLines = 1,
@@ -356,7 +356,7 @@ private fun GlassReaderHeader(
                             .border(1.dp, Glass.line, RectangleShape)
                             .clickable(onClick = onClickChapterList)
                             .padding(horizontal = 10.dp, vertical = 2.dp),
-                        color = Color.White,
+                        color = Glass.ink,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -389,7 +389,7 @@ private fun GlassReaderHeader(
             glassRound,
             description = stringResource(if (bookmarked) MR.strings.glass_remove_page_bookmark else MR.strings.glass_bookmark_page),
             outlined = true,
-            tint = if (bookmarked) Glass.ice else Color.White,
+            tint = if (bookmarked) Glass.ice else Glass.ink,
             iconSize = 20.dp,
         )
     }
@@ -443,7 +443,7 @@ private fun PageSwitch(state: PageSwitchState) {
 @Composable
 private fun Segment(icon: String, label: String?, selected: Boolean, description: String, onClick: () -> Unit) {
     // a text segment is bare text (DESIGN.md); an icon-only one (shift) keeps no block either: it is never selected
-    val ink = if (selected) Color.White else Glass.secondary
+    val ink = if (selected) Glass.ink else Glass.secondary
     Row(
         Modifier
             .fillMaxHeight()
@@ -461,7 +461,7 @@ private fun Segment(icon: String, label: String?, selected: Boolean, description
 }
 
 /** The mockup's `.ibtn`: 44dp round, page-coloured fill (the outline comes from GlassRoundButton). */
-private val glassRound = Modifier.size(44.dp).background(Glass.page, RectangleShape)
+private val glassRound: Modifier get() = Modifier.size(44.dp).background(Glass.page, RectangleShape)
 /** The pill's word: "Auto", "Lens", "Local", "Mokuro". */
 internal fun ReaderOcrSource.shortLabel() = when (this) {
     ReaderOcrSource.AUTOMATIC -> MR.strings.glass_ocr_short_auto

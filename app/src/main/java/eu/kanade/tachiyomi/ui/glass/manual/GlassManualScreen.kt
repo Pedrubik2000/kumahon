@@ -219,8 +219,8 @@ class GlassManualScreen(
                 onDismissRequest = { confirmDelete = false },
                 shape = RectangleShape,
                 containerColor = Glass.panel,
-                titleContentColor = Color.White,
-                textContentColor = Color.White,
+                titleContentColor = Glass.ink,
+                textContentColor = Glass.ink,
                 title = { Text(stringResource(MR.strings.glass_manual_delete_title), fontSize = Glass.heading) },
                 text = {
                     Text(
@@ -453,7 +453,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             o.sourceName,
-                            color = if (on) Color.White else Glass.secondary,
+                            color = if (on) Glass.ink else Glass.secondary,
                             fontSize = Glass.label,
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
@@ -463,7 +463,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.track else Color.White, RectangleShape),
+                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.track else Glass.ink, RectangleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (on) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
@@ -583,10 +583,10 @@ private fun NumberedStep(n: Int, on: Boolean, title: String, body: String, extra
             Modifier
                 .size(32.dp)
                 .clip(RectangleShape)
-                .then(if (on) Modifier.background(Color.White) else Modifier.background(Glass.soft)),
+                .then(if (on) Modifier.background(Glass.ink) else Modifier.background(Glass.soft)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(n.toString(), fontSize = Glass.body, fontWeight = FontWeight.SemiBold, color = if (on) Color.Black else Color.White)
+            Text(n.toString(), fontSize = Glass.body, fontWeight = FontWeight.SemiBold, color = if (on) Glass.onInk else Glass.ink)
         }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)

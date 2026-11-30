@@ -119,7 +119,7 @@ fun GlassPhoneHomePage(
                             Modifier
                                 .size(if (on) 24.dp else 8.dp, 8.dp)
                                 .clip(RectangleShape)
-                                .background(if (on) Glass.ice else Color.White.copy(alpha = 0.4f)),
+                                .background(if (on) Glass.ice else Glass.ink.copy(alpha = 0.4f)),
                         )
                     }
                 }
@@ -198,7 +198,7 @@ private fun Slide(hero: Hero, first: Boolean, navigator: Navigator) {
             if (hero.resume) {
                 Text(
                     stringResource(if (first) MR.strings.glass_phone_continue else MR.strings.glass_phone_also),
-                    color = Color.White.copy(alpha = 0.86f),
+                    color = Glass.ink.copy(alpha = 0.86f),
                     fontSize = Glass.caption,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 2.sp,
@@ -215,7 +215,7 @@ private fun Slide(hero: Hero, first: Boolean, navigator: Navigator) {
             )
             Text(
                 heroLine(hero),
-                color = Color.White.copy(alpha = 0.86f),
+                color = Glass.ink.copy(alpha = 0.86f),
                 fontSize = Glass.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -243,7 +243,7 @@ private fun Slide(hero: Hero, first: Boolean, navigator: Navigator) {
 }
 
 @Composable
-private fun Stat(n: Int, label: String, color: Color = Color.White) {
+private fun Stat(n: Int, label: String, color: Color = Glass.ink) {
     Row(
         Modifier
             .height(Glass.chip)

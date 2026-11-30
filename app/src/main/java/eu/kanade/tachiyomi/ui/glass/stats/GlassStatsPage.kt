@@ -201,10 +201,10 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        GlassIcon(TabIcons.getValue(tab), size = 20.dp, tint = if (on) Color.White else Glass.secondary)
+                        GlassIcon(TabIcons.getValue(tab), size = 20.dp, tint = if (on) Glass.ink else Glass.secondary)
                         Text(
                             tabLabel(tab),
-                            color = if (on) Color.White else Glass.secondary,
+                            color = if (on) Glass.ink else Glass.secondary,
                             fontSize = if (on) Glass.label else Glass.body,
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
@@ -390,7 +390,7 @@ internal fun StatTile(t: Tile, modifier: Modifier) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(t.value, color = if (t.selected) Glass.ice else Color.White, fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.value, color = if (t.selected) Glass.ice else Glass.ink, fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(t.label, color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
         t.note?.let { Text(it, color = Glass.ice, fontSize = Glass.body, maxLines = 1) }
     }
@@ -510,7 +510,7 @@ private fun TitlesList(state: StatsScreenState.Success) {
                 Text(formatCount(r.metrics.characterValue(state.filter.characterMetric)), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
             }
             Box(Modifier.weight(2f).height(6.dp).clip(RectangleShape).background(Glass.track)) {
-                Box(Modifier.fillMaxWidth(r.metrics.activeTime.value.toFloat() / max).fillMaxHeight().background(Color.White))
+                Box(Modifier.fillMaxWidth(r.metrics.activeTime.value.toFloat() / max).fillMaxHeight().background(Glass.ink))
             }
             Text(formatDurationCompact(r.metrics.activeTime.value), Modifier.width(72.dp), fontSize = Glass.body, maxLines = 1)
         }
@@ -643,8 +643,8 @@ internal fun GlassSearchBox(query: String, onChange: (String) -> Unit, placehold
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = Glass.body),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Glass.ink, fontSize = Glass.body),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Glass.ink),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -694,7 +694,7 @@ internal fun BarChart(values: List<Double>, average: List<Double>?, firstLabel: 
                 }
                 drawPath(
                     path,
-                    Color.White,
+                    Glass.ink,
                     style = Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
                 )
             }

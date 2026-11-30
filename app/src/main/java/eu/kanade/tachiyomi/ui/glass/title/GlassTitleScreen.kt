@@ -850,12 +850,12 @@ private fun SourceCard(
                 Modifier
                     .size(20.dp)
                     .clip(RectangleShape)
-                    .border(2.dp, if (selected) Glass.ice else Color.White.copy(alpha = 0.5f), RectangleShape),
+                    .border(2.dp, if (selected) Glass.ice else Glass.ink.copy(alpha = 0.5f), RectangleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
             }
-            Text(name, color = if (selected) Color.White else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+            Text(name, color = if (selected) Glass.ink else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
             if (coverage?.state == Coverage.State.NEEDS_VISIT) {
                 Pill(stringResource(MR.strings.glass_title_open_source), onClick = onVisit, icon = "external", small = true)
             }
@@ -865,7 +865,7 @@ private fun SourceCard(
                 SourceBoxes(boxes, colours)
             } else {
                 // checking / not on the source / needs a visit / error / no volume numbers: no boxes, no label
-                Box(Modifier.fillMaxWidth().height(22.dp).clip(RectangleShape).background(Color.White.copy(alpha = 0.08f)))
+                Box(Modifier.fillMaxWidth().height(22.dp).clip(RectangleShape).background(Glass.ink.copy(alpha = 0.08f)))
             }
         }
         Text(stateText(coverage, count), color = Glass.secondary, fontSize = Glass.caption)
@@ -1005,8 +1005,8 @@ private fun AniListPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(stringResource(MR.strings.glass_title_more_anilist), color = Color.White.copy(alpha = 0.85f), fontSize = Glass.body)
-                GlassIcon("chevRight", size = 16.dp, tint = Color.White.copy(alpha = 0.85f))
+                Text(stringResource(MR.strings.glass_title_more_anilist), color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.body)
+                GlassIcon("chevRight", size = 16.dp, tint = Glass.ink.copy(alpha = 0.85f))
             }
         }
     }
@@ -1047,7 +1047,7 @@ private fun VolumePopover(
             Text(stringResource(MR.strings.glass_title_volumes_read), color = Glass.secondary, fontSize = Glass.caption)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("$n", color = Color.White, fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
+                    Text("$n", color = Glass.ink, fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
                     Text(
                         stringResource(MR.strings.glass_title_volumes_of, entry.volumes?.takeIf { it > 0 }?.toString() ?: "?"),
                         color = Glass.secondary,
@@ -1066,7 +1066,7 @@ private fun VolumePopover(
                                 }
                             },
                             contentAlignment = Alignment.Center,
-                        ) { Text(sign, color = Color.White, fontSize = Glass.heading) }
+                        ) { Text(sign, color = Glass.ink, fontSize = Glass.heading) }
                     }
                 }
             }
@@ -1076,9 +1076,9 @@ private fun VolumePopover(
                 onValueChangeFinished = { if (n != entry.progressVolumes) onVolume(n, false) },
                 valueRange = 0f..max.toFloat(),
                 colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
+                    thumbColor = Glass.ink,
                     activeTrackColor = blue,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                    inactiveTrackColor = Glass.ink.copy(alpha = 0.18f),
                 ),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1215,8 +1215,8 @@ private fun FetchDialog(
         onDismissRequest = onDismiss,
         shape = RectangleShape,
         containerColor = Glass.panel,
-        titleContentColor = Color.White,
-        textContentColor = Color.White,
+        titleContentColor = Glass.ink,
+        textContentColor = Glass.ink,
         title = {
             // what the jobs add: a pack's volumes already on the tablet are skipped by the import
             val adds = packs.flatMap { p -> p.volumes.filter { it !in here } }
@@ -1282,7 +1282,7 @@ internal fun MenuItem(text: String, selected: Boolean = false, onClick: () -> Un
         text = {
             Text(
                 text,
-                color = if (selected) Glass.ice else Color.White,
+                color = if (selected) Glass.ice else Glass.ink,
                 fontSize = Glass.body,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )
