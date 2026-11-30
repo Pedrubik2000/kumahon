@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  * The Glass icon set: Phosphor Icons, regular weight (MIT, phosphor-icons/core commit 2b75f3a), by the app names.
  * Three "on" states take the same icon in the fill weight of Phosphor: star (rated), bookmarkFilled, dot.
  * Licence: see About > Licences. One set only (DESIGN.md, Icons): do not hand-draw icons here.
- * The paths are generated from the SVG files (256x256 viewBox, fill) by work\kumahon\phosphor_gen.py.
+ * The paths are generated from the SVG files (256x256 viewBox, fill) by phosphor_gen.py (dojo code repo, plans/mockups/kumahon-whole-look).
  */
 @Composable
 fun GlassIcon(
