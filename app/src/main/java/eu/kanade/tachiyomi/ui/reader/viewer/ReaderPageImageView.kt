@@ -610,8 +610,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
      * Set OCR blocks for this page. Called by [PagerPageHolder] after image loads.
      */
     fun setOcrBlocks(blocks: List<OcrTextBlock>) {
+        // The same page loaded again (its sharper copy, PageUpscaler) keeps the block a lookup popup belongs to:
+        // with no active block a tap beside the popup did not close it. A block that is gone takes the popup along.
+        val old = activeOcrBlock
+        val kept = old?.let { blocks.getOrNull(ocrBlocks.indexOf(it))?.takeIf { b -> b.lines == it.lines } }
         ocrBlocks = blocks
-        activeOcrBlock = null
+        activeOcrBlock = kept
+        if (old != null && kept == null) onDismissOcrPopup?.invoke()
         ocrLayoutCache = null
         logcat { "OCR blocks attached: count=${blocks.size}" }
         (pageView as? SubsamplingScaleImageView)?.invalidate()
