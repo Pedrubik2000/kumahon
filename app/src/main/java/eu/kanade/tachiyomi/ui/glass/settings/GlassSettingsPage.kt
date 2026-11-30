@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
@@ -43,7 +44,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassRoundButton
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.PreferenceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAnkiScreen
@@ -135,20 +136,21 @@ fun GlassSettingsPage(navigator: Navigator) {
                         .fillMaxWidth()
                         .heightIn(min = 60.dp)
                         .clip(RectangleShape)
-                        .background(if (on) Color.White else Color.Transparent)
                         .clickable { section = s.id }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     Text(
                         stringResource(s.name),
-                        color = if (on) Color.Black else Color.White,
-                        fontSize = Glass.label,
-                        fontWeight = FontWeight.SemiBold,
+                        color = if (on) Color.White else Glass.secondary,
+                        fontSize = if (on) 20.sp else Glass.label,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
                         if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else stringResource(s.summary),
-                        color = if (on) Color.Black.copy(alpha = 0.62f) else Glass.secondary,
+                        color = Glass.secondary,
                         fontSize = Glass.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -293,14 +295,14 @@ internal fun SourceOrder() {
     val sources = remember(order) { coverage.sources(includeOff = true) }
     val ids = sources.map { it.id }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (sources.isEmpty()) {
             Text(stringResource(MR.strings.glass_settings_no_sources), color = Glass.secondary, fontSize = Glass.body)
         }
         sources.forEachIndexed { i, s ->
             val on = s.id !in off
             Row(
-                Modifier.fillMaxWidth().height(56.dp).glassPanel(Glass.r12).padding(start = 16.dp, end = 6.dp),
+                Modifier.fillMaxWidth().height(56.dp).glassCard().padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

@@ -18,10 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.glass.Glass
@@ -74,7 +76,7 @@ private fun isWebtoon(screenModel: ReaderSettingsScreenModel): Boolean {
 private fun SeriesTag() {
     Text(
         stringResource(MR.strings.glass_rset_scope),
-        Modifier.clip(RectangleShape).border(1.dp, Glass.ice, RectangleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         color = Glass.ice,
         fontSize = 11.sp,
         maxLines = 1,
@@ -105,7 +107,7 @@ internal fun GlassReadingSection(screenModel: ReaderSettingsScreenModel, extras:
     val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
     val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
     val box = RectangleShape
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp).border(1.dp, Glass.ice.copy(alpha = 0.6f), box).padding(horizontal = 10.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Glass.soft, box).padding(horizontal = 10.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassCap(stringResource(MR.strings.pref_category_reading_mode), Modifier.weight(1f))
             SeriesTag()
@@ -320,8 +322,8 @@ private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, s
             Modifier
                 .fillMaxWidth(0.62f)
                 .aspectRatio(0.72f)
-                .clip(shape)
-                .border(if (selected) 2.dp else 1.dp, if (selected) Glass.ice else Glass.line, shape),
+                .graphicsLayer { alpha = if (selected) 1f else 0.45f }
+                .clip(shape),
         ) {
             drawRect(Color(0xFFE9E7E2))
             nav.getRegions().forEach { r ->
@@ -336,7 +338,7 @@ private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, s
                 drawRect(color, Offset(r.rectF.left * size.width, r.rectF.top * size.height), Size(r.rectF.width() * size.width, r.rectF.height() * size.height))
             }
         }
-        Text(label, color = if (selected) Color.White else Glass.secondary, fontSize = 11.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp)
+        Text(label, color = if (selected) Color.White else Glass.secondary, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp)
     }
 }
 

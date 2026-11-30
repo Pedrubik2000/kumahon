@@ -34,7 +34,7 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
@@ -101,7 +101,7 @@ internal fun AniListCard() {
         if (signedIn && name.isBlank()) runCatching { tracker.viewerName() }
     }
 
-    Column(Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().glassCard().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (waiting && (!signedIn || expired)) {
             AniListWaiting(onOpenAgain = { context.openAniListLogin() }, onCancel = { waiting = false })
         } else if (!signedIn && !expired) {
@@ -203,7 +203,7 @@ internal fun AniListCard() {
 @Composable
 internal fun OtherTrackersFold(open: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.padding(top = 12.dp).fillMaxWidth().glassPanel(Glass.r12).clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.padding(top = 12.dp).fillMaxWidth().glassCard().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

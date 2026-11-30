@@ -303,7 +303,7 @@ internal fun ReviewAnswer(model: GlassReviewModel, rating: Int, modifier: Modifi
     Column(
         modifier
             .clip(shape)
-            .then(if (good) Modifier.background(Color.White) else Modifier.background(Glass.panel).border(1.dp, Glass.line, shape))
+            .background(if (good) Color.White else Glass.soft)
             .clickable { model.answer(rating) },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,

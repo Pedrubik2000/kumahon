@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.StatsSection
 import eu.kanade.presentation.more.stats.collectionLoadState
@@ -169,7 +169,7 @@ private fun GoalCard(g: AnalyticsGoalProgress, modifier: Modifier, onEdit: () ->
         g.achieved >= expected -> stringResource(MR.strings.glass_stats_g_on_track)
         else -> stringResource(MR.strings.glass_stats_g_behind, formatGoalValue(metric, ceil(expected - g.achieved)))
     }
-    Column(modifier.glassPanel(Glass.r16).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.glassCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(line, color = Glass.secondary, fontSize = Glass.caption)
         Text(headline, fontSize = Glass.heading, fontWeight = FontWeight.SemiBold)
         Meter(fraction, Modifier.fillMaxWidth(), color = Glass.ice)

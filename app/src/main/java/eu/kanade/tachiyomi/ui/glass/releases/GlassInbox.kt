@@ -216,7 +216,7 @@ fun GlassInboxBand(model: UpdatesScreenModel, phone: Boolean) {
 
     val box = RectangleShape
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(box).border(1.dp, Glass.ice, box).padding(12.dp),
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(box).background(Glass.soft).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column {
@@ -229,9 +229,9 @@ fun GlassInboxBand(model: UpdatesScreenModel, phone: Boolean) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             InboxFilter.entries.forEach { GlassChip(stringResource(it.label()), selected = it == filter, onClick = { filter = it }) }
-            Pill(stringResource(MR.strings.glass_inbox_check), onClick = { model.updateLibrary() }, small = true)
+            Pill(stringResource(MR.strings.glass_inbox_check), onClick = { model.updateLibrary() }, small = true, onRaised = true)
             if (showSeen) {
-                Pill(stringResource(MR.strings.glass_inbox_hide_seen), onClick = { showSeen = false }, small = true)
+                Pill(stringResource(MR.strings.glass_inbox_hide_seen), onClick = { showSeen = false }, small = true, onRaised = true)
             } else {
                 Pill(stringResource(MR.strings.glass_inbox_mark_seen), onClick = { InboxSeen.markAll(context, band.maxOfOrNull { it.update.dateFetch } ?: 0L) }, small = true, primary = true, icon = "check")
             }
@@ -276,7 +276,6 @@ private fun InboxCard(
                 .aspectRatio(2f / 3f)
                 .clip(shape)
                 .background(Glass.panel)
-                .border(if (item.selected) 2.dp else 1.dp, if (item.selected) Glass.ice else Glass.line, shape)
                 .combinedClickable(onClick = { if (selectionMode) onSelect() else onOpen() }, onLongClick = onSelect),
         ) {
             // a local volume has its own first page as cover (what the Glass title page uses); else the manga's cover

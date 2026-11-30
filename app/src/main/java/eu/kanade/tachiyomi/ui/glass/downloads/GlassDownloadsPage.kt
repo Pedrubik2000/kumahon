@@ -77,7 +77,7 @@ import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.StatusColours
 import eu.kanade.presentation.glass.StatusPalette
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.reader.glass.GlassReaderTheme
 import eu.kanade.presentation.util.glassDevice
 import eu.kanade.presentation.util.isTabletUi
@@ -238,7 +238,7 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
     ) {
         LazyColumn(
             Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = if (phone) GlassPhoneBarRoom else 24.dp),
         ) {
             item {
@@ -359,11 +359,6 @@ private fun TitleCard(
 ) {
     val shape = RectangleShape
     val failed = group.failed
-    val border = when {
-        expanded -> Modifier.border(2.dp, Glass.ice, shape)
-        failed.isNotEmpty() && !group.active -> Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), shape)
-        else -> Modifier.border(1.dp, Glass.line, shape)
-    }
     val running = group.running
     val name = when {
         group.mediaId == null -> stringResource(MR.strings.glass_dl_shared_links)
@@ -378,7 +373,7 @@ private fun TitleCard(
     }
 
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Glass.panel).then(border).padding(14.dp),
+        Modifier.fillMaxWidth().clip(shape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -399,7 +394,7 @@ private fun TitleCard(
                         name,
                         Modifier.weight(1f, fill = false),
                         fontSize = Glass.label,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (expanded) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -543,7 +538,7 @@ private fun PositionNumber(n: Int, now: Boolean) {
 private fun Tag(text: String, ice: Boolean = false) {
     Text(
         text,
-        Modifier.border(1.dp, if (ice) Glass.ice else Glass.line, RectangleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         color = if (ice) Glass.ice else Color.White.copy(alpha = 0.85f),
         fontSize = Glass.caption,
         maxLines = 1,
@@ -583,7 +578,7 @@ private fun QueueStrip(count: Int, speed: String?, phone: Boolean, paused: Boole
         }
     }
     Column(
-        Modifier.fillMaxWidth().glassPanel(Glass.r12).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glassCard().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -622,7 +617,7 @@ private fun MangaCard(
     var dy by remember { mutableFloatStateOf(0f) }
     // one place = a collapsed card and the list's gap; an expanded card would make every drag round to 0
     val density = LocalDensity.current
-    val gap = with(density) { 10.dp.toPx() }
+    val gap = with(density) { 16.dp.toPx() } // = the list's spacing
     var place by remember { mutableIntStateOf(with(density) { 98.dp.toPx().toInt() }) }
     val move by rememberUpdatedState(onMove)
     val grip = Modifier.pointerInput(Unit) {
@@ -648,8 +643,7 @@ private fun MangaCard(
             .graphicsLayer { translationY = dy }
             .zIndex(if (dy != 0f) 1f else 0f)
             .clip(shape)
-            .background(Glass.panel)
-            .border(if (expanded) 2.dp else 1.dp, if (expanded) Glass.ice else Glass.line, shape)
+            .then(if (dy != 0f) Modifier.background(Glass.panel) else Modifier) // a card dragged over the others keeps its tone
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -668,7 +662,7 @@ private fun MangaCard(
                         manga.title,
                         Modifier.weight(1f, fill = false),
                         fontSize = Glass.label,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (expanded) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -859,7 +853,7 @@ internal fun Modifier.hatched(line: Color = Glass.have) = drawBehind {
 @Composable
 private fun QueueSection(title: String, count: Int, current: String?) {
     Row(
-        Modifier.fillMaxWidth().glassPanel(Glass.r12).padding(14.dp),
+        Modifier.fillMaxWidth().glassCard().padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -886,7 +880,7 @@ private fun Aside(sourceIds: List<Long>, sourceNames: Map<Long, String>, modifie
         value = StorageCache.load()
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Label(stringResource(MR.strings.glass_dl_sources))
         val a = account
         SourceCard(
@@ -912,7 +906,7 @@ private fun Aside(sourceIds: List<Long>, sourceNames: Map<Long, String>, modifie
 
         Label(stringResource(MR.strings.glass_on_tablet, glassDevice().uppercase()), Modifier.padding(top = 12.dp))
         Column(
-            Modifier.fillMaxWidth().glassPanel(Glass.r12).padding(14.dp),
+            Modifier.fillMaxWidth().glassCard().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val s = storage
@@ -960,7 +954,7 @@ private fun Label(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun SourceCard(name: String, line: String, on: Boolean) {
     Row(
-        Modifier.fillMaxWidth().glassPanel(Glass.r12).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glassCard().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

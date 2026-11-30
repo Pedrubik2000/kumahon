@@ -33,7 +33,7 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassPage
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.dictionary.DictionaryDownloads
 import eu.kanade.tachiyomi.data.dictionary.DictionaryDownloads.State
@@ -56,7 +56,7 @@ internal fun DictionaryPanel(
     modifier: Modifier = Modifier,
     idle: @Composable (RecommendedDictionary) -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().glassPanel(Glass.r16)) {
+    Column(modifier.fillMaxWidth().glassCard()) {
         RecommendedDictionaries.all.forEachIndexed { i, entry ->
             if (i > 0) Line()
             DictionaryRow(entry, states[entry.id], idle)
@@ -203,7 +203,7 @@ class GlassDictionaryLicencesScreen : Screen() {
                 Text(stringResource(MR.strings.glass_dict_licences), fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
                 RecommendedDictionaries.all.forEach { d ->
                     Column(
-                        Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(20.dp),
+                        Modifier.fillMaxWidth().glassCard().padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(d.name, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)

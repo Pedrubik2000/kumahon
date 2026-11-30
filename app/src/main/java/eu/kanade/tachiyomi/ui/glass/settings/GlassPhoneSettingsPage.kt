@@ -37,7 +37,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassPhoneBarRoom
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.PreferenceScreen
 import eu.kanade.presentation.reader.glass.GlassReaderTheme
 import tachiyomi.i18n.MR
@@ -101,7 +101,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = GlassPhoneBarRoom),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             stringResource(MR.strings.glass_settings_title),
@@ -112,7 +112,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .glassPanel()
+                .glassCard()
                 .clickable { open = accounts.id }
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +125,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
             SectionText(stringResource(accounts.name), stringResource(accounts.summary), Modifier.weight(1f))
             GlassIcon("chevRight", size = 20.dp, tint = Glass.secondary)
         }
-        Column(Modifier.fillMaxWidth().glassPanel().padding(horizontal = 14.dp)) {
+        Column(Modifier.fillMaxWidth().glassCard().padding(horizontal = 14.dp)) {
             val rest = Sections.filter { it.id != accounts.id }
             rest.forEachIndexed { i, s ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.line))

@@ -230,7 +230,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Box(
-                        Modifier.size(56.dp).glassPanel(Glass.r16),
+                        Modifier.size(56.dp).background(Glass.soft),
                         contentAlignment = Alignment.Center,
                     ) {
                         GlassIcon(

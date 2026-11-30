@@ -42,6 +42,7 @@ import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.Pill
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.glass.glassPanel
 import eu.kanade.presentation.more.stats.DEFAULT_GOAL_WINDOW_DAYS
 import eu.kanade.presentation.more.stats.MAX_GOAL_CHECK_IN_NOTE_LENGTH
@@ -173,14 +174,13 @@ internal fun GlassField(
     invalid: Boolean = false,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = Glass.secondary, fontSize = Glass.caption)
+        Text(label, color = if (invalid) Glass.ice else Glass.secondary, fontSize = Glass.caption)
         androidx.compose.foundation.layout.Box(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
                 .clip(RectangleShape)
-                .background(Glass.page)
-                .border(1.dp, if (invalid) Glass.ice else Glass.line, RectangleShape)
+                .background(Glass.soft)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -225,8 +225,7 @@ private fun DateBox(text: String) {
             .fillMaxWidth()
             .heightIn(min = Glass.button)
             .clip(RectangleShape)
-            .background(Glass.page)
-            .border(1.dp, Glass.ice, RectangleShape)
+            .background(Glass.soft)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { Text(text, fontSize = Glass.label) }
@@ -401,11 +400,11 @@ internal fun GlassGoalEditor(
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp), content = left)
-                Column(Modifier.width(380.dp).glassPanel(Glass.r12).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = dates)
+                Column(Modifier.width(380.dp).glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = dates)
             }
         } else {
             left()
-            Column(Modifier.fillMaxWidth().glassPanel(Glass.r12).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = dates)
+            Column(Modifier.fillMaxWidth().glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = dates)
         }
     }
 }

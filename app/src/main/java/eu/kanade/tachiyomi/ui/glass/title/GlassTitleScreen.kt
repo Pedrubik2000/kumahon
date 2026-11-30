@@ -111,7 +111,7 @@ import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.StatusColours
 import eu.kanade.presentation.glass.StatusPalette
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.glassDevice
 import eu.kanade.presentation.util.isTabletUi
@@ -840,8 +840,7 @@ private fun SourceCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .glassPanel(Glass.r12)
-            .then(if (selected) Modifier.border(2.dp, Glass.ice, shape) else Modifier)
+            .glassCard()
             .clickable(enabled = found, onClick = onSelect)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -856,7 +855,7 @@ private fun SourceCard(
             ) {
                 if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
             }
-            Text(name, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(name, color = if (selected) Color.White else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
             if (coverage?.state == Coverage.State.NEEDS_VISIT) {
                 Pill(stringResource(MR.strings.glass_title_open_source), onClick = onVisit, icon = "external", small = true)
             }
@@ -935,7 +934,7 @@ private fun AniListPanel(
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().glassPanel().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().glassCard().padding(horizontal = 16.dp, vertical = 14.dp)) {
     // badge + status + volume + 5 stars + open button need ~350 dp: narrower (phone) puts the volume chip on its own row
     val narrow = maxWidth < 420.dp
     Column(

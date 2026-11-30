@@ -309,8 +309,7 @@ private fun GlassReaderHeader(
             Row(
                 Modifier
                     .height(36.dp)
-                    .clip(RectangleShape)
-                    .border(1.dp, if (ocrEnabled) Glass.ice else Glass.line, RectangleShape),
+                    .clip(RectangleShape),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -443,19 +442,21 @@ private fun PageSwitch(state: PageSwitchState) {
 
 @Composable
 private fun Segment(icon: String, label: String?, selected: Boolean, description: String, onClick: () -> Unit) {
-    val ink = if (selected) Color.Black else Color.White
+    // a text segment is bare text (DESIGN.md); an icon-only one (shift) keeps no block either: it is never selected
+    val ink = if (selected) Color.White else Glass.secondary
     Row(
         Modifier
             .fillMaxHeight()
             .clip(RectangleShape)
-            .then(if (selected) Modifier.background(Color.White) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = if (label == null) 12.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         eu.kanade.presentation.glass.GlassIcon(icon, size = 18.dp, tint = ink, contentDescription = description)
-        label?.let { Text(it, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        label?.let {
+            Text(it, color = ink, fontSize = if (selected) Glass.label else Glass.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+        }
     }
 }
 

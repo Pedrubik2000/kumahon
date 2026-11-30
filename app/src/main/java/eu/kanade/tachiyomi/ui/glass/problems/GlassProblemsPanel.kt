@@ -127,7 +127,6 @@ private fun ProblemCard(problem: Problem, first: Boolean, onAction: (ProblemActi
         Modifier
             .fillMaxWidth()
             .alpha(if (first) 1f else 0.62f)
-            .border(1.dp, if (first) Glass.ice else Glass.line, shape)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

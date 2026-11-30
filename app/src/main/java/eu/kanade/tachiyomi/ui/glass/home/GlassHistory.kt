@@ -75,12 +75,18 @@ fun CoversHistorySwitch(history: Boolean, onChange: (Boolean) -> Unit) {
                 Modifier
                     .height(36.dp)
                     .clip(RectangleShape)
-                    .then(if (on) Modifier.background(Color.White) else Modifier)
                     .clickable { onChange(value) }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(label), color = if (on) Color.Black else Color.White, fontSize = Glass.body, maxLines = 1)
+                Text(
+                    stringResource(label),
+                    color = if (on) Color.White else Glass.secondary,
+                    fontSize = if (on) Glass.label else Glass.body,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
@@ -212,7 +218,7 @@ private fun HistoryRow(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Glass.ice else Glass.line, shape)
+            .then(if (selected) Modifier.background(Glass.soft) else Modifier)
             .combinedClickable(
                 onClick = {
                     if (selectionMode) {

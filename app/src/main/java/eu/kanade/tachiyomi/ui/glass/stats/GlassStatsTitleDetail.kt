@@ -50,7 +50,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.stats.StatsLoadable
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.StatsTrendMetric
@@ -141,7 +141,7 @@ internal fun HeroNumbers(items: List<Pair<String, String>>, narrow: Boolean, mod
 /** A small panel: a title (with an optional [action] beside it) and its rows. No minimum height, unlike the tab panels. */
 @Composable
 internal fun DetailPanel(title: String, modifier: Modifier, action: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.glassPanel(Glass.r16).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.glassCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             action()

@@ -66,6 +66,7 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassPhoneBarRoom
 import eu.kanade.presentation.glass.GlassRailItems
 import eu.kanade.presentation.glass.Meter
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.glass.glassPanel
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
 import eu.kanade.tachiyomi.ui.glass.GlassSearchField
@@ -131,16 +132,16 @@ private fun PhoneHeader(model: GlassDiscoverModel) {
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RectangleShape)
-                        .background(if (on) Color.White else Color.Transparent)
                         .clickable { model.tab = tab },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         stringResource(label),
-                        color = if (on) Color.Black else Color.White,
-                        fontSize = Glass.body,
-                        fontWeight = FontWeight.SemiBold,
+                        color = if (on) Color.White else Glass.secondary,
+                        fontSize = if (on) Glass.label else Glass.body,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -363,7 +364,7 @@ private fun PhoneDuel(model: GlassDiscoverModel, open: (Entry) -> Unit, navigato
         ranking == null -> Unit
         model.entries.value.isNullOrEmpty() -> NeedsList(stringResource(MR.strings.glass_empty))
         d != null && pair != null -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     stringResource(MR.strings.glass_discover_duel_progress, d.done + 1, d.total, d.all.size),
                     fontSize = Glass.label,
@@ -388,7 +389,7 @@ private fun PhoneDuel(model: GlassDiscoverModel, open: (Entry) -> Unit, navigato
         }
         winner != null -> {
             val e = winner.entry
-            Column(Modifier.fillMaxWidth().glassPanel()) {
+            Column(Modifier.fillMaxWidth().glassCard()) {
                 Box(Modifier.fillMaxWidth().height(320.dp).clickable { open(e) }) {
                     AsyncImage(
                         model = e.coverLarge ?: e.cover,
@@ -396,7 +397,7 @@ private fun PhoneDuel(model: GlassDiscoverModel, open: (Entry) -> Unit, navigato
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Glass.panel.copy(alpha = 0f), 1f to Glass.panel)))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Glass.page.copy(alpha = 0f), 1f to Glass.page)))
                 }
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                     CapsLabel(stringResource(MR.strings.glass_discover_you_chose), Glass.ice)
@@ -433,7 +434,7 @@ private fun PhoneDuel(model: GlassDiscoverModel, open: (Entry) -> Unit, navigato
 @Composable
 private fun DuelRow(p: Pick, onKeep: () -> Unit) {
     val e = p.entry
-    Row(Modifier.fillMaxWidth().height(216.dp).glassPanel().clickable(onClick = onKeep)) {
+    Row(Modifier.fillMaxWidth().height(216.dp).glassCard().clickable(onClick = onKeep)) {
         AsyncImage(
             model = e.coverLarge ?: e.cover,
             contentDescription = null,

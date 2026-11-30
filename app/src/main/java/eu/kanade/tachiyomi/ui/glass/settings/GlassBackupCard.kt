@@ -30,7 +30,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.data.CreateBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
@@ -118,7 +118,7 @@ internal fun GlassBackupCard() {
             Pill(stringResource(MR.strings.glass_backup_restore), restore, icon = "restore")
         }
         if (narrow) {
-            Column(Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassIcon("shield", size = 24.dp, tint = Glass.ice)
                     statusText(Modifier.weight(1f))
@@ -127,7 +127,7 @@ internal fun GlassBackupCard() {
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(16.dp),
+                Modifier.fillMaxWidth().glassCard().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

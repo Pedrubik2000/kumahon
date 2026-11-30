@@ -105,25 +105,8 @@ The base is in the app: the tokens in `presentation/glass/Glass.kt` (`Glass.line
 every 1dp border and divider drawn with it is gone; fills use `Glass.track`), square shapes in every Glass
 screen, the shared components (Pill, GlassChip, GlassToggle, rail, covers), Inter (`Glass.font`), Phosphor
 (`GlassIcon.kt`, generated), both licences in About › Licences (`app/config`).
-Not built: light mode, the accent setting and the Look step, the screens' own segmented controls and tabs (still a
-white block when selected), the ice "selected" borders inside screens, cards without a fill.
-
-## The colour picker ("C · Live screen")
-
-- **First setup**: a sixth step, "Look", optional, with Skip next to Continue. Title "Pick a colour", text "Used
-  for progress bars, switches and the word you look up. You can change it later in Settings › Look." It also
-  asks Light or dark.
-- A small real Home and a crop of a manga bubble with the highlighted word take most of the step and recolour as
-  the user taps. Below them: a soft-block strip of five square swatches (48 on the phone) and the chosen colour's
-  name. The chosen swatch has a check inside and a thick bar under it; no outline.
-- **Settings**: a new row "Look" between Reader and Dictionaries; its page reuses the same picker under the
-  Light or dark choice.
-
-## Known gaps (as of 2026-11-30)
-
-- Mockups only: light mode and every phone screen have never been built in the app.
-- Not drawn: the reader's long-press page panel, Discover's Browse tab.
-- In the mockups the phone's Releases header wraps beside "Check now", and Inter cuts the last Stats tab
-  ("Sessions") at the phone's edge: fix both in layout when those screens are built.
-- Not decided by him: the Releases dot for "nothing new" (drawn white / ink), whether 12 px text stays.
-- The picker's "No colour" makes "ready to fetch" lines look like normal text; accepted as that option's nature.
+Since 14:15 also: the screens' own tabs and segmented controls are bold text, the coloured "selected" frames are a
+bold name or a soft block, cards on the page have no fill (`glassCard()`; `glassPanel()` is for what floats).
+Marks that stay: radio and check squares, volume status marks, the tapped word's frame on the manga page, the
+current volume's ring on a cover, the white frame of a rejected key.
+Not built: light mode, the accent setting and the Look step.

@@ -118,7 +118,7 @@ internal fun GlassStatsCharacterDetail(state: StatsScreenState.Success, characte
                                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
                                         maturityLabel(item.maturityTier),
-                                        Modifier.border(1.dp, Glass.ice, RectangleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+                                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         color = Glass.ice,
                                         fontSize = Glass.caption,
                                         maxLines = 1,

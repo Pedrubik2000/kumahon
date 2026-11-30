@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +74,7 @@ internal fun <T> GlassPrefPills(pref: Preference<T>, options: List<Pair<String, 
 @Composable
 internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RectangleShape).background(Glass.page).border(1.dp, Glass.line, RectangleShape).padding(3.dp),
+        Modifier.fillMaxWidth().clip(RectangleShape).padding(3.dp),
     ) {
         options.forEach { (label, value) ->
             val on = value == selected
@@ -82,11 +83,17 @@ internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onS
                     .weight(1f)
                     .height(36.dp)
                     .clip(RectangleShape)
-                    .then(if (on) Modifier.background(Color.White) else Modifier)
                     .clickable { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Color.Black else Color.White, fontSize = Glass.body, maxLines = 1)
+                Text(
+                    label,
+                    color = if (on) Color.White else Glass.secondary,
+                    fontSize = if (on) Glass.label else Glass.body,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
@@ -153,20 +160,20 @@ internal fun GlassModeTiles(selected: ReadingMode, onSelect: (ReadingMode) -> Un
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowModes.forEach { mode ->
                     val on = mode == selected
-                    val ink = if (on) Color.Black else Color.White
+                    val ink = if (on) Color.White else Glass.secondary
                     Column(
                         Modifier
                             .weight(1f)
                             .height(78.dp)
                             .clip(RectangleShape)
-                            .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, RectangleShape))
+                            .then(if (on) Modifier else Modifier.background(Glass.soft2))
                             .clickable { onSelect(mode) }
                             .padding(horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         ModeGlyph(mode, ink)
-                        Text(label(mode), color = ink, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 14.sp)
+                        Text(label(mode), color = ink, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 14.sp)
                     }
                 }
             }

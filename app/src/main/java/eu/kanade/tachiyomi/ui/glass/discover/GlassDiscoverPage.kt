@@ -380,8 +380,7 @@ private fun DuelTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator:
                             .padding(horizontal = 4.dp)
                             .size(56.dp)
                             .clip(RectangleShape)
-                            .background(Glass.page)
-                            .border(1.dp, Color.White.copy(alpha = 0.35f), RectangleShape),
+                            .background(Glass.soft),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("VS", color = Glass.ice, fontSize = Glass.body, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -475,8 +474,7 @@ private fun Strip(d: Duel) {
                 Box(
                     Modifier
                         .size(60.dp, 90.dp)
-                        .clip(shape)
-                        .border(if (p.mediaId in now) 2.dp else 1.dp, if (p.mediaId in now) Glass.ice else Glass.line, shape),
+                        .clip(shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     AsyncImage(

@@ -44,7 +44,7 @@ import eu.kanade.presentation.glass.GlassRail
 import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.Screen
 
 /** Every glass component once, for a screenshot next to the canvas. Long-press the rail's bear to open. */
@@ -149,8 +149,7 @@ class GlassKitScreen : Screen() {
     private fun SourceCard(name: String, have: String, cells: List<Color>, selected: Boolean, onClick: () -> Unit) {
         Column(
             Modifier
-                .glassPanel(Glass.r12)
-                .then(if (selected) Modifier.border(2.dp, Glass.ice, RectangleShape) else Modifier)
+                .glassCard()
                 .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,7 +164,7 @@ class GlassKitScreen : Screen() {
                 ) {
                     if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
                 }
-                Text(name, color = Color.White, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(name, color = if (selected) Color.White else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
                 Text("fast", color = Glass.secondary, fontSize = Glass.caption)
             }
             CoverageBar(cells)

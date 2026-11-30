@@ -126,6 +126,9 @@ object Glass {
 @Suppress("UNUSED_PARAMETER")
 fun Modifier.glassPanel(radius: Dp = Glass.r16): Modifier = background(Glass.panel)
 
+/** A card on the page: no fill, no line; its padding and spacing carry it. Things that float over content keep [glassPanel]. */
+fun Modifier.glassCard(): Modifier = this
+
 val GlassRailItems = listOf(
     Triple("home", "Home", "home"),
     Triple("library", "Library", "library"),

@@ -65,7 +65,7 @@ import androidx.compose.runtime.remember
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.dictionary.DictionaryDownloads
@@ -394,7 +394,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
     val notSet = stringResource(MR.strings.glass_setup_not_set)
     // "done" for 1, 3, 4, 5 and 6 includes skipped; a row is "ok" only when really set
     val ok = listOf(model.done(0), model.realDebridDone, model.done(2), model.notificationsAllowed, model.dictionary != null, !model.colouringSkipped, known)
-    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glassPanel(Glass.r16).padding(start = 20.dp, end = 16.dp)) {
+    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glassCard().padding(start = 20.dp, end = 16.dp)) {
         names.forEachIndexed { i, n ->
             val fix = !ok[i] && GlassSetupLogic.needed(i)
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
@@ -455,7 +455,7 @@ internal fun SetupButton(
 @Composable
 private fun DoneCard(title: String, sub: String?) {
     Row(
-        Modifier.widthIn(max = 520.dp).fillMaxWidth().height(72.dp).glassPanel(Glass.r16).padding(horizontal = 20.dp),
+        Modifier.widthIn(max = 520.dp).fillMaxWidth().height(72.dp).glassCard().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

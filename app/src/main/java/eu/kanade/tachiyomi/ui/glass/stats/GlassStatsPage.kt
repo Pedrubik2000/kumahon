@@ -52,7 +52,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.stats.StatsLoadable
 import eu.kanade.presentation.more.stats.StatsRangePreset
 import eu.kanade.presentation.more.stats.StatsScreenState
@@ -183,7 +183,6 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                             .fillMaxWidth()
                             .height(Glass.button)
                             .clip(RectangleShape)
-                            .background(if (on) Color.White else Color.Transparent)
                             .clickable {
                                 if (tab == StatsTab.GOALS && success?.goalsEnabled == false) {
                                     openGoalsWhenOn = true
@@ -202,12 +201,14 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        GlassIcon(TabIcons.getValue(tab), size = 20.dp, tint = if (on) Color.Black else Color.White)
+                        GlassIcon(TabIcons.getValue(tab), size = 20.dp, tint = if (on) Color.White else Glass.secondary)
                         Text(
                             tabLabel(tab),
-                            color = if (on) Color.Black else Color.White,
-                            fontSize = Glass.label,
-                            fontWeight = FontWeight.SemiBold,
+                            color = if (on) Color.White else Glass.secondary,
+                            fontSize = if (on) Glass.label else Glass.body,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -368,7 +369,7 @@ internal fun GlassStatsOverview(
     }
 }
 
-/** [selected] = the ice 1 dp outline and ice number (Activity: the tile the chart shows); [onClick] makes the tile a button. */
+/** [selected] = the soft block and ice number (Activity: the tile the chart shows); [onClick] makes the tile a button. */
 internal class Tile(val value: String, val label: String, val note: String?, val selected: Boolean = false, val onClick: (() -> Unit)? = null)
 
 @Composable
@@ -383,8 +384,8 @@ internal fun StatTile(t: Tile, modifier: Modifier) {
     Column(
         modifier
             .heightIn(min = 112.dp)
-            .glassPanel(Glass.r16)
-            .then(if (t.selected) Modifier.border(1.dp, Glass.ice, shape) else Modifier)
+            .glassCard()
+            .then(if (t.selected) Modifier.background(Glass.soft) else Modifier)
             .then(if (t.onClick != null) Modifier.clickable(onClick = t.onClick) else Modifier)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -398,7 +399,7 @@ internal fun StatTile(t: Tile, modifier: Modifier) {
 @Composable
 /** [actionBelow]: the action goes under the title instead of beside it (a narrow page, where chips beside it cut the title to "Sess…"). */
 internal fun Panel(title: String, modifier: Modifier, action: @Composable () -> Unit = {}, actionBelow: Boolean = false, content: @Composable () -> Unit) {
-    Column(modifier.heightIn(min = 200.dp).glassPanel(Glass.r16).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.heightIn(min = 200.dp).glassCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!actionBelow) action()
@@ -603,8 +604,8 @@ internal fun LoadMore(loading: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One slice of a panel that is spread over several lazy items: the first has the top corners, the last the bottom ones, the rest
- * only the side lines, so together they look like one rounded panel. [content] sits inside the 18 dp side padding.
+ * One slice of a card that is spread over several lazy items: no fill and no line (DESIGN.md), only the card's padding:
+ * the first slice has the top padding, the last the bottom one. [content] sits inside the 18 dp side padding.
  */
 @Composable
 internal fun PanelSlice(top: Boolean, bottom: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -612,35 +613,6 @@ internal fun PanelSlice(top: Boolean, bottom: Boolean, modifier: Modifier = Modi
         modifier
             .fillMaxWidth()
             .padding(bottom = if (bottom) 14.dp else 0.dp)
-            .drawBehind {
-                val r = Glass.r16.toPx()
-                val w = size.width
-                val h = size.height
-                val top0 = androidx.compose.ui.geometry.CornerRadius(if (top) r else 0f)
-                val bot0 = androidx.compose.ui.geometry.CornerRadius(if (bottom) r else 0f)
-                val fill = androidx.compose.ui.graphics.Path().apply {
-                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, top0, top0, bot0, bot0))
-                }
-                drawPath(fill, Glass.panel)
-                val line = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, if (bottom) h - r else h)
-                    lineTo(0f, if (top) r else 0f)
-                    if (top) {
-                        arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
-                        lineTo(w - r, 0f)
-                        arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, 0f, w, 2 * r), 270f, 90f, false)
-                    } else {
-                        moveTo(w, 0f)
-                    }
-                    lineTo(w, if (bottom) h - r else h)
-                    if (bottom) {
-                        arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
-                        lineTo(r, h)
-                        arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
-                    }
-                }
-                drawPath(line, Glass.track, style = Stroke(1.dp.toPx()))
-            }
             .padding(start = 18.dp, end = 18.dp, top = if (top) 18.dp else 0.dp, bottom = if (bottom) 18.dp else 0.dp),
     ) { content() }
 }

@@ -389,7 +389,7 @@ private fun ListRow(c: AnalyticsCharacterRow, mode: StatsCharacterGridMode, max:
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Glass.ice else Glass.line, shape)
+            .then(if (selected) Modifier.background(Glass.soft) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

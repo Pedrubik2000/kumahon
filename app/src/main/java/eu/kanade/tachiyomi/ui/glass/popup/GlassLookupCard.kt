@@ -184,7 +184,7 @@ internal fun GlassLookupCard(
                 GlassRoundButton("check", ::mark, outlined = true, description = "Marked known", tint = if (word?.marked == true) Glass.green else null)
                 val openable = ankiEnabled && added
                 Box(
-                    Modifier.size(Glass.button).clip(RectangleShape).border(1.dp, Glass.blue, RectangleShape).clickable(enabled = openable) { press("open") },
+                    Modifier.size(Glass.button).clip(RectangleShape).background(Glass.soft2).clickable(enabled = openable) { press("open") },
                     contentAlignment = Alignment.Center,
                 ) { GlassIcon("cards", size = 22.dp, tint = Glass.blue, contentDescription = "Card") }
             }
@@ -252,7 +252,7 @@ private fun RateButton(label: String, interval: String?, good: Boolean, again: B
     val shape = RectangleShape
     Column(
         modifier.fillMaxWidth().height(60.dp).clip(shape)
-            .then(if (good) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, shape))
+            .background(if (good) Color.White else Glass.soft2)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

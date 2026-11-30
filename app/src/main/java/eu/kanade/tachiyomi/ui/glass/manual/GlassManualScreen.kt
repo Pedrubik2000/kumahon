@@ -55,7 +55,7 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassPage
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
@@ -422,7 +422,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
         Text(stringResource(MR.strings.glass_manual_none), fontSize = Glass.body, modifier = Modifier.padding(top = 24.dp))
         return
     }
-    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         options.forEachIndexed { i, o ->
             val dead = model.isGone(o)
             val marked = o.files.any { it.scans }
@@ -430,8 +430,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel()
-                    .then(if (on) Modifier.border(1.dp, Glass.ice, RectangleShape) else Modifier)
+                    .glassCard()
                     .clickable(enabled = !dead) { model.selected = i }
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -454,9 +453,9 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             o.sourceName,
-                            color = if (dead) Glass.secondary else Color.White,
+                            color = if (on) Color.White else Glass.secondary,
                             fontSize = Glass.label,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -529,7 +528,7 @@ private fun StepsBody(model: ManualModel, o: ManualDownload.Option, context: Con
         Modifier
             .padding(top = 14.dp)
             .fillMaxWidth()
-            .glassPanel()
+            .glassCard()
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -584,7 +583,7 @@ private fun NumberedStep(n: Int, on: Boolean, title: String, body: String, extra
             Modifier
                 .size(32.dp)
                 .clip(RectangleShape)
-                .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, Glass.line, RectangleShape)),
+                .then(if (on) Modifier.background(Color.White) else Modifier.background(Glass.soft)),
             contentAlignment = Alignment.Center,
         ) {
             Text(n.toString(), fontSize = Glass.body, fontWeight = FontWeight.SemiBold, color = if (on) Color.Black else Color.White)
@@ -608,8 +607,7 @@ private fun FoundBody(model: ManualModel, context: Context) {
                 Modifier
                     .fillMaxWidth()
                     .clip(RectangleShape)
-                    .background(Glass.panel)
-                    .border(1.dp, Glass.ice, RectangleShape)
+                    .background(Glass.soft)
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -621,7 +619,7 @@ private fun FoundBody(model: ManualModel, context: Context) {
             }
         }
     }
-    Column(Modifier.padding(top = 12.dp).fillMaxWidth().glassPanel().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.padding(top = 12.dp).fillMaxWidth().glassCard().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(MR.strings.glass_manual_adds_row), fontSize = Glass.body)
             Text(stringResource(MR.strings.glass_manual_vol, CoverageMatch.ranges(model.volumes)), fontSize = Glass.body, fontWeight = FontWeight.SemiBold)
@@ -642,7 +640,7 @@ private fun DoneBody(model: ManualModel, context: Context, askDelete: () -> Unit
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             ok || partial -> {
-                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, RectangleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).background(Glass.soft), contentAlignment = Alignment.Center) {
                     GlassIcon("check", size = 28.dp, tint = Glass.ice)
                 }
                 // a finished job that delivered nothing copied nothing: every volume was here already
@@ -687,7 +685,7 @@ private fun DoneBody(model: ManualModel, context: Context, askDelete: () -> Unit
     }
     if (ok || partial) {
         Row(
-            Modifier.padding(top = 32.dp).fillMaxWidth().glassPanel().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+            Modifier.padding(top = 32.dp).fillMaxWidth().glassCard().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

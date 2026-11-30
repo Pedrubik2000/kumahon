@@ -229,7 +229,6 @@ internal fun GlassPageBar(
                                 .align(Alignment.CenterEnd)
                                 .height(28.dp)
                                 .clip(RectangleShape)
-                                .border(1.dp, Glass.ice, RectangleShape)
                                 .clickable {
                                     origin = null
                                     landed = back

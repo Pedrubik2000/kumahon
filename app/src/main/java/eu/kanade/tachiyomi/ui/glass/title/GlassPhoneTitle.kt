@@ -45,7 +45,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.StatusColours
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.glassDevice
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
@@ -205,7 +205,7 @@ internal fun GlassPhoneTitle(
             if (missing.isNotEmpty()) item {
                 Box(pad) {
                     Column(
-                        Modifier.fillMaxWidth().glassPanel().padding(16.dp),
+                        Modifier.fillMaxWidth().glassCard().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(

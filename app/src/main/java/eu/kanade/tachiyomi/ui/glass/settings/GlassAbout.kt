@@ -33,7 +33,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScreen
 import eu.kanade.tachiyomi.BuildConfig
@@ -182,7 +182,7 @@ internal fun AboutPage(navigator: Navigator) {
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(Modifier.fillMaxWidth().glassPanel(Glass.r16)) {
+        Column(Modifier.fillMaxWidth().glassCard()) {
             val kind = if (isDebugBuildType) "Debug" else "Stable"
             AboutRow(
                 "bang",
@@ -287,7 +287,7 @@ internal fun AboutPage(navigator: Navigator) {
             fontSize = Glass.caption,
             fontWeight = FontWeight.SemiBold,
         )
-        Column(Modifier.fillMaxWidth().glassPanel(Glass.r16)) {
+        Column(Modifier.fillMaxWidth().glassCard()) {
             AdvancedRow("gear", MR.strings.glass_settings_all, MR.strings.glass_settings_all_sub) { navigator.push(SettingsScreen()) }
             Divider()
             AdvancedRow("home", MR.strings.glass_classic_view, MR.strings.glass_settings_classic_sub) { navigator.push(HomeScreen) }

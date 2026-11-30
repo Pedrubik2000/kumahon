@@ -43,7 +43,7 @@ import eu.kanade.presentation.glass.GlassWideButton
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassPage
 import eu.kanade.presentation.glass.Meter
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
@@ -254,14 +254,13 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
         Text(stringResource(MR.strings.glass_torrent_none), fontSize = Glass.body, modifier = Modifier.padding(top = 24.dp))
         return
     }
-    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == model.selected
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel()
-                    .then(if (on) Modifier.border(1.dp, Glass.ice, RectangleShape) else Modifier)
+                    .glassCard()
                     .clickable { model.selected = i }
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -272,8 +271,9 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                         Text(
                             listOfNotNull(stringResource(MR.strings.glass_manual_vol, CoverageMatch.ranges(o.volumes)), o.size)
                                 .joinToString(" · "),
+                            color = if (on) Color.White else Glass.secondary,
                             fontSize = Glass.label,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -322,7 +322,7 @@ private fun Notice(model: TorrentModel) {
     val plan = peek?.plan
     Heading(stringResource(MR.strings.glass_torrent_holds))
     Column(
-        Modifier.padding(top = 14.dp, bottom = 24.dp).fillMaxWidth().glassPanel().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.padding(top = 14.dp, bottom = 24.dp).fillMaxWidth().glassCard().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         when {
@@ -350,7 +350,7 @@ private fun Notice(model: TorrentModel) {
         }
     }
     Heading(stringResource(MR.strings.glass_torrent_notice_title))
-    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         listOf(
             MR.strings.glass_torrent_notice_ip,
             MR.strings.glass_torrent_notice_share,
@@ -359,7 +359,7 @@ private fun Notice(model: TorrentModel) {
             Text(
                 stringResource(line),
                 fontSize = Glass.body,
-                modifier = Modifier.fillMaxWidth().glassPanel().padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().glassCard().padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }
@@ -381,7 +381,7 @@ private fun Running(model: TorrentModel) {
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             ok -> {
-                Box(Modifier.size(56.dp).border(2.dp, Glass.ice, RectangleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).background(Glass.soft), contentAlignment = Alignment.Center) {
                     GlassIcon("check", size = 28.dp, tint = Glass.ice)
                 }
                 Text(
