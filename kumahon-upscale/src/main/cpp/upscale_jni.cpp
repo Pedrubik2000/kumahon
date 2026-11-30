@@ -8,6 +8,8 @@
 #include <sys/system_properties.h>
 
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <chrono>
 #include <cstdlib>
 #include <mutex>
@@ -33,6 +35,12 @@ int tuning(const char* name, int fallback) {
 }
 
 std::mutex g_lock;
+// While this time (steady clock, ms) is not reached no new tile is started: the GPU is left to the page turn.
+std::atomic<long long> g_rest_until{0};
+
+long long now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 ncnn::Net* g_net = nullptr;
 int g_model = -1;
 std::string g_in, g_out;
@@ -124,7 +132,7 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
     const int PREPADDING = g_pad;
     // A page that is not done after this long is given up (seen: minutes without an end when the GPU was
     // not available to the app). Checked between tiles.
-    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(tuning("debug.kumahon.upscale.seconds", 45));
+    auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(tuning("debug.kumahon.upscale.seconds", 45));
     const int xtiles = (w + TILE - 1) / TILE;
     const int ytiles = (h + TILE - 1) / TILE;
 
@@ -135,6 +143,10 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
         const int y1 = std::min((yi + 1) * TILE + pad_bottom_want, h);
 
         for (int xi = 0; xi < xtiles; xi++) {
+            while (now_ms() < g_rest_until.load()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                give_up += std::chrono::milliseconds(50);
+            }
             const auto tile_start = std::chrono::steady_clock::now();
             if (tile_start > give_up) {
                 LOGW("given up at tile %d,%d of %dx%d", xi, yi, xtiles, ytiles);
@@ -189,6 +201,12 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
         }
     }
     return 0;
+}
+
+// No new tile for the next `ms` milliseconds. Touches no ncnn state: any thread may call it.
+JNIEXPORT void JNICALL
+Java_kumahon_upscale_Upscaler_nativeRest(JNIEnv*, jobject, jint ms) {
+    g_rest_until.store(now_ms() + ms);
 }
 
 // 1 when the device has a real GPU (not a software Vulkan driver). Call it on the worker thread only.

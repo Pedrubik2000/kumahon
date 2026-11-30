@@ -79,4 +79,9 @@ object Upscaler {
     val hasGpu: Boolean by lazy { nativeHasGpu() }
 
     private external fun nativeHasGpu(): Boolean
+
+    /** The redraw in progress starts no new tile for [ms] milliseconds (a page turn needs the GPU). Any thread. */
+    fun rest(ms: Int) = nativeRest(ms)
+
+    private external fun nativeRest(ms: Int)
 }

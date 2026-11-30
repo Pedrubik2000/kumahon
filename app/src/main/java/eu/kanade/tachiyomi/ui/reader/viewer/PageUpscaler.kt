@@ -28,8 +28,11 @@ import kotlin.concurrent.thread
  */
 object PageUpscaler {
 
-    /** Pages whose shorter side is larger than this are already sharp enough on a tablet. */
-    private const val MAX_SHORT_SIDE = 1200
+    /**
+     * Pages whose shorter side is larger than the setting are left alone. 800 by default: on a Tab S7+ a 650x912
+     * page takes 5 s, which keeps up with reading; a 1125x1600 page takes 16 s, which does not (his test, 1.4.41).
+     */
+    const val DEFAULT_MAX_SHORT_SIDE = 800
 
     /** Slivers have less picture than the context the model reads around a tile. */
     private const val MIN_SHORT_SIDE = 64
@@ -40,17 +43,20 @@ object PageUpscaler {
     private const val CACHE_BYTES = 600L * 1024 * 1024
 
     /**
-     * Pages waiting for the one worker. With more, the last one is dropped: that is the page furthest ahead.
+     * Pages waiting for the one worker. With more, the one furthest from the page being read is dropped ([rank]).
      * ponytail: a dropped page that a view asked for is only asked for again when that view loads it again.
      */
-    private const val MAX_WAITING = 12
+    private const val MAX_WAITING = 5
+
+    /** How long a redraw leaves the GPU alone after the pager moved. */
+    private const val REST_MS = 1200
 
     private const val TAG = "KumahonUpscale"
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
     /** [onReady]: every page view that asked for this page (read and changed under [lock]). */
-    private class Job(val key: String, val file: File, val image: Buffer, val model: Upscaler.Model, val onReady: MutableList<() -> Unit>)
+    private class Job(val key: String, val file: File, val image: Buffer, val model: Upscaler.Model, var index: Int, val onReady: MutableList<() -> Unit>)
 
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
@@ -64,8 +70,33 @@ object PageUpscaler {
     val enabled: Boolean
         get() = prefs.sharperPages().get()
 
-    fun shouldUpscale(width: Int, height: Int): Boolean =
-        minOf(width, height) in MIN_SHORT_SIDE..MAX_SHORT_SIDE && width.toLong() * height <= MAX_PIXELS
+    fun shouldUpscale(width: Int, height: Int, maxShortSide: Int = DEFAULT_MAX_SHORT_SIDE): Boolean =
+        minOf(width, height) in MIN_SHORT_SIDE..maxShortSide && width.toLong() * height <= MAX_PIXELS
+
+    /** Index (in its volume) of the page being read. */
+    @Volatile
+    private var reading = 0
+
+    /**
+     * The page being read first, then the pages after it in reading order, then the ones before it.
+     * ponytail: indexes of two volumes are mixed for a moment at a volume change; the queue is 5 pages long.
+     */
+    private fun rank(job: Job): Int = if (job.index >= reading) job.index - reading else 1000 + reading - job.index
+
+    /** The reader shows the page with this index now. */
+    fun reading(index: Int) {
+        reading = index
+        moved()
+    }
+
+    /** The pager moves: a redraw in progress leaves the GPU to it for a moment. */
+    fun moved() {
+        try {
+            if (enabled && worker != null) Upscaler.rest(REST_MS)
+        } catch (e: Throwable) {
+            Log.w(TAG, "no rest", e)
+        }
+    }
 
     private fun model(): Upscaler.Model {
         val denoise = prefs.sharperPagesDenoise().get()
@@ -80,21 +111,21 @@ object PageUpscaler {
      * low-resolution one that has no sharper version yet, it is made in the background and [onReady] is called
      * (on the worker thread) once loading the page again would give it.
      */
-    fun maybe(context: Context, image: Buffer, onReady: () -> Unit): Buffer =
-        pair(context, image, null, onReady).first
+    fun maybe(context: Context, image: Buffer, index: Int, onReady: () -> Unit): Buffer =
+        pair(context, image, null, index, index, onReady).first
 
     /**
      * The two pages of a spread: both sharper or both as they are, so that they keep the same size next to each
      * other. [onReady] is called when a missing sharper version has been made.
      */
-    fun pair(context: Context, image: Buffer, image2: Buffer?, onReady: () -> Unit): Pair<Buffer, Buffer?> {
+    fun pair(context: Context, image: Buffer, image2: Buffer?, index: Int, index2: Int, onReady: () -> Unit): Pair<Buffer, Buffer?> {
         val original = image to image2
         return try {
             if (!enabled) return original
             val model = model()
             // Both are asked for before deciding, so that the second page is not queued only after the first is done.
-            val first = lookUp(context, image, model, onReady, first = true)
-            val second = image2?.let { lookUp(context, it, model, onReady, first = true) }
+            val first = lookUp(context, image, model, onReady, index)
+            val second = image2?.let { lookUp(context, it, model, onReady, index2) }
             if (first == null || (image2 != null && second == null)) original else first to second
         } catch (e: Throwable) {
             // OutOfMemoryError and a missing native library included: the reader must still open the page.
@@ -103,12 +134,12 @@ object PageUpscaler {
         }
     }
 
-    /** The pages the reader reaches next, in reading order: redrawn after everything a page view asked for. */
-    fun prepare(context: Context, images: List<Buffer>) {
+    /** The pages the reader reaches next, each with its index in the volume. */
+    fun prepare(context: Context, images: List<Pair<Int, Buffer>>) {
         try {
             if (!enabled) return
             val model = model()
-            images.forEach { lookUp(context, it, model, null, first = false) }
+            images.forEach { (index, image) -> lookUp(context, image, model, null, index) }
         } catch (e: Throwable) {
             Log.w(TAG, "nothing prepared ahead", e)
         }
@@ -116,12 +147,12 @@ object PageUpscaler {
 
     /**
      * The sharper version from the cache; null when the page does not get one or it is not made yet. Then it is
-     * queued: before the other waiting pages when [first] (a page on screen), behind them otherwise.
+     * queued; the worker takes the waiting pages in reading order from the page being read ([rank]).
      */
-    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: (() -> Unit)?, first: Boolean): Buffer? {
+    private fun lookUp(context: Context, image: Buffer, model: Upscaler.Model, onReady: (() -> Unit)?, index: Int): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
-        if (!shouldUpscale(bounds.outWidth, bounds.outHeight)) return null
+        if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return null
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
@@ -138,18 +169,12 @@ object PageUpscaler {
             cached()?.let { return it }
             if (key in failed) return null
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
-            val job = known ?: Job(key, file, image.clone(), model, mutableListOf())
+            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf())
+            job.index = index
             if (onReady != null && onReady !in job.onReady) job.onReady.add(onReady)
-            if (job !== working) {
-                if (first) {
-                    waiting.remove(job)
-                    waiting.addFirst(job)
-                } else if (known == null) {
-                    waiting.addLast(job)
-                }
-            }
-            while (waiting.size > MAX_WAITING) waiting.removeLast()
-            if (known == null) Log.i(TAG, "queued ${bounds.outWidth}x${bounds.outHeight} ${if (first) "on screen" else "ahead"}, ${waiting.size} waiting")
+            if (known == null) waiting.add(job)
+            while (waiting.size > MAX_WAITING) waiting.remove(waiting.maxBy(::rank))
+            if (known == null) Log.i(TAG, "queued page $index (${bounds.outWidth}x${bounds.outHeight}), reading $reading, ${waiting.size} waiting")
             if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context.applicationContext) }
             lock.notifyAll()
         }
@@ -201,7 +226,10 @@ object PageUpscaler {
                 // A page queued before the model was changed in the settings would be redrawn for nothing.
                 val current = model()
                 waiting.removeAll { it.model != current }
-                waiting.removeFirstOrNull()?.also { working = it }
+                waiting.minByOrNull(::rank)?.also {
+                    waiting.remove(it)
+                    working = it
+                }
             }
         } ?: return
         val made = try {
@@ -269,7 +297,7 @@ object PageUpscaler {
         tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         out.recycle()
         if (!tmp.renameTo(job.file)) return false.also { Log.w(TAG, "$size: could not be saved") }
-        Log.i(TAG, "$size ${job.model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
+        Log.i(TAG, "page ${job.index} $size ${job.model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
         trim(dir)
         return true
     }

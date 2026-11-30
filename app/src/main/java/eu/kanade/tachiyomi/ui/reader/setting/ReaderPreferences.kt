@@ -86,6 +86,9 @@ class ReaderPreferences(
 
     fun sharperPagesFast() = preferenceStore.getBoolean("sharper_pages_fast", false)
 
+    /** Pages with a shorter side above this many pixels are not redrawn (PageUpscaler). */
+    fun sharperPagesMaxSide() = preferenceStore.getInt("sharper_pages_max_side", 800)
+
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)

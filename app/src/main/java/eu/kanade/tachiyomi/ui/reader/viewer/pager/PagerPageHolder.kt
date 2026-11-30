@@ -282,10 +282,11 @@ class PagerPageHolder(
                         null
                     }.use { source2 ->
                         val itemSource = if (viewer.config.dualPageSplit) {
-                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source), reloadSharper))
+                            process(item.first, PageUpscaler.maybe(context, Buffer().readFrom(source), page.index, reloadSharper))
                         } else {
                             val (first, second) = PageUpscaler.pair(
-                                context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) }, reloadSharper,
+                                context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) },
+                                page.index, extraPage?.index ?: page.index, reloadSharper,
                             )
                             mergePages(first, second)
                         }
@@ -365,7 +366,7 @@ class PagerPageHolder(
             // the loader makes the following pages Ready a moment after this one: seen on the tablet, pages
             // checked at once were not ready and nothing was prepared
             withTimeoutOrNull(10_000) { pages[i].statusFlow.first { it is Page.State.Ready } } ?: return@mapNotNull null
-            pages[i].stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
+            pages[i].stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }?.let { i to it }
         }
         if (isAttachedToWindow) PageUpscaler.prepare(context, next)
     }

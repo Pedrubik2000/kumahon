@@ -190,6 +190,8 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
     if (sharper) {
         GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
         GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_fast), prefs.sharperPagesFast(), stringResource(MR.strings.glass_reader_sharper_pages_fast_hint))
+        GlassCap(stringResource(MR.strings.glass_reader_sharper_pages_max))
+        GlassPrefPills(prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it })
     }
     if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())

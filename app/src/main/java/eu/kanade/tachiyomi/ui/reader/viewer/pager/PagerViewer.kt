@@ -140,6 +140,7 @@ abstract class PagerViewer(
 
         override fun onPageScrollStateChanged(state: Int) {
             isIdle = state == ViewPager.SCROLL_STATE_IDLE
+            if (!isIdle) eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.moved()
         }
     }
 
@@ -321,6 +322,7 @@ abstract class PagerViewer(
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
         activity.onPageSelected(page, hasExtraPage)
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.reading(page.index)
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)
