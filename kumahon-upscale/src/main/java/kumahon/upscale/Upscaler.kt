@@ -74,4 +74,9 @@ object Upscaler {
     ): Int
 
     private external fun nativeProcess(src: Bitmap, dst: Bitmap): Int
+
+    /** Whether pages are redrawn on a real GPU. Call it on the thread that calls [upscale]. */
+    val hasGpu: Boolean by lazy { nativeHasGpu() }
+
+    private external fun nativeHasGpu(): Boolean
 }

@@ -22,6 +22,7 @@ class UpscalerTest {
     @Test
     fun twiceTheSizeAndStillTheSamePicture() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        Log.i("KumahonUpscale", "test hasGpu=${Upscaler.hasGpu}")
         // 3 x 3 tiles, the last ones odd-sized.
         val src = Bitmap.createBitmap(431, 517, Bitmap.Config.ARGB_8888)
         Canvas(src).apply {

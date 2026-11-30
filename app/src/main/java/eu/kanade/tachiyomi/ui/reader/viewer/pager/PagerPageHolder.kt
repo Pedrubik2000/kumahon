@@ -361,6 +361,7 @@ class PagerPageHolder(
         val pages = page.chapter.pages ?: return
         val from = (extraPage ?: page).index + 1
         val next = (from until minOf(from + 4, pages.size)).mapNotNull { i ->
+            if (!PageUpscaler.firstAsk("${page.chapter.chapter.id}/$i")) return@mapNotNull null
             // the loader makes the following pages Ready a moment after this one: seen on the tablet, pages
             // checked at once were not ready and nothing was prepared
             withTimeoutOrNull(10_000) { pages[i].statusFlow.first { it is Page.State.Ready } } ?: return@mapNotNull null

@@ -55,6 +55,9 @@ object PageUpscaler {
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
     private val failed = HashSet<String>()
+
+    /** Pages already read for [prepare] (see [firstAsk]). */
+    private val asked = HashSet<String>()
     private var working: Job? = null
     private var worker: Thread? = null
 
@@ -192,6 +195,7 @@ object PageUpscaler {
             if (why != null) {
                 Log.i(TAG, "paused, $why: ${waiting.size} waiting pages dropped")
                 waiting.clear()
+                asked.clear()
                 null
             } else {
                 // A page queued before the model was changed in the settings would be redrawn for nothing.
@@ -216,9 +220,18 @@ object PageUpscaler {
         if (made) waitingViews.forEach { it() }
     }
 
+    /**
+     * True the first time a page ([id]: any name for it) is asked for ahead. Every page view prepares the next
+     * pages, so without this each page file was read and hashed several times per page turn.
+     */
+    fun firstAsk(id: String): Boolean = synchronized(lock) { asked.add(id) }
+
     /** The reader was closed: nothing that still waits is redrawn. */
     fun cancelAll() {
-        synchronized(lock) { waiting.clear() }
+        synchronized(lock) {
+            waiting.clear()
+            asked.clear()
+        }
     }
 
     private fun redraw(context: Context, job: Job): Boolean {
@@ -237,7 +250,15 @@ object PageUpscaler {
         }
         val size = "${page.width}x${page.height}"
         val out = try {
-            Upscaler.upscale(context, page, job.model)
+            // Without a real GPU Real-CUGAN needs about a minute a page on the CPU: the light model does the work.
+            // ponytail: the result is kept under the asked model's name; fine while a device's GPU cannot change.
+            val model = when {
+                Upscaler.hasGpu -> job.model
+                job.model == Upscaler.CUGAN -> Upscaler.FAST
+                job.model == Upscaler.CUGAN_DENOISE -> Upscaler.FAST_DENOISE
+                else -> job.model
+            }
+            Upscaler.upscale(context, page, model)
         } finally {
             page.recycle()
         } ?: return false.also { Log.w(TAG, "$size: the model gave nothing") }

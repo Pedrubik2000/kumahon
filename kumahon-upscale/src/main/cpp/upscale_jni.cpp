@@ -191,4 +191,11 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
     return 0;
 }
 
+// 1 when the device has a real GPU (not a software Vulkan driver). Call it on the worker thread only.
+JNIEXPORT jboolean JNICALL
+Java_kumahon_upscale_Upscaler_nativeHasGpu(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(g_lock);
+    return ncnn::get_gpu_count() > 0 && ncnn::get_gpu_info(0).type() != 3;
+}
+
 } // extern "C"
