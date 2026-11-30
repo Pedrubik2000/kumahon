@@ -86,7 +86,7 @@ object PageUpscaler {
 
     /**
      * Where the text of a page is, as "x0,y0,x1,y1;..." in fractions of the page; "" when it has no text that is
-     * known; null when that is not known yet (the page is then asked for again later and nothing is kept).
+     * known; null when that could not be found out in time (the page is then redrawn without boxes).
      * The second argument: true = the page may be read by the OCR now (a page being read or about to be), false =
      * only what is already stored (a whole-volume run must not send every page to an OCR service).
      * The reader sets it while it is open. Called on the worker thread and may take a while.
@@ -261,10 +261,10 @@ object PageUpscaler {
         val boxes = if (job.model.asset != PC_JANAI || hook == null || page == null) {
             ""
         } else {
-            runCatching { hook(page, !job.keep) }.getOrNull() ?: run {
-                // kept for good under the page's name otherwise, with rough letters
-                Log.i(TAG, "page ${job.index}: where its text is, is not known yet; asked again later")
-                return false
+            // ponytail: a page whose text boxes came too late (15 s) is redrawn without them and that copy is kept
+            // like any other; a page left blurry while it is being read would be worse. Clearing the cache redoes it.
+            runCatching { hook(page, !job.keep) }.getOrNull() ?: "".also {
+                Log.i(TAG, "page ${job.index}: where its text is, is not known; redrawn without text boxes")
             }
         }
         val request = Request.Builder()
@@ -302,7 +302,7 @@ object PageUpscaler {
      * (on the worker thread) once loading the page again would give it.
      */
     fun maybe(context: Context, image: Buffer, index: Int, pages: List<ReaderPage>?, onReady: () -> Unit): Buffer =
-        pair(context, image, null, index, index, pages, onReady).first
+        pair(context, image, null, index, index, pages, pages, onReady).first
 
     /**
      * The two pages of a spread: both sharper or both as they are, so that they keep the same size next to each
@@ -314,8 +314,9 @@ object PageUpscaler {
         image2: Buffer?,
         index: Int,
         index2: Int,
-        /** The volume both indexes count in. */
+        /** The volume [index] counts in, and the one [index2] counts in: a spread can join two volumes. */
         pages: List<ReaderPage>?,
+        pages2: List<ReaderPage>?,
         onReady: () -> Unit,
     ): Pair<Buffer, Buffer?> {
         val original = image to image2
@@ -324,7 +325,7 @@ object PageUpscaler {
             val model = model()
             // Both are asked for before deciding, so that the second page is not queued only after the first is done.
             val first = lookUp(context, image, model, onReady, index, pages)
-            val second = image2?.let { lookUp(context, it, model, onReady, index2, pages) }
+            val second = image2?.let { lookUp(context, it, model, onReady, index2, pages2) }
             if (first == null || (image2 != null && second == null)) original else first to second
         } catch (e: Throwable) {
             // OutOfMemoryError and a missing native library included: the reader must still open the page.

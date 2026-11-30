@@ -286,7 +286,8 @@ class PagerPageHolder(
                         } else {
                             val (first, second) = PageUpscaler.pair(
                                 context, Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) },
-                                page.index, extraPage?.index ?: page.index, page.chapter.pages, reloadSharper,
+                                page.index, extraPage?.index ?: page.index, page.chapter.pages,
+                                (extraPage ?: page).chapter.pages, reloadSharper,
                             )
                             mergePages(first, second)
                         }
