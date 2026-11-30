@@ -135,7 +135,11 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
         const int y1 = std::min((yi + 1) * TILE + pad_bottom_want, h);
 
         for (int xi = 0; xi < xtiles; xi++) {
-            if (std::chrono::steady_clock::now() > give_up) return -6;
+            const auto tile_start = std::chrono::steady_clock::now();
+            if (tile_start > give_up) {
+                LOGW("given up at tile %d,%d of %dx%d", xi, yi, xtiles, ytiles);
+                return -6;
+            }
             const int tile_w = std::min((xi + 1) * TILE, w) - xi * TILE;
             const int pad_right_want = PREPADDING + (tile_w + 1) / 2 * 2 - tile_w;
             const int x0 = std::max(xi * TILE - PREPADDING, 0);
@@ -178,6 +182,10 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
             unsigned char* out_pixels = (unsigned char*)dst.data +
                 (size_t)yi * TILE * SCALE * dst.info.stride + (size_t)xi * TILE * SCALE * 4;
             tile.to_pixels(out_pixels, ncnn::Mat::PIXEL_RGB2RGBA, (int)dst.info.stride);
+
+            // A slow tile says where a stuck page is stuck (a tile takes about 0.2 s on an Adreno 650).
+            const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - tile_start).count();
+            if (ms > 2000) LOGW("tile %d,%d of %dx%d took %lld ms", xi, yi, xtiles, ytiles, ms);
         }
     }
     return 0;

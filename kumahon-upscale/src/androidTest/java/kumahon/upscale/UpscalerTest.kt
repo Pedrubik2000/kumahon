@@ -70,4 +70,22 @@ class UpscalerTest {
             assertTrue("part of the picture differs by $worstTile of 255", worstTile < 20)
         }
     }
+
+    /** How long a page of the usual black-and-white scan size takes (read the log; nothing is asserted on time). */
+    @Test
+    fun aScanSizedPage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val src = Bitmap.createBitmap(1125, 1600, Bitmap.Config.ARGB_8888)
+        Canvas(src).apply {
+            drawColor(Color.WHITE)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 30f }
+            for (i in 0 until 50) drawText("とはいえあたしバイトやったことねーからさー $i", 20f, 40f + i * 31f, paint)
+        }
+        for (model in listOf(Upscaler.CUGAN_DENOISE, Upscaler.CUGAN_DENOISE, Upscaler.FAST_DENOISE)) {
+            val start = SystemClock.elapsedRealtime()
+            val out = Upscaler.upscale(context, src, model)
+            Log.i("KumahonUpscale", "test 1125x1600 ${model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms, done=${out != null}")
+            out?.recycle()
+        }
+    }
 }
