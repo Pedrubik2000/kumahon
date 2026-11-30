@@ -131,7 +131,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
             RecommendedDictionaries.all.filter { downloads[it.id] == DictionaryDownloads.State.Installed }.map { it.name },
         ).ifEmpty { dictionary.orEmpty() }
 
-    /** Step 0-6, or [GlassSetupLogic.SUMMARY]. From Settings: step 1 (AniList); a first run: the first missing one. */
+    /** Step 0-7, or [GlassSetupLogic.SUMMARY]. From Settings: step 1 (AniList); a first run: the first missing one. */
     var step by mutableIntStateOf(
         if (fromSettings) {
             0
@@ -211,11 +211,18 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
 
     fun skipKnown() {
         knownSkipped = true
-        step = GlassSetupLogic.SUMMARY
+        step = 7
     }
 
     fun knownContinue() {
         knownSkipped = false
+        step = 7
+    }
+
+    // Look (step 8): the accent is set live by the picker (Ice is preselected), so Continue and Skip both just go on.
+    var lookVisited by mutableStateOf(false)
+
+    fun skipLook() {
         step = GlassSetupLogic.SUMMARY
     }
 
@@ -307,6 +314,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         // optional and always allowed: it has been looked at, or skipped
         5 -> colouringVisited || colouringSkipped
         6 -> knownVisited || knownSkipped
+        7 -> lookVisited
         else -> false
     }
 

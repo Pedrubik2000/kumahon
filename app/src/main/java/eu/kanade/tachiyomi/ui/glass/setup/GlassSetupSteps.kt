@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
+import eu.kanade.presentation.glass.glassAccent
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.StatusColourSet
 import eu.kanade.tachiyomi.ui.glass.title.VolState
@@ -367,6 +368,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
             },
         ),
         stringResource(if (model.paired) MR.strings.glass_setup_known_paired_row else MR.strings.glass_setup_known_row),
+        glassAccent.value.label,
     )
     // the sources of the Known words step: a Jiten import on disk, kumapie paired, the kuma3 layer on
     var jitenImported by remember { mutableStateOf(false) }
@@ -380,6 +382,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
         model.dictionarySkipped,
         model.colouringSkipped,
         model.knownSkipped,
+        false,
     )
     val skippedText = listOf(
         "",
@@ -389,11 +392,12 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
         stringResource(MR.strings.glass_setup_dictionary_skip_row),
         stringResource(MR.strings.glass_setup_colouring_skip_row),
         stringResource(MR.strings.glass_setup_known_skip_row),
+        "",
     )
     val notDone = stringResource(MR.strings.glass_setup_not_done)
     val notSet = stringResource(MR.strings.glass_setup_not_set)
     // "done" for 1, 3, 4, 5 and 6 includes skipped; a row is "ok" only when really set
-    val ok = listOf(model.done(0), model.realDebridDone, model.done(2), model.notificationsAllowed, model.dictionary != null, !model.colouringSkipped, known)
+    val ok = listOf(model.done(0), model.realDebridDone, model.done(2), model.notificationsAllowed, model.dictionary != null, !model.colouringSkipped, known, true)
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glassCard().padding(start = 20.dp, end = 16.dp)) {
         names.forEachIndexed { i, n ->
             val fix = !ok[i] && GlassSetupLogic.needed(i)

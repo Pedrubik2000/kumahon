@@ -39,6 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import eu.kanade.domain.ui.UiPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +69,29 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 
+/** The five accent colours (DESIGN.md "Colours"); [light] is stored for later, only dark mode exists. */
+enum class GlassAccent(val key: String, val label: String, val dark: Color, val light: Color) {
+    ICE("ice", "Ice", Color(0xFF9CC9FF), Color(0xFF2A6AB5)),
+    COPPER("copper", "Copper", Color(0xFFF0A47C), Color(0xFF9C4A1E)),
+    JADE("jade", "Jade", Color(0xFF6FD3A0), Color(0xFF17704A)),
+    VIOLET("violet", "Violet", Color(0xFFC2A8FF), Color(0xFF6B47C6)),
+    NONE("none", "No colour", Color(0xFFFFFFFF), Color(0xFF0D0D0D)),
+}
+
+val glassAccent = mutableStateOf(GlassAccent.ICE)
+
+/** Reads the saved accent into [glassAccent]; App.onCreate calls it once (every activity shares the process). */
+fun loadGlassAccent() {
+    val key = Injekt.get<UiPreferences>().glassAccent().get()
+    glassAccent.value = GlassAccent.entries.firstOrNull { it.key == key } ?: GlassAccent.ICE
+}
+
+/** Saves and applies the accent at once. */
+fun setGlassAccent(accent: GlassAccent) {
+    Injekt.get<UiPreferences>().glassAccent().set(accent.key)
+    glassAccent.value = accent
+}
+
 /** The look in DESIGN.md (2026-11-30): square, neutral greys, no outlines, Inter. Dark values only so far. */
 object Glass {
     val page = Color(0xFF080808)
@@ -81,7 +109,11 @@ object Glass {
 
     /** Progress tracks, the toggle when off, a disabled button. */
     val track = Color.White.copy(alpha = 0.17f)
-    val ice = Color(0xFF9CC9FF)
+    /** The accent the user picked (Settings > Look); the name stays from when it was always ice. Reads the snapshot state, so everything that draws with it recolours live. */
+    val ice: Color get() = glassAccent.value.dark
+
+    /** The "queued" blue of the volume status colours: fixed, does not follow the accent. */
+    val queued = Color(0xFF9CC9FF)
     val secondary = Color(0xFFA6A6A6)
     val glass = Color(0xFF080808).copy(alpha = 0.55f)
     val scrim = Color(0xFF080808).copy(alpha = 0.85f)
@@ -182,16 +214,16 @@ private fun TrackGlassPage() {
 }
 
 /** The one dark Material3 scheme built from the Glass tokens: stock sheets, dialogs, menus, progress, dividers and switches inside the glass UI and the reader inherit it. */
-private val GlassColorScheme = darkColorScheme(
-    primary = Glass.ice, // seek bar, switches, sliders, checkboxes, dialog buttons; the white Pills use Glass colours directly
+private fun glassColorScheme(ice: Color) = darkColorScheme(
+    primary = ice, // seek bar, switches, sliders, checkboxes, dialog buttons; the white Pills use Glass colours directly
     onPrimary = Glass.page,
     primaryContainer = Color.White,
     onPrimaryContainer = Color.Black,
-    secondary = Glass.ice,
+    secondary = ice,
     onSecondary = Glass.page,
     secondaryContainer = Color.White.copy(alpha = 0.12f),
     onSecondaryContainer = Color.White,
-    tertiary = Glass.ice,
+    tertiary = ice,
     onTertiary = Glass.page,
     background = Glass.page,
     onBackground = Color.White,
@@ -228,7 +260,7 @@ private val GlassTypography = Typography().let { t ->
 @Composable
 fun GlassMaterialTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = GlassColorScheme,
+        colorScheme = remember(glassAccent.value) { glassColorScheme(glassAccent.value.dark) },
         shapes = RoundedCornerShape(0.dp).let { Shapes(it, it, it, it, it) },
         typography = GlassTypography,
         content = content,
@@ -557,7 +589,7 @@ fun CoverCard(
     }
 }
 
-/** One 12dp box per volume, each its state colour ([Glass.have], [Glass.none], [Glass.ice]). */
+/** One 12dp box per volume, each its state colour ([Glass.have], [Glass.none], [Glass.queued]). */
 @Composable
 fun CoverageBar(cells: List<Color>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

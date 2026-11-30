@@ -85,7 +85,8 @@ fun GlassPhoneBar(
                             .padding(top = 13.dp, end = 13.dp)
                             .size(8.dp)
                             .clip(RectangleShape)
-                            .background(Glass.ice),
+                            .background(Glass.ice)
+                            .border(1.dp, Glass.page, RectangleShape),
                     )
                 }
             }

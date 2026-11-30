@@ -62,6 +62,7 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
+import eu.kanade.tachiyomi.ui.glass.settings.GlassLookPicker
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -123,11 +124,13 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
             stringResource(MR.strings.glass_setup_dictionary),
             stringResource(MR.strings.glass_setup_colouring),
             stringResource(MR.strings.glass_setup_known),
+            stringResource(MR.strings.glass_setup_look),
         )
         // the optional Word colouring and Known words steps count as looked at once they are on screen
         LaunchedEffect(step) {
             if (step == 5) model.colouringVisited = true
             if (step == 6) model.knownVisited = true
+            if (step == 7) model.lookVisited = true
         }
 
         GlassPage {
@@ -135,14 +138,14 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                 // a phone: the same steps in one narrow column, bars without their names
                 val phone = maxWidth < 600.dp
                 val edge = if (phone) 20.dp else 80.dp
-                // seven bars of 96dp end at 884dp: below 900dp they share the width instead (no names), so a portrait tablet is not cut off
-                val weighted = maxWidth < 900.dp
+                // eight bars of 96dp end at 990dp: below 1000dp they share the width instead (no names), so a portrait tablet is not cut off
+                val weighted = maxWidth < 1000.dp
                 val barsWidth = maxWidth - (if (phone) 96.dp else 152.dp + edge) // from the bars' start to the right margin
                 // portrait tablet: no room for the covers, the column keeps its width
                 val coversShown = maxWidth >= 1100.dp
                 // the left side ends 24dp before the covers (580 from the right edge), start 80
                 val leftWidth = maxWidth - 684.dp
-                if (coversShown) {
+                if (coversShown && step != 7) {
                     // before sign-in the "covers show up here" line only on the AniList step
                     if (step == 5 || step == 6) {
                         // the manga page of mockup B stands where the covers stand
@@ -166,7 +169,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                 val stepsLabel = stringResource(MR.strings.glass_setup_steps)
                 Row(
                     Modifier
-                        // seven bars: 96dp and 10dp apart on a tablet so they end before 900dp
+                        // eight bars: 96dp and 10dp apart on a tablet so they end before 1000dp
                         .offset(x = if (phone) 76.dp else 152.dp, y = if (phone) 22.dp else 36.dp)
                         .then(if (weighted) Modifier.width(barsWidth) else Modifier)
                         .semantics { contentDescription = stepsLabel },
@@ -179,10 +182,10 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                         Column(
                             (if (weighted) Modifier.weight(1f) else Modifier.width(96.dp))
                                 .height(48.dp).clickable { model.step = i }.padding(top = if (weighted) 22.dp else 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (on) 6.dp else 10.dp), // the current bar is 4dp taller: the names stay on one line
                         ) {
                             Box(
-                                (if (weighted) Modifier.fillMaxWidth() else Modifier.width(96.dp)).height(4.dp).clip(RectangleShape)
+                                (if (weighted) Modifier.fillMaxWidth() else Modifier.width(96.dp)).height(if (on) 8.dp else 4.dp).clip(RectangleShape)
                                     .background(
                                         when {
                                             on -> Glass.ice
@@ -238,7 +241,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             size = 24.dp,
                         )
                     }
-                    val label = if (isEnd) stringResource(MR.strings.glass_setup_summary) else stringResource(MR.strings.glass_setup_step, step + 1)
+                    val label = if (isEnd) stringResource(MR.strings.glass_setup_summary) else stringResource(MR.strings.glass_setup_step, step + 1, GlassSetupLogic.STEPS)
                     val tagColor = when {
                         isEnd -> if (missing.isEmpty()) Glass.ice else Color.White
                         GlassSetupLogic.needed(step) -> Glass.ice
@@ -259,6 +262,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                         when {
                             isEnd -> stringResource(if (missing.isEmpty()) MR.strings.glass_setup_ready else MR.strings.glass_setup_almost)
                             step == 2 -> stringResource(MR.strings.glass_setup_storage_title)
+                            step == 7 -> stringResource(MR.strings.glass_look_title)
                             else -> names[step]
                         },
                         Modifier.padding(top = 10.dp),
@@ -276,6 +280,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                                 4 -> MR.strings.glass_setup_dictionary_why
                                 5 -> MR.strings.glass_setup_colouring_why
                                 6 -> MR.strings.glass_setup_known_why
+                                7 -> MR.strings.glass_look_why
                                 else -> if (missing.isEmpty()) MR.strings.glass_setup_ready_why else MR.strings.glass_setup_almost_why
                             },
                         ),
@@ -294,6 +299,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             4 -> DictionaryStep(model)
                             5 -> ColouringStep(model, phone, coversShown)
                             6 -> KnownWordsStep(model, phone, coversShown)
+                            7 -> GlassLookPicker()
                             else -> SummaryStep(model, names, entries)
                         }
                     }
@@ -312,15 +318,15 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                     }
                     if (!isEnd) {
                         // Word colouring and Known words are optional and never block: Continue is always on there
-                        val canNext = step == 5 || step == 6 || model.done(step)
+                        val canNext = step in 5..7 || model.done(step)
                         SetupButton(
                             stringResource(MR.strings.glass_setup_continue),
                             { when (step) { 5 -> model.colouringContinue(); 6 -> model.knownContinue(); else -> model.step = step + 1 } },
                             enabled = canNext,
                             trailing = "chevRight",
                         )
-                        if (step == 5 || step == 6) {
-                            QuietButton(stringResource(MR.strings.glass_setup_not_now), if (step == 5) model::skipColouring else model::skipKnown)
+                        if (step in 5..7) {
+                            QuietButton(stringResource(MR.strings.glass_setup_not_now), when (step) { 5 -> model::skipColouring; 6 -> model::skipKnown; else -> model::skipLook })
                         } else if (!canNext) {
                             Text(
                                 stringResource(if (GlassSetupLogic.needed(step)) MR.strings.glass_setup_needed else MR.strings.glass_setup_or_not_now),
@@ -366,7 +372,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
     }
 }
 
-private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library")
+private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library", "eye")
 
 /** A step left with "Not now": between done (white) and not started ([Glass.track]). */
 private val SkippedBar = Color.White.copy(alpha = 0.38f)

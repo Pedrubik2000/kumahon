@@ -57,6 +57,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
+import eu.kanade.presentation.glass.glassAccent
 import eu.kanade.presentation.reader.glass.GlassReaderTheme
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.dictionary.RecommendedDictionaries
@@ -83,6 +84,7 @@ internal val Sections = listOf(
     Section("sources", MR.strings.glass_settings_sources, MR.strings.glass_settings_sources_sub),
     Section("downloads", MR.strings.glass_settings_downloads, MR.strings.glass_settings_downloads_sub),
     Section("reader", MR.strings.glass_settings_reader, MR.strings.glass_settings_reader_sub),
+    Section("look", MR.strings.glass_settings_look, MR.strings.glass_settings_look_sub),
     Section("japanese", MR.strings.glass_settings_japanese, MR.strings.glass_settings_japanese_sub),
     Section("mining", MR.strings.glass_settings_mining, MR.strings.glass_settings_mining_sub),
     Section("library", MR.strings.glass_settings_library, MR.strings.glass_settings_library_sub),
@@ -149,7 +151,7 @@ fun GlassSettingsPage(navigator: Navigator) {
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else stringResource(s.summary),
+                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") glassAccent.value.label else stringResource(s.summary),
                         color = Glass.secondary,
                         fontSize = Glass.caption,
                         maxLines = 1,
@@ -209,6 +211,7 @@ internal fun sectionItems(id: String, navigator: Navigator): List<Preference> = 
             SettingsBrowseScreen.getPreferences()
     }
     "downloads" -> splitDownloads().rest
+    "look" -> listOf<Preference>(Preference.PreferenceItem.CustomPreference(title = stringResource(MR.strings.glass_settings_look)) { GlassLookSettings() })
     "reader" -> {
         val ocr = stringResource(MR.strings.pref_category_ocr)
         SettingsReaderScreen.getPreferences().filter { it.title != ocr }

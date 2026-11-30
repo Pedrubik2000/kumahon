@@ -33,17 +33,20 @@ class GlassSetupLogicTest {
         }
         GlassSetupLogic.missing(Facts(aniList = true, realDebrid = false, storage = false)) shouldBe listOf(2)
         GlassSetupLogic.missing(Facts(aniList = true, realDebrid = false, storage = true)) shouldBe emptyList()
-        (0 until GlassSetupLogic.STEPS).filter { GlassSetupLogic.needed(it) } shouldBe listOf(0, 2) // Word colouring (5) can be skipped
+        (0 until GlassSetupLogic.STEPS).filter { GlassSetupLogic.needed(it) } shouldBe listOf(0, 2) // Word colouring (5) and Look (7) can be skipped
     }
 
     @Test
-    fun `seven steps, the summary after them, one name each`() {
-        GlassSetupLogic.STEPS shouldBe 7
-        GlassSetupLogic.SUMMARY shouldBe 7
+    fun `eight steps, the summary after them, one name each`() {
+        GlassSetupLogic.STEPS shouldBe 8
+        GlassSetupLogic.SUMMARY shouldBe 8
         GlassSetupLogic.NAMES.size shouldBe GlassSetupLogic.STEPS
-        GlassSetupLogic.NAMES.last() shouldBe "Known words"
+        GlassSetupLogic.NAMES.last() shouldBe "Look"
+        GlassSetupLogic.NAMES[6] shouldBe "Known words"
+        GlassSetupLogic.needed(7) shouldBe false
         GlassSetupLogic.tag(5, 2) shouldBe "CAN SKIP"
         GlassSetupLogic.tag(6, 2) shouldBe "CAN SKIP"
+        GlassSetupLogic.tag(7, 2) shouldBe "CAN SKIP"
     }
 
     @Test

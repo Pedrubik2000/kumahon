@@ -61,6 +61,9 @@ class UiPreferences(
     /** Glass title page: a volume shows its cover only once it is read or started. */
     fun glassHideUnreadCovers() = preferenceStore.getBoolean("pref_glass_hide_unread_covers", false)
 
+    /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
+    fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
+
     /** Glass volume status colours: the title grid badges and borders, the legend, the source boxes. */
     fun glassStatusColours() = preferenceStore.getEnum("pref_glass_status_colours", StatusColourSet.DEFAULT)
 

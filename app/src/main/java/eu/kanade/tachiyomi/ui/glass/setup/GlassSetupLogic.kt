@@ -9,14 +9,14 @@ object GlassSetupLogic {
      */
     data class Facts(val aniList: Boolean, val realDebrid: Boolean, val storage: Boolean)
 
-    /** Steps 0-6 (AniList, Real-Debrid, Storage, Notifications, Dictionary, Word colouring, Known words), then the summary. */
-    const val STEPS = 7
-    const val SUMMARY = 7
+    /** Steps 0-7 (AniList, Real-Debrid, Storage, Notifications, Dictionary, Word colouring, Known words, Look), then the summary. */
+    const val STEPS = 8
+    const val SUMMARY = 8
 
     /** The step names as the bars, the summary rows and [missingLine] say them. */
-    val NAMES = listOf("AniList", "Real-Debrid", "Storage", "Notifications", "Dictionary", "Word colouring", "Known words")
+    val NAMES = listOf("AniList", "Real-Debrid", "Storage", "Notifications", "Dictionary", "Word colouring", "Known words", "Look")
 
-    /** AniList (0) and Storage (2) are needed; Real-Debrid (1), Notifications (3), Dictionary (4), Word colouring (5) and Known words (6) can be skipped. */
+    /** AniList (0) and Storage (2) are needed; Real-Debrid (1), Notifications (3), Dictionary (4), Word colouring (5), Known words (6) and Look (7) can be skipped. */
     fun needed(step: Int): Boolean = step == 0 || step == 2
 
     /** Indices of the needed facts that are missing, in step order. */
@@ -55,7 +55,7 @@ object GlassSetupLogic {
         }
     }
 
-    /** The coloured tag after "STEP n OF 6 · " or "SUMMARY · ". */
+    /** The coloured tag after "STEP n OF 8 · " or "SUMMARY · ". */
     fun tag(step: Int, missingCount: Int): String = when {
         step < SUMMARY -> if (needed(step)) "NEEDED" else "CAN SKIP"
         missingCount == 0 -> "READY"

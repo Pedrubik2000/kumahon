@@ -1081,6 +1081,17 @@
     <string name="glass_setup_notifications">Notifications</string>
     <string name="glass_setup_dictionary">Dictionary</string>
     <string name="glass_setup_colouring">Word colouring</string>
+    <string name="glass_setup_look">Look</string>
+    <string name="glass_look_title">Pick a colour</string>
+    <string name="glass_look_why">Used for progress bars, switches and the word you look up. You can change it later in Settings › Look.</string>
+    <string name="glass_look_why_settings">Used for progress bars, switches and the word you look up.</string>
+    <string name="glass_look_prev_volume">Vol. 16 · 15 of 21 volumes read</string>
+    <string name="glass_look_prev_toggle">Two pages in landscape</string>
+    <string name="glass_look_prev_reading">Reading</string>
+    <string name="glass_look_prev_plan">Plan to read</string>
+    <string name="glass_look_prev_fetch">on X3DL · ready to fetch</string>
+    <string name="glass_settings_look">Look</string>
+    <string name="glass_settings_look_sub">Colour</string>
     <string name="glass_setup_known">Known words</string>
     <string name="glass_setup_known_why">Known words show plain. Pick where kumahon learns them: one or more.</string>
     <string name="glass_setup_known_preview">Known words stay plain, the rest are coloured</string>
@@ -1161,7 +1172,7 @@
     <string name="glass_setup_storage_why">Each series is a folder here. Nothing else is stored anywhere else.</string>
     <string name="glass_setup_notifications_why">Tells you when a download is done or a volume was not found.</string>
     <string name="glass_setup_dictionary_why">Tap a word on a page to look it up.</string>
-    <string name="glass_setup_step">STEP %1$d OF 7</string>
+    <string name="glass_setup_step">STEP %1$d OF %2$d</string>
     <string name="glass_setup_summary">SUMMARY</string>
     <string name="glass_setup_ready">Ready to read</string>
     <string name="glass_setup_ready_why">You can change any of this later in Settings.</string>

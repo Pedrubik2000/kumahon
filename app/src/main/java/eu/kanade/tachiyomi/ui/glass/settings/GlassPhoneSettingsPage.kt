@@ -39,6 +39,7 @@ import eu.kanade.presentation.glass.GlassPhoneBarRoom
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.more.settings.PreferenceScreen
+import eu.kanade.presentation.glass.glassAccent
 import eu.kanade.presentation.reader.glass.GlassReaderTheme
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -47,6 +48,7 @@ private val SectionIcons = mapOf(
     "sources" to "list",
     "downloads" to "download",
     "reader" to "book",
+    "look" to "eye",
     "japanese" to "search",
     "mining" to "bookmark",
     "library" to "folder",
@@ -141,7 +143,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
                     GlassIcon(SectionIcons[s.id] ?: "gear", size = 22.dp)
                     SectionText(
                         stringResource(s.name),
-                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else stringResource(s.summary),
+                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") glassAccent.value.label else stringResource(s.summary),
                         Modifier.weight(1f),
                     )
                     GlassIcon("chevRight", size = 20.dp, tint = Glass.secondary)

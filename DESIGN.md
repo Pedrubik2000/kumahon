@@ -109,4 +109,9 @@ Since 14:15 also: the screens' own tabs and segmented controls are bold text, th
 bold name or a soft block, cards on the page have no fill (`glassCard()`; `glassPanel()` is for what floats).
 Marks that stay: radio and check squares, volume status marks, the tapped word's frame on the manga page, the
 current volume's ring on a cover, the white frame of a rejected key.
-Not built: light mode, the accent setting and the Look step.
+Since 14:50 also the accent: `GlassAccent` + `glassAccent` in Glass.kt (`Glass.ice` reads it), preference
+`glass_accent`, the picker (`settings/GlassLookPicker.kt`: a preview made of the app's own components, not the
+mockup's mini Home), setup step 8 of 8 "Look" (the real setup has eight steps, the mockup drew six), Settings ›
+Look on phone and tablet. Volume and source states keep their fixed colours (`Glass.queued`, `StatusPalette`,
+"on sources" blue in Releases).
+Not built: light mode, and with it the Follow the phone / Dark / Light choice of the Look page.

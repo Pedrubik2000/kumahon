@@ -94,7 +94,7 @@ internal fun SourceBoxes(boxes: List<BoxState>, colours: StatusColours) {
 @Composable
 internal fun SourceBoxCell(number: Int?, state: BoxState, colours: StatusColours, modifier: Modifier, gapRange: String? = null) {
     val shape = RectangleShape
-    val queued = colours.of(VolState.QUEUED).border ?: Glass.ice
+    val queued = colours.of(VolState.QUEUED).border ?: Glass.queued
     val (fill, ink) = when (state) {
         BoxState.HAVE -> colours.have to colours.haveInk
         BoxState.HERE -> colours.have.copy(alpha = 0.35f) to Color.White
