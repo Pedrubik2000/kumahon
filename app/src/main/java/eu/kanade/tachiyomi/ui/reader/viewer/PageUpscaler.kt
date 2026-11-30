@@ -216,10 +216,17 @@ object PageUpscaler {
                 workOnce(context)
             } catch (e: Throwable) {
                 Log.w(TAG, "page left as it is", e)
-                synchronized(lock) { working = null }
+                // the queue is emptied: an error that repeats must not make this loop spin
+                synchronized(lock) {
+                    working = null
+                    waiting.clear()
+                }
             }
         }
     }
+
+    /** Why the worker pauses, as last logged (one log line per pause, not one every ten seconds). */
+    private var pausedFor: String? = null
 
     private fun workOnce(context: Context) {
         val job = synchronized(lock) {
@@ -227,11 +234,15 @@ object PageUpscaler {
             while (waiting.isEmpty()) lock.wait()
             val why = mayWork(context)
             if (why != null) {
-                Log.i(TAG, "paused, $why: ${waiting.size} waiting pages dropped")
-                waiting.clear()
+                // Pages a page view waits for are kept (that view will not ask again); pages prepared ahead go.
+                waiting.removeAll { it.onReady.isEmpty() }
                 asked.clear()
+                if (why != pausedFor) Log.i(TAG, "paused, $why: ${waiting.size} pages wait")
+                pausedFor = why
+                if (waiting.isNotEmpty()) lock.wait(10_000)
                 null
             } else {
+                pausedFor = null
                 // A page queued before the model was changed in the settings would be redrawn for nothing.
                 val current = model()
                 waiting.removeAll { it.model != current }
