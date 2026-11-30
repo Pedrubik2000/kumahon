@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -110,6 +112,8 @@ object PageUpscaler {
 
     /** The reader shows the page with this index of these [pages] now. */
     fun reading(index: Int, pages: List<ReaderPage>?) {
+        // another volume is read now: a run on the one before would work for nobody
+        if (volume != null && pages !== volume) stopVolume()
         reading = index
         volume = pages
         moved()
@@ -132,13 +136,21 @@ object PageUpscaler {
         val pages = volume ?: return
         val from = reading
         val todo = pages.filter { it.index >= from }
-        val run = ++volumeRun
-        volumeProgress.value = 0 to todo.size
+        // Called on the main thread. The volume stays open until the run ends: a page of an archive (cbz, rar,
+        // epub) read after the reader closed that archive is a read of unmapped memory, which ends the app.
+        // ref / unref are not thread-safe, so both happen on the main thread.
+        val chapter = todo.firstOrNull()?.chapter ?: return
+        chapter.ref()
+        val run = synchronized(lock) {
+            volumeProgress.value = 0 to todo.size
+            ++volumeRun
+        }
         val app = context.applicationContext
         thread(name = "sharper-volume", isDaemon = true) {
             try {
                 todo.forEachIndexed { n, page ->
                     if (run != volumeRun) return@thread
+                    if (chapter.pageLoader?.isRecycled != false) return@thread
                     // a page the reader has not loaded yet (a source on the network) has no stream: left out
                     val image = page.stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
                     var key: String? = null
@@ -152,21 +164,23 @@ object PageUpscaler {
                             }
                         }
                     }
-                    if (run == volumeRun) volumeProgress.value = (n + 1) to todo.size
+                    // under the lock, as stopVolume: a stop between the check and the write would be undone
+                    synchronized(lock) { if (run == volumeRun) volumeProgress.value = (n + 1) to todo.size }
                 }
                 Log.i(TAG, "volume done: ${todo.size} pages from page $from")
             } catch (e: Throwable) {
                 Log.w(TAG, "volume not finished", e)
             } finally {
-                if (run == volumeRun) volumeProgress.value = null
+                synchronized(lock) { if (run == volumeRun) volumeProgress.value = null }
+                Handler(Looper.getMainLooper()).post { chapter.unref() }
             }
         }
     }
 
     fun stopVolume() {
-        volumeRun++
-        volumeProgress.value = null
         synchronized(lock) {
+            volumeRun++
+            volumeProgress.value = null
             waiting.removeAll { it.keep && it.onReady.isEmpty() }
             lock.notifyAll()
         }
@@ -369,10 +383,10 @@ object PageUpscaler {
 
     /** The reader was closed: nothing that still waits is redrawn. */
     fun cancelAll() {
-        volumeRun++
-        volumeProgress.value = null
         volume = null
         synchronized(lock) {
+            volumeRun++
+            volumeProgress.value = null
             waiting.clear()
             asked.clear()
             lock.notifyAll()
