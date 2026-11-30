@@ -141,6 +141,8 @@ class PagerPageHolder(
         loadJob = null
         extraLoadJob?.cancel()
         extraLoadJob = null
+        aheadJob?.cancel()
+        aheadJob = null
         // Chimahon: Cancel OCR jobs
         ocrLoadJob?.cancel()
         ocrLoadJob = null
@@ -249,12 +251,15 @@ class PagerPageHolder(
     /** One at a time ([imageMutex]): two runs in parallel left the older picture and the other run's margins. */
     private suspend fun setImageNow(reload: Boolean) {
         // spinner stays up while decoding/merging (it may not exist yet when the page was Ready at once)
-        initProgressIndicator()
-        progressIndicator?.show()
-        if (extraPage == null) {
-            progressIndicator?.setProgress(0)
-        } else {
-            progressIndicator?.setProgress(95)
+        // not for a reload: the page is on screen and stays there if the reload fails
+        if (!reload) {
+            initProgressIndicator()
+            progressIndicator?.show()
+            if (extraPage == null) {
+                progressIndicator?.setProgress(0)
+            } else {
+                progressIndicator?.setProgress(95)
+            }
         }
 
         val streamFn = page.stream ?: run {
@@ -303,7 +308,10 @@ class PagerPageHolder(
                 }
             }
             Log.i("KumahonLag", "setImage page=${page.index} extra=${extraPage?.index} ready after ${SystemClock.elapsedRealtime() - tSet}ms x=$left")
-            scope.launch { withIOContext { sharperAhead() } }
+            if (!reload) {
+                aheadJob?.cancel()
+                aheadJob = scope.launch { withIOContext { sharperAhead() } }
+            }
             withUIContext {
                 setImage(
                     source,
@@ -340,6 +348,8 @@ class PagerPageHolder(
 
     private val imageMutex = Mutex()
 
+    private var aheadJob: Job? = null
+
     /** The sharper version of this page was made in the background: load the page again (PageUpscaler). */
     private val reloadSharper: () -> Unit = {
         scope.launch { if (isAttachedToWindow && page.status is Page.State.Ready) setImage(reload = true) }
@@ -356,7 +366,7 @@ class PagerPageHolder(
             withTimeoutOrNull(10_000) { pages[i].statusFlow.first { it is Page.State.Ready } } ?: return@mapNotNull null
             pages[i].stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
         }
-        PageUpscaler.prepare(context, next)
+        if (isAttachedToWindow) PageUpscaler.prepare(context, next)
     }
 
     private fun process(page: ReaderPage, imageSource: BufferedSource): BufferedSource {

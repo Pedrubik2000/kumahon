@@ -174,31 +174,51 @@ object PageUpscaler {
      */
     private fun work(context: Context) {
         while (true) {
-            val job = synchronized(lock) {
-                working = null
-                while (waiting.isEmpty()) lock.wait()
-                val why = mayWork(context)
-                if (why != null) {
-                    Log.i(TAG, "paused, $why: ${waiting.size} waiting pages dropped")
-                    waiting.clear()
-                    null
-                } else {
-                    waiting.removeFirst().also { working = it }
-                }
-            } ?: continue
-            val made = try {
-                redraw(context, job)
+            // Nothing may escape: an uncaught exception in this thread would end the app.
+            try {
+                workOnce(context)
             } catch (e: Throwable) {
                 Log.w(TAG, "page left as it is", e)
-                false
+                synchronized(lock) { working = null }
             }
-            val waitingViews = synchronized(lock) {
-                working = null
-                if (!made) failed += job.key
-                job.onReady.toList()
-            }
-            if (made) waitingViews.forEach { it() }
         }
+    }
+
+    private fun workOnce(context: Context) {
+        val job = synchronized(lock) {
+            working = null
+            while (waiting.isEmpty()) lock.wait()
+            val why = mayWork(context)
+            if (why != null) {
+                Log.i(TAG, "paused, $why: ${waiting.size} waiting pages dropped")
+                waiting.clear()
+                null
+            } else {
+                // A page queued before the model was changed in the settings would be redrawn for nothing.
+                val current = model()
+                waiting.removeAll { it.model != current }
+                waiting.removeFirstOrNull()?.also { working = it }
+            }
+        } ?: return
+        val made = try {
+            redraw(context, job)
+        } catch (e: Throwable) {
+            Log.w(TAG, "page left as it is", e)
+            false
+        }
+        // A page that failed while the app was leaving the front or the device got warm gets another try later.
+        val forGood = !made && mayWork(context) == null
+        val waitingViews = synchronized(lock) {
+            working = null
+            if (forGood) failed += job.key
+            job.onReady.toList()
+        }
+        if (made) waitingViews.forEach { it() }
+    }
+
+    /** The reader was closed: nothing that still waits is redrawn. */
+    fun cancelAll() {
+        synchronized(lock) { waiting.clear() }
     }
 
     private fun redraw(context: Context, job: Job): Boolean {

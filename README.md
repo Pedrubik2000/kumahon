@@ -91,6 +91,7 @@ Three ways to find what to read next, based on what you finished:
 </p>
 
 - **Reader**: a top bar (volume, single / double pages, OCR, page bookmark) and a slim page bar that says where you are. Settings, statistics, volumes and the long-press menu open in a side panel.
+- **Sharper pages** (reader settings › Reading › Page, off by default): small, blurry pages are redrawn at twice their size on the device's graphics chip while you read. A page shows at once and its sharp version takes its place 5-20 seconds later; the next pages are prepared ahead and kept. It works only while kumahon is in front and the device is cool, and it uses battery.
 - **Stats** on the tablet rail: reading time, characters read, speed, streak and cards mined, by day, week, month, year or all time.
 - **Backup** in Settings › Library and storage: back up now, restore, how often and where.
 
@@ -164,6 +165,7 @@ The original's novel reader, mokuro support and anime player are still in the co
   [Jiten](https://github.com/Sirush/Jiten)'s parser (Apache-2.0) and [JL](https://github.com/rampaa/JL)'s deconjugation rules (Apache-2.0), the same as kumapie.
 - Character faces: a Kotlin port of [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary)
   by Autumn (Bee) (MIT, see `kumahon-core/.../chardict/NOTICE.md`), with character data from [AniList](https://anilist.co).
+- Sharper pages: [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause) runs [Real-CUGAN](https://github.com/bilibili/ailab/tree/main/Real-CUGAN) (MIT) and [waifu2x](https://github.com/nagadomi/waifu2x) (MIT) models, with tiling after [realcugan-ncnn-vulkan](https://github.com/nihui/realcugan-ncnn-vulkan) (MIT). The idea of doing it inside the reader comes from [mihon_img_upscale](https://github.com/HaoweiLi97/mihon_img_upscale).
 - [Jitendex](https://jitendex.org) and the [EDRDG](https://www.edrdg.org/) (JMnedict, KANJIDIC): the dictionaries offered for download.
 - [Machita Chima (町田ちま)](https://www.youtube.com/channel/UCo7TRj3cS-f_1D9ZDmuTsjw): app name inspiration.
 

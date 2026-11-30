@@ -239,6 +239,7 @@ abstract class PagerViewer(
     }
 
     override fun destroy() {
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.cancelAll()
         super.destroy()
         scope.cancel()
     }
