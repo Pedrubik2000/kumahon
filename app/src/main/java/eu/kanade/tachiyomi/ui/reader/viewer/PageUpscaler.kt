@@ -12,11 +12,11 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kumahon.upscale.Upscaler
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
@@ -200,7 +200,7 @@ object PageUpscaler {
     }
 
     /** "host:port" of a PC that runs kumahon-sharpen, or empty: then this device redraws the pages itself. */
-    private fun pc(): String = prefs.sharperPagesPc().get().trim().removePrefix("http://").trimEnd('/')
+    private fun pc(): String = prefs.sharperPagesPc().get().trim().substringAfter("://").trimEnd('/')
 
     /** A model of the PC helper is an [Upscaler.Model] whose asset is "pc/<the helper's model name>". */
     private val Upscaler.Model.onPc: Boolean get() = asset.startsWith("pc/")
@@ -223,8 +223,9 @@ object PageUpscaler {
         }
     }
 
+    // Its own plain client: the app's one resolves names over DoH (a home PC's name is not there) and can log headers.
     private val pcClient by lazy {
-        Injekt.get<NetworkHelper>().client.newBuilder()
+        OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(3, TimeUnit.MINUTES) // a limited PC (someone plays) can need a while for a page
             .build()
@@ -247,7 +248,14 @@ object PageUpscaler {
             dir.mkdirs()
             val tmp = File(dir, job.file.name + ".tmp")
             tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
-            if (tmp.length() == 0L || !tmp.renameTo(job.file)) return false
+            // Only a picture may land in the cache: a wrong address can answer 200 with a web page.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(tmp.path, bounds)
+            if (bounds.outWidth <= 0 || !tmp.renameTo(job.file)) {
+                tmp.delete()
+                Log.w(TAG, "page ${job.index}: the PC did not answer with a picture")
+                return false
+            }
             Log.i(TAG, "page ${job.index} ${job.model.asset} ${SystemClock.elapsedRealtime() - start} ms")
             trim(dir)
             return true
