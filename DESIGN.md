@@ -1,3 +1,82 @@
+---
+# Machine-readable copy of this file for the mockup kit (C:\dojo\code\tools\mockup). Pairs are [dark, light].
+# Change a value here AND in the text below, only on Pedro's word.
+name: kumahon
+colors:
+  page: ["#080808", "#F5F5F5"]
+  panel: ["#151515", "#FFFFFF"]
+  raised: ["#1E1E1E", "#EBEBEB"]
+  soft-block: ["#2A2A2A", "#E0E0E0"]
+  soft-block-on-a-raised-surface: ["#3D3D3D", "#C4C4C4"]
+  text: ["#FFFFFF", "#0D0D0D"]
+  quiet-text: ["#A6A6A6", "#555555"]
+  primary-button: ["#FFFFFF", "#0D0D0D"]
+  primary-button-text: ["#080808", "#FFFFFF"]
+  progress-track: ["rgba(255,255,255,.17)", "#D6D6D6"]
+  toggle-off: ["rgba(255,255,255,.20)", "#C4C4C4"]
+  accent: ["#9CC9FF", "#2A6AB5"]
+  ice: ["#9CC9FF", "#2A6AB5"]
+  copper: ["#F0A47C", "#9C4A1E"]
+  jade: ["#6FD3A0", "#17704A"]
+  violet: ["#C2A8FF", "#6B47C6"]
+  no-colour: ["#FFFFFF", "#0D0D0D"]
+typography:
+  ui:
+    fontFamily: "Inter"
+  label-caps:
+    fontFamily: "Inter"
+    fontSize: 12px
+    letterSpacing: "0.12em"
+    textTransform: "uppercase"
+rounded:
+  all: "0dp"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary-button}"
+    textColor: "{colors.primary-button-text}"
+    height: 48px
+    rounded: 0
+  button-secondary:
+    backgroundColor: "{colors.soft-block}"
+    textColor: "{colors.text}"
+    fontWeight: 700
+    height: 48px
+    padding: "0 18px"
+    rounded: 0
+  button-icon:
+    backgroundColor: "transparent"
+    textColor: "{colors.quiet-text}"
+  chip:
+    backgroundColor: "transparent"
+    textColor: "{colors.quiet-text}"
+    rounded: 0
+  chip-selected:
+    textColor: "{colors.text}"
+    fontWeight: 700
+    fontSize: 16px
+  field:
+    backgroundColor: "{colors.soft-block}"
+    padding: "12px 16px"
+    minHeight: 56px
+    rounded: 0
+  switch-track-off:
+    backgroundColor: "{colors.toggle-off}"
+    width: 52px
+    height: 30px
+    rounded: 0
+  switch-track-on:
+    backgroundColor: "{colors.accent}"
+  popup:
+    backgroundColor: "{colors.raised}"
+    shadow: "0 18px 56px rgba(0,0,0,.45)"
+    rounded: 0
+  progress-track:
+    backgroundColor: "{colors.progress-track}"
+  nav-selected:
+    backgroundColor: "{colors.primary-button}"
+    textColor: "{colors.primary-button-text}"
+---
+
 # kumahon: the look (Pedro's pick, 2026-11-30)
 
 Pedro picked this look himself over about twenty rounds of mockups on 2026-11-30. Every kumahon Glass screen
