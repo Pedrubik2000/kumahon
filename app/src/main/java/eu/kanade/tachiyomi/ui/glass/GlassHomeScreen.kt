@@ -122,7 +122,12 @@ object GlassHomeScreen : Screen() {
         // canvas `PhoneHero-2`: on a phone (pref glassPhone) the pages are the phone ones and the rail is a bar
         val phone = !isTabletUi()
         val titlesLoaded = model.titles.collectAsStateWithLifecycle().value != null
-        LaunchedEffect(titlesLoaded) { if (titlesLoaded) eu.kanade.tachiyomi.util.KumahonTiming.homeReady() }
+        LaunchedEffect(titlesLoaded) {
+            if (titlesLoaded) {
+                eu.kanade.tachiyomi.util.KumahonTiming.homeReady()
+                chimahon.ocr.KumapieColours.warmUp(context) // the word splitter (~3 s) is loaded before the first lookup
+            }
+        }
         if (page == "home") eu.kanade.tachiyomi.util.TimeToReady("Home", titlesLoaded)
         // "What's new" lives under Settings > About: the gear stays lit and Back returns there
         val railPage = if (page == "whatsnew") "settings" else page

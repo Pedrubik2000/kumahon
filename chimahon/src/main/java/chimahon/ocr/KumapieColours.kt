@@ -163,6 +163,7 @@ object KumapieColours {
             ?: works[title]?.takeIf { it.isNotEmpty() } // "": AniList had no match
         readingTitle = title
         Log.i("KumapieColours", "reading $title: work $work, splitter ${colourer(context).let { japanese!!.run { (if (splitterReady) "jiten" else if (isReady) "sudachi" else "no dictionary") + " ($splitterState)" } }}")
+        warm()
         if (title.isBlank()) return
         // the character dictionary's set of works: noted once the Japanese title is known (the plain title first would add a second entry for the same manga)
         work?.let { CharacterDictionary.note(context.applicationContext, it); onNoted(); return }
@@ -177,6 +178,26 @@ object KumapieColours {
             native?.let { if (readingTitle == title) work = it; Log.i("KumapieColours", "reading $title: AniList says $it") }
             CharacterDictionary.note(app, native ?: title); onNoted() // AniList has no match: the title it is
         }
+    }
+
+    private val warmed = java.util.concurrent.atomic.AtomicBoolean()
+
+    /** Home is on screen: [warm] now, so the splitter is loaded before the reader's first lookup. */
+    fun warmUp(context: Context) { if (enabled(context)) { colourer(context); warm() } }
+
+    /**
+     * Loads the splitter (Jiten ~3 s on the Tab S7+, else Sudachi) once per run, from Home ([warmUp]) or when a volume opens, on its
+     * own thread at normal priority (at MIN_PRIORITY it took 6.6 s beside the page decode): the first lookup's card state and colour
+     * index waited for that load (3.2 s, 2026-12-02). Without a dictionary words() is null: no download.
+     */
+    private fun warm() {
+        val model = japanese?.takeIf { it.isReady || it.splitterReady } ?: return // no dictionary yet: the first lookup loads it after the download
+        if (!warmed.compareAndSet(false, true)) return
+        Thread({
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            runCatching { model.words("あ") }
+            Log.i("KumahonTiming", "splitter warm: ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        }, "kumahon-splitter-warm").apply { isDaemon = true }.start()
     }
 
     private fun aniListNative(title: String): String? {
