@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,8 +132,10 @@ internal fun QuickLookupCard(
             (listOf(m.dictionary) + m.tags).joinToString(" · ").uppercase(), color = Glass.secondary, fontSize = 11.sp,
             letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
         )
+        // the meanings wrap (up to 4 lines each) and scroll in the space left, so the buttons stay at the bottom
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         m.lines.forEachIndexed { i, line ->
-            Text("${i + 1}. $line", color = Glass.ink, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${i + 1}. $line", color = Glass.ink, fontSize = Glass.body, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
         if (m.others.isNotEmpty() || m.hidden > 0) {
             Text(
@@ -143,10 +147,10 @@ internal fun QuickLookupCard(
                     }
                     append("tap to open")
                 },
-                color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Glass.secondary, fontSize = Glass.caption, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.weight(1f))
+        }
         when {
             state == null -> Unit
             bar == PopupLogic.Bar.MINE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

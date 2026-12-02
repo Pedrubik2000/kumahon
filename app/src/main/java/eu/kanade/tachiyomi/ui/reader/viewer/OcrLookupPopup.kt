@@ -504,7 +504,7 @@ fun OcrLookupPopup(
         val sw = screenWidthPx.toDp()
         val sh = screenHeightPx.toDp()
         if (glassCard) {
-            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else 360.dp, minOf(400.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)))
+            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else 420.dp, minOf(480.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)))
             return@with Pair(
                 if (sw < 600.dp) sw - 20.dp else minOf(520.dp, sw * 0.92f),
                 if (sw < 600.dp) sh * 0.58f else minOf(680.dp, sh * 0.88f),

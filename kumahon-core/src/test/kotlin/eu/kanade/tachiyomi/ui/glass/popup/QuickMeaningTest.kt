@@ -25,4 +25,11 @@ class QuickMeaningTest {
         QuickMeaning.of(listOf(Triple("A", "[]", ""), Triple("B", "plain meaning", "n")))!!.dictionary shouldBe "B"
         QuickMeaning.of(listOf(Triple("A", "[]", ""))) shouldBe null
     }
+
+    @Test
+    fun `a line naming only the word type is not a meaning`() {
+        QuickMeaning.labelOnly("（名 sust.）スル") shouldBe true
+        QuickMeaning.labelOnly("①En una sociedad de clases, apropiación") shouldBe false
+        QuickMeaning.labelOnly("excuse me; pardon me") shouldBe false
+    }
 }

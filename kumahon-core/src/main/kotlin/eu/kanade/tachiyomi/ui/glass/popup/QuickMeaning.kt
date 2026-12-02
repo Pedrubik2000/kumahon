@@ -12,7 +12,7 @@ object QuickMeaning {
         val budget = { GlossaryNodes.Budget(chars = 4_000, blocks = 60) }
         for ((i, e) in entries.withIndex()) {
             val blocks = GlossaryNodes.build(e.second, budget())
-            val lines = GlossaryNodes.meaningLines(blocks)
+            val lines = GlossaryNodes.meaningLines(blocks).let { all -> all.filterNot(::labelOnly).ifEmpty { all } }
             if (lines.isEmpty()) continue
             val pills = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }
             val tags = pills.ifEmpty { e.third.split(' ').filter { it.isNotBlank() } }.distinct().take(2)
@@ -21,6 +21,11 @@ object QuickMeaning {
         }
         return null
     }
+
+    private val BRACKETED = Regex("""[（(【\[][^）)】\]]*[）)】\]]""")
+
+    /** A line that only names the word type, e.g. "（名 sust.）スル" of a monolingual dictionary: no meaning to show. */
+    fun labelOnly(line: String): Boolean = line.replace(BRACKETED, "").trim().length <= 3
 
     /** The pattern in kanji, as the mockup shows it (中高). */
     fun patternKanji(n: Int, moraCount: Int): String = when (PopupLogic.patternName(n, moraCount)) {
