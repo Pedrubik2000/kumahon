@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.coverage
 import android.app.Application
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.anilist.VolumeCounts
+import eu.kanade.tachiyomi.data.download.FileSize
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.RealDebridSource
@@ -128,6 +129,7 @@ class SourceCoverage(private val app: Application) {
                     CoverageMatch.volumes(
                         chapters.map { it.label to it.links.first() },
                         last = chapters.filter { it.seeders == 0 }.map { it.links.first() }.toSet(),
+                        sizes = chapters.mapNotNull { c -> FileSize.bytes(c.size)?.let { c.links.first() to it } }.toMap(),
                     ),
                     corrections,
                 ),
@@ -257,13 +259,14 @@ object CoverageMatch {
      * Volume -> link from (chapter name, url) pairs, newest first as sources list them. The link covering the fewest
      * volumes wins a volume (a single volume over a batch), then the first listed; a file with the "s" mark
      * ([VolumeLabels.scans]: chapter folders, refused by the import) or a link in [last] (a torrent nobody was
-     * sharing when the source was read) only where nothing else has the volume.
+     * sharing when the source was read) only where nothing else has the volume. Of two equal files the bigger
+     * ([sizes]: url -> bytes) is the better quality; an unknown size keeps the listed order.
      */
-    fun volumes(chapters: List<Pair<String, String>>, last: Set<String> = emptySet()): Map<Int, String> {
+    fun volumes(chapters: List<Pair<String, String>>, last: Set<String> = emptySet(), sizes: Map<String, Long> = emptyMap()): Map<Int, String> {
         val result = sortedMapOf<Int, String>()
         chapters.map { (name, url) -> Triple(VolumeLabels.volumes(name), url, VolumeLabels.scans(name) || url in last) }
             .filter { it.first.isNotEmpty() }
-            .sortedWith(compareBy({ it.third }, { it.first.size }))
+            .sortedWith(compareBy<Triple<Set<Int>, String, Boolean>> { it.third }.thenBy { it.first.size }.thenByDescending { sizes[it.second] ?: 0L })
             .forEach { (vols, url) -> vols.forEach { result.putIfAbsent(it, url) } }
         return result
     }

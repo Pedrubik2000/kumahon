@@ -26,8 +26,9 @@ object TorrentDownload {
     /**
      * Best first: a torrent someone is sharing before one nobody is (0 seeders; unknown counts as shared), then
      * the one adding more of [wanted], then the most seeders (one person "sharing" often sends nothing), then the
-     * least [Option.extra] + [Option.alreadyHere], then the order of [coverages]. Size hardly counts: only the
-     * files of the wanted volumes are fetched ([wantedFiles]).
+     * least [Option.extra] + [Option.alreadyHere], then the biggest [Option.size] (same volumes: the better quality;
+     * unknown = last), then the order of [coverages]. Size is only a tie-break: just the files of the wanted
+     * volumes are fetched ([wantedFiles]).
      */
     fun options(wanted: Collection<Int>, here: Set<Int>, coverages: List<Coverage>): List<Option> {
         val want = wanted.toSet()
@@ -51,7 +52,8 @@ object TorrentDownload {
         }.distinctBy { it.magnet }.sortedWith(
             // sortedWith is stable: ties keep the order of coverages
             compareBy<Option> { it.seeders == 0 }.thenByDescending { it.adds.size }
-                .thenByDescending { it.seeders ?: 0 }.thenBy { it.extra.size + it.alreadyHere.size },
+                .thenByDescending { it.seeders ?: 0 }.thenBy { it.extra.size + it.alreadyHere.size }
+                .thenByDescending { FileSize.bytes(it.size) ?: 0L },
         )
     }
 

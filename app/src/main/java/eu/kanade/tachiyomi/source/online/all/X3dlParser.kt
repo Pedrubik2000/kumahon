@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.online.all
 
+import eu.kanade.tachiyomi.data.download.FileSize
 import org.jsoup.Jsoup
 import java.util.Base64
 
@@ -11,7 +12,8 @@ object X3dlParser {
 
     /** [label]: "27", "22-24" from the post's "第27巻" line, else the file name; [link]: https://uploady.io/<id>. */
     /** [mirrors]: the same file on the post's other hosters (RapidGator, frdl.io, upload42...). */
-    data class Volume(val label: String, val link: String, val mirrors: List<String> = emptyList())
+    /** [size]: "138.86 MB" as the link text says it, null when it does not. */
+    data class Volume(val label: String, val link: String, val mirrors: List<String> = emptyList(), val size: String? = null)
 
     data class Details(val title: String, val cover: String?, val volumes: List<Volume>)
 
@@ -49,6 +51,7 @@ object X3dlParser {
         var label: String? = null
         // (label, file) -> links found, any hoster
         val found = linkedMapOf<Pair<String?, String>, MutableList<String>>()
+        val sizes = mutableMapOf<Pair<String?, String>, String>()
         content.select("p, a[href*=link.x3dl.net/wp/link/n?url=], a[href*=/wp/zip/wp-ads3?url=]").forEach { el ->
             if (el.tagName() == "p") {
                 labelLine.find(el.text().trim())?.let { label = "${it.groupValues[1]} ${it.groupValues[2]}".trim() }
@@ -62,6 +65,7 @@ object X3dlParser {
             } ?: return@forEach
             val file = size.replace(el.text().trim(), "").ifBlank { link.trimEnd('/').substringAfterLast('/') }
             found.getOrPut(label to file) { mutableListOf() } += link
+            FileSize.find(el.text())?.let { sizes.putIfAbsent(label to file, it) }
         }
         val kept = found.mapNotNull { (key, links) ->
             val main = links.firstOrNull { it.startsWith("https://uploady.io/") }
@@ -77,7 +81,7 @@ object X3dlParser {
                 perLabel.getValue(label) > 1 -> "$label $file"
                 else -> label
             }
-            Volume(name, links.first(), links.drop(1))
+            Volume(name, links.first(), links.drop(1), sizes[key])
         }
         val cover = content.selectFirst("figure.entry-thumbnail img[src]")?.absUrl("src")
         return Details(seriesTitle(title), cover, volumes)

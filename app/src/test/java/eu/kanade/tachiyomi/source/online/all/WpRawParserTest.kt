@@ -48,4 +48,14 @@ class WpRawParserTest {
         VolumeLabels.volumes(zip.volumes.first().label) shouldBe setOf(1, 2, 3)
         WpRawParser.seriesTitle("[author] Title 01-05") shouldBe "[author] Title"
     }
+
+    @Test
+    fun `a volume carries the size its link text says`() {
+        val html = """<html><body><div class="entry-content"><h1 class="entry-title">T v01-02</h1>
+            <a href="https://katfile.com/abcdefgh12/T_01.rar.html">T_01.rar - 138 MB</a>
+            <a href="https://rapidgator.net/file/abc/T_01.rar.html">T_01.rar</a>
+            <a href="https://katfile.com/zyxwvuts98/T_02.rar.html">T_02.rar</a></div></body></html>"""
+        WpRawParser.parsePost(WpRaw.MANGA_ZONE, html).volumes.map { it.label to it.size } shouldBe
+            listOf("T_02" to null, "T_01" to "138 MB") // oldestFirst site: reversed
+    }
 }

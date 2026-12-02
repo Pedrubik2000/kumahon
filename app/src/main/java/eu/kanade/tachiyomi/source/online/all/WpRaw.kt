@@ -77,7 +77,7 @@ class WpRaw(
 
     override suspend fun files(post: SManga) = client.newCall(chapterListRequest(post)).awaitSuccess().use { response ->
         WpRawParser.parsePost(site, response.body.string()).volumes
-            .map { RealDebridSource.PostFile(it.label, listOf(it.link) + it.mirrors) }
+            .map { RealDebridSource.PostFile(it.label, listOf(it.link) + it.mirrors, size = it.size) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> =

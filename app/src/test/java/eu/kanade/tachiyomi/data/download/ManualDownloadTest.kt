@@ -161,4 +161,16 @@ class ManualDownloadTest {
         ManualDownload.gone(200, "https://katfile.com/abc/x.rar.html") shouldBe false
         ManualDownload.gone(503, "https://uploady.io/abc") shouldBe false // down for now is not gone
     }
+
+    @Test
+    fun `of two files holding the same volume, the bigger first, unknown size changes nothing`() {
+        fun f(link: String, size: String?) = Coverage.File(listOf(1), listOf(link), size = size)
+        val c = Coverage(1, "S1", State.FOUND, files = listOf(f("https://uploady.io/a", "100 MB"), f("https://uploady.io/b", "300 MB")))
+        ManualDownload.options(listOf(1), emptySet(), listOf(c)).first().files.map { it.link } shouldBe listOf("https://uploady.io/b")
+        val unknown = Coverage(1, "S1", State.FOUND, files = listOf(f("https://uploady.io/a", null), f("https://uploady.io/b", null)))
+        ManualDownload.options(listOf(1), emptySet(), listOf(unknown)).first().files.map { it.link } shouldBe listOf("https://uploady.io/a")
+        // otherwise equal options from two sources: the bigger one first
+        fun one(id: Long, size: String) = Coverage(id, "S$id", State.FOUND, files = listOf(f("https://uploady.io/$id", size)))
+        ManualDownload.options(listOf(1), emptySet(), listOf(one(1, "100 MB"), one(2, "300 MB"))).map { it.sourceId } shouldBe listOf(2L, 1L)
+    }
 }

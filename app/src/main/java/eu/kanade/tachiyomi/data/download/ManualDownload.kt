@@ -14,6 +14,8 @@ object ManualDownload {
         val volumes: List<Int>,
         val mirrors: List<String> = emptyList(),
         val scans: Boolean = false,
+        /** Bytes, when the source said the size; the bigger of two otherwise equal files is the better quality. */
+        val size: Long? = null,
     )
 
     /**
@@ -34,7 +36,7 @@ object ManualDownload {
      * Best first: options adding all [wanted] before partial ones, partial ones adding more first, then options with
      * no file marked [File.scans] (the import refuses those; a source uses one only where it has nothing else),
      * then options whose files are all on a [fast] hoster, then options with no file on a [slow] hoster, then fewest files (a big pack = fewest captchas),
-     * then least [Option.extra] + [Option.alreadyHere], then the order of [coverages]. No sizes are known, none guessed.
+     * then least [Option.extra] + [Option.alreadyHere], then the most bytes (a file's [File.size], 0 when unknown: same volumes, the bigger is the better quality), then the order of [coverages].
      * Each file is on a [fast] hoster if it has one, else on its first hoster that is not [slow].
      */
     fun options(wanted: Collection<Int>, here: Set<Int>, coverages: List<Coverage>): List<Option> {
@@ -47,7 +49,7 @@ object ManualDownload {
             val files = known.filter { f -> f.volumes.any { it in want } }.mapNotNull { f ->
                 // magnets wait for torrent support
                 val links = f.links.filterNot { it.startsWith("magnet:") }.sortedWith(compareBy({ !fast(it) }, { slow(it) }))
-                links.firstOrNull()?.let { File(it, f.volumes, links.drop(1), f.scans) }
+                links.firstOrNull()?.let { File(it, f.volumes, links.drop(1), f.scans, FileSize.bytes(f.size)) }
             }.distinctBy { it.link }
             listOf(smallest(files, want), biggest(files, want)).filter { it.isNotEmpty() }.distinct().map { chosen ->
                 val all = chosen.flatMap { it.volumes }.toSet()
@@ -70,10 +72,11 @@ object ManualDownload {
         .thenBy { o -> !o.files.all { fast(it.link) } }
         .thenBy { o -> o.files.any { slow(it.link) } }.thenBy { it.files.size }
         .thenBy { it.extra.size + it.alreadyHere.size }
+        .thenByDescending { o -> o.files.sumOf { it.size ?: 0L } }
 
     /** Per wanted volume the file holding the fewest volumes (the first listed on a tie), one not [File.scans] first. */
     private fun smallest(files: List<File>, want: Set<Int>): List<File> = want.sorted().mapNotNull { v ->
-        files.filter { v in it.volumes }.minWithOrNull(compareBy<File> { it.scans }.thenBy { it.volumes.size })
+        files.filter { v in it.volumes }.minWithOrNull(compareBy<File> { it.scans }.thenBy { it.volumes.size }.thenByDescending { it.size ?: 0L })
     }.distinct()
 
     /** Fewest files: again and again the file holding the most still-missing wanted volumes (one not
@@ -84,7 +87,7 @@ object ManualDownload {
         while (left.isNotEmpty()) {
             val best = files.maxWithOrNull(
                 compareBy<File> { f -> f.volumes.count { it in left } }.thenBy { !it.scans }
-                    .thenByDescending { it.volumes.size },
+                    .thenByDescending { it.volumes.size }.thenBy { it.size ?: 0L },
             )?.takeIf { f -> f.volumes.any { it in left } } ?: break
             chosen += best
             left -= best.volumes.toSet()

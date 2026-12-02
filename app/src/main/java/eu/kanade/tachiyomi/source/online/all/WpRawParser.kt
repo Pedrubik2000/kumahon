@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.online.all
 
+import eu.kanade.tachiyomi.data.download.FileSize
 import org.jsoup.Jsoup
 import java.net.URLDecoder
 
@@ -19,7 +20,7 @@ object WpRawParser {
 
     data class Post(val url: String, val title: String, val cover: String?)
     /** [link]: the first hoster in [hosts] order; [mirrors]: the same file on the others, in that order. */
-    data class Volume(val label: String, val link: String, val mirrors: List<String> = emptyList())
+    data class Volume(val label: String, val link: String, val mirrors: List<String> = emptyList(), val size: String? = null)
     data class Details(val title: String, val cover: String?, val volumes: List<Volume>)
 
     // first = preferred; rapidgator also as rg.to, katfile on any TLD
@@ -73,15 +74,18 @@ object WpRawParser {
             ?: doc.title().substringBefore(" | ")
         val body = doc.selectFirst("div.entry-content, div.post-main, div.posttext") ?: doc.body()
         val files = linkedMapOf<String, MutableList<Pair<Int, String>>>()
+        val sizes = mutableMapOf<String, String>() // "138 MB" from a link text
         body.select("a[href]").forEach { a ->
             val url = a.absUrl("href")
             val path = hosterLink.find(url)?.groupValues?.get(1) ?: return@forEach
             val rank = hosts.indexOfFirst { it.containsMatchIn(path.lowercase()) }.takeIf { it >= 0 } ?: return@forEach
-            files.getOrPut(fileName(url, a.text())) { mutableListOf() } += rank to url
+            val file = fileName(url, a.text())
+            files.getOrPut(file) { mutableListOf() } += rank to url
+            FileSize.find(a.text())?.let { sizes.putIfAbsent(file, it) }
         }
         val volumes = files.map { (file, links) ->
             val sorted = links.sortedBy { it.first }.map { it.second }.distinct() // stable: first listed wins a tie
-            Volume(archive.replace(file, ""), sorted.first(), sorted.drop(1))
+            Volume(archive.replace(file, ""), sorted.first(), sorted.drop(1), sizes[file])
         }
         return Details(
             seriesTitle(title),

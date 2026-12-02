@@ -87,4 +87,28 @@ class TorrentDownloadTest {
         magnets(listOf(1), emptySet(), cov(1, file(1..1, "magnet:x", 3)), cov(2, file(1..1, "magnet:x", 3))) shouldBe
             listOf("magnet:x")
     }
+
+    @Test
+    fun `same volumes and seeders, the bigger torrent first, unknown size last, ties keep the source order`() {
+        val small = file(1..2, "magnet:small", 5, "300 MiB")
+        val big = file(1..2, "magnet:big", 5, "1.2 GiB")
+        val unknown = file(1..2, "magnet:unknown", 5)
+        val twin = file(1..2, "magnet:twin", 5, "300 MiB")
+        magnets(listOf(1, 2), emptySet(), cov(1, small, unknown, big, twin)) shouldBe
+            listOf("magnet:big", "magnet:small", "magnet:twin", "magnet:unknown")
+        // seeders still rank above size
+        magnets(listOf(1, 2), emptySet(), cov(1, big, file(1..2, "magnet:busy", 9, "10 MiB"))) shouldBe
+            listOf("magnet:busy", "magnet:big")
+    }
+
+    @Test
+    fun `file sizes are read from a source's text`() {
+        FileSize.bytes("1.2 GiB") shouldBe (1.2 * 1024 * 1024 * 1024).toLong()
+        FileSize.bytes("138.86 MB") shouldBe (138.86 * 1024 * 1024).toLong()
+        FileSize.find("Draft_King_27.rar (138.86 MB)") shouldBe "138.86 MB"
+        FileSize.bytes("Title_01.rar") shouldBe null
+        FileSize.bytes(null) shouldBe null
+        FileSize.bytes("1,234 MB") shouldBe 1234L * 1024 * 1024
+        FileSize.find("x_5MB_v2.rar (700MB)") shouldBe "700MB"
+    }
 }

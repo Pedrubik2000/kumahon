@@ -149,4 +149,13 @@ class SourceCoverageTest {
         val excnn = Coverage(2, "Excnn", Coverage.State.FOUND, volumes = mapOf(1 to "https://excnn.example/v01.rar"))
         CoverageMatch.links(1, listOf(x3dl, excnn)) shouldBe listOf(2L to "https://excnn.example/v01.rar")
     }
+
+    @Test
+    fun `of two equal files for a volume the bigger wins, unknown sizes keep the listed order`() {
+        val two = listOf("T v01" to "a", "T v01" to "b")
+        CoverageMatch.volumes(two, sizes = mapOf("a" to 100L, "b" to 300L))[1] shouldBe "b"
+        CoverageMatch.volumes(two)[1] shouldBe "a"
+        // fewest volumes still ranks above size
+        CoverageMatch.volumes(listOf("T v01-02" to "pack", "T v01" to "one"), sizes = mapOf("pack" to 900L))[1] shouldBe "one"
+    }
 }
