@@ -252,8 +252,8 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
 
     fun useHub(address: String) {
         if (address.trim() == hub) return
-        peer.setHub(address)
-        hub = peer.hub()
+        // paired: the standing hub stays until the new one answers [pair] (PeerSync.pair(address) keeps it until 200)
+        if (peer.paired()) hub = address.trim() else { peer.setHub(address); hub = peer.hub() }
         pairCode = null
         pairNote = null
     }
@@ -281,7 +281,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         pairNote = null
         screenModelScope.launch {
             val state = withContext(Dispatchers.IO) {
-                val s = peer.pair()
+                val s = peer.pair(hub)
                 if (s is PeerSync.PairState.Paired) Cards.sync(app)
                 s
             }

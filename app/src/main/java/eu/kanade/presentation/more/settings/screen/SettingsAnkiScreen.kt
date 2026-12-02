@@ -185,9 +185,20 @@ object SettingsAnkiScreen : SearchableSettings {
                             icon = null,
                             value = hub,
                             formatSubtitle = false,
-                            onConfirm = {
-                                Cards.peer(context).setHub(it)
-                                hub = Cards.peer(context).hub()
+                            onConfirm = { address ->
+                                val peer = Cards.peer(context)
+                                if (!peer.paired()) {
+                                    peer.setHub(address)
+                                    hub = peer.hub()
+                                } else {
+                                    // a switch keeps the standing pairing until the new hub answers (KumaHub PeerSync.pair(address))
+                                    status = "Working..."
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { if (peer.pair(address) is PeerSync.PairState.Paired) Cards.sync(context) }
+                                        hub = peer.hub()
+                                        status = peer.status()
+                                    }
+                                }
                                 true
                             },
                         )
