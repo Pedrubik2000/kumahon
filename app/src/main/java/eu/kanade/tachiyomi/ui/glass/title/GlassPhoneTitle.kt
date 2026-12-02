@@ -59,7 +59,7 @@ private const val COLUMNS = 4
 
 /**
  * The title page on a phone (canvas "Title page" of option A): one scrolling column. Cover hero, volume grid,
- * the "not on this phone" panel, sources, AniList. State and dialogs stay in [GlassTitleScreen]; this only lays them out.
+ * the AniList + sources bar, the "not on this phone" panel. State and dialogs stay in [GlassTitleScreen]; this only lays them out.
  */
 @Composable
 internal fun GlassPhoneTitle(
@@ -92,8 +92,8 @@ internal fun GlassPhoneTitle(
     /** Select mode: a cell's pick state, null when off. */
     select: (VolumeCell) -> CellSelect?,
     onToggle: (Int) -> Unit,
-    sourceList: @Composable () -> Unit,
-    aniList: @Composable () -> Unit,
+    /** The slim bar: AniList controls + the source summary, above the volumes. */
+    bar: @Composable () -> Unit,
     /** Extra room under the list (the Select dock). */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
@@ -166,6 +166,8 @@ internal fun GlassPhoneTitle(
                 }
             } }
 
+            item { Box(pad) { bar() } }
+
             item {
                 Box(pad) { volumesHeader() }
             }
@@ -198,7 +200,8 @@ internal fun GlassPhoneTitle(
                 }
             }
 
-            item { StatusLegend(pad, cover = seriesCover, colours = colours, unavailable = unavailable.isNotEmpty()) }
+            item { StatusLegend(pad, cover = seriesCover, colours = colours, unavailable = unavailable.isNotEmpty(), oneLine = true,
+                present = GlassTitleState.legendStates(cells), readHere = cells.any { it.state == VolState.READ && it.local != null }) }
 
             items(failed) { Box(pad) { FailedRow(it, here, active, onFetch) } }
 
@@ -228,9 +231,6 @@ internal fun GlassPhoneTitle(
                     }
                 }
             }
-
-            item { Box(pad) { sourceList() } }
-            item { Box(pad) { aniList() } }
         }
     }
 }

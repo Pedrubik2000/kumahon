@@ -205,6 +205,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             r.state == RealDebridQueue.State.FAILED && r.reason != "Cancelled" &&
                 r.volumes.any { it !in here && it !in active }
         }
+        val colours = StatusPalette.current() // read once per screen, passed down
         val sourceName = { id: Long -> sources.firstOrNull { it.id == id }?.name ?: coverage[id]?.sourceName.orEmpty() }
 
         // Select mode (canvas kumahon-volume-actions C): pick volumes, then Read / Unread / Mark / Get / Delete files
@@ -349,7 +350,15 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(MR.strings.glass_n_volumes, count), fontSize = Glass.heading, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.weight(1f))
+                        // only the states on this page
+                        StatusLegend(
+                            Modifier.weight(1f),
+                            cover = entry?.let { it.coverLarge ?: it.cover },
+                            colours = colours,
+                            oneLine = true,
+                            present = GlassTitleState.legendStates(cells),
+                            readHere = cells.any { it.state == VolState.READ && it.local != null },
+                        )
                         pills()
                     }
                 }
@@ -391,83 +400,79 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val header: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 topRow()
-                Heading(entry, fallbackTitle = local?.manga?.title)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    when (primary) {
-                        is Primary.Resume -> Pill(
-                            stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
-                            onClick = { openVolume(primary.volume) },
+                HeroCover(entry)
+                when (primary) {
+                    is Primary.Resume -> Pill(
+                        stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
+                        onClick = { openVolume(primary.volume) },
+                        modifier = Modifier.fillMaxWidth(),
+                        primary = true,
+                        icon = "play",
+                        centered = true,
+                    )
+                    is Primary.Fetch -> if (entry != null) {
+                        Pill(
+                            stringResource(MR.strings.glass_title_fetch_vol, primary.volume),
+                            onClick = { request(listOf(primary.volume)) },
+                            modifier = Modifier.fillMaxWidth(),
                             primary = true,
-                            icon = "play",
+                            icon = "download",
+                            centered = true,
                         )
-                        is Primary.Fetch -> if (entry != null) {
-                            Pill(
-                                stringResource(MR.strings.glass_title_fetch_vol, primary.volume),
-                                onClick = { request(listOf(primary.volume)) },
-                                primary = true,
-                                icon = "download",
-                            )
-                        }
-                        Primary.None -> Unit
                     }
-                    if (entry != null) {
-                        if (GlassTitleState.onHome(entry?.status)) {
-                            Pill(stringResource(MR.strings.glass_title_on_home), onClick = {}, icon = "check")
-                        } else {
-                            Pill(stringResource(MR.strings.glass_title_add_home), onClick = model::addToHome, icon = "plus")
-                        }
+                    Primary.None -> Unit
+                }
+                if (entry != null) {
+                    if (GlassTitleState.onHome(entry?.status)) {
+                        Pill(stringResource(MR.strings.glass_title_on_home), onClick = {}, modifier = Modifier.fillMaxWidth(), icon = "check", centered = true)
+                    } else {
+                        Pill(stringResource(MR.strings.glass_title_add_home), onClick = model::addToHome, modifier = Modifier.fillMaxWidth(), icon = "plus", centered = true)
                     }
                 }
+                HeroTitle(entry, fallbackTitle = local?.manga?.title)
             }
         }
 
-        val colours = StatusPalette.current() // read once per screen, passed down
-        val sourceList: @Composable () -> Unit = {
-            if (entry != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        if (count > 0) {
-                            stringResource(MR.strings.glass_title_sources, count)
-                        } else {
-                            stringResource(MR.strings.glass_title_sources_none)
-                        },
-                        color = Glass.secondary,
-                        fontSize = Glass.caption,
-                        letterSpacing = 2.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                    if (sources.isEmpty()) {
-                        Text(stringResource(MR.strings.glass_title_no_sources), color = Glass.secondary, fontSize = Glass.body)
-                    }
-                    sources.forEach { s ->
+        val phone = !isTabletUi()
+        val sourcePart: @Composable () -> Unit = {
+            // while a volume is neither on the device nor queued; or a source needs a visit; or none is on
+            val visit = sources.firstOrNull { coverage[it.id]?.state == Coverage.State.NEEDS_VISIT }
+            val note = when {
+                missing.isNotEmpty() -> if (phone) "" else stringResource(MR.strings.glass_title_missing_ranges, CoverageMatch.ranges(missing)) // the phone's card says it
+                visit != null -> "${visit.name} ${stringResource(MR.strings.glass_title_needs_visit)}"
+                sources.isEmpty() -> stringResource(MR.strings.glass_title_no_sources)
+                else -> null
+            }
+            if (entry != null && note != null) {
+                SourceBar(
+                    note = note,
+                    from = chosen?.let(sourceName)?.takeIf { it.isNotEmpty() && missing.isNotEmpty() },
+                    // a source with nothing ("not on this source") is not shown
+                    rows = sources.filter { coverage[it.id]?.state != Coverage.State.NOT_FOUND }.map { s ->
                         val c = coverage[s.id]
-                        SourceCard(
-                            name = s.name,
-                            coverage = c,
-                            count = count,
-                            boxes = GlassTitleState.boxes(c, count, here, active),
-                            colours = colours,
+                        val found = GlassTitleState.showBoxes(c)
+                        SourceRow(
+                            label = "${s.name} · " + if (found) GlassTitleState.haveRanges(c!!.volumes.keys, count) else stateText(c, count),
                             selected = s.id == chosen,
-                            onSelect = { model.chosen.value = s.id },
-                            onVisit = {
-                                navigator.push(WebViewScreen(url = s.getHomeUrl(), initialTitle = s.name, sourceId = s.id))
+                            onClick = {
+                                if (found) {
+                                    model.chosen.value = s.id
+                                } else if (c?.state == Coverage.State.NEEDS_VISIT) {
+                                    navigator.push(WebViewScreen(url = s.getHomeUrl(), initialTitle = s.name, sourceId = s.id))
+                                }
                             },
                         )
-                    }
-                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(MR.strings.glass_title_fill_gaps), fontSize = Glass.body, modifier = Modifier.weight(1f))
-                        GlassToggle(fillGaps, { fillGapsPref.set(it) })
-                    }
-                }
+                    },
+                    noSources = sources.isEmpty(),
+                    fillGaps = fillGaps,
+                    onFillGaps = { fillGapsPref.set(it) },
+                    onRefresh = model::refreshSources,
+                )
             }
         }
 
         val left: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                header()
-                sourceList()
-            }
+            header()
         }
 
         val aniListBlock: @Composable () -> Unit = {
@@ -483,6 +488,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     onVolumeOpen = model::resetVolumeSave,
                     onVolumeFlush = model::flushVolume,
                     onOpen = { uriHandler.openUri(AnilistApi.mangaUrl(mediaId)) },
+                    source = sourcePart,
                 )
             } else {
                 Text(stringResource(MR.strings.glass_title_unknown), color = Glass.secondary, fontSize = Glass.body)
@@ -516,7 +522,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     onToggle = { toggle(cell.number) },
                 )
             }
-            fullSpan { StatusLegend(Modifier.padding(top = 4.dp), cover = entry?.let { it.coverLarge ?: it.cover }, colours = colours) }
             if (selecting) fullSpan {
                 val missingRead = GlassTitleState.readNotHere(cells)
                 val note = listOfNotNull(
@@ -531,7 +536,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             }
         }
 
-        val phone = !isTabletUi()
         GlassPage {
             if (!phone) entry?.banner?.let { banner ->
                 AsyncImage(
@@ -578,25 +582,23 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 actions = actions,
                 select = selectOf,
                 onToggle = toggle,
-                sourceList = sourceList,
-                aniList = aniListBlock,
+                bar = aniListBlock,
             ) else BoxWithConstraints(
                 Modifier.fillMaxSize().padding(start = if (phone) 16.dp else 108.dp, end = if (phone) 16.dp else 32.dp),
             ) {
                 val grid = @Composable { modifier: Modifier, portrait: Boolean ->
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(68.dp),
+                        columns = GridCells.Adaptive(88.dp),
                         modifier = modifier,
                         contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (portrait) {
-                            // header → volumes → AniList → sources
-                            fullSpan { header() }
-                            volumeGrid(this)
+                            // header → AniList + sources bar → volumes
+                            fullSpan { Box(Modifier.widthIn(max = 260.dp)) { header() } }
                             aniList(this)
-                            fullSpan { sourceList() }
+                            volumeGrid(this)
                         } else {
                             aniList(this)
                             volumeGrid(this)
@@ -607,7 +609,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(42.dp)) {
                         Box(
                             Modifier
-                                .width(380.dp)
+                                .width(230.dp)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
                                 .padding(top = 24.dp, bottom = 32.dp),
@@ -789,25 +791,26 @@ internal fun TopRow(
 }
 
 @Composable
-private fun Heading(entry: AniListLibrary.Entry?, fallbackTitle: String?) {
-    val shape = RectangleShape
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-        AsyncImage(
-            model = entry?.let { it.coverLarge ?: it.cover },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(120.dp, 180.dp).clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape),
+private fun HeroCover(entry: AniListLibrary.Entry?) {
+    AsyncImage(
+        model = entry?.let { it.coverLarge ?: it.cover },
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RectangleShape).background(Glass.panel),
+    )
+}
+
+@Composable
+private fun HeroTitle(entry: AniListLibrary.Entry?, fallbackTitle: String?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            entry?.let { it.native ?: it.romaji ?: it.english } ?: fallbackTitle.orEmpty(),
+            fontSize = Glass.label,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.SemiBold,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                entry?.let { it.native ?: it.romaji ?: it.english } ?: fallbackTitle.orEmpty(),
-                fontSize = Glass.heading,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            val line = titleMetaLine(entry)
-            if (line.isNotEmpty()) Text(line, color = Glass.secondary, fontSize = Glass.body)
-        }
+        val line = titleMetaLine(entry)
+        if (line.isNotEmpty()) Text(line, color = Glass.secondary, fontSize = Glass.caption)
     }
 }
 
@@ -827,57 +830,6 @@ internal fun titleMetaLine(entry: AniListLibrary.Entry?): String {
         status,
         entry?.year?.toString(),
     ).joinToString(" · ")
-}
-
-@Composable
-private fun SourceCard(
-    name: String,
-    coverage: Coverage?,
-    count: Int,
-    boxes: List<BoxState>,
-    colours: StatusColours,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    onVisit: () -> Unit,
-) {
-    val shape = RectangleShape
-    val found = GlassTitleState.showBoxes(coverage)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .glassCard()
-            .clickable(enabled = found, onClick = onSelect)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                Modifier
-                    .size(20.dp)
-                    .clip(RectangleShape)
-                    .border(2.dp, if (selected) Glass.ice else Glass.ink.copy(alpha = 0.5f), RectangleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))
-            }
-            Text(name, color = if (selected) Glass.ink else Glass.secondary, fontSize = Glass.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-            if (coverage?.state == Coverage.State.NEEDS_VISIT) {
-                Pill(stringResource(MR.strings.glass_title_open_source), onClick = onVisit, icon = "external", small = true)
-            }
-        }
-        if (count > 0) {
-            if (found) {
-                SourceBoxes(boxes, colours)
-            } else {
-                // checking / not on the source / needs a visit / error / no volume numbers: no boxes, no label
-                Box(Modifier.fillMaxWidth().height(22.dp).clip(RectangleShape).background(Glass.ink.copy(alpha = 0.08f)))
-            }
-        }
-        Text(stateText(coverage, count), color = Glass.secondary, fontSize = Glass.caption)
-        coverage?.takeIf { it.state == Coverage.State.FOUND }?.postTitle?.let {
-            Text(it, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 @Composable
@@ -913,6 +865,8 @@ private fun AniListPanel(
     onVolumeOpen: () -> Unit,
     onVolumeFlush: () -> Unit,
     onOpen: () -> Unit,
+    /** The missing-volumes part at the bar's right end (empty when nothing is missing). */
+    source: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     var volumeOpen by remember { mutableStateOf(false) }
@@ -939,82 +893,116 @@ private fun AniListPanel(
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().glassCard().padding(horizontal = 16.dp, vertical = 14.dp)) {
-    // badge + status + volume + 5 stars + open button need ~350 dp: narrower (phone) puts the volume chip on its own row
-    val narrow = maxWidth < 420.dp
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                Modifier.size(28.dp).clip(RectangleShape).background(Color(0xFF02A9FF)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("AL", color = Glass.page, fontSize = Glass.caption, fontWeight = FontWeight.ExtraBold)
-            }
-            Box {
-                GlassChip(
-                    if (entry.status in GlassTitleState.statuses) {
-                        statusLabel(entry.status)
-                    } else {
-                        stringResource(MR.strings.glass_title_not_on_list)
-                    },
-                    selected = false,
-                    onClick = { open = true },
-                    icon = "chevDown",
-                )
-                GlassMenu(open, { open = false }) {
-                    GlassTitleState.statuses.forEach { s ->
-                        MenuItem(statusLabel(s), selected = s == entry.status) {
-                            open = false
-                            if (s != entry.status) onStatus(s)
+    // layout A "One slim bar": AniList mark, status, volume, stars | the missing part; it wraps on a phone
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 760.dp
+        val controls: @Composable (Modifier) -> Unit = { m ->
+            FlowRow(m, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    Modifier.height(44.dp).clickable(onClick = onOpen),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("AniList", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.ExtraBold)
+                    GlassIcon("external", size = 14.dp, tint = Glass.secondary, contentDescription = stringResource(MR.strings.glass_title_open_anilist))
+                }
+                Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
+                    GlassChip(
+                        if (entry.status in GlassTitleState.statuses) {
+                            statusLabel(entry.status)
+                        } else {
+                            stringResource(MR.strings.glass_title_not_on_list)
+                        },
+                        selected = false,
+                        onClick = { open = true },
+                        icon = "chevDown",
+                    )
+                    GlassMenu(open, { open = false }) {
+                        GlassTitleState.statuses.forEach { s ->
+                            MenuItem(statusLabel(s), selected = s == entry.status) {
+                                open = false
+                                if (s != entry.status) onStatus(s)
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) { volumeChip() }
+                Row {
+                    (1..5).forEach { k ->
+                        val label = stringResource(MR.strings.glass_title_stars, k)
+                        Box(Modifier.size(44.dp).clickable { onStars(k) }, contentAlignment = Alignment.Center) {
+                            GlassIcon(if (k <= stars) "star" else "starOutline", size = 20.dp, tint = Glass.ink, contentDescription = label)
                         }
                     }
                 }
             }
-            if (!narrow) volumeChip()
-            Text(
-                message.orEmpty(),
-                color = Glass.secondary,
-                fontSize = Glass.body,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Row {
-                (1..5).forEach { k ->
-                    val label = stringResource(MR.strings.glass_title_stars, k)
-                    Box(Modifier.size(44.dp).clickable { onStars(k) }, contentAlignment = Alignment.Center) {
-                        GlassIcon(if (k <= stars) "star" else "starOutline", size = 20.dp, tint = Glass.ice, contentDescription = label)
-                    }
-                }
-            }
-            Box(
-                Modifier.size(40.dp).clip(RectangleShape).border(1.dp, Glass.line, RectangleShape).clickable(onClick = onOpen),
-                contentAlignment = Alignment.Center,
-            ) {
-                GlassIcon("external", size = 18.dp, contentDescription = stringResource(MR.strings.glass_title_open_anilist))
-            }
         }
-        if (narrow) volumeChip()
-        val tags = entry.tags.filter { !it.spoiler && it.rank >= 60 }.sortedByDescending { it.rank }.take(6)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            tags.forEach { GlassChip(it.name, selected = false, onClick = {}, detail = "${it.rank}%") }
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.height(Glass.chip).clip(RectangleShape).clickable(onClick = onOpen).padding(start = 12.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(stringResource(MR.strings.glass_title_more_anilist), color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.body)
-                GlassIcon("chevRight", size = 16.dp, tint = Glass.ink.copy(alpha = 0.85f))
+        Column(Modifier.fillMaxWidth()) {
+            if (wide) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    controls(Modifier.weight(1f))
+                    Box(Modifier.widthIn(max = 460.dp)) { source() }
+                }
+            } else {
+                controls(Modifier.fillMaxWidth())
+                source()
+            }
+            // the save / error line (it sat between the chips and the stars)
+            if (!message.isNullOrEmpty()) {
+                Text(message, color = Glass.secondary, fontSize = Glass.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
+
+private class SourceRow(val label: String, val selected: Boolean, val onClick: () -> Unit)
+
+/**
+ * The bar's right end, only while volumes are not on the device: "Vol. 20–21 not on this device" and a "From X3DL" button.
+ * The button opens the old Sources panel's actions: pick the source, open one that needs a visit, fill gaps, check again.
+ */
+@Composable
+private fun SourceBar(
+    note: String,
+    from: String?,
+    rows: List<SourceRow>,
+    noSources: Boolean,
+    fillGaps: Boolean,
+    onFillGaps: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (note.isNotEmpty()) {
+                Text(note, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
+            Pill(
+                if (from != null) stringResource(MR.strings.glass_title_from_button, from) else stringResource(MR.strings.glass_title_source_button),
+                onClick = { open = true },
+                icon = "download",
+                trailingIcon = "chevDown",
+                small = true,
+            )
+        }
+        GlassMenu(open, { open = false }) {
+            if (noSources) MenuItem(stringResource(MR.strings.glass_title_no_sources)) { open = false }
+            rows.forEach { r ->
+                MenuItem(r.label, selected = r.selected) {
+                    open = false
+                    r.onClick()
+                }
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(MR.strings.glass_title_fill_gaps), color = Glass.ink, fontSize = Glass.body) },
+                trailingIcon = { GlassToggle(fillGaps, onFillGaps) },
+                onClick = { onFillGaps(!fillGaps) },
+            )
+            MenuItem(stringResource(MR.strings.glass_title_refresh_sources)) {
+                open = false
+                onRefresh()
+            }
+        }
     }
 }
 

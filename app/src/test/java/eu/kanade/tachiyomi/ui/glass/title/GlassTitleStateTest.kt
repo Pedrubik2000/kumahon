@@ -377,4 +377,20 @@ class GlassTitleStateTest {
         GlassTitleState.missingLine(has, 26) shouldBe "20 of 26 · vol. 17, 20–24 missing"
         GlassTitleState.missingLine((1..26).toSet(), 26) shouldBe null
     }
+
+    @Test
+    fun `source menu ranges`() {
+        val has = (1..19).toSet()
+        GlassTitleState.haveRanges(has, 21) shouldBe "1–19"
+        GlassTitleState.haveRanges(setOf(1, 2, 30), 21) shouldBe "1–2" // beyond the count is not shown
+        GlassTitleState.haveRanges(setOf(1, 2, 30), 0) shouldBe "1–2, 30" // unknown count: all it lists
+    }
+
+    @Test
+    fun `legend lists plain Read only for a volume without a file`() {
+        val file = LocalVolume(100L, 1, true, 0)
+        GlassTitleState.legendStates(listOf(VolumeCell(1, VolState.READ, file, null))) shouldBe emptySet()
+        GlassTitleState.legendStates(listOf(VolumeCell(1, VolState.READ, null, null), VolumeCell(2, VolState.NONE, null, null))) shouldBe
+            setOf(VolState.READ, VolState.NONE)
+    }
 }

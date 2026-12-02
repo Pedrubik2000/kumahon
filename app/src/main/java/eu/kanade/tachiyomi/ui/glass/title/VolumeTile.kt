@@ -216,37 +216,48 @@ internal fun StatusLegend(
     sourceBoxes: Boolean = true,
     /** true = also the "not on any source" tile (the phone title page draws it). */
     unavailable: Boolean = false,
+    /** true = just the one line of volume states, no panel or captions (the title page's slim-bar layout). */
+    oneLine: Boolean = false,
+    /** the states some volume is in; null = list them all (a legend of keys, not of this page) */
+    present: Set<VolState>? = null,
+    /** false = no "read here" swatch (no read volume is on this device) */
+    readHere: Boolean = true,
 ) {
-    Column(modifier.fillMaxWidth().glassPanel(Glass.r12).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Caption(stringResource(MR.strings.glass_legend_volumes))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            STATES.forEach { (state, label) ->
-                LegendItem(stringResource(label)) {
-                    VolumeTile(state, null, cover, Modifier.width(26.dp), fraction = 0.6f, colours = colours)
-                }
-            }
-            LegendItem(stringResource(MR.strings.glass_legend_read_here)) {
-                VolumeTile(VolState.READ, null, cover, Modifier.width(26.dp), onDevice = true, colours = colours)
-            }
-            if (unavailable) {
-                LegendItem(stringResource(MR.strings.glass_legend_unavailable)) {
-                    VolumeTile(VolState.NONE, null, cover, Modifier.width(26.dp), unavailable = true, colours = colours)
-                }
+    val states: @Composable () -> Unit = {
+        STATES.filter { present == null || it.first in present }.forEach { (state, label) ->
+            LegendItem(quiet = oneLine, label = stringResource(label)) {
+                VolumeTile(state, null, cover, Modifier.width(26.dp), fraction = 0.6f, colours = colours)
             }
         }
+        if (readHere) LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_legend_read_here)) {
+            VolumeTile(VolState.READ, null, cover, Modifier.width(26.dp), onDevice = true, colours = colours)
+        }
+        if (unavailable) {
+            LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_legend_unavailable)) {
+                VolumeTile(VolState.NONE, null, cover, Modifier.width(26.dp), unavailable = true, colours = colours)
+            }
+        }
+    }
+    if (oneLine) {
+        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { states() }
+        return
+    }
+    Column(modifier.fillMaxWidth().glassPanel(Glass.r12).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Caption(stringResource(MR.strings.glass_legend_volumes))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { states() }
         if (sourceBoxes) {
             Caption(stringResource(MR.strings.glass_legend_boxes))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LegendItem(stringResource(MR.strings.glass_legend_box_have)) {
+                LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_legend_box_have)) {
                     SourceBoxCell(7, BoxState.HAVE, colours, Modifier.width(28.dp))
                 }
-                LegendItem(stringResource(MR.strings.glass_legend_here)) {
+                LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_legend_here)) {
                     SourceBoxCell(7, BoxState.HERE, colours, Modifier.width(28.dp))
                 }
-                LegendItem(stringResource(MR.strings.glass_dl_queued)) {
+                LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_dl_queued)) {
                     SourceBoxCell(7, BoxState.QUEUED, colours, Modifier.width(28.dp))
                 }
-                LegendItem(stringResource(MR.strings.glass_legend_box_gap)) {
+                LegendItem(quiet = oneLine, label = stringResource(MR.strings.glass_legend_box_gap)) {
                     SourceBoxCell(null, BoxState.NONE, colours, Modifier.width(96.dp), gapRange = "20–24")
                 }
             }
@@ -259,10 +270,10 @@ private fun Caption(text: String) =
     Text(text, color = Glass.secondary, fontSize = Glass.caption, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
-private fun LegendItem(label: String, swatch: @Composable () -> Unit) {
+private fun LegendItem(quiet: Boolean, label: String, swatch: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         swatch()
-        Text(label, fontSize = Glass.body)
+        Text(label, fontSize = if (quiet) Glass.caption else Glass.body, color = if (quiet) Glass.secondary else Color.Unspecified)
     }
 }
 

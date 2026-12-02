@@ -395,6 +395,13 @@ object GlassTitleState {
         return "${has.count { it in 1..count }} of $count · vol. ${CoverageMatch.ranges(missing)} missing"
     }
 
+    /** A source menu row's "1–19": what a source has, of 1..[count] (every volume it lists when the count is unknown). */
+    fun haveRanges(has: Set<Int>, count: Int): String = CoverageMatch.ranges(has.filter { count <= 0 || it in 1..count })
+
+    /** The legend's states on this page: plain READ only for a volume with no file here (with a file it is "read here"). */
+    fun legendStates(cells: List<VolumeCell>): Set<VolState> =
+        cells.filter { !(it.state == VolState.READ && it.local != null) }.mapTo(linkedSetOf()) { it.state }
+
     /** "On Home" = on the Reading or Plan to read list. */
     fun onHome(status: String?): Boolean = status == "CURRENT" || status == "PLANNING" || status == "REPEATING"
 }
