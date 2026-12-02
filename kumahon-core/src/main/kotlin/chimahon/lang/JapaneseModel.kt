@@ -1,5 +1,7 @@
 package chimahon.lang
 
+import kumahub.jiten.SudachiSystem
+
 import com.worksap.nlp.sudachi.Config
 import com.worksap.nlp.sudachi.Dictionary
 import com.worksap.nlp.sudachi.Tokenizer
@@ -345,13 +347,4 @@ class JapaneseModel(
         /** On the PC: state\dicts, served by dojo-feed's GET /api/models/<file>. */
         val SPLITTER_FILES = listOf("jiten-lexicon.tsv.gz", "jiten_user_core.dic")
     }
-}
-
-/** Sudachi's system dictionaries, loaded once per path (kumapie `SudachiSystem`). */
-object SudachiSystem {
-    private val loaded = HashMap<String, com.worksap.nlp.sudachi.dictionary.BinaryDictionary>()
-
-    @Synchronized
-    fun of(path: java.nio.file.Path): com.worksap.nlp.sudachi.dictionary.BinaryDictionary =
-        loaded.getOrPut(path.toString()) { com.worksap.nlp.sudachi.dictionary.BinaryDictionary.loadSystem(path.toString()) }
 }

@@ -7,6 +7,8 @@ kotlin {
 }
 
 dependencies {
+    // Jiten splitter, SudachiSystem and FSRS-6, shared with kumapie (submodule kumahub; Fsrs6.State is in Srs's API)
+    api(project(":kumahub"))
     // Srs/PeerSync use org.json: Android has it built in, the desktop app adds the jar itself.
     compileOnly(libs.org.json)
     // Japanese splitter (JapaneseModel): the same Sudachi as kumapie; its dictionary is downloaded on first use.

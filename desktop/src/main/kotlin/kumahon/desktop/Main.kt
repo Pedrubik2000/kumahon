@@ -12,7 +12,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import chimahon.srs.FilePeerPrefs
-import chimahon.srs.Fsrs6
+import kumahub.srs.Fsrs6
 import chimahon.srs.JdbcSqlDb
 import chimahon.srs.PeerSync
 import chimahon.srs.Srs

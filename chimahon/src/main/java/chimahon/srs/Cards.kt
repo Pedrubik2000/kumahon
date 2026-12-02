@@ -1,5 +1,7 @@
 package chimahon.srs
 
+import kumahub.srs.Fsrs6
+
 import android.content.Context
 import android.os.Build
 import android.util.Log

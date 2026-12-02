@@ -2,3 +2,6 @@
 	path = chimahon/src/main/cpp/hoshidicts
 	url = https://github.com/sohilsayed/hoshidicts
 	branch = main
+[submodule "kumahub"]
+	path = kumahub
+	url = https://github.com/Pedrubik2000/KumaHub

@@ -1,5 +1,7 @@
 package chimahon.srs
 
+import kumahub.srs.Fsrs6
+
 import org.json.JSONArray
 import org.json.JSONObject
 

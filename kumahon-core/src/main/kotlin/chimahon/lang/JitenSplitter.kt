@@ -1,15 +1,17 @@
 package chimahon.lang
 
+import kumahub.jiten.SudachiSystem
+
 import com.worksap.nlp.sudachi.Config
 import com.worksap.nlp.sudachi.DictionaryFactory
 import com.worksap.nlp.sudachi.Tokenizer
-import chimahon.lang.jiten.DeckWord
-import chimahon.lang.jiten.JitenLexicon
-import chimahon.lang.jiten.JitenParser
-import chimahon.lang.jiten.JmDictFormType
-import chimahon.lang.jiten.KanaConverter
-import chimahon.lang.jiten.MorphologicalAnalyser
-import chimahon.lang.jiten.PartOfSpeech
+import kumahub.jiten.DeckWord
+import kumahub.jiten.JitenLexicon
+import kumahub.jiten.JitenParser
+import kumahub.jiten.JmDictFormType
+import kumahub.jiten.KanaConverter
+import kumahub.jiten.MorphologicalAnalyser
+import kumahub.jiten.PartOfSpeech
 import java.io.File
 
 /**

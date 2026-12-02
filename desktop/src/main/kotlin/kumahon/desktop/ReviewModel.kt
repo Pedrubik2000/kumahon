@@ -3,7 +3,7 @@ package kumahon.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import chimahon.srs.Fsrs6
+import kumahub.srs.Fsrs6
 import chimahon.srs.Srs
 import eu.kanade.tachiyomi.ui.glass.review.ReviewLogic
 import kotlinx.coroutines.CoroutineScope

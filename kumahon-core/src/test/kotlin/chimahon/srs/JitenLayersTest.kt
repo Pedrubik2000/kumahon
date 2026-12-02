@@ -1,5 +1,7 @@
 package chimahon.srs
 
+import kumahub.srs.Fsrs6
+
 import chimahon.lang.JitenKnown
 import chimahon.lang.JitenReply
 import chimahon.lang.KnownImport

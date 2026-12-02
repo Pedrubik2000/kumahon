@@ -17,7 +17,7 @@ import android.os.ParcelFileDescriptor
 import chimahon.anki.SentenceTts
 import chimahon.audio.WordAudioService
 import chimahon.srs.Cards
-import chimahon.srs.Fsrs6
+import kumahub.srs.Fsrs6
 import chimahon.srs.Srs
 import eu.kanade.presentation.glass.glassReviewDue
 import kotlinx.coroutines.CancellationException
