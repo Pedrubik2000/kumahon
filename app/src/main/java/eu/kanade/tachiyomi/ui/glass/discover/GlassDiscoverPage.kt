@@ -90,6 +90,7 @@ internal val ON_HOME = setOf("CURRENT", "REPEATING", "PLANNING")
 fun GlassDiscoverPage(model: GlassDiscoverModel, navigator: Navigator) {
     val entries by model.entries.collectAsStateWithLifecycle()
     val loggedIn by model.loggedInState.collectAsStateWithLifecycle()
+    eu.kanade.tachiyomi.util.TimeToReady("Discover", entries != null)
     val open: (Entry) -> Unit = { openDiscoverTitle(navigator, it) }
 
     LaunchedEffect(entries, loggedIn) { model.loadRecs() }

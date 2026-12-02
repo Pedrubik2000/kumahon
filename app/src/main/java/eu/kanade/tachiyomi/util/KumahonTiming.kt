@@ -1,0 +1,53 @@
+package eu.kanade.tachiyomi.util
+
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+
+/**
+ * Speed log lines, tag KumahonTiming (`adb logcat -s KumahonTiming`): one line per thing that should feel fast.
+ * Lookups, ratings, mining and word colours log their own lines (same tag).
+ */
+object KumahonTiming {
+    private const val TAG = "KumahonTiming"
+    fun log(what: String, ms: Long) { Log.i(TAG, "$what: $ms ms") }
+    fun since(what: String, t0: Long) = log(what, SystemClock.elapsedRealtime() - t0)
+
+    /** App start → Home has its rows: once per process, from the process start. */
+    @Volatile private var startLogged = false
+    fun homeReady() {
+        if (startLogged) return
+        startLogged = true
+        since("app start -> Home", Process.getStartElapsedRealtime())
+    }
+
+    // Reader: open → first page; page turn → page shown → its OCR boxes
+    @Volatile private var openedAt = 0L
+    @Volatile private var turnedAt = 0L
+    @Volatile private var turnedTo = -1
+
+    fun readerOpened() { openedAt = SystemClock.elapsedRealtime(); turnedTo = -1 }
+    fun pageSelected(index: Int) { turnedAt = SystemClock.elapsedRealtime(); turnedTo = index }
+
+    /** A page image is on screen; true when it is the page just opened or turned to (then its OCR is timed too). */
+    fun pageShown(index: Int): Boolean {
+        if (index != turnedTo) return false
+        if (openedAt > 0) { since("volume open -> first page", openedAt); openedAt = 0 }
+        else since("page turn -> page ${index + 1} shown", turnedAt)
+        turnedTo = -1
+        return true
+    }
+}
+
+/** Logs once how long this screen took from its first frame to [ready] (its data on screen). */
+@Composable
+fun TimeToReady(what: String, ready: Boolean) {
+    val t0 = remember(what) { SystemClock.elapsedRealtime() }
+    val done = remember(what) { booleanArrayOf(false) }
+    LaunchedEffect(what, ready) {
+        if (ready && !done[0]) { done[0] = true; KumahonTiming.since(what, t0) }
+    }
+}

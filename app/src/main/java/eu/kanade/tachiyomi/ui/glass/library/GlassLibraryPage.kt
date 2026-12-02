@@ -73,7 +73,9 @@ fun GlassLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
     val f = model.filters
     val sort = model.sort
     // shown + faceted counts come from the model (off the main thread)
-    val v = model.library.collectAsStateWithLifecycle().value ?: LibraryView()
+    val loadedView = model.library.collectAsStateWithLifecycle().value
+    eu.kanade.tachiyomi.util.TimeToReady("Library", loadedView != null)
+    val v = loadedView ?: LibraryView()
     val shown = v.shown
     val set: (TitleFilters) -> Unit = { model.filters = it }
 

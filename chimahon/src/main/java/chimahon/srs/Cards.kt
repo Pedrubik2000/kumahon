@@ -69,7 +69,13 @@ object Cards {
         }
 
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
-    fun sync(context: Context): Boolean = peer(context).sync().also { chimahon.ocr.KumapieColours.clear() } // new known words, marks and reviews: page colours change
+    fun sync(context: Context): Boolean {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        return peer(context).sync().also {
+            chimahon.ocr.KumapieColours.clear() // new known words, marks and reviews: page colours change
+            Log.i("KumahonTiming", "sync with kumapie (ok=$it): ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        }
+    }
 
     /** The key kumapie matches this card by (`ja|spelling<TAB>reading`, from its `word` field and the `Reading` field), or null. */
     fun keyOf(card: Srs.Card): String? = PeerSync.keyOf(card)
@@ -94,7 +100,8 @@ object Cards {
         } else {
             srs.cards().sortedBy { it.id }.firstOrNull { keyOf(it) == want }
         }
-        Log.i("KumahonTiming", "word card: ${if (found != null) "found" else "none"} in ${(System.nanoTime() - t) / 1_000_000} ms")
+        val ms = (System.nanoTime() - t) / 1_000_000
+        if (ms >= 10) Log.i("KumahonTiming", "word card: ${if (found != null) "found" else "none"} in $ms ms") // dozens per page: only the slow ones
         return found
     }
 

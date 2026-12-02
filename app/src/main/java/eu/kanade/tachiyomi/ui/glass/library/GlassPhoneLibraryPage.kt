@@ -75,7 +75,9 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
     val titles by model.titles.collectAsStateWithLifecycle()
     val all = titles.orEmpty()
-    val v = model.library.collectAsStateWithLifecycle().value ?: LibraryView()
+    val loadedView = model.library.collectAsStateWithLifecycle().value
+    eu.kanade.tachiyomi.util.TimeToReady("Library", loadedView != null)
+    val v = loadedView ?: LibraryView()
     val f = model.filters
     val set: (TitleFilters) -> Unit = { model.filters = it }
     var searching by remember { mutableStateOf(model.query.isNotEmpty()) }

@@ -332,6 +332,7 @@ class ReaderActivity : BaseActivity() {
      * Called when the activity is created. Initializes the presenter and configuration.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        eu.kanade.tachiyomi.util.KumahonTiming.readerOpened()
         registerSecureActivity(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(
@@ -1942,6 +1943,12 @@ class ReaderActivity : BaseActivity() {
      * Sets the visibility of the menu according to [visible].
      */
     private fun setMenuVisibility(visible: Boolean) {
+        if (visible && !viewModel.state.value.menuVisible) {
+            // the second frame callback = the first frame with the menu is done
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val ch = android.view.Choreographer.getInstance()
+            ch.postFrameCallback { ch.postFrameCallback { eu.kanade.tachiyomi.util.KumahonTiming.since("reader menu open", t0) } }
+        }
         viewModel.showMenus(visible)
         if (visible) {
             windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
@@ -2170,6 +2177,7 @@ class ReaderActivity : BaseActivity() {
      * bottom menu and delegates the change to the presenter.
      */
     fun onPageSelected(page: ReaderPage, hasExtraPage: Boolean = false) {
+        eu.kanade.tachiyomi.util.KumahonTiming.pageSelected(page.index)
         // SY -->
         val currentPageText = if (hasExtraPage) {
             val invertDoublePage = (viewModel.state.value.viewer as? PagerViewer)?.config?.invertDoublePages ?: false

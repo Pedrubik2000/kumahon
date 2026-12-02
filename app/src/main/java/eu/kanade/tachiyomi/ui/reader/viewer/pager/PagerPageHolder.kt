@@ -652,6 +652,7 @@ class PagerPageHolder(
 
     override fun onImageLoaded() {
         super.onImageLoaded()
+        val timed = eu.kanade.tachiyomi.util.KumahonTiming.pageShown(page.index)
         progressIndicator?.hide()
         ocrOutlineVisible = viewer.activity.viewModel.isOcrOutlineVisible()
         ocrBoxScaleX = viewer.activity.viewModel.getOcrBoxScaleX()
@@ -665,8 +666,10 @@ class PagerPageHolder(
         }
 
         ocrLoadJob?.cancel()
+        val t0 = android.os.SystemClock.elapsedRealtime()
         ocrLoadJob = scope.launch {
             loadOcrWithTransform()
+            if (timed) eu.kanade.tachiyomi.util.KumahonTiming.since("OCR boxes page ${page.index + 1}", t0)
         }
     }
 

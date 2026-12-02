@@ -166,6 +166,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val fillGaps by fillGapsPref.collectAsState()
         val hideUnreadPref = remember { Injekt.get<UiPreferences>().glassHideUnreadCovers() }
         val hideUnread by hideUnreadPref.collectAsState()
+        eu.kanade.tachiyomi.util.TimeToReady("title page (AniList + volumes)", entry != null && local != null)
+        eu.kanade.tachiyomi.util.TimeToReady("title page sources", coverage.isNotEmpty())
 
         val volumes = local?.volumes.orEmpty()
         val here = volumes.map { it.number }.toSet()
