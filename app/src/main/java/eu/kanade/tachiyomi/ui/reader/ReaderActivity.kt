@@ -1551,11 +1551,13 @@ class ReaderActivity : BaseActivity() {
         }
         val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
         val ocrOutlineVisible by readerPreferences.ocrOutlineVisible().collectAsState()
+        val outlineByWordColour by readerPreferences.ocrOutlineByWordColour().collectAsState()
         val ocrBoxScaleX by dictionaryPreferences.ocrBoxScaleX().collectAsState()
         val ocrBoxScaleY by dictionaryPreferences.ocrBoxScaleY().collectAsState()
         val ocrBoxOpacity by dictionaryPreferences.ocrBoxOpacity().collectAsState()
 
-        LaunchedEffect(state.viewer, ocrOutlineVisible, ocrBoxScaleX, ocrBoxScaleY, ocrBoxOpacity) {
+        LaunchedEffect(state.viewer, ocrOutlineVisible, outlineByWordColour, ocrBoxScaleX, ocrBoxScaleY, ocrBoxOpacity) {
+            eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.outlineByWordColour = outlineByWordColour
             when (val viewer = state.viewer) {
                 is PagerViewer -> {
                     viewer.setOcrOutlineVisible(ocrOutlineVisible)

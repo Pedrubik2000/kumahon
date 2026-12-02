@@ -28,6 +28,10 @@ object KumapieColours {
 
     // Darker than kumapie's subtitle colours: these draw on the OCR boxes' white background.
     val COLOURS = mapOf("u" to 0xFFD32F2F.toInt(), "d" to 0xFF2E7D32.toInt(), "b" to 0xFF1565C0.toInt())
+
+    /** The outline colour of a box whose word colours are [colours]: red beats green beats blue; null = no coloured word. */
+    fun outlineColour(colours: IntArray?): Int? =
+        colours?.let { c -> listOf("u", "d", "b").firstNotNullOfOrNull { k -> COLOURS.getValue(k).takeIf { it in c } } }
     /** The colours are read again after a minute (cards fall due), as kumapie's provider did. */
     private const val MAX_AGE_MS = 60_000L
 

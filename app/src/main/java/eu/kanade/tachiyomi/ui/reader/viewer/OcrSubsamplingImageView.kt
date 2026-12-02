@@ -96,6 +96,12 @@ class OcrSubsamplingImageView(
         color = Color.argb(180, 0, 170, 255)
     }
 
+    private val colourBorderPaint = Paint().apply {
+        isAntiAlias = true
+        style = Paint.Style.STROKE
+        strokeWidth = 3f * context.resources.displayMetrics.density
+    }
+
     private val backgroundPaint = Paint().apply {
         isAntiAlias = true
         style = Paint.Style.FILL
@@ -161,7 +167,13 @@ class OcrSubsamplingImageView(
         val screenW = brScreen.x - tlScreen.x
         val screenH = brScreen.y - tlScreen.y
 
-        if (host.ocrOutlineVisible) {
+        if (ReaderPageImageView.outlineByWordColour) {
+            // only boxes with a coloured word, in that word's colour (red > green > blue)
+            KumapieColours.outlineColour(KumapieColours.of(context, block.fullText) { postInvalidate() })?.let { c ->
+                colourBorderPaint.color = c
+                canvas.drawRect(tlScreen.x, tlScreen.y, brScreen.x, brScreen.y, colourBorderPaint)
+            }
+        } else if (host.ocrOutlineVisible) {
             canvas.drawRect(
                 tlScreen.x,
                 tlScreen.y,

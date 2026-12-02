@@ -133,6 +133,9 @@ class ReaderPreferences(
 
     fun ocrOutlineVisible() = preferenceStore.getBoolean("reader_ocr_outline_visible", false)
 
+    /** Boxes with a coloured word get an outline in that colour (red > green > blue); other boxes none (his request 2026-12-02). */
+    fun ocrOutlineByWordColour() = preferenceStore.getBoolean("reader_ocr_outline_word_colour", false)
+
     fun ocrAutoOnDownload() = preferenceStore.getBoolean("ocr_auto_on_download", false)
 
     fun ocrTwoFingerGestureEnabled() = preferenceStore.getBoolean("reader_ocr_two_finger_gesture_v2", false)

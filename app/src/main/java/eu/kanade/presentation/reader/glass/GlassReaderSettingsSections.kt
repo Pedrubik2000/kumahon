@@ -93,6 +93,7 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
         GlassPrefToggle(stringResource(MR.strings.pref_crop_borders), prefs.cropBorders())
     }
     GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), prefs.ocrOutlineVisible())
+    GlassPrefToggle(stringResource(MR.strings.pref_ocr_outline_word_colour), prefs.ocrOutlineByWordColour(), stringResource(MR.strings.pref_ocr_outline_word_colour_hint))
     GlassCap(stringResource(MR.strings.glass_rset_scope))
     GlassValueRow(stringResource(MR.strings.pref_category_reading_mode), modes.map { stringResource(it.stringRes) to it }, readingMode) { screenModel.onChangeReadingMode(it) }
     GlassValueRow(stringResource(MR.strings.rotation_type), ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }

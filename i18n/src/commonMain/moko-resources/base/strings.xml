@@ -651,6 +651,8 @@
     <string name="pref_keep_screen_on">Keep screen on</string>
     <string name="pref_reader_startup_delay">Startup delay</string>
     <string name="pref_show_ocr_outlines">Show OCR outlines</string>
+    <string name="pref_ocr_outline_word_colour">Outline boxes by word colour</string>
+    <string name="pref_ocr_outline_word_colour_hint">Only boxes with a coloured word: red, then green, then blue</string>
     <string name="pref_skip_read_chapters">Skip chapters marked read</string>
     <string name="pref_skip_filtered_chapters">Skip filtered chapters</string>
     <string name="pref_skip_dupe_chapters">Skip duplicate chapters</string>
@@ -1311,8 +1313,11 @@
     <string name="glass_title_error">error: %1$s</string>
     <string name="glass_title_checking">checking…</string>
     <string name="glass_title_no_sources">No Real-Debrid source is on (Settings › Downloads)</string>
+    <string name="glass_title_missing_ranges">Vol. %1$s not on this device</string>
+    <string name="glass_title_from_button">From %1$s</string>
+    <string name="glass_title_source_button">Source</string>
     <string name="glass_title_fill_gaps">Fill gaps from the next source</string>
-    <string name="glass_title_on_anilist">On AniList: Vol. %1$d</string>
+    <string name="glass_title_on_anilist">Vol. %1$d on AniList</string>
     <string name="glass_title_volumes_read">Volumes read on AniList</string>
     <string name="glass_title_volumes_of">of %1$s</string>
     <string name="glass_title_volumes_hint">Saves when you let go</string>
