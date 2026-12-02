@@ -31,7 +31,10 @@ object Cards {
     @Synchronized
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
-        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) }.also { it.places = { placesOf(app) } }
+        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) }.also {
+            it.places = { placesOf(app) }
+            it.label = android.provider.Settings.Global.getString(app.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL // display only
+        }
     }.also { peer = it }
 
     /** The manga history rows for the hub's `read` places; set by the app (the database lives there). Blocking: called on the sync thread. */
