@@ -47,6 +47,8 @@ object PageUpscaler {
 
     /** Larger pages (long strips) would need too much memory at twice their size. */
     private const val MAX_PIXELS = 2_100_000
+    /** "No limit" (any width, [Int.MAX_VALUE]): pages up to twice the pixels (about 1500 x 2800), still bounded so a 2x copy fits in memory. */
+    private const val MAX_PIXELS_NO_LIMIT = 4_200_000
 
     private const val CACHE_BYTES = 600L * 1024 * 1024
 
@@ -108,7 +110,8 @@ object PageUpscaler {
         get() = prefs.sharperPages().get()
 
     fun shouldUpscale(width: Int, height: Int, maxShortSide: Int = DEFAULT_MAX_SHORT_SIDE): Boolean =
-        minOf(width, height) in MIN_SHORT_SIDE..maxShortSide && width.toLong() * height <= MAX_PIXELS
+        minOf(width, height) in MIN_SHORT_SIDE..maxShortSide &&
+            width.toLong() * height <= if (maxShortSide == Int.MAX_VALUE) MAX_PIXELS_NO_LIMIT else MAX_PIXELS
 
     /** Index (in its volume) of the page being read. */
     @Volatile

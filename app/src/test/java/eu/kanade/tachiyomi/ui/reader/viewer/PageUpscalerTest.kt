@@ -18,6 +18,9 @@ class PageUpscalerTest {
         assertTrue(PageUpscaler.shouldUpscale(1125, 1600, 1200))
         // already sharp
         assertFalse(PageUpscaler.shouldUpscale(1350, 1920, 1200))
+        // "No limit": any width, up to 4.2 MP
+        assertTrue(PageUpscaler.shouldUpscale(1350, 1920, Int.MAX_VALUE))
+        assertFalse(PageUpscaler.shouldUpscale(2000, 2800, Int.MAX_VALUE))
         // a long strip: narrow, but too many pixels at twice the size
         assertFalse(PageUpscaler.shouldUpscale(800, 12000))
         // a sliver has less picture than the model reads around a tile

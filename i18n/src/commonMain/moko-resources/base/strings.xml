@@ -2650,6 +2650,7 @@
     <string name="glass_reader_sharper_model_janai_hint">For black-and-white scans, keeps the dot patterns. Slower; only with a PC.</string>
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
+    <string name="glass_reader_sharper_pages_no_limit">No limit</string>
     <string name="glass_reader_sharper_pages_this">This page: %1$s pixels</string>
     <string name="glass_reader_sharper_pc">A PC does the work (address, or empty)</string>
     <string name="glass_reader_sharper_pc_hint">Like 192.168.0.10:8805, of a PC that runs kumahon-sharpen. Pages of any width are sent to it.</string>
