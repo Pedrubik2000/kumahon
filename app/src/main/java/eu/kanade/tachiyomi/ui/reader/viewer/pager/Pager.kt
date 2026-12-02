@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Parcelable
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -26,7 +27,9 @@ import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -220,7 +223,8 @@ open class Pager(
         if (out == null || inc == null || !isSpread(out) || !isSpread(inc)) return false
 
         val spine = w / 2f
-        val theta = (abs(outDx).toFloat() / w).coerceIn(0f, 1f) * 180f
+        // the turning edge sits under the finger: edge x = spine * (1 - cos theta) = travel, so past the spine = past 90 deg
+        val theta = Math.toDegrees(acos((1f - abs(outDx).toFloat() / spine).coerceIn(-1f, 1f).toDouble())).toFloat()
         // content moving right (manga forward): left half lifts and lands right. Moving left: mirror.
         val mir = outDx < 0
         val o = out
@@ -281,6 +285,7 @@ open class Pager(
     private var curlTop = false
     private var curlDownY = 0f
     private var curlDy = 0f
+    private var curlRelT = 0L
     private val curlR = Matrix()
     private val curlRv = FloatArray(9)
     private val curlShaderM = Matrix()
@@ -335,8 +340,9 @@ open class Pager(
         val cy = if (curlDragged && curlTop) 0f else h
         val fx = travel.coerceIn(0f, w)
         val fy = if (curlDragged) {
-            if (!curlTouching) curlDy *= 0.92f
-            (cy + curlDy).coerceIn(0f, h)
+            // after release the offset decays with time (~220 ms constant), not per frame; draw changes no state
+            val dy = if (curlTouching) curlDy else curlDy * exp(-(SystemClock.uptimeMillis() - curlRelT) / 220f)
+            (cy + dy).coerceIn(0f, h)
         } else {
             (cy - sin(Math.PI * fx / w).toFloat() * 0.26f * h).coerceIn(0f, h)
         }
@@ -396,7 +402,7 @@ open class Pager(
 
         // soft shadow under the folded page: three widening strokes, no blur
         canvas.save()
-        canvas.translate(-5f * d, 5f * d)
+        canvas.translate(if (stillMirror) 5f * d else -5f * d, 5f * d) // mirrored canvas: flip x for LTR
         curlShadowPaint.color = Color.BLACK
         curlShadowPaint.style = Paint.Style.FILL_AND_STROKE
         curlShadowPaint.strokeWidth = 16f * d
@@ -543,7 +549,10 @@ open class Pager(
                 curlTop = ev.y < height / 2f
             }
             MotionEvent.ACTION_MOVE -> if (curlTouching) curlDy = ev.y - curlDownY
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> curlTouching = false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (curlTouching) curlRelT = SystemClock.uptimeMillis()
+                curlTouching = false
+            }
         }
         val handled = super.dispatchTouchEvent(ev)
         if (isGestureDetectorEnabled) {
