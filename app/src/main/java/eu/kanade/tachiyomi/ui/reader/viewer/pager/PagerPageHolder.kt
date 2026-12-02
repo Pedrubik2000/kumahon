@@ -317,13 +317,28 @@ class PagerPageHolder(
             Log.i("KumahonLag", "setImage page=${page.index} extra=${extraPage?.index} ready after ${SystemClock.elapsedRealtime() - tSet}ms x=$left")
             if (!reload) {
                 aheadJob?.cancel()
-                aheadJob = scope.launch { withIOContext { sharperAhead() } }
+                // after the opening spread is on screen: its decode must not share the CPU with the look-ahead
+                aheadJob = scope.launch { withTimeoutOrNull(1_500) { viewer.firstShown.await() }; withIOContext { sharperAhead() } }
+            }
+            // a joined spread: decoded here, on this IO thread, and handed over as a picture (the view decoding the
+            // JPEG itself took ~320 ms, twice a single page). Not with crop borders (the view crops while decoding).
+            val ready = if (extraPage != null && !isAnimated && !viewer.config.imageCropBorders) {
+                withIOContext {
+                    val t0 = SystemClock.elapsedRealtime()
+                    runCatching {
+                        BitmapFactory.decodeStream(
+                            source.peek().inputStream(), null,
+                            BitmapFactory.Options().apply {
+                                inPreferredConfig = if (ImageUtil.canUseHardwareBitmap(source)) android.graphics.Bitmap.Config.HARDWARE else android.graphics.Bitmap.Config.ARGB_8888
+                            },
+                        )
+                    }.getOrNull().also { Log.i("KumahonLag", "spread page=${page.index} decoded to a picture in ${SystemClock.elapsedRealtime() - t0}ms ok=${it != null}") }
+                }
+            } else {
+                null
             }
             withUIContext {
-                setImage(
-                    source,
-                    isAnimated,
-                    Config(
+                val config = Config(
                         zoomDuration = viewer.config.doubleTapAnimDuration,
                         minimumScaleType = viewer.config.imageScaleType,
                         cropBorders = viewer.config.imageCropBorders,
@@ -335,8 +350,8 @@ class PagerPageHolder(
                         landscapeZoomScaleType = viewer.config.landscapeZoomScaleType,
                         // KMK <--
                         eInkMode = viewer.config.eInkMode,
-                    ),
-                )
+                    )
+                if (ready != null) setImage(android.graphics.drawable.BitmapDrawable(resources, ready), config) else setImage(source, isAnimated, config)
                 if (!isAnimated) {
                     pageBackground = background
                 }
