@@ -647,6 +647,13 @@ object SettingsDictionaryScreen : SearchableSettings {
             )
             add(
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = dictionaryPreferences.quickWordCard(),
+                    title = "Quick word card",
+                    subtitle = "Tapping a word shows a small card first; tap the card to open the full popup",
+                ),
+            )
+            add(
+                Preference.PreferenceItem.SwitchPreference(
                     preference = dictionaryPreferences.popupSwipeToDismiss(),
                     title = stringResource(MR.strings.pref_dict_popup_swipe_to_dismiss),
                 ),

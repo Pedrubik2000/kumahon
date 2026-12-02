@@ -69,6 +69,9 @@ class DictionaryPreferences(
     /** Whether horizontal swipe-to-dismiss is enabled on dictionary popups. */
     fun popupSwipeToDismiss() = preferenceStore.getBoolean("pref_dictionary_popup_swipe_to_dismiss", true)
 
+    /** The native quick word card in the reader's lookup popup (tap it to open the full popup); off = always the full popup. */
+    fun quickWordCard() = preferenceStore.getBoolean("pref_quick_word_card", true)
+
     /** Horizontal swipe distance (in dp) required to dismiss a dictionary popup. */
     fun popupSwipeThreshold() = preferenceStore.getInt("pref_dictionary_popup_swipe_threshold", 56)
 

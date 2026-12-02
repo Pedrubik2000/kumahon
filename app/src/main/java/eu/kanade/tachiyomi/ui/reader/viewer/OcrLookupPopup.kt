@@ -79,6 +79,7 @@ import eu.kanade.tachiyomi.ui.dictionary.orderLookupResultsForDisplay
 import eu.kanade.tachiyomi.ui.dictionary.stopDictionaryAudio
 import eu.kanade.tachiyomi.ui.glass.popup.GlassAnchorOutline
 import eu.kanade.tachiyomi.ui.glass.popup.GlassLookupCard
+import eu.kanade.tachiyomi.ui.glass.popup.quickModel
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -267,6 +268,13 @@ fun OcrLookupPopup(
     val wordAudioAutoplay by dictionaryPreferences.wordAudioAutoplay().collectAsState()
     val groupPitches by dictionaryPreferences.groupPitches().collectAsState()
     val showNavigationButtons by dictionaryPreferences.showNavigationButtons().collectAsState()
+    // Quick word card (settings: "Quick word card"): the native card first; null = today's popup (setting off, no result, no meaning text, an error building it)
+    val quickCardPref by dictionaryPreferences.quickWordCard().collectAsState()
+    var fullOpened by remember(lookupString, visible) { mutableStateOf(false) }
+    val quickCard = remember(results.firstOrNull(), glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.firstOrNull()) else null }
+    val showQuick = quickCard != null && !fullOpened && currentFrame?.query == lookupString // never the last word's card for a frame
+    // the popup is quick-sized from the tap until the results say there is nothing to draw
+    val quickLayout = glassCard && quickCardPref && !fullOpened && (currentFrame?.query != lookupString || quickCard != null)
 
     val systemIsDark = isSystemInDarkTheme()
     val themeMode by dictionaryPreferences.themeMode().collectAsState()
@@ -496,6 +504,7 @@ fun OcrLookupPopup(
         val sw = screenWidthPx.toDp()
         val sh = screenHeightPx.toDp()
         if (glassCard) {
+            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else 360.dp, minOf(400.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)))
             return@with Pair(
                 if (sw < 600.dp) sw - 20.dp else minOf(520.dp, sw * 0.92f),
                 if (sw < 600.dp) sh * 0.58f else minOf(680.dp, sh * 0.88f),
@@ -1210,7 +1219,7 @@ fun OcrLookupPopup(
             modifier = modifier
                 .width(actualWidthDp)
                 .height(actualHeightDp)
-                .alpha(if (contentReady || isLoading || errorMessage != null) 1f else 0f)
+                .alpha(if (showQuick || contentReady || isLoading || errorMessage != null) 1f else 0f)
                 .pointerInput(Unit) {
                     if (!popupSwipeToDismissPref) return@pointerInput
                     awaitPointerEventScope {
@@ -1335,6 +1344,9 @@ fun OcrLookupPopup(
                         arrowsEnabled = showNavigationButtons,
                         ankiEnabled = ankiEnabled,
                         phone = screenWidthPx < with(density) { 600.dp.toPx() },
+                        quick = quickCard.takeIf { showQuick },
+                        onOpenFull = { fullOpened = true },
+                        pageReady = contentReady,
                         content = entriesBody,
                     )
                 } else {
@@ -1378,13 +1390,13 @@ fun OcrLookupPopup(
         }
     } else {
         // drawn before the card so the card stays above it
-        if (glassCard && visible && contentReady && anchorWidth > 0f && anchorHeight > 0f) {
+        if (glassCard && visible && (contentReady || showQuick) && anchorWidth > 0f && anchorHeight > 0f) {
             GlassAnchorOutline(anchorX, anchorY, anchorWidth, anchorHeight, layoutResult.x, layoutResult.y, layoutResult.widthPx, layoutResult.heightPx)
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (visible && (contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (visible && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
                 .offset(
                     x = with(LocalDensity.current) { if (visible) layoutResult.x.toDp() else hideOffset },
                     y = with(LocalDensity.current) { if (visible) layoutResult.y.toDp() else hideOffset },

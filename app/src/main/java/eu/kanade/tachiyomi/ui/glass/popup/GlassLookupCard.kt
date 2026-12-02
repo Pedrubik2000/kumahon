@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -67,7 +68,7 @@ private fun readWordState(context: android.content.Context, word: String, readin
     return PopupWordState(state, answer?.optBoolean("marked") ?: false, preview, newLabels)
 }
 
-private fun stateColour(state: String?): Color = when (state) {
+internal fun stateColour(state: String?): Color = when (state) {
     "u" -> Glass.red
     "d" -> Glass.green
     "b" -> Glass.blue
@@ -92,6 +93,11 @@ internal fun GlassLookupCard(
     arrowsEnabled: Boolean,
     ankiEnabled: Boolean,
     phone: Boolean,
+    /** Not null = draw the native quick card over the page (the Column below stays composed, invisible, so the WebView keeps rendering for Mine, audio and the full view). */
+    quick: QuickModel? = null,
+    onOpenFull: () -> Unit = {},
+    /** The WebView has drawn this lookup: Mine, audio and Card act through it, so they wait for it (else they hit the last word). */
+    pageReady: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -187,7 +193,8 @@ internal fun GlassLookupCard(
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().then(if (quick != null) Modifier.alpha(0f) else Modifier)) {
         // ── header ──
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
@@ -266,6 +273,15 @@ internal fun GlassLookupCard(
             }
         }
     }
+    if (quick != null) QuickLookupCard(
+        model = quick, state = state, status = note ?: if (state == null) "" else word?.preview?.card.let { PopupLogic.statusLine(state, it?.created, it?.due, System.currentTimeMillis()) },
+        bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
+        labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
+        showPitchText = showPitchText,
+        actions = QuickActions(open = onOpenFull, audio = { if (pageReady) press("audio") }, mark = ::mark, openCard = { if (pageReady) press("open") }, mine = { if (pageReady) press("mine") }, rate = ::rate, undo = ::undo),
+        modifier = Modifier.matchParentSize(),
+    )
+    }
 }
 
 @Composable
@@ -280,7 +296,7 @@ private fun Arrows(enabled: Boolean, step: (Int) -> Unit, small: Boolean = false
 
 /** One of Again / Hard / Good / Easy with its interval (when kumahon has the card's FSRS state); Good is the white one. */
 @Composable
-private fun RateButton(label: String, interval: String?, good: Boolean, again: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun RateButton(label: String, interval: String?, good: Boolean, again: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RectangleShape
     Column(
         modifier.fillMaxWidth().height(60.dp).clip(shape)
