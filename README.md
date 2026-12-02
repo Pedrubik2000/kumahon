@@ -144,6 +144,7 @@ Three ways to find what to read next, based on what you finished:
 - Tap **+** on a word you look up and it becomes a flashcard inside the app, with the sentence it came from. Anki is not needed (if Anki is set up, the card goes there too).
 - **Review** on the rail shows how many cards are due. Cards are scheduled with FSRS-6; Undo takes back the last answer.
 - The **lookup popup** has a thumb bar at the bottom: pitch accent, the rating buttons (Again, Hard, Good, Easy), *Mark known* and *Mine*.
+- **Quick word card** (on by default; Settings › Dictionary): a tap on a word first shows a small card with the reading, pitch, frequency, your card's state, three meanings of the first dictionary and the same buttons, in about a tenth of a second. Tap the card or "N more" for the full popup with every dictionary.
 - **Audio** on the Review screen: tap the word or the sentence, or use the big *Word* and *Sentence* buttons. *Sound* is auto, tap or off. Sentences (and words without a recording) are read by the phone's Japanese voice (Android text-to-speech). Word recordings come from your Yomitan *Local Audio* android.db and a built-in JapanesePod101 source; the app tells you when it lost access to android.db. None of this needs kumapie.
 
 ## 🎨 Word colours and faces
