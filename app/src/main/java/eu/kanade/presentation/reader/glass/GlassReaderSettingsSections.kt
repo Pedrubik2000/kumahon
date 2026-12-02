@@ -71,83 +71,58 @@ private fun isWebtoon(screenModel: ReaderSettingsScreenModel): Boolean {
     return viewer is WebtoonViewer
 }
 
-/** The small ice "This series" tag of the two per-series settings. */
+/** The Page tab: While reading, This series, then Fit and zoom (paged) or Long strip rows (only when reading a long strip). */
 @Composable
-private fun SeriesTag() {
-    Text(
-        stringResource(MR.strings.glass_rset_scope),
-        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        color = Glass.ice,
-        fontSize = 11.sp,
-        maxLines = 1,
-    )
-}
-
-/** The three rarer groups of Reading. */
-internal enum class ReadingSub { Page, Strip, Turning }
-
-/** Sub-chips of a tab (one wrapping row): [labels] in order, the [selected] one white. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SubChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    FlowRow(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { i, label -> GlassChip(label, selected = i == selected, onClick = { onSelect(i) }) }
-    }
-}
-
-/**
- * Reading (mockup A): the per-series box (reading mode + orientation), the page layout switch, centre margin, then the rarer
- * rows behind Page / Long strip / Turning pages.
- */
-@Composable
-internal fun GlassReadingSection(screenModel: ReaderSettingsScreenModel, extras: GlassSettingsExtras, onClose: () -> Unit) {
+internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
     val manga by screenModel.mangaFlow.collectAsState()
     val prefs = screenModel.preferences
     val webtoon = isWebtoon(screenModel)
     val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
     val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
-    val box = RectangleShape
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Glass.soft, box).padding(horizontal = 10.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassCap(stringResource(MR.strings.pref_category_reading_mode), Modifier.weight(1f))
-            SeriesTag()
-        }
-        GlassModeTiles(readingMode, { screenModel.onChangeReadingMode(it) }) { stringResource(it.stringRes) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassCap(stringResource(MR.strings.rotation_type), Modifier.weight(1f))
-            SeriesTag()
-        }
-        GlassPills(ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }
-        Box(Modifier.padding(bottom = 6.dp))
-    }
-
+    val modes = listOf(
+        ReadingMode.DEFAULT, ReadingMode.RIGHT_TO_LEFT, ReadingMode.LEFT_TO_RIGHT,
+        ReadingMode.VERTICAL, ReadingMode.WEBTOON, ReadingMode.CONTINUOUS_VERTICAL,
+    )
+    GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
     if (!webtoon) {
-        GlassCap(stringResource(SYMR.strings.page_layout))
-        GlassPrefSegmented(
+        GlassPrefInlineOptions(
+            stringResource(SYMR.strings.page_layout),
             prefs.pageLayout(),
             listOf(MR.strings.glass_rset_single, MR.strings.glass_rset_double, MR.strings.glass_rset_auto).mapIndexed { i, r -> stringResource(r) to i },
         )
-        Text(stringResource(MR.strings.glass_rset_auto_note), Modifier.padding(top = 6.dp), color = Glass.secondary, fontSize = Glass.caption)
-        GlassCap(stringResource(SYMR.strings.pref_center_margin))
-        GlassPrefPills(
-            prefs.centerMarginType(),
-            ReaderPreferences.CenterMarginTypes.mapIndexed { i, r -> stringResource(r) to i },
-        )
+        GlassPrefToggle(stringResource(MR.strings.pref_crop_borders), prefs.cropBorders())
     }
-
-    var sub by remember { mutableStateOf(if (webtoon) ReadingSub.Strip else ReadingSub.Page) }
-    SubChips(
-        listOf(MR.strings.glass_rset_sec_page, MR.strings.glass_rset_sub_strip, MR.strings.glass_rset_sub_turning).map { stringResource(it) },
-        sub.ordinal,
-    ) { sub = ReadingSub.entries[it] }
-    when (sub) {
-        ReadingSub.Page -> GlassPagePagerRows(screenModel)
-        ReadingSub.Strip -> GlassStripRows(screenModel)
-        ReadingSub.Turning -> GlassTurningRows(screenModel, extras, onClose)
+    GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), prefs.ocrOutlineVisible())
+    GlassCap(stringResource(MR.strings.glass_rset_scope))
+    GlassValueRow(stringResource(MR.strings.pref_category_reading_mode), modes.map { stringResource(it.stringRes) to it }, readingMode) { screenModel.onChangeReadingMode(it) }
+    GlassValueRow(stringResource(MR.strings.rotation_type), ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }
+    // in every mode: it decides whether a paged series switches to long strip (review 2026-12-02: strip-only hid it where it matters)
+    GlassPrefToggle(stringResource(SYMR.strings.auto_webtoon_mode), prefs.useAutoWebtoon())
+    if (webtoon) {
+        GlassCap(stringResource(MR.strings.glass_rset_sub_strip))
+        GlassStripRows(screenModel)
+        return
     }
+    GlassPrefValueRow(stringResource(SYMR.strings.pref_center_margin), prefs.centerMarginType(), ReaderPreferences.CenterMarginTypes.mapIndexed { i, r -> stringResource(r) to i })
+    GlassPrefToggle(stringResource(SYMR.strings.invert_double_pages), prefs.invertDoublePages())
+    val split by prefs.dualPageSplitPaged().collectAsState()
+    GlassPrefToggle(stringResource(MR.strings.pref_dual_page_split), prefs.dualPageSplitPaged())
+    if (split) GlassPrefToggle(stringResource(MR.strings.pref_dual_page_invert), prefs.dualPageInvertPaged())
+    val rotate by prefs.dualPageRotateToFit().collectAsState()
+    GlassPrefToggle(stringResource(MR.strings.pref_page_rotate), prefs.dualPageRotateToFit())
+    if (rotate) GlassPrefToggle(stringResource(MR.strings.pref_page_rotate_invert), prefs.dualPageRotateToFitInvert())
+    val scale by prefs.imageScaleType().collectAsState()
+    GlassCap(stringResource(MR.strings.glass_rset_cap_fit))
+    GlassPrefValueRow(stringResource(MR.strings.pref_image_scale_type), prefs.imageScaleType(), ReaderPreferences.ImageScaleType.mapIndexed { i, r -> stringResource(r) to i + 1 })
+    GlassPrefValueRow(stringResource(MR.strings.pref_zoom_start), prefs.zoomStart(), ReaderPreferences.ZoomStart.mapIndexed { i, r -> stringResource(r) to i + 1 })
+    if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
+        GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())
+    }
+    GlassPrefToggle(stringResource(MR.strings.pref_navigate_pan), prefs.navigateToPan())
+    Text(stringResource(MR.strings.glass_rset_strip_note), Modifier.padding(top = 6.dp), color = Glass.secondary, fontSize = Glass.caption)
 }
 
-/** Reading > Long strip: the webtoon / long-strip settings (padding, scale, crop, split, rotate, auto webtoon). */
+/** Long strip rows (padding, scale, crop, split, rotate, auto webtoon): shown in the Page tab while reading a long strip. */
 @Composable
 internal fun GlassStripRows(screenModel: ReaderSettingsScreenModel) {
     val prefs = screenModel.preferences
@@ -155,8 +130,7 @@ internal fun GlassStripRows(screenModel: ReaderSettingsScreenModel) {
     val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
     val scaleType by prefs.webtoonScaleType().collectAsState()
     if (readingMode != ReadingMode.CONTINUOUS_VERTICAL || prefs.longStripGapSmartScale().get()) {
-        GlassCap(stringResource(KMR.strings.pref_webtoon_scale_type))
-        GlassPills(ReaderPreferences.WebtoonScaleType.entries.map { stringResource(it.titleRes) to it }, scaleType) { prefs.webtoonScaleType().set(it) }
+        GlassValueRow(stringResource(KMR.strings.pref_webtoon_scale_type), ReaderPreferences.WebtoonScaleType.entries.map { stringResource(it.titleRes) to it }, scaleType) { prefs.webtoonScaleType().set(it) }
     }
     val padding by prefs.webtoonSidePadding().collectAsState()
     val percent = remember { NumberFormat.getPercentInstance() }
@@ -173,67 +147,16 @@ internal fun GlassStripRows(screenModel: ReaderSettingsScreenModel) {
     val rotate by prefs.dualPageRotateToFitWebtoon().collectAsState()
     GlassPrefToggle(stringResource(MR.strings.pref_page_rotate), prefs.dualPageRotateToFitWebtoon())
     if (rotate) GlassPrefToggle(stringResource(MR.strings.pref_page_rotate_invert), prefs.dualPageRotateToFitInvertWebtoon())
-    GlassPrefToggle(stringResource(SYMR.strings.auto_webtoon_mode), prefs.useAutoWebtoon())
 }
 
-/** Reading > Page: scale, zoom start, crop, landscape zoom, pan, split / rotate wide pages, invert double. */
+/** The Sharper tab: the switch, the model, the size cap, the PC helper and the "sharpen this volume" job. */
 @Composable
-internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
+internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel) {
     val prefs = screenModel.preferences
-    val scale by prefs.imageScaleType().collectAsState()
-    GlassCap(stringResource(MR.strings.pref_image_scale_type))
-    GlassPrefPills(prefs.imageScaleType(), ReaderPreferences.ImageScaleType.mapIndexed { i, r -> stringResource(r) to i + 1 })
-    GlassCap(stringResource(MR.strings.pref_zoom_start))
-    GlassPrefPills(prefs.zoomStart(), ReaderPreferences.ZoomStart.mapIndexed { i, r -> stringResource(r) to i + 1 })
-    GlassPrefToggle(stringResource(MR.strings.pref_crop_borders), prefs.cropBorders())
     val sharper by prefs.sharperPages().collectAsState()
+    GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
     GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages), prefs.sharperPages(), stringResource(MR.strings.glass_reader_sharper_pages_hint))
     if (sharper) {
-        // One choice of model (his wish: three switches were confusing). MangaJaNai exists only on a PC helper.
-        val pc by prefs.sharperPagesPc().collectAsState()
-        val picked by prefs.sharperPagesModel().collectAsState()
-        val model = if (picked == "mangajanai" && pc.isBlank()) "best" else picked
-        GlassCap(stringResource(MR.strings.glass_reader_sharper_model))
-        GlassPills(
-            buildList {
-                add(stringResource(MR.strings.glass_reader_sharper_model_best) to "best")
-                add(stringResource(MR.strings.glass_reader_sharper_model_fast) to "fast")
-                if (pc.isNotBlank()) add("MangaJaNai" to "mangajanai")
-            },
-            model,
-        ) { prefs.sharperPagesModel().set(it) }
-        Text(
-            stringResource(
-                when (model) {
-                    "fast" -> MR.strings.glass_reader_sharper_model_fast_hint
-                    "mangajanai" -> MR.strings.glass_reader_sharper_model_janai_hint
-                    else -> MR.strings.glass_reader_sharper_model_best_hint
-                },
-            ),
-            color = Glass.secondary,
-            fontSize = Glass.caption,
-        )
-        if (model != "mangajanai") GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
-        GlassCap(stringResource(MR.strings.glass_reader_sharper_pages_max))
-        GlassPrefPills(prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it } + (stringResource(MR.strings.glass_reader_sharper_pages_no_limit) to Int.MAX_VALUE))
-        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
-            Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
-        }
-        val pcToken by prefs.sharperPagesPcToken().collectAsState()
-        eu.kanade.tachiyomi.ui.glass.stats.GlassField(
-            value = pc,
-            onChange = { prefs.sharperPagesPc().set(it) },
-            label = stringResource(MR.strings.glass_reader_sharper_pc),
-            hint = stringResource(MR.strings.glass_reader_sharper_pc_hint),
-            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
-        )
-        if (pc.isNotBlank()) {
-            eu.kanade.tachiyomi.ui.glass.stats.GlassField(
-                value = pcToken,
-                onChange = { prefs.sharperPagesPcToken().set(it) },
-                label = stringResource(MR.strings.glass_reader_sharper_pc_token),
-            )
-        }
         val volume by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumeProgress.collectAsState()
         val pcSilent by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumePcSilent.collectAsState()
         val context = androidx.compose.ui.platform.LocalContext.current
@@ -254,27 +177,52 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
             color = Glass.secondary,
             fontSize = Glass.caption,
         )
+        GlassCap(stringResource(MR.strings.glass_rset_cap_setup))
+        // One choice of model (his wish: three switches were confusing). MangaJaNai exists only on a PC helper.
+        val pc by prefs.sharperPagesPc().collectAsState()
+        val picked by prefs.sharperPagesModel().collectAsState()
+        val model = if (picked == "mangajanai" && pc.isBlank()) "best" else picked
+        GlassValueRow(
+            stringResource(MR.strings.glass_reader_sharper_model),
+            buildList {
+                add(stringResource(MR.strings.glass_reader_sharper_model_best) to "best")
+                add(stringResource(MR.strings.glass_reader_sharper_model_fast) to "fast")
+                if (pc.isNotBlank()) add("MangaJaNai" to "mangajanai")
+            },
+            model,
+        ) { prefs.sharperPagesModel().set(it) }
+        Text(
+            stringResource(
+                when (model) {
+                    "fast" -> MR.strings.glass_reader_sharper_model_fast_hint
+                    "mangajanai" -> MR.strings.glass_reader_sharper_model_janai_hint
+                    else -> MR.strings.glass_reader_sharper_model_best_hint
+                },
+            ),
+            color = Glass.secondary,
+            fontSize = Glass.caption,
+        )
+        if (model != "mangajanai") GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
+        GlassPrefValueRow(stringResource(MR.strings.glass_reader_sharper_pages_max), prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it } + (stringResource(MR.strings.glass_reader_sharper_pages_no_limit) to Int.MAX_VALUE))
+        eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
+            Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)
+        }
+        val pcToken by prefs.sharperPagesPcToken().collectAsState()
+        eu.kanade.tachiyomi.ui.glass.stats.GlassField(
+            value = pc,
+            onChange = { prefs.sharperPagesPc().set(it) },
+            label = stringResource(MR.strings.glass_reader_sharper_pc),
+            hint = stringResource(MR.strings.glass_reader_sharper_pc_hint),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+        )
+        if (pc.isNotBlank()) {
+            eu.kanade.tachiyomi.ui.glass.stats.GlassField(
+                value = pcToken,
+                onChange = { prefs.sharperPagesPcToken().set(it) },
+                label = stringResource(MR.strings.glass_reader_sharper_pc_token),
+            )
+        }
     }
-    if (scale in ReaderPreferences.zoomWideImagesAllowedList) {
-        GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())
-    }
-    GlassPrefToggle(stringResource(MR.strings.pref_navigate_pan), prefs.navigateToPan())
-    val split by prefs.dualPageSplitPaged().collectAsState()
-    GlassPrefToggle(stringResource(MR.strings.pref_dual_page_split), prefs.dualPageSplitPaged())
-    if (split) GlassPrefToggle(stringResource(MR.strings.pref_dual_page_invert), prefs.dualPageInvertPaged())
-    val rotate by prefs.dualPageRotateToFit().collectAsState()
-    GlassPrefToggle(stringResource(MR.strings.pref_page_rotate), prefs.dualPageRotateToFit())
-    if (rotate) GlassPrefToggle(stringResource(MR.strings.pref_page_rotate_invert), prefs.dualPageRotateToFitInvert())
-    GlassPrefToggle(stringResource(SYMR.strings.invert_double_pages), prefs.invertDoublePages())
-    GlassCap(stringResource(MR.strings.glass_rset_page_turn))
-    GlassPrefPills(
-        prefs.pageTurnStyle(),
-        listOf(
-            stringResource(MR.strings.glass_rset_turn_off) to "off",
-            stringResource(MR.strings.glass_rset_turn_flip) to "flip",
-            stringResource(MR.strings.glass_rset_turn_curl) to "curl",
-        ),
-    )
 }
 
 private val themes = listOf(
@@ -284,37 +232,61 @@ private val themes = listOf(
     MR.strings.automatic_background to 3,
 )
 
-/** Display (mockup A): General / Filters / Page bar. Filters keep the reader bars: the page beside the panel changes live. */
+/** The Light tab: While reading (brightness, background, keep screen on), then Colour filters. The bars stay: the page beside the panel changes live. */
 @Composable
-internal fun GlassDisplaySection(screenModel: ReaderSettingsScreenModel) {
-    var sub by remember { mutableStateOf(0) }
-    SubChips(listOf(MR.strings.glass_rset_sub_general, MR.strings.glass_rset_sec_filters, MR.strings.glass_rset_sub_pagebar).map { stringResource(it) }, sub) { sub = it }
-    when (sub) {
-        0 -> GlassGeneralRows(screenModel)
-        1 -> GlassFiltersSection(screenModel)
-        else -> GlassPageBarRows(screenModel)
+internal fun GlassLightSection(screenModel: ReaderSettingsScreenModel) {
+    val prefs = screenModel.preferences
+    GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
+    GlassPrefToggle(stringResource(MR.strings.pref_custom_brightness), prefs.customBrightness())
+    val customBrightness by prefs.customBrightness().collectAsState()
+    if (customBrightness) {
+        val value by prefs.customBrightnessValue().collectAsState()
+        GlassSliderRow(stringResource(MR.strings.pref_custom_brightness), value, -75..100, "$value") { prefs.customBrightnessValue().set(it) }
+    }
+    GlassPrefValueRow(stringResource(MR.strings.pref_reader_theme), prefs.readerTheme(), themes.map { (r, v) -> stringResource(r) to v })
+    GlassPrefToggle(stringResource(MR.strings.pref_keep_screen_on), prefs.keepScreenOn())
+    GlassCap(stringResource(MR.strings.glass_rset_cap_filters))
+    GlassPrefToggle(stringResource(MR.strings.pref_custom_color_filter), prefs.colorFilter())
+    val colorFilter by prefs.colorFilter().collectAsState()
+    if (colorFilter) {
+        val argb by prefs.colorFilterValue().collectAsState()
+        listOf(
+            MR.strings.color_filter_r_value to 16,
+            MR.strings.color_filter_g_value to 8,
+            MR.strings.color_filter_b_value to 0,
+            MR.strings.color_filter_a_value to 24,
+        ).forEach { (label, shift) ->
+            val v = colorPart(argb, shift)
+            GlassSliderRow(stringResource(label), v, 0..255, "$v") { new ->
+                prefs.colorFilterValue().getAndSet { withColorPart(it, new, shift) }
+            }
+        }
+        GlassPrefValueRow(stringResource(MR.strings.pref_color_filter_mode), prefs.colorFilterMode(), ReaderPreferences.ColorFilterMode.mapIndexed { i, p -> stringResource(p.first) to i })
+    }
+    GlassPrefToggle(stringResource(MR.strings.pref_grayscale), prefs.grayscale())
+    GlassPrefToggle(stringResource(MR.strings.pref_inverted_colors), prefs.invertedColors())
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Pill(stringResource(MR.strings.glass_rset_reset_filters), onClick = {
+            listOf(
+                prefs.customBrightness(), prefs.colorFilter(), prefs.grayscale(), prefs.invertedColors(),
+            ).forEach { it.delete() }
+            prefs.customBrightnessValue().delete()
+            prefs.colorFilterValue().delete()
+            prefs.colorFilterMode().delete()
+        }, small = true)
     }
 }
 
-/** Display > General: background, page number, fullscreen, cutout, keep screen on. */
+/** Controls > Bars and screen: page number, fullscreen, cutout, and the seekbar options. */
 @Composable
-private fun GlassGeneralRows(screenModel: ReaderSettingsScreenModel) {
+private fun GlassBarsRows(screenModel: ReaderSettingsScreenModel) {
     val prefs = screenModel.preferences
-    GlassCap(stringResource(MR.strings.pref_reader_theme))
-    GlassPrefPills(prefs.readerTheme(), themes.map { (r, v) -> stringResource(r) to v })
     GlassPrefToggle(stringResource(MR.strings.pref_show_page_number), prefs.showPageNumber())
     GlassPrefToggle(stringResource(MR.strings.pref_fullscreen), prefs.fullscreen())
     val fullscreen by prefs.fullscreen().collectAsState()
     if (LocalActivity.current?.hasDisplayCutout() == true && fullscreen) {
         GlassPrefToggle(stringResource(MR.strings.pref_cutout_short), prefs.drawUnderCutout())
     }
-    GlassPrefToggle(stringResource(MR.strings.pref_keep_screen_on), prefs.keepScreenOn())
-}
-
-/** Display > Page bar: the seekbar options. */
-@Composable
-private fun GlassPageBarRows(screenModel: ReaderSettingsScreenModel) {
-    val prefs = screenModel.preferences
     GlassPrefToggle(stringResource(SYMR.strings.pref_force_horz_seekbar), prefs.forceHorizontalSeekbar())
     val horizontal by prefs.forceHorizontalSeekbar().collectAsState()
     if (!horizontal) {
@@ -330,7 +302,7 @@ private fun TapZonePicture(nav: ViewerNavigation, rtl: Boolean, label: String, s
     Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(
             Modifier
-                .fillMaxWidth(0.62f)
+                .fillMaxWidth(0.86f)
                 .aspectRatio(0.72f)
                 .graphicsLayer { alpha = if (selected) 1f else 0.45f }
                 .clip(shape),
@@ -360,9 +332,9 @@ private fun LegendDot(color: Color, label: String) {
     }
 }
 
-/** Taps and gestures: the six tap-zone pictures, invert, smaller zones, long tap, zoom gestures. */
+/** The Controls tab: Taps and zoom, Bars and screen, OCR. */
 @Composable
-internal fun GlassTapsSection(screenModel: ReaderSettingsScreenModel) {
+internal fun GlassControlsSection(screenModel: ReaderSettingsScreenModel) {
     val prefs = screenModel.preferences
     val webtoon = isWebtoon(screenModel)
     val viewer by screenModel.viewerFlow.collectAsState()
@@ -380,12 +352,10 @@ internal fun GlassTapsSection(screenModel: ReaderSettingsScreenModel) {
             LNavigation(), KindlishNavigation(), EdgeNavigation(), RightAndLeftNavigation(), DisabledNavigation(),
         ).onEach { it.invertMode = invert }
     }
-    GlassCap(stringResource(MR.strings.pref_viewer_nav))
-    navs.withIndex().chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (i, n) ->
-                TapZonePicture(n, rtl, stringResource(ReaderPreferences.TapZones[i]), nav == i, { navPref.set(i) }, Modifier.weight(1f))
-            }
+    GlassCap(stringResource(MR.strings.glass_rset_cap_taps), first = true)
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        navs.forEachIndexed { i, n ->
+            TapZonePicture(n, rtl, stringResource(ReaderPreferences.TapZones[i]), nav == i, { navPref.set(i) }, Modifier.weight(1f))
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -393,11 +363,10 @@ internal fun GlassTapsSection(screenModel: ReaderSettingsScreenModel) {
         LegendDot(Color(0xFF3A3F47), stringResource(MR.strings.glass_rset_legend_prev))
         LegendDot(Color(0xFFE9E7E2), stringResource(MR.strings.glass_rset_legend_bars))
     }
-    if (nav != 5) {
-        GlassCap(stringResource(MR.strings.pref_read_with_tapping_inverted))
-        GlassPills(ReaderPreferences.TappingInvertMode.entries.map { stringResource(it.titleRes) to it }, invert) { invertPref.set(it) }
-    }
     Box(Modifier.padding(top = 6.dp))
+    if (nav != 5) {
+        GlassValueRow(stringResource(MR.strings.pref_read_with_tapping_inverted), ReaderPreferences.TappingInvertMode.entries.map { stringResource(it.titleRes) to it }, invert) { invertPref.set(it) }
+    }
     GlassPrefToggle(stringResource(KMR.strings.pref_viewer_nav_smaller_tap_zone), prefs.smallerTapZone())
     GlassPrefToggle(stringResource(MR.strings.pref_read_with_long_tap), prefs.readWithLongTap())
     if (webtoon) {
@@ -409,62 +378,15 @@ internal fun GlassTapsSection(screenModel: ReaderSettingsScreenModel) {
         val noZoom by prefs.pagedDisableZoomIn().collectAsState()
         if (!noZoom) GlassPrefToggle(stringResource(MR.strings.pref_double_tap_zoom), prefs.pagedDoubleTapZoomEnabled())
     }
+    GlassCap(stringResource(MR.strings.glass_rset_cap_bars))
+    GlassBarsRows(screenModel)
+    GlassCap(stringResource(MR.strings.glass_rset_sec_ocr))
+    GlassPrefToggle(stringResource(MR.strings.pref_ocr_two_finger_gesture), prefs.ocrTwoFingerGestureEnabled())
 }
 
 private fun colorPart(color: Int, shift: Int) = (color shr shift) and 0xFF
 
 private fun withColorPart(current: Int, value: Int, shift: Int) = (value shl shift) or (current and (0xFF shl shift).inv())
-
-/** Brightness, colour filter, grayscale, invert, and a reset. */
-@Composable
-internal fun GlassFiltersSection(screenModel: ReaderSettingsScreenModel) {
-    val prefs = screenModel.preferences
-    GlassPrefToggle(stringResource(MR.strings.pref_custom_brightness), prefs.customBrightness())
-    val customBrightness by prefs.customBrightness().collectAsState()
-    if (customBrightness) {
-        val value by prefs.customBrightnessValue().collectAsState()
-        GlassSliderRow(stringResource(MR.strings.pref_custom_brightness), value, -75..100, "$value") { prefs.customBrightnessValue().set(it) }
-    }
-    GlassDivider()
-    GlassPrefToggle(stringResource(MR.strings.pref_custom_color_filter), prefs.colorFilter())
-    val colorFilter by prefs.colorFilter().collectAsState()
-    if (colorFilter) {
-        val argb by prefs.colorFilterValue().collectAsState()
-        listOf(
-            MR.strings.color_filter_r_value to 16,
-            MR.strings.color_filter_g_value to 8,
-            MR.strings.color_filter_b_value to 0,
-            MR.strings.color_filter_a_value to 24,
-        ).forEach { (label, shift) ->
-            val v = colorPart(argb, shift)
-            GlassSliderRow(stringResource(label), v, 0..255, "$v") { new ->
-                prefs.colorFilterValue().getAndSet { withColorPart(it, new, shift) }
-            }
-        }
-        GlassCap(stringResource(MR.strings.pref_color_filter_mode))
-        GlassPrefPills(prefs.colorFilterMode(), ReaderPreferences.ColorFilterMode.mapIndexed { i, p -> stringResource(p.first) to i })
-    }
-    GlassDivider()
-    GlassPrefToggle(stringResource(MR.strings.pref_grayscale), prefs.grayscale())
-    GlassPrefToggle(stringResource(MR.strings.pref_inverted_colors), prefs.invertedColors())
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Pill(stringResource(MR.strings.glass_rset_reset_filters), onClick = {
-            listOf(
-                prefs.customBrightness(), prefs.colorFilter(), prefs.grayscale(), prefs.invertedColors(),
-            ).forEach { it.delete() }
-            prefs.customBrightnessValue().delete()
-            prefs.colorFilterValue().delete()
-            prefs.colorFilterMode().delete()
-        }, small = true)
-    }
-}
-
-/** kumahon's OCR outlines and two-finger gesture. */
-@Composable
-internal fun GlassOcrSection(screenModel: ReaderSettingsScreenModel) {
-    GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), screenModel.preferences.ocrOutlineVisible())
-    GlassPrefToggle(stringResource(MR.strings.pref_ocr_two_finger_gesture), screenModel.preferences.ocrTwoFingerGestureEnabled())
-}
 
 private val flashColors = listOf(
     MR.strings.pref_flash_style_black to ReaderPreferences.FlashColor.BLACK,
@@ -472,21 +394,29 @@ private val flashColors = listOf(
     MR.strings.pref_flash_style_white_black to ReaderPreferences.FlashColor.WHITE_BLACK,
 )
 
-/** Reading > Turning pages: chapter transition, page transitions, smooth scroll, flash on page turn, the Auto-scroll chip. */
+/** The Turning tab: While reading (Auto-scroll button, page turn), then Set once (transitions, flash, smooth scroll). */
 @Composable
-internal fun GlassTurningRows(screenModel: ReaderSettingsScreenModel, extras: GlassSettingsExtras, onClose: () -> Unit) {
+internal fun GlassTurningSection(screenModel: ReaderSettingsScreenModel, extras: GlassSettingsExtras, onClose: () -> Unit) {
     val prefs = screenModel.preferences
     val webtoon = isWebtoon(screenModel)
-    GlassPrefToggle(stringResource(MR.strings.pref_always_show_chapter_transition), prefs.alwaysShowChapterTransition())
-    GlassPrefToggle(stringResource(MR.strings.pref_page_transitions), if (webtoon) prefs.pageTransitionsWebtoon() else prefs.pageTransitionsPager())
-    if (webtoon) GlassPrefToggle(stringResource(SYMR.strings.pref_smooth_scroll), prefs.smoothAutoScroll())
+    GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
     extras.onAutoScroll?.let {
-        Box(Modifier.padding(vertical = 6.dp)) {
+        Box(Modifier.padding(vertical = 4.dp)) {
             GlassChip(stringResource(MR.strings.glass_settings_auto_scroll), selected = false, onClick = { onClose(); it() }, leading = "play")
         }
     }
-
-    GlassDivider()
+    GlassPrefInlineOptions(
+        stringResource(MR.strings.glass_rset_page_turn),
+        prefs.pageTurnStyle(),
+        listOf(
+            stringResource(MR.strings.glass_rset_turn_off) to "off",
+            stringResource(MR.strings.glass_rset_turn_flip) to "flip",
+            stringResource(MR.strings.glass_rset_turn_curl) to "curl",
+        ),
+    )
+    GlassCap(stringResource(MR.strings.glass_rset_cap_setonce))
+    GlassPrefToggle(stringResource(MR.strings.pref_page_transitions), if (webtoon) prefs.pageTransitionsWebtoon() else prefs.pageTransitionsPager())
+    GlassPrefToggle(stringResource(MR.strings.pref_always_show_chapter_transition), prefs.alwaysShowChapterTransition())
     GlassPrefToggle(stringResource(MR.strings.pref_flash_page), prefs.flashOnPageChange())
     val flash by prefs.flashOnPageChange().collectAsState()
     if (flash) {
@@ -500,7 +430,7 @@ internal fun GlassTurningRows(screenModel: ReaderSettingsScreenModel, extras: Gl
             stringResource(MR.strings.pref_flash_page_interval), interval, 1..10,
             pluralStringResource(MR.plurals.pref_pages, interval, interval),
         ) { prefs.flashPageInterval().set(it) }
-        GlassCap(stringResource(MR.strings.pref_flash_with))
-        GlassPrefPills(prefs.flashColor(), flashColors.map { (r, v) -> stringResource(r) to v })
+        GlassPrefValueRow(stringResource(MR.strings.pref_flash_with), prefs.flashColor(), flashColors.map { (r, v) -> stringResource(r) to v })
     }
+    if (webtoon) GlassPrefToggle(stringResource(SYMR.strings.pref_smooth_scroll), prefs.smoothAutoScroll())
 }

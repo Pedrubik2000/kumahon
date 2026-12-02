@@ -15,11 +15,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
+import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.core.common.preference.Preference
@@ -44,10 +50,10 @@ import tachiyomi.presentation.core.util.collectAsState
 
 /** 12sp uppercase caption above a group. */
 @Composable
-internal fun GlassCap(text: String, modifier: Modifier = Modifier) {
+internal fun GlassCap(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
     Text(
         text.uppercase(),
-        modifier.padding(top = 14.dp, bottom = 8.dp),
+        modifier.padding(top = if (first) 4.dp else 12.dp, bottom = 4.dp),
         color = Glass.secondary,
         fontSize = Glass.caption,
         letterSpacing = 1.2.sp,
@@ -108,7 +114,7 @@ internal fun <T> GlassPrefSegmented(pref: Preference<T>, options: List<Pair<Stri
 /** Label (+ optional 12sp hint) and a Glass toggle on the right. */
 @Composable
 internal fun GlassToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, hint: String? = null) {
-    Row(Modifier.fillMaxWidth().height(if (hint == null) 44.dp else 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(if (hint == null) 40.dp else 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 15.sp)
             hint?.let { Text(it, color = Glass.secondary, fontSize = Glass.caption) }
@@ -123,10 +129,60 @@ internal fun GlassPrefToggle(label: String, pref: Preference<Boolean>, hint: Str
     GlassToggleRow(label, checked, { pref.set(it) }, hint)
 }
 
+/** A short setting with its options inline (label left, options right; the selected one white and bold): Page layout, Page turn. */
+@Composable
+internal fun <T> GlassInlineOptions(label: String, options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 15.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (text, value) -> GlassChip(text, selected = value == selected, onClick = { onSelect(value) }) }
+        }
+    }
+}
+
+@Composable
+internal fun <T> GlassPrefInlineOptions(label: String, pref: Preference<T>, options: List<Pair<String, T>>) {
+    val value by pref.collectAsState()
+    GlassInlineOptions(label, options, value) { pref.set(it) }
+}
+
+/** A setting with many values: shows the current value and opens a short list (square, no outline) when tapped. */
+@Composable
+internal fun <T> GlassValueRow(label: String, options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val current = options.firstOrNull { it.second == selected }?.first ?: ""
+    Box {
+        Row(
+            Modifier.fillMaxWidth().height(40.dp).clickable { open = true },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(label, Modifier.weight(1f), fontSize = 15.sp)
+            Text(current, color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
+            GlassIcon("chevRight", size = 16.dp, tint = Glass.secondary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Glass.raised, shape = RectangleShape, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+            options.forEach { (text, value) ->
+                val on = value == selected
+                DropdownMenuItem(
+                    text = { Text(text, color = if (on) Glass.ink else Glass.secondary, fontSize = Glass.body, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { open = false; onSelect(value) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun <T> GlassPrefValueRow(label: String, pref: Preference<T>, options: List<Pair<String, T>>) {
+    val value by pref.collectAsState()
+    GlassValueRow(label, options, value) { pref.set(it) }
+}
+
 /** label | slider | value, as in the mockup's filter rows. */
 @Composable
 internal fun GlassSliderRow(label: String, value: Int, range: IntRange, valueText: String, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, Modifier.width(92.dp), fontSize = Glass.body, maxLines = 2)
         Slider(
             value = value.toFloat(),

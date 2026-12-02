@@ -861,6 +861,19 @@
     <string name="glass_rset_legend_next">next page</string>
     <string name="glass_rset_legend_prev">previous</string>
     <string name="glass_rset_legend_bars">bars</string>
+    <string name="glass_rset_tab_page">Page</string>
+    <string name="glass_rset_tab_light">Light</string>
+    <string name="glass_rset_tab_turning">Turning</string>
+    <string name="glass_rset_tab_controls">Controls</string>
+    <string name="glass_rset_tab_sharper">Sharper</string>
+    <string name="glass_rset_cap_fit">Fit and zoom</string>
+    <string name="glass_rset_cap_reading">While reading</string>
+    <string name="glass_rset_cap_setonce">Set once</string>
+    <string name="glass_rset_cap_filters">Colour filters</string>
+    <string name="glass_rset_cap_taps">Taps and zoom</string>
+    <string name="glass_rset_cap_bars">Bars and screen</string>
+    <string name="glass_rset_cap_setup">Setup</string>
+    <string name="glass_rset_strip_note">Long strip rows appear here when reading a long strip.</string>
     <!-- Glass reader panels: statistics, OCR source, volumes, long-press -->
     <string name="glass_stats_session">This session</string>
     <string name="glass_stats_chars_read">characters read</string>

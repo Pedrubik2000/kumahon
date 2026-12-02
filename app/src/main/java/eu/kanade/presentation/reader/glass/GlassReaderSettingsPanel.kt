@@ -2,6 +2,8 @@ package eu.kanade.presentation.reader.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
@@ -27,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -38,8 +43,11 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
-/** The four tabs of the Glass settings panel (mockup A: Four tabs). */
-enum class GlassSettingsSection { Reading, Display, Taps, Ocr }
+/** The five tabs of the Glass settings panel (layout B: five purpose tabs). */
+enum class GlassSettingsSection { Page, Light, Turning, Controls, Sharper }
+
+/** The tab last used: the panel opens on it again instead of jumping back to the first. Lives as long as the app process. */
+private var lastSection = GlassSettingsSection.Page
 
 /** What the top bar's old "more" menu held, now at the end of the settings: auto-scroll (More) and the web view / browser / share row. */
 class GlassSettingsExtras(
@@ -101,31 +109,32 @@ internal fun GlassPanelTitle(title: String, onClose: () -> Unit, trailing: @Comp
     }
 }
 
-/** The Glass settings panel (mockup A, four tabs): serif title, one row of four tabs, then the rows of the tab. */
+/** The Glass settings panel (layout B): title, one row of five tabs named by what they change, then the rows of the tab. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GlassReaderSettingsPanel(
     screenModel: ReaderSettingsScreenModel,
-    initial: GlassSettingsSection,
+    /** A tab to open on (the mode / rotation pickers open Page); null = the tab used last. */
+    initial: GlassSettingsSection? = null,
     onClose: () -> Unit,
     onShowMenus: () -> Unit,
     onHideMenus: () -> Unit,
     extras: GlassSettingsExtras = GlassSettingsExtras(),
 ) {
-    var section by remember { mutableStateOf(initial) }
+    var section by remember { mutableStateOf(initial ?: lastSection) }
     // The bars stay on every tab (Filters too): the page beside the panel changes live.
     LaunchedEffect(Unit) { onShowMenus() }
 
     GlassSidePanel(onLeft = false, onClose = onClose) {
         GlassPanelTitle(stringResource(MR.strings.glass_rset_title), onClose)
-        Text(stringResource(MR.strings.glass_rset_subline), Modifier.padding(bottom = 10.dp), color = Glass.secondary, fontSize = Glass.caption)
-        GlassSegmented(GlassSettingsSection.entries.map { stringResource(it.label()) to it }, section) { section = it }
+        GlassTabs(GlassSettingsSection.entries.map { stringResource(it.label()) to it }, section) { section = it; lastSection = it }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (section) {
-                GlassSettingsSection.Reading -> GlassReadingSection(screenModel, extras, onClose)
-                GlassSettingsSection.Display -> GlassDisplaySection(screenModel)
-                GlassSettingsSection.Taps -> GlassTapsSection(screenModel)
-                GlassSettingsSection.Ocr -> GlassOcrSection(screenModel)
+                GlassSettingsSection.Page -> GlassPageSection(screenModel)
+                GlassSettingsSection.Light -> GlassLightSection(screenModel)
+                GlassSettingsSection.Turning -> GlassTurningSection(screenModel, extras, onClose)
+                GlassSettingsSection.Controls -> GlassControlsSection(screenModel)
+                GlassSettingsSection.Sharper -> GlassSharperSection(screenModel)
             }
         }
         if (extras.onWebView != null || extras.onBrowser != null || extras.onShare != null) {
@@ -140,8 +149,23 @@ fun GlassReaderSettingsPanel(
 }
 
 private fun GlassSettingsSection.label() = when (this) {
-    GlassSettingsSection.Reading -> MR.strings.glass_rset_tab_reading
-    GlassSettingsSection.Display -> MR.strings.glass_rset_sec_display
-    GlassSettingsSection.Taps -> MR.strings.glass_rset_sec_taps
-    GlassSettingsSection.Ocr -> MR.strings.glass_rset_sec_ocr
+    GlassSettingsSection.Page -> MR.strings.glass_rset_tab_page
+    GlassSettingsSection.Light -> MR.strings.glass_rset_tab_light
+    GlassSettingsSection.Turning -> MR.strings.glass_rset_tab_turning
+    GlassSettingsSection.Controls -> MR.strings.glass_rset_tab_controls
+    GlassSettingsSection.Sharper -> MR.strings.glass_rset_tab_sharper
+}
+
+/** One row of text tabs: the open one white and bold with a 2 dp underline, the others secondary (square, no outline). */
+@Composable
+private fun <T> GlassTabs(tabs: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        tabs.forEach { (label, value) ->
+            val on = value == selected
+            Column(Modifier.clickable { onSelect(value) }.height(40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(label, color = if (on) Glass.ink else Glass.secondary, fontSize = Glass.body, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                Box(Modifier.padding(top = 3.dp).height(2.dp).width(24.dp).background(if (on) Glass.ink else Color.Transparent))
+            }
+        }
+    }
 }
