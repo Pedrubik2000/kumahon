@@ -32,13 +32,23 @@ object KumahonTiming {
     /** A step of opening a volume, from the reader's start (nothing once the first page is on screen). */
     fun readerStep(what: String) { openedAt.takeIf { it > 0 }?.let { since("volume open: $what", it) } }
 
-    fun readerOpened() { openedAt = SystemClock.elapsedRealtime(); turnedTo = -1 }
+    // the tap that opens a volume (ReaderActivity.newIntent): its time until the reader starts, and until the first page
+    @Volatile private var tappedAt = 0L
+    fun tapped() { tappedAt = SystemClock.elapsedRealtime() }
+
+    fun readerOpened() {
+        openedAt = SystemClock.elapsedRealtime(); turnedTo = -1
+        if (tappedAt > 0 && openedAt - tappedAt < 10_000) log("tap -> reader starts", openedAt - tappedAt) else tappedAt = 0
+    }
     fun pageSelected(index: Int) { turnedAt = SystemClock.elapsedRealtime(); turnedTo = index }
 
     /** A page image is on screen; true when it is the page just opened or turned to (then its OCR is timed too). */
     fun pageShown(index: Int): Boolean {
         if (index != turnedTo) return false
-        if (openedAt > 0) { since("volume open -> first page", openedAt); openedAt = 0 }
+        if (openedAt > 0) {
+            since("volume open -> first page", openedAt); openedAt = 0
+            if (tappedAt > 0) { since("TAP -> first page", tappedAt); tappedAt = 0 }
+        }
         else since("page turn -> page ${index + 1} shown", turnedAt)
         turnedTo = -1
         return true

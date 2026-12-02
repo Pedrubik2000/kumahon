@@ -209,6 +209,7 @@ class ReaderActivity : BaseActivity() {
         private val ocrProgressHudTopPadding = 124.dp
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?/* SY --> */, page: Int? = null/* SY <-- */): Intent {
+            eu.kanade.tachiyomi.util.KumahonTiming.tapped()
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
                 putExtra("chapter", chapterId)
