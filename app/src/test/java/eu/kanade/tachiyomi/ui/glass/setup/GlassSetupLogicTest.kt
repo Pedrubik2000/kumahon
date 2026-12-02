@@ -40,9 +40,6 @@ class GlassSetupLogicTest {
     fun `eight steps, the summary after them, one name each`() {
         GlassSetupLogic.STEPS shouldBe 8
         GlassSetupLogic.SUMMARY shouldBe 8
-        GlassSetupLogic.NAMES.size shouldBe GlassSetupLogic.STEPS
-        GlassSetupLogic.NAMES.last() shouldBe "Look"
-        GlassSetupLogic.NAMES[6] shouldBe "Known words"
         GlassSetupLogic.needed(7) shouldBe false
         GlassSetupLogic.tag(5, 2) shouldBe "CAN SKIP"
         GlassSetupLogic.tag(6, 2) shouldBe "CAN SKIP"
@@ -63,10 +60,9 @@ class GlassSetupLogicTest {
 
     @Test
     fun `the missing line names one, two or three steps`() {
-        GlassSetupLogic.missingLine(listOf("Storage")) shouldBe "Finish Storage first"
-        GlassSetupLogic.missingLine(listOf("Real-Debrid", "Storage")) shouldBe "Finish Real-Debrid and Storage first"
-        GlassSetupLogic.missingLine(listOf("AniList", "Real-Debrid", "Storage")) shouldBe
-            "Finish AniList, Real-Debrid and Storage first"
+        GlassSetupLogic.missingNames(listOf("Storage"), "and") shouldBe "Storage"
+        GlassSetupLogic.missingNames(listOf("Real-Debrid", "Storage"), "and") shouldBe "Real-Debrid and Storage"
+        GlassSetupLogic.missingNames(listOf("AniList", "Real-Debrid", "Storage"), "and") shouldBe "AniList, Real-Debrid and Storage"
     }
 
     @Test

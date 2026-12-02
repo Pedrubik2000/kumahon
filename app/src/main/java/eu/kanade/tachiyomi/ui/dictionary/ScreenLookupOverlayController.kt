@@ -260,6 +260,7 @@ internal fun ScreenLookupOverlay(
     val localDensity = LocalDensity.current
     val repository = remember { Injekt.get<DictionaryRepository>() }
     val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
+    val glassUi = remember { Injekt.get<eu.kanade.domain.ui.UiPreferences>().glassUi().get() }
     val boxScaleX = dictionaryPreferences.ocrBoxScaleX().get()
     val boxScaleY = dictionaryPreferences.ocrBoxScaleY().get()
 
@@ -430,6 +431,7 @@ internal fun ScreenLookupOverlay(
                     onRequestSentenceAudio = onRequestSentenceAudio,
                     usePopup = false,
                     titleId = titleId,
+                    glass = glassUi, // ResolveGlassDark() inside the popup follows the Glass light / dark
                     onTermMatched = { count, off ->
                         matchedCharCount = count
                         matchOffset = off

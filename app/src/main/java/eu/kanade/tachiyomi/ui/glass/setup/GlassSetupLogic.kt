@@ -13,9 +13,6 @@ object GlassSetupLogic {
     const val STEPS = 8
     const val SUMMARY = 8
 
-    /** The step names as the bars, the summary rows and [missingLine] say them. */
-    val NAMES = listOf("AniList", "Real-Debrid", "Storage", "Notifications", "Dictionary", "Word colouring", "Known words", "Look")
-
     /** AniList (0) and Storage (2) are needed; Real-Debrid (1), Notifications (3), Dictionary (4), Word colouring (5), Known words (6) and Look (7) can be skipped. */
     fun needed(step: Int): Boolean = step == 0 || step == 2
 
@@ -32,11 +29,9 @@ object GlassSetupLogic {
     /** The first missing step, or the summary when nothing is missing. */
     fun firstStep(facts: Facts): Int = missing(facts).firstOrNull() ?: SUMMARY
 
-    /** "Finish Storage first", "Finish AniList and Storage first" (three names read "A, B and C"). */
-    fun missingLine(names: List<String>): String {
-        val list = if (names.size > 1) names.dropLast(1).joinToString(", ") + " and " + names.last() else names.firstOrNull().orEmpty()
-        return "Finish $list first"
-    }
+    /** The names of the "Finish X first" line: "Storage", "AniList and Storage", "A, B and C" ([and] = the translated word; the line itself is MR.strings.glass_setup_finish_first). */
+    fun missingNames(names: List<String>, and: String): String =
+        if (names.size > 1) names.dropLast(1).joinToString(", ") + " $and " + names.last() else names.firstOrNull().orEmpty()
 
     /** Known words has a source once a Jiten list was imported, kumapie is paired, or the kuma3 / AnkiDroid layer is on. */
     fun knownSourcesSet(jitenImported: Boolean, kumapiePaired: Boolean, ankiOn: Boolean): Boolean = jitenImported || kumapiePaired || ankiOn

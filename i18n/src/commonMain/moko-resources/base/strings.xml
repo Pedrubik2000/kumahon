@@ -1223,6 +1223,8 @@
     <string name="glass_setup_set_up">Set up</string>
     <string name="glass_setup_continue">Continue</string>
     <string name="glass_setup_needed">Needed to go on</string>
+    <string name="glass_setup_finish_first">Finish %1$s first</string>
+    <string name="glass_setup_and">and</string>
     <string name="glass_setup_or_not_now">Or tap Not now</string>
     <string name="glass_setup_open_home">Open Home</string>
     <string name="glass_setup_finish">Done</string>

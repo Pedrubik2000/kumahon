@@ -362,7 +362,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 GlassIcon("alert", size = 18.dp)
-                                Text(GlassSetupLogic.missingLine(missing.map { names[it] }), color = Glass.ink, fontSize = Glass.body)
+                                Text(stringResource(MR.strings.glass_setup_finish_first, GlassSetupLogic.missingNames(missing.map { names[it] }, stringResource(MR.strings.glass_setup_and))), color = Glass.ink, fontSize = Glass.body)
                             }
                         }
                     }

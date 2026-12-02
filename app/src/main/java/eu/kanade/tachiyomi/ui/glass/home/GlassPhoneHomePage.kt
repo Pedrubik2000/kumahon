@@ -119,7 +119,7 @@ fun GlassPhoneHomePage(
                             Modifier
                                 .size(if (on) 24.dp else 8.dp, 8.dp)
                                 .clip(RectangleShape)
-                                .background(if (on) Glass.ice else Glass.ink.copy(alpha = 0.4f)),
+                                .background(if (on) Glass.ice else Glass.stateOff.copy(alpha = 0.4f)),
                         )
                     }
                 }

@@ -45,12 +45,17 @@ object Cards {
         val t = System.nanoTime()
         // the key's spelling starts with a character the card's word field holds: SQL narrows to those cards, lowest id first
         val spelling = want.removePrefix("ja|").substringBefore('\t').ifEmpty { return null }
-        val first = String(Character.toChars(spelling.codePointAt(0)))
-        // WordKey.plain() decodes entities (&#NNNN;, &amp;) before the key is built, so the raw column may hold the character as an entity:
-        // search the character and its numeric entity; a card the narrowed search misses falls back to the full scan.
+        // an ASCII first character (Tシャツ, CD) or '&' is too common to narrow by: use the first non-ASCII one; only an all-ASCII spelling scans every card
+        val at = spelling.indexOfFirst { it.code >= 0x80 }
         val srs = store(context)
-        val found = srs.cardsWith(first, "&#${spelling.codePointAt(0)};").firstOrNull { keyOf(it) == want }
-            ?: if (spelling.codePointAt(0) < 0x80 || '&' in first) srs.cards().sortedBy { it.id }.firstOrNull { keyOf(it) == want } else null
+        val found = if (at >= 0) {
+            val cp = spelling.codePointAt(at)
+            // WordKey.plain() decodes entities (&#NNNN;, &amp;) before the key is built, so the raw column may hold the character as an entity:
+            // search the character and its numeric entity
+            srs.cardsWith(String(Character.toChars(cp)), "&#$cp;").firstOrNull { keyOf(it) == want }
+        } else {
+            srs.cards().sortedBy { it.id }.firstOrNull { keyOf(it) == want }
+        }
         Log.i("KumahonTiming", "word card: ${if (found != null) "found" else "none"} in ${(System.nanoTime() - t) / 1_000_000} ms")
         return found
     }
