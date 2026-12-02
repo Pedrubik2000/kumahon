@@ -255,6 +255,16 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
         mihon.feature.stats.anki.AnkiKnownWords.refreshOnStart(this)
         mihon.feature.stats.anki.OwnCardsBackfill.runOnStart(this)
+        // KumaHub places: the manga history rows (the sync thread calls this, blocking)
+        chimahon.srs.Cards.mangaRows = {
+            kotlinx.coroutines.runBlocking {
+                Injekt.get<tachiyomi.data.DatabaseHandler>().awaitList {
+                    historyQueries.getReadPlaces(eu.kanade.tachiyomi.data.track.TrackerManager.ANILIST) { _, title, remoteId, number, page, lastRead ->
+                        chimahon.srs.Places.ReadRow(title, remoteId, number, page.toInt(), lastRead?.time ?: 0L)
+                    }
+                }
+            }
+        }
         eu.kanade.tachiyomi.data.releases.ReleasesWorker.schedule(this)
         // Chimahon <--
     }

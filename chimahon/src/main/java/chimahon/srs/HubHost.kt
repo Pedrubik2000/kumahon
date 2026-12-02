@@ -69,7 +69,7 @@ object HubHost {
         if (server != null) return
         val peer = Cards.peer(app)
         val name = peer.deviceName()
-        val store = HubStore(File(app.filesDir, "hub/hub.json").also { it.parentFile?.mkdirs() }, name) { Log.w("kumahon", it) }
+        val store = HubStore(File(app.filesDir, "hub/hub.json").also { it.parentFile?.mkdirs() }, name, app = kumahub.srs.SyncProtocol.KUMAHON) { Log.w("kumahon", it) }
         val s = HubServer(store, onPairRequest = { _, _ -> refresh() }, log = { Log.i("kumahon", it) })
         try {
             s.start()

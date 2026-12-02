@@ -1,5 +1,6 @@
 package chimahon.srs
 
+import com.canopus.chimareader.data.BookStorage
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
@@ -28,7 +29,35 @@ object Cards {
 
     /** The sync with kumapie (pairing, hub, status, [PeerSync.sync]) over this app's store and its kumahon_peer prefs. */
     @Synchronized
-    fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app -> PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) } }.also { peer = it }
+    fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
+        // app = KUMAHON (the default); the trailing lambda is `log`
+        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) }.also { it.places = { placesOf(app) } }
+    }.also { peer = it }
+
+    /** The manga history rows for the hub's `read` places; set by the app (the database lives there). Blocking: called on the sync thread. */
+    @Volatile var mangaRows: (() -> List<Places.ReadRow>)? = null
+
+    // The last good places: the hub replaces this device's whole progress part, so a failed read must resend these, not nothing.
+    @Volatile private var lastRead: Map<String, JSONObject> = emptyMap()
+    @Volatile private var lastBooks: Map<String, JSONObject> = emptyMap()
+
+    /** (manga `read`, novel `books`) places for one sync; a side that fails resends its last good places; a book whose bookmark
+     * could not be read this time (half-written) keeps its last place. ponytail: in memory only, an app restart forgets them. */
+    private fun placesOf(context: Context): Pair<Map<String, JSONObject>, Map<String, JSONObject>> {
+        val read = runCatching { Places.read(mangaRows?.invoke().orEmpty()) }.onFailure { Log.w("kumahon", "read places: $it") }.getOrNull()
+            ?.also { lastRead = it } ?: lastRead
+        val books = runCatching { lastBooks + Places.books(bookRows(context)) }.onFailure { Log.w("kumahon", "book places: $it") }.getOrNull()
+            ?.also { lastBooks = it } ?: lastBooks
+        return read to books
+    }
+
+    /** Novels: each book folder's bookmark (`characterCount` = absolute explored characters, `lastModified` ms) and its BookInfo length. */
+    private fun bookRows(context: Context): List<Places.BookRow> =
+        BookStorage.getBooksDirectory(context).listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { dir ->
+            val title = BookStorage.loadMetadata(dir)?.title ?: return@mapNotNull null
+            val mark = BookStorage.loadBookmark(dir) ?: return@mapNotNull null
+            Places.BookRow(title, mark.characterCount.toLong(), BookStorage.loadBookInfo(dir)?.characterCount?.toLong(), mark.lastModified ?: 0L)
+        }
 
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
     fun sync(context: Context): Boolean = peer(context).sync().also { chimahon.ocr.KumapieColours.clear() } // new known words, marks and reviews: page colours change
