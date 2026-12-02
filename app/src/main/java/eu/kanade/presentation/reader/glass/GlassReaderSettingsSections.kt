@@ -94,6 +94,13 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
     }
     GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), prefs.ocrOutlineVisible())
     GlassPrefToggle(stringResource(MR.strings.pref_ocr_outline_word_colour), prefs.ocrOutlineByWordColour(), stringResource(MR.strings.pref_ocr_outline_word_colour_hint))
+    val byColour by prefs.ocrOutlineByWordColour().collectAsState()
+    if (byColour) {
+        val ow by prefs.ocrOutlineWordColourWidth().collectAsState()
+        val oo by prefs.ocrOutlineWordColourOpacity().collectAsState()
+        GlassSliderRow(stringResource(MR.strings.pref_ocr_outline_width), ow, 1..8, "$ow dp") { prefs.ocrOutlineWordColourWidth().set(it) }
+        GlassSliderRow(stringResource(MR.strings.pref_ocr_outline_opacity), oo, 10..100, "$oo %") { prefs.ocrOutlineWordColourOpacity().set(it) }
+    }
     GlassCap(stringResource(MR.strings.glass_rset_scope))
     GlassValueRow(stringResource(MR.strings.pref_category_reading_mode), modes.map { stringResource(it.stringRes) to it }, readingMode) { screenModel.onChangeReadingMode(it) }
     GlassValueRow(stringResource(MR.strings.rotation_type), ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }

@@ -172,6 +172,8 @@ class OcrSubsamplingImageView(
             val shortSide = minOf(width * sWidth, height * sHeight) / minOf(sWidth, sHeight).coerceAtLeast(1)
             if (!KumapieColours.outlineSkipped(block.fullText, shortSide)) KumapieColours.outlineColour(KumapieColours.of(context, block.fullText) { postInvalidate() })?.let { c ->
                 colourBorderPaint.color = c
+                colourBorderPaint.alpha = (ReaderPageImageView.outlineOpacity * 255 / 100).coerceIn(0, 255)
+                colourBorderPaint.strokeWidth = ReaderPageImageView.outlineWidthDp * context.resources.displayMetrics.density
                 canvas.drawRect(tlScreen.x, tlScreen.y, brScreen.x, brScreen.y, colourBorderPaint)
             }
         } else if (host.ocrOutlineVisible) {

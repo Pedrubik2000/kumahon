@@ -135,6 +135,8 @@ class ReaderPreferences(
 
     /** Boxes with a coloured word get an outline in that colour (red > green > blue); other boxes none (his request 2026-12-02). */
     fun ocrOutlineByWordColour() = preferenceStore.getBoolean("reader_ocr_outline_word_colour", false)
+    fun ocrOutlineWordColourWidth() = preferenceStore.getInt("reader_ocr_outline_word_colour_width", 3) // dp, 1-8
+    fun ocrOutlineWordColourOpacity() = preferenceStore.getInt("reader_ocr_outline_word_colour_opacity", 100) // %, 10-100
 
     fun ocrAutoOnDownload() = preferenceStore.getBoolean("ocr_auto_on_download", false)
 

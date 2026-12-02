@@ -100,6 +100,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
     companion object {
         /** Reader setting "Outline boxes by word colour" (one for all pages; ReaderActivity sets it, then invalidates through setOcrOutlineVisible). */
         @Volatile var outlineByWordColour = false
+        @Volatile var outlineWidthDp = 3
+        @Volatile var outlineOpacity = 100
     }
 
     var ocrOutlineVisible: Boolean = false
