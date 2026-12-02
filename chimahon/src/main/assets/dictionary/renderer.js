@@ -2806,9 +2806,10 @@
       segment((due ? GLASS_ICONS.cards : GLASS_ICONS.clock) + '<b>' + (due ? 'due' : 'rate early') + '</b>', 'cap');
       ['Again', 'Hard', 'Good', 'Easy'].forEach((label, i) => {
         segment('<b>' + String(labels[i] || '').replace(/[&<>]/g, '') + '</b><i>' + label + '</i>', 'rate' + (i === 2 ? ' on' : '') + (i === 0 ? ' again' : ''), async () => {
-          busy(true);
-          const answer = await kumapieRequest({ action: 'rate', ...word, ease: i + 1, ms: Date.now() - opened });
-          if (answer?.rated) answered(label, answer.rated); else { ratings(); segment('<i>not saved</i>', 'cap'); }
+          // instant: "Answered" shows at the press, the write follows in the background (one at a time on the Kotlin side); a failure puts the buttons back
+          const pending = kumapieRequest({ action: 'rate', ...word, ease: i + 1, ms: Date.now() - opened }).then((a) => a?.rated || null);
+          answered(label, pending);
+          pending.then((rated) => { if (!rated) { ratings(); segment('<i>not saved</i>', 'cap'); } });
         });
       });
       audio();
@@ -2819,7 +2820,8 @@
       segment(GLASS_ICONS.cards + '<b>Answered: ' + label + '</b>', 'wide');
       segment(GLASS_ICONS.undo + '<b>Undo</b>', '', async (el) => {
         el.disabled = true;
-        if ((await kumapieRequest({ action: 'undo', ...word, rated }))?.undone) ratings(); else el.replaceWith(Object.assign(document.createElement('span'), { className: 'glass-seg cap', innerHTML: '<i>not undone</i>' }));
+        const token = await rated; // the rating's write, still on its way when Undo is pressed at once
+        if (token && (await kumapieRequest({ action: 'undo', ...word, rated: token }))?.undone) ratings(); else el.replaceWith(Object.assign(document.createElement('span'), { className: 'glass-seg cap', innerHTML: '<i>not undone</i>' }));
       });
       audio();
     };

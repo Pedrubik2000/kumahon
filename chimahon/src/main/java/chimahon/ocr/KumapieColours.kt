@@ -248,6 +248,23 @@ object KumapieColours {
         return out
     }
 
+    /**
+     * Instant repaint at the press: every cached text's rows that read [word] or [matched] get [state] ("b" blue after a mine, "k" white after a
+     * rating; "k" has no colour) and the pages redraw. The real colours follow from the store with [clear] once the write is done (or failed).
+     */
+    fun paintNow(word: String, matched: String, state: String) {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val names = setOf(word, matched).filter { it.isNotBlank() }
+        if (names.isEmpty()) return
+        for ((text, e) in cache.snapshot()) {
+            val rows = e.rows ?: continue
+            if (rows.none { (s, l, _) -> text.substring(s.coerceIn(0, text.length), (s + l).coerceIn(0, text.length)) in names }) continue
+            entry(text, rows.map { r -> if (text.substring(r.first.coerceIn(0, text.length), (r.first + r.second).coerceIn(0, text.length)) in names) Triple(r.first, r.second, state) else r })
+        }
+        redraws.forEach { it() }
+        Log.i("KumahonTiming", "repaint timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (paintNow $state)")
+    }
+
     /** Forgets every text's colours (and the colourer's view of the store): after a sync, a rating, Undo or a new card the next draw colours again. */
     fun clear() { cache.evictAll(); faceCache.evictAll(); faceFailures.clear(); missLogged.clear(); notReadyUntil = 0; colourer?.reload(); redraws.forEach { it() } }
 

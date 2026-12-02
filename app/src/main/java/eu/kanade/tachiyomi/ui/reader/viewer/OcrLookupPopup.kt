@@ -430,8 +430,10 @@ fun OcrLookupPopup(
             return
         } else {
             scope.async(Dispatchers.IO) {
+                val t0 = android.os.SystemClock.elapsedRealtime()
                 val termPaths = getDictionaryPaths(context, activeProfile)
                 repository.lookup(finalQuery, termPaths, activeProfile.languageCode)
+                    .also { android.util.Log.i("KumahonTiming", "lookup timing ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
             }
         }
 
@@ -586,6 +588,16 @@ fun OcrLookupPopup(
             }
         }
 
+        fun revertStatus(expression: String) {
+            val frame = currentFrame ?: return
+            val stack = lookupStackState.stack.toMutableList()
+            val frameIndex = stack.indexOfFirst { it.id == frame.id }
+            if (frameIndex >= 0) {
+                stack[frameIndex] = stack[frameIndex].copy(existingExpressions = frame.existingExpressions - expression)
+                lookupStackState = lookupStackState.copy(stack = stack)
+            }
+        }
+
         val shouldUseCropMode = screenshotFieldMapped && cropMode == "crop" && onCropTriggered != null
 
         if (shouldUseCropMode) {
@@ -657,6 +669,14 @@ fun OcrLookupPopup(
             }
         } else {
             submitMining {
+                // Instant: "Mined" and the blue word show at the press; the card is made below, and a failure takes them back
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                val optimistic = !forceOpen && result.term.expression !in (currentFrame?.existingExpressions ?: emptyList())
+                if (optimistic) withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    updateStatus(result.term.expression)
+                    chimahon.ocr.KumapieColours.paintNow(result.term.expression, result.matched, "b")
+                    android.util.Log.i("KumahonTiming", "repaint timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (optimistic blue)")
+                }
                 val encoding = if (
                     mediaRequest == null &&
                     screenshotFieldMapped &&
@@ -699,6 +719,11 @@ fun OcrLookupPopup(
                     mediaRequest = mediaRequest,
                     ankiEnabled = ankiEnabled,
                 )
+                android.util.Log.i("KumahonTiming", "mine timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (${ankiResult::class.simpleName})")
+                if (optimistic && ankiResult !is AnkiResult.Success && ankiResult !is AnkiResult.CardExists && ankiResult !is AnkiResult.OpenCard) {
+                    withContext(kotlinx.coroutines.Dispatchers.Main) { revertStatus(result.term.expression) }
+                    chimahon.ocr.KumapieColours.clear() // the real colours, from the store
+                }
                 withContext(kotlinx.coroutines.Dispatchers.Main) {
                     when (ankiResult) {
                         is AnkiResult.Success -> {

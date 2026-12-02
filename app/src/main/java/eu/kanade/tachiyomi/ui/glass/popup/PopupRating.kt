@@ -10,6 +10,9 @@ import chimahon.srs.SyncTrigger
  * ([SyncTrigger]), so the rating reaches kumapie as a revlog event (ids kept: ms * 1000 + 0..999, dedup by id).
  */
 object PopupRating {
+    /** Every popup rating and Undo (card or web bar) is written one at a time, in tap order; the UI shows the answer before it runs. */
+    val lock = kotlinx.coroutines.sync.Mutex()
+
     /**
      * Rates the word's card (1 Again .. 4 Easy); answers the undo token (`card:revlogId`), or null = not saved (no card of it). Blocking.
      * [text] = the word as the page has it: the card is the one the popup's state found ([Cards.shownCard]).

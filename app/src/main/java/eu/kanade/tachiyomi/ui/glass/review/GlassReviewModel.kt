@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import uy.kohesive.injekt.api.get
 import java.io.File
 
 private const val AUDIO_TAG = "KumahonAudio"
+private const val TIMING = "KumahonTiming"
 
 /** One place a card was met, ready to draw: [where] is "Title · vol. 3 · p. 42", [image] only when the file exists. */
 data class ReviewFace(val where: String, val sentence: String, val image: File?)
@@ -90,7 +92,6 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     private val cards = HashMap<Long, Srs.Card>() // main thread only
     private val io = Mutex()
     private var shownAt = 0L
-    private var ratingBusy = false // a rating is being written (main thread only)
     private var loadJob: Job? = null
 
     /** Sync once 60 s pass without a new answer or undo: each one restarts the wait (one sync per burst, not per answer). */
@@ -326,46 +327,74 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         }
     }
 
+    /** One rating's write: the Undo of THIS rating checks [written] (final once its turn in [io] came); [undone] = Undo was pressed first. */
+    private class Write(val card: Long) {
+        @Volatile var written = false
+        @Volatile var undone = false
+    }
+    private var lastWrite: Write? = null // main thread: the newest answer, the only one Undo can take back
+
+    /**
+     * Instant: the next card shows at once; the write goes to [io] in the background, one at a time (ratings and Undo queue in tap order).
+     * The write is queued BEFORE showCurrent(), so the empty-queue reload and the next card's labels read the store after it (FIFO lock),
+     * and it runs NonCancellable: leaving the screen does not lose an answer already shown.
+     * A failed write puts the card back at the head of the queue with a short message, unless Undo already did.
+     */
     fun answer(rating: Int) {
         val c = card ?: return
-        if (!shown || ratingBusy) return
-        ratingBusy = true
-        val ms = SystemClock.elapsedRealtime() - shownAt
-        screenModelScope.launch {
-            val ok = io.withLock {
-                // a sync's reload may have swapped the session while we waited for the lock: never rate a card twice
-                if (session.current != c.id) return@withLock false
-                withContext(Dispatchers.IO) {
-                    try {
-                        Cards.store(app).rate(c.id, rating, answerMs = ms)
-                        true
-                    } catch (e: Exception) {
-                        Log.w("kumahon", "review rate failed, card stays: $e")
-                        false
+        if (!shown) return
+        val t0 = SystemClock.elapsedRealtime()
+        val ms = t0 - shownAt
+        val w = Write(c.id)
+        lastWrite = w
+        session = session.answer(rating)
+        glassReviewDue.intValue = session.queue.size
+        screenModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val ok = io.withLock {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            Cards.store(app).rate(c.id, rating, answerMs = ms)
+                            w.written = true
+                            true
+                        } catch (e: Exception) {
+                            Log.w("kumahon", "review rate failed, card put back: $e")
+                            false
+                        }
                     }
                 }
+                Log.i(TIMING, "rate timing ${SystemClock.elapsedRealtime() - t0} ms (written, ok=$ok)")
+                if (!ok) {
+                    if (lastWrite === w) lastWrite = null
+                    if (!w.undone) { // Undo already put the card back when it was pressed first
+                        val s = session
+                        session = s.copy(queue = listOf(c.id) + s.queue.filter { it != c.id }, again = s.again - c.id, done = (s.done - 1).coerceAtLeast(0), prev = null)
+                        glassReviewDue.intValue = session.queue.size
+                        showCurrent()
+                        Toast.makeText(app, "The rating was not saved.", Toast.LENGTH_SHORT).show()
+                    }
+                } else syncLater()
             }
-            ratingBusy = false
-            // a failed rating leaves the session and Undo as they were; the card stays on screen
-            if (!ok || session.current != c.id) return@launch
-            session = session.answer(rating)
-            glassReviewDue.intValue = session.queue.size
-            syncLater()
-            showCurrent()
         }
+        showCurrent()
+        Log.i(TIMING, "rate timing ${SystemClock.elapsedRealtime() - t0} ms (card shown)")
     }
 
     fun undo() {
-        if (ratingBusy) return
+        val w = lastWrite ?: return
         val id = session.prev?.current ?: return
+        if (id != w.card) return
         val before = session
-        ratingBusy = true // no second undo or answer until this one is written
+        lastWrite = null
+        w.undone = true
         session = session.undo()
         glassReviewDue.intValue = session.queue.size
-        screenModelScope.launch {
-            try {
+        screenModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                // same lock as the ratings: the rating of [w] has had its turn (written or failed) before this runs
                 val ok = io.withLock {
-                    val written = withContext(Dispatchers.IO) {
+                    if (!w.written) return@withLock true // it never reached the store: nothing to take back, the sitting is already as it was
+                    withContext(Dispatchers.IO) {
                         try {
                             Cards.store(app).undo(id)
                             true
@@ -374,17 +403,15 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                             false
                         }
                     }
-                    // the rating is still in the store: put the sitting back inside the lock, or a waiting answer() sees a half-undone session
-                    if (!written) session = before
-                    written
                 }
                 if (!ok) {
+                    w.undone = false
+                    if (session.current == id) { session = before; lastWrite = w }
                     glassReviewDue.intValue = session.queue.size
                     showCurrent()
+                    Toast.makeText(app, "Undo did not work.", Toast.LENGTH_SHORT).show()
                 }
                 syncLater()
-            } finally {
-                ratingBusy = false
             }
         }
         showCurrent()

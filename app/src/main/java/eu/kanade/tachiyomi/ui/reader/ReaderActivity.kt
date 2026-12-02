@@ -2770,7 +2770,9 @@ class ReaderActivity : BaseActivity() {
     ): Pair<chimahon.anki.AnkiProfile, kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>> {
         val (profile, termPaths) = getOrRefreshLookupPaths()
         val deferred = lifecycleScope.async(Dispatchers.Default) {
+            val t0 = android.os.SystemClock.elapsedRealtime() // tap -> result, lock wait included (a warm-up holding the repository shows here)
             dictionaryRepository.lookup(lookupString.trim(), termPaths, profile.languageCode)
+                .also { android.util.Log.i("KumahonTiming", "lookup timing ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
         }
         return profile to deferred
     }

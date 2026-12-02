@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -156,7 +157,15 @@ internal class KumapieJsBridge(
     @JavascriptInterface
     fun request(bodyJson: String, callbackId: String) {
         scope.launch {
-            val answer = withContext(Dispatchers.IO) { answer(bodyJson) }
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val action = runCatching { org.json.JSONObject(bodyJson).optString("action") }.getOrDefault("")
+            if (action == "rate") runCatching { org.json.JSONObject(bodyJson).let { chimahon.ocr.KumapieColours.paintNow(it.optString("word"), it.optString("text"), "k") } }
+            // ratings and Undo of the web bar and the card are written one at a time (the bar shows its answer before this runs)
+            val answer = if (action == "rate" || action == "undo") {
+                eu.kanade.tachiyomi.ui.glass.popup.PopupRating.lock.withLock { withContext(Dispatchers.IO) { answer(bodyJson) } }
+            } else withContext(Dispatchers.IO) { answer(bodyJson) }
+            if (action == "rate" && answer == "null") chimahon.ocr.KumapieColours.clear() // not saved: the colours from the store
+            if (action == "rate" || action == "undo") android.util.Log.i("KumahonTiming", "rate timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (web bar $action written)")
             webViewProvider()?.evaluateJavascript(
                 "window.DictionaryRenderer && window.DictionaryRenderer.onKumapie(${org.json.JSONObject.quote(callbackId)}, $answer);",
                 null,

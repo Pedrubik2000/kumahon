@@ -49,6 +49,7 @@ import eu.kanade.presentation.glass.GlassRoundButton
 import eu.kanade.presentation.glass.Pill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -139,19 +140,50 @@ internal fun GlassLookupCard(
             tick++
         }
     }
+    // Instant: "Answered" shows at the press; the write runs in the background under PopupRating.lock (ratings and Undo one at a time).
+    // Undo waits for the rating's token; a failed write puts the buttons back with a short note.
+    var pendingToken by remember(expression, reading) { mutableStateOf<kotlinx.coroutines.CompletableDeferred<String?>?>(null) }
     fun rate(ease: Int) {
         if (answered != null || !once.begin()) return // one rating per word per popup open: a double tap is ignored
-        scope.launch {
-            val ms = SystemClock.elapsedRealtime() - shownAt
-            val token = withContext(Dispatchers.IO) { runCatching { PopupRating.ratePopupCard(context, expression, reading, ease, ms, matched, if (makesCard && result != null) chimahon.anki.AnkiCardCreator.plainMeaning(result) else null) }.onFailure { android.util.Log.w("GlassLookupCard", "rating failed: $it") }.getOrNull() }
-            if (token != null) { answered = PopupLogic.RATINGS[ease - 1] to token; note = null; tick++ } else { once.fail(); note = "The rating was not saved." }
+        val t0 = SystemClock.elapsedRealtime()
+        val ms = t0 - shownAt
+        val done = kotlinx.coroutines.CompletableDeferred<String?>()
+        pendingToken = done
+        answered = PopupLogic.RATINGS[ease - 1] to ""; note = null
+        KumapieColours.paintNow(expression, matched, "k") // the word on the page turns white at once; the real colour follows the write
+        android.util.Log.i("KumahonTiming", "rate timing ${SystemClock.elapsedRealtime() - t0} ms (answer shown)")
+        // NonCancellable: closing the popup must not lose a rating already shown as answered
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val token = withContext(kotlinx.coroutines.NonCancellable) {
+                PopupRating.lock.withLock {
+                    withContext(Dispatchers.IO) { runCatching { PopupRating.ratePopupCard(context, expression, reading, ease, ms, matched, if (makesCard && result != null) chimahon.anki.AnkiCardCreator.plainMeaning(result) else null) }.onFailure { android.util.Log.w("GlassLookupCard", "rating failed: $it") }.getOrNull() }
+                }
+            }
+            android.util.Log.i("KumahonTiming", "rate timing ${SystemClock.elapsedRealtime() - t0} ms (written, ok=${token != null})")
+            done.complete(token)
+            if (token == null) KumapieColours.clear() // the page's colours from the store, whatever this popup shows now
+            if (pendingToken !== done) return@launch // an Undo took this rating meanwhile: it owns the state
+            if (token != null) { answered = PopupLogic.RATINGS[ease - 1] to token; tick++ } else { answered = null; pendingToken = null; once.fail(); note = "The rating was not saved." }
         }
     }
+    var undoing by remember(expression, reading) { mutableStateOf(false) }
     fun undo() {
-        val (_, token) = answered ?: return
-        scope.launch {
-            val undone = withContext(Dispatchers.IO) { runCatching { PopupRating.undoPopupCard(context, token) }.onFailure { android.util.Log.w("GlassLookupCard", "undo failed: $it") }.getOrDefault(false) }
-            if (undone) { answered = null; once.reset(); tick++ } else note = "Undo did not work."
+        val (label, token) = answered ?: return
+        val pending = pendingToken ?: return
+        if (undoing) return
+        undoing = true
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val real = withContext(kotlinx.coroutines.NonCancellable) { token.ifEmpty { pending.await() } } // null: the rating failed, the buttons are back
+            if (real == null) { undoing = false; return@launch }
+            val undone = withContext(kotlinx.coroutines.NonCancellable) {
+                PopupRating.lock.withLock {
+                    withContext(Dispatchers.IO) { runCatching { PopupRating.undoPopupCard(context, real) }.onFailure { android.util.Log.w("GlassLookupCard", "undo failed: $it") }.getOrDefault(false) }
+                }
+            }
+            if (pendingToken === pending) {
+                if (undone) { answered = null; pendingToken = null; once.reset(); tick++ } else { answered = label to real; note = "Undo did not work." }
+            }
+            undoing = false
         }
     }
 
@@ -224,7 +256,7 @@ internal fun GlassLookupCard(
                         GlassIcon("cards", size = 16.dp, tint = if (bar == PopupLogic.Bar.RATE_DUE) Glass.green else Glass.blue)
                         val done = answered
                         Text(if (done != null) "Answered: ${done.first}" else PopupLogic.barLine(bar), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.weight(1f))
-                        if (done != null) Pill("Undo", ::undo, small = true, icon = "undo")
+                        if (done != null) Pill("Undo", ::undo, small = true, icon = "undo", enabled = !undoing)
                         Arrows(arrowsEnabled, ::step, small = true)
                     }
                     if (answered == null) Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
