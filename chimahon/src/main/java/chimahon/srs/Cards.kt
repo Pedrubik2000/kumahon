@@ -44,7 +44,13 @@ object Cards {
     /** (manga `read`, novel `books`) places for one sync; a side that fails resends its last good places; a book whose bookmark
      * could not be read this time (half-written) keeps its last place. ponytail: in memory only, an app restart forgets them. */
     private fun placesOf(context: Context): Pair<Map<String, JSONObject>, Map<String, JSONObject>> {
-        val read = runCatching { Places.read(mangaRows?.invoke().orEmpty()) }.onFailure { Log.w("kumahon", "read places: $it") }.getOrNull()
+        val read = runCatching {
+            val rows = mangaRows?.invoke().orEmpty()
+            Places.read(rows).also { m ->
+                Log.i("KumahonPlaces", "${rows.size} rows -> ${m.size} manga places")
+                m.forEach { (k, v) -> Log.i("KumahonPlaces", "read $k -> $v") }
+            }
+        }.onFailure { Log.w("kumahon", "read places: $it") }.getOrNull()
             ?.also { lastRead = it } ?: lastRead
         val books = runCatching { lastBooks + Places.books(bookRows(context)) }.onFailure { Log.w("kumahon", "book places: $it") }.getOrNull()
             ?.also { lastBooks = it } ?: lastBooks
