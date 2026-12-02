@@ -74,6 +74,8 @@ class PagerConfig(
 
     var invertDoublePages = false
 
+    var pageTurnStyle = "off"
+
     var autoDoublePages = readerPreferences.pageLayout().get() == PageLayout.AUTOMATIC
 
     @ColorInt
@@ -198,6 +200,9 @@ class PagerConfig(
 
         readerPreferences.centerMarginType()
             .register({ centerMarginType = it }, { imagePropertyChangedListener?.invoke() })
+
+        readerPreferences.pageTurnStyle()
+            .register({ pageTurnStyle = it; viewer.pager.pageTurnStyle = it })
 
         readerPreferences.invertDoublePages()
             .register({ invertDoublePages = it && dualPageSplit == false }, { imagePropertyChangedListener?.invoke() })

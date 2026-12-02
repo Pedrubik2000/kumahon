@@ -29,6 +29,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.injectLazy
+import kotlin.math.abs
 import kotlin.math.min
 
 /**
@@ -402,7 +403,9 @@ abstract class PagerViewer(
         val position = adapter.joinedItems.indexOfFirst { it.first == page || it.second == page }
         if (position != -1) {
             val currentPosition = pager.currentItem
-            pager.setCurrentItem(position, config.usePageTransitions && !config.eInkMode)
+            // the flip only for a neighbour; slider / bookmark jumps of 2+ keep the old behaviour
+            val flip = abs(position - currentPosition) == 1 && pager.canFlipTurn()
+            pager.turn(position, (config.usePageTransitions || flip) && !config.eInkMode)
             // manually call onPageChange since ViewPager listener is not triggered in this case
             if (currentPosition == position) {
                 onPageChange(position)
@@ -443,7 +446,7 @@ abstract class PagerViewer(
             if (holder != null && config.navigateToPan && holder.canPanRight()) {
                 holder.panRight()
             } else {
-                pager.setCurrentItem(pager.currentItem + 1, config.usePageTransitions && !config.eInkMode)
+                pager.turn(pager.currentItem + 1, (config.usePageTransitions || pager.canFlipTurn()) && !config.eInkMode)
             }
         }
     }
@@ -457,7 +460,7 @@ abstract class PagerViewer(
             if (holder != null && config.navigateToPan && holder.canPanLeft()) {
                 holder.panLeft()
             } else {
-                pager.setCurrentItem(pager.currentItem - 1, config.usePageTransitions && !config.eInkMode)
+                pager.turn(pager.currentItem - 1, (config.usePageTransitions || pager.canFlipTurn()) && !config.eInkMode)
             }
         }
     }

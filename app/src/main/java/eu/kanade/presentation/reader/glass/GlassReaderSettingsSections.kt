@@ -265,6 +265,15 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
     GlassPrefToggle(stringResource(MR.strings.pref_page_rotate), prefs.dualPageRotateToFit())
     if (rotate) GlassPrefToggle(stringResource(MR.strings.pref_page_rotate_invert), prefs.dualPageRotateToFitInvert())
     GlassPrefToggle(stringResource(SYMR.strings.invert_double_pages), prefs.invertDoublePages())
+    GlassCap(stringResource(MR.strings.glass_rset_page_turn))
+    GlassPrefPills(
+        prefs.pageTurnStyle(),
+        listOf(
+            stringResource(MR.strings.glass_rset_turn_off) to "off",
+            stringResource(MR.strings.glass_rset_turn_flip) to "flip",
+            stringResource(MR.strings.glass_rset_turn_curl) to "curl",
+        ),
+    )
 }
 
 private val themes = listOf(

@@ -853,6 +853,10 @@
     <string name="glass_rset_single">Single</string>
     <string name="glass_rset_double">Double</string>
     <string name="glass_rset_auto">Auto</string>
+    <string name="glass_rset_page_turn">Page turn</string>
+    <string name="glass_rset_turn_off">Off</string>
+    <string name="glass_rset_turn_flip">Flip</string>
+    <string name="glass_rset_turn_curl">Curl</string>
     <string name="glass_rset_auto_note">Auto = double in landscape, single in portrait</string>
     <string name="glass_rset_legend_next">next page</string>
     <string name="glass_rset_legend_prev">previous</string>

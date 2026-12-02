@@ -242,6 +242,9 @@ class ReaderPreferences(
 
     fun invertDoublePages() = preferenceStore.getBoolean("invert_double_pages", false)
 
+    /** Two-page turn animation: "off", "flip" (3D flip) or "curl" (corner curl, falls back to flip for now). */
+    fun pageTurnStyle() = preferenceStore.getString("page_turn_style", "off")
+
     fun centerMarginType() = preferenceStore.getInt("center_margin_type", PagerConfig.CenterMarginType.NONE)
 
     fun archiveReaderMode() = preferenceStore.getInt("archive_reader_mode", ArchiveReaderMode.LOAD_FROM_FILE)
