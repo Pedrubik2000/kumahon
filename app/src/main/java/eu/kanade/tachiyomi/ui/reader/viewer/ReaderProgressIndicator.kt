@@ -40,7 +40,10 @@ class ReaderProgressIndicator @JvmOverloads constructor(
     init {
         layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER)
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+        isVisible = false // shown only by show(), and only after SHOW_DELAY_MS
     }
+
+    private val showNow = Runnable { isVisible = true }
 
     private var progress by mutableFloatStateOf(0f)
 
@@ -59,12 +62,20 @@ class ReaderProgressIndicator @JvmOverloads constructor(
         }
     }
 
+    /** A page that loads in under [SHOW_DELAY_MS] never shows the wheel: a wheel that flashes makes the reader look slow. */
     fun show() {
-        isVisible = true
+        if (isVisible) return
+        removeCallbacks(showNow)
+        postDelayed(showNow, SHOW_DELAY_MS)
     }
 
     fun hide() {
+        removeCallbacks(showNow)
         isVisible = false
+    }
+
+    private companion object {
+        const val SHOW_DELAY_MS = 500L
     }
 
     fun setProgress(@IntRange(from = 0, to = 100) progress: Int) {
