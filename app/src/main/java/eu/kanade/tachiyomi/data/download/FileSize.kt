@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.data.download
 
 /** A size as a source writes it ("1.2 GiB", "138.86 MB", "Title_01.rar (138 MB)"): the sign of quality between versions of a volume. */
 object FileSize {
-    private val size = Regex("""(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)\s*([KMGT])i?B\b""", RegexOption.IGNORE_CASE)
+    private val size = Regex("""(?<![A-Za-z0-9_.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)\s*([KMGT])i?B(?![A-Za-z])""", RegexOption.IGNORE_CASE)
     private val thousands = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d+)?""")
 
     /** The size written in [text], as written ("138.86 MB"); null when there is none. */

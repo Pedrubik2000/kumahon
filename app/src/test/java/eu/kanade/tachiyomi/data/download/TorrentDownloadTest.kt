@@ -110,5 +110,6 @@ class TorrentDownloadTest {
         FileSize.bytes(null) shouldBe null
         FileSize.bytes("1,234 MB") shouldBe 1234L * 1024 * 1024
         FileSize.find("x_5MB_v2.rar (700MB)") shouldBe "700MB"
+        FileSize.find("第27巻138MBです") shouldBe "138MB" // Android counts kana as word characters: ASCII classes only
     }
 }
