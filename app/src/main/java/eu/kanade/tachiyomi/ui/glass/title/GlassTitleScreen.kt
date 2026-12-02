@@ -152,6 +152,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         val entry by model.entry.collectAsStateWithLifecycle()
         val local by model.local.collectAsStateWithLifecycle()
+        val markedUnread by model.markedUnread.collectAsState()
         val rows by model.rows.collectAsStateWithLifecycle()
         val sources by model.sources.collectAsStateWithLifecycle()
         val coverage by model.coverage.collectAsStateWithLifecycle()
@@ -195,6 +196,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             totalKnown = (entry?.volumes ?: 0) > 0,
             // the Downloads page's rule: a failed, not cancelled row's volumes not here and not queued again
             failed = remember(rows, here) { TitleGroup(mediaId, rows, here).failedVolumes.toSet() },
+            markedUnread = markedUnread.mapNotNullTo(mutableSetOf()) { it.toLongOrNull() },
         )
         val failed = rows.filter { r ->
             r.state == RealDebridQueue.State.FAILED && r.reason != "Cancelled" &&

@@ -112,6 +112,9 @@ class GlassTitleScreenModel(
     val downloadPreferences: DownloadPreferences = Injekt.get(),
 ) : ScreenModel {
 
+    /** Chapter ids marked unread by hand: AniList's count no longer shows their file as read ([GlassTitleState.cells]). */
+    val markedUnread = Injekt.get<tachiyomi.core.common.preference.PreferenceStore>().getStringSet("glass_marked_unread", emptySet())
+
     /** The local-source series of this title, its AniList track row (null: matched by name, logged out) and its volumes. */
     data class Local(val manga: Manga, val track: DomainTrack?, val chapters: List<Chapter>, val volumes: List<LocalVolume>)
 
@@ -339,8 +342,8 @@ class GlassTitleScreenModel(
     /** The chapters of the volumes [numbers] that are on the tablet. */
     private fun chaptersOf(numbers: Collection<Int>): List<Chapter> {
         val l = local.value ?: return emptyList()
-        val ids = l.volumes.filter { it.number in numbers }.mapTo(mutableSetOf()) { it.chapterId }
-        return l.chapters.filter { it.id in ids }
+        // every chapter of those volumes, not only the deduped one: a second copy left read keeps the volume read
+        return l.chapters.filter { c -> GlassTitleState.volumeNumber(c)?.let { it in numbers } == true }
     }
 
     /**
@@ -351,7 +354,9 @@ class GlassTitleScreenModel(
         val chapters = chaptersOf(numbers)
         val l = local.value ?: return
         if (chapters.isEmpty()) return
-        val highest = l.volumes.filter { it.number in numbers }.maxOf { it.number }
+        val highest = l.volumes.filter { it.number in numbers }.maxOfOrNull { it.number } ?: return
+        val ids = chapters.map { it.id.toString() }
+        markedUnread.set(if (read) markedUnread.get() - ids.toSet() else markedUnread.get() + ids)
         volumeScope.launch { // outlives the page
             setReadStatus.await(read, *chapters.toTypedArray())
             if (read && trackPreferences.autoUpdateTrack().get()) {

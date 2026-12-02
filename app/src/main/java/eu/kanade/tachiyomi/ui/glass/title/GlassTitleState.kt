@@ -111,7 +111,7 @@ object GlassTitleState {
      */
     fun selectRead(cells: List<VolumeCell>, readUpTo: Int, reading: Int?): Set<Int> {
         val ok = selectable(cells, reading)
-        return cells.filter { it.number in ok && it.number <= readUpTo }.mapTo(linkedSetOf()) { it.number }
+        return cells.filter { it.number in ok && it.number <= readUpTo && (it.local == null || it.state == VolState.READ) }.mapTo(linkedSetOf()) { it.number }
     }
 
     /** Select mode's quick picks. */
@@ -263,6 +263,7 @@ object GlassTitleState {
         readUpTo: Int = 0,
         totalKnown: Boolean = false,
         failed: Set<Int> = emptySet(),
+        markedUnread: Set<Long> = emptySet(),
     ): List<VolumeCell> {
         val byNumber = local.associateBy { it.number }
         // extras beyond the count, one each, only when the count is not a known total
@@ -271,9 +272,9 @@ object GlassTitleState {
             val l = byNumber[v]
             val a = active[v]
             when {
-                // read (the row, or within AniList's count) AND the file is here: READ with [local] set = check + on-device mark;
+                // read (the row, or within AniList's count unless marked unread by hand: [markedUnread] chapter ids) AND the file is here: READ with [local] set = check + on-device mark;
                 // a volume being read (page > 0, unread row) stays HERE whatever AniList says
-                l != null -> VolumeCell(v, if (l.read || (v <= readUpTo && l.lastPageRead == 0L)) VolState.READ else VolState.HERE, l, null)
+                l != null -> VolumeCell(v, if (l.read || (v <= readUpTo && l.lastPageRead == 0L && l.chapterId !in markedUnread)) VolState.READ else VolState.HERE, l, null)
                 a != null -> VolumeCell(v, if (a.running) VolState.DOWNLOADING else VolState.QUEUED, null, a.fraction)
                 v in failed -> VolumeCell(v, VolState.FAILED, null, null)
                 v <= readUpTo -> VolumeCell(v, VolState.READ, null, null)
