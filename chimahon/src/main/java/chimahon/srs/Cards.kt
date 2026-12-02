@@ -33,6 +33,7 @@ object Cards {
         // app = KUMAHON (the default); the trailing lambda is `log`
         PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) }.also {
             it.places = { placesOf(app) }
+            it.partsCache = java.io.File(app.filesDir, "kumasync/hub_parts.json") // the hub then sends only changed parts
             it.label = android.provider.Settings.Global.getString(app.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL // display only
         }
     }.also { peer = it }
