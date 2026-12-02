@@ -112,6 +112,7 @@ class PagerPageHolder(
     private var wideCenterPadding: Int = 0
 
     init {
+        if (isOpeningSpread()) eu.kanade.tachiyomi.util.KumahonTiming.readerStep("opening spread's view made")
         // KMK: Dual page loading
         loadJob = scope.launch { loadPageAndProcessStatus(1) }
         extraLoadJob = scope.launch { loadPageAndProcessStatus(2) }
@@ -436,7 +437,7 @@ class PagerPageHolder(
                 viewer.config.pageCanvasColor,
             )
         }
-        cacheKey?.let { mergeCache[it] }?.let { hit ->
+        cacheKey?.let { k -> mergeCache[k] ?: MergeDiskCache.get(context, k)?.also { mergeCache.put(k, it) } }?.let { hit ->
             Log.i("KumahonLag", "merge cache HIT $cacheKey")
             imageSource.close()
             imageSource2.close()
@@ -517,10 +518,9 @@ class PagerPageHolder(
         }
         if (cacheKey != null) {
             val bytes = merged.peek().readByteArray()
-            mergeCache.put(
-                cacheKey,
-                MergeResult(bytes, imageBitmap.width, imageBitmap.height, imageBitmap2.width, imageBitmap2.height, centerMargin),
-            )
+            val result = MergeResult(bytes, imageBitmap.width, imageBitmap.height, imageBitmap2.width, imageBitmap2.height, centerMargin)
+            mergeCache.put(cacheKey, result)
+            MergeDiskCache.put(context, cacheKey, result)
         }
         Log.i(
             "KumahonLag",
@@ -543,6 +543,42 @@ class PagerPageHolder(
     )
 
     private class MergeResult(val bytes: ByteArray, val w1: Int, val h1: Int, val w2: Int, val h2: Int, val centerMargin: Int)
+
+    /**
+     * Merged spreads on disk (app cache, `merged/`), so a volume reopened after the app was closed opens on a spread it
+     * already joined (~0.45 s saved). File = 5 ints (w1 h1 w2 h2 margin) + the JPEG; name = the key's hash.
+     */
+    private object MergeDiskCache {
+        private const val MAX_BYTES = 300L * 1024 * 1024 // ponytail: ~150 spreads; oldest files go first
+
+        private fun file(context: android.content.Context, key: MergeKey) =
+            java.io.File(context.cacheDir, "merged/" + java.security.MessageDigest.getInstance("SHA-1")
+                .digest(key.toString().toByteArray()).joinToString("") { "%02x".format(it) } + ".bin")
+
+        fun get(context: android.content.Context, key: MergeKey): MergeResult? = runCatching {
+            val f = file(context, key)
+            if (!f.isFile) return null
+            java.io.DataInputStream(f.inputStream().buffered()).use { d ->
+                val w1 = d.readInt(); val h1 = d.readInt(); val w2 = d.readInt(); val h2 = d.readInt(); val m = d.readInt()
+                MergeResult(d.readBytes(), w1, h1, w2, h2, m)
+            }.also { f.setLastModified(System.currentTimeMillis()) }
+        }.getOrNull()
+
+        fun put(context: android.content.Context, key: MergeKey, r: MergeResult) {
+            runCatching {
+                val f = file(context, key)
+                f.parentFile?.mkdirs()
+                val tmp = java.io.File(f.parentFile, f.name + ".tmp")
+                java.io.DataOutputStream(tmp.outputStream().buffered()).use { d ->
+                    d.writeInt(r.w1); d.writeInt(r.h1); d.writeInt(r.w2); d.writeInt(r.h2); d.writeInt(r.centerMargin); d.write(r.bytes)
+                }
+                tmp.renameTo(f)
+                val all = f.parentFile?.listFiles().orEmpty().sortedByDescending { it.lastModified() }
+                var total = 0L
+                all.forEach { total += it.length(); if (total > MAX_BYTES) it.delete() }
+            }
+        }
+    }
 
     private companion object {
         const val MERGE_JPEG_QUALITY = 90

@@ -365,6 +365,7 @@ abstract class PagerViewer(
      * it sets the chapters immediately, otherwise they are saved and set when it becomes idle.
      */
     override fun setChapters(chapters: ViewerChapters) {
+        eu.kanade.tachiyomi.util.KumahonTiming.readerStep("pager gets the chapters (idle=$isIdle)")
         if (isIdle) {
             setChaptersInternal(chapters)
         } else {
