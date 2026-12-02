@@ -2655,6 +2655,7 @@
     <string name="glass_reader_sharper_volume">Sharpen this volume now</string>
     <string name="glass_reader_sharper_volume_stop">Stop sharpening</string>
     <string name="glass_reader_sharper_volume_progress">%1$d of %2$d pages done</string>
+    <string name="glass_reader_sharper_volume_pc_silent">The PC did not answer. Is it on?</string>
     <string name="glass_reader_sharper_volume_hint">From this page to the end, large pages too. Keep the reader open; best on the charger.</string>
     <string name="glass_stats_anki">Anki · cards from reading</string>
     <string name="glass_stats_bucket_day">Day</string>
@@ -2893,4 +2894,12 @@
     <string name="glass_backup_restore">Restore</string>
     <string name="glass_backup_change">Change</string>
     <string name="glass_backup_sync">Sync</string>
+    <string name="glass_accent_ice">Ice</string>
+    <string name="glass_accent_copper">Copper</string>
+    <string name="glass_accent_jade">Jade</string>
+    <string name="glass_accent_violet">Violet</string>
+    <string name="glass_accent_none">No colour</string>
+    <string name="glass_look_prev_kicker">CONTINUE READING</string>
+    <string name="glass_look_prev_resume">Resume</string>
+    <string name="glass_look_prev_volumes">Volumes</string>
 </resources>

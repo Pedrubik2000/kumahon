@@ -188,7 +188,7 @@ internal fun GlassField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = singleLine,
-                textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label),
+                textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.label),
                 cursorBrush = SolidColor(Glass.ink),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 modifier = Modifier.fillMaxWidth(),

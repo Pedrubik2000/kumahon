@@ -463,7 +463,7 @@ private fun PickBody(model: ManualModel, options: List<ManualDownload.Option>) {
                     }
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.track else Glass.ink, RectangleShape),
+                            Modifier.size(22.dp).border(2.dp, if (on) Glass.ice else if (dead) Glass.track else Glass.stateOff, RectangleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (on) Box(Modifier.size(10.dp).clip(RectangleShape).background(Glass.ice))

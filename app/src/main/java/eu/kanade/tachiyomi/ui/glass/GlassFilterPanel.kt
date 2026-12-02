@@ -178,7 +178,7 @@ fun GlassSearchField(value: String, onValueChange: (String) -> Unit, placeholder
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label),
+                textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.label),
                 cursorBrush = SolidColor(Glass.ink),
                 modifier = Modifier.fillMaxWidth(),
             )

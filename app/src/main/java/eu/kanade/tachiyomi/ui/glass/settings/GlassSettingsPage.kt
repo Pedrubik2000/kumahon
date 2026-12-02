@@ -151,7 +151,7 @@ fun GlassSettingsPage(navigator: Navigator) {
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") glassAccent.value.label else stringResource(s.summary),
+                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") stringResource(glassAccent.value.label) else stringResource(s.summary),
                         color = Glass.secondary,
                         fontSize = Glass.caption,
                         maxLines = 1,

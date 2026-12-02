@@ -109,7 +109,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
                                 text = {
                                     Text(
                                         sortLabel(s),
-                                        color = if (model.sort == s) Glass.ice else Glass.ink,
+                                        color = if (model.sort == s) Glass.ice else Glass.stateOff,
                                         fontWeight = if (model.sort == s) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 },

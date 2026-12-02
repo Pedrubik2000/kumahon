@@ -312,10 +312,10 @@ private fun InboxCard(
         Text(item.update.mangaTitle, fontSize = Glass.caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(item.update.chapterName + " · " + sourceName, color = Glass.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            CardButton("download", if (downloaded) Glass.ice else Glass.ink, stringResource(MR.strings.glass_inbox_download)) {
+            CardButton("download", if (downloaded) Glass.ice else Glass.stateOff, stringResource(MR.strings.glass_inbox_download)) {
                 if (!downloaded) model.downloadChapters(listOf(item), ChapterDownloadAction.START)
             }
-            CardButton("check", if (item.update.read) Glass.ice else Glass.ink, stringResource(MR.strings.glass_inbox_mark_read)) {
+            CardButton("check", if (item.update.read) Glass.ice else Glass.stateOff, stringResource(MR.strings.glass_inbox_mark_read)) {
                 model.markUpdatesRead(listOf(item), !item.update.read)
             }
             Box {

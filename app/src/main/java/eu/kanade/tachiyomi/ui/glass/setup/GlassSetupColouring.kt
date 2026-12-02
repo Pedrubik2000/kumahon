@@ -62,7 +62,7 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassCard
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -85,7 +85,7 @@ private const val MAIN_SERVER_BUILT = false
 internal fun ColouringStep(model: GlassSetupModel, phone: Boolean, wide: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
-            Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(if (phone) 16.dp else 20.dp),
+            Modifier.fillMaxWidth().glassCard().padding(if (phone) 16.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -121,7 +121,7 @@ internal fun ColouringStep(model: GlassSetupModel, phone: Boolean, wide: Boolean
 @Composable
 internal fun KnownWordsStep(model: GlassSetupModel, phone: Boolean, wide: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(if (phone) 16.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().glassCard().padding(if (phone) 16.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Logo("辞", Glass.ink)
                 Column(Modifier.weight(1f)) {
@@ -131,7 +131,7 @@ internal fun KnownWordsStep(model: GlassSetupModel, phone: Boolean, wide: Boolea
             }
             JitenImportPanel(withTally = false)
         }
-        Column(Modifier.fillMaxWidth().glassPanel(Glass.r16)) {
+        Column(Modifier.fillMaxWidth().glassCard()) {
             KumapieSource(model, phone)
             Divider()
             AnkiSource(phone)
@@ -301,7 +301,7 @@ private fun RoleCard(title: String, sub: String, selected: Boolean, enabled: Boo
         modifier
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
-            .background(if (selected) Glass.ink.copy(alpha = 0.08f) else Glass.panel)
+            .background(if (selected) Glass.ink.copy(alpha = 0.08f) else Color.Transparent)
             .border(1.dp, if (selected) Glass.ink else Glass.line, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -392,7 +392,7 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { model.useHub(address) }),
-                        textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label),
+                        textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.label),
                         cursorBrush = SolidColor(Glass.ink),
                         modifier = Modifier.fillMaxWidth().height(Glass.button).clip(shape).background(Glass.page).border(1.dp, Glass.line, shape)
                             .onFocusChanged { if (!it.isFocused) model.useHub(address) },
@@ -450,7 +450,7 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
 /** Mockup C's instructions for the other devices, shown when "This device is the main server" can be chosen (it cannot yet). */
 @Composable
 internal fun MainServerPanel(address: String, code: String) {
-    Column(Modifier.fillMaxWidth().glassPanel(Glass.r16).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             InfoBox(stringResource(MR.strings.glass_setup_server_address), address, Modifier.weight(1f))
             InfoBox(stringResource(MR.strings.glass_setup_server_code), code, Modifier.weight(1f))

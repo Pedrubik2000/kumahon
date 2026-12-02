@@ -305,7 +305,7 @@ private fun GlassReaderHeader(
         onToggleOcr?.let { toggle ->
             // One pill, two touch targets: "OCR" turns it on or off, "Auto v" opens the source panel.
             val enabled = ocrEnabled || !ocrLoading
-            val ink = if (ocrEnabled) Glass.ice else Glass.ink
+            val ink = if (ocrEnabled) Glass.ice else Glass.stateOff
             Row(
                 Modifier
                     .height(36.dp)
@@ -389,7 +389,7 @@ private fun GlassReaderHeader(
             glassRound,
             description = stringResource(if (bookmarked) MR.strings.glass_remove_page_bookmark else MR.strings.glass_bookmark_page),
             outlined = true,
-            tint = if (bookmarked) Glass.ice else Glass.ink,
+            tint = if (bookmarked) Glass.ice else Glass.stateOff,
             iconSize = 20.dp,
         )
     }

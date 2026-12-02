@@ -72,15 +72,17 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
+import tachiyomi.i18n.MR
 
 /** The five accent colours (DESIGN.md "Colours"); [dark] / [light] are the value for each mode. */
-enum class GlassAccent(val key: String, val label: String, val dark: Color, val light: Color) {
-    ICE("ice", "Ice", Color(0xFF9CC9FF), Color(0xFF2A6AB5)),
-    COPPER("copper", "Copper", Color(0xFFF0A47C), Color(0xFF9C4A1E)),
-    JADE("jade", "Jade", Color(0xFF6FD3A0), Color(0xFF17704A)),
-    VIOLET("violet", "Violet", Color(0xFFC2A8FF), Color(0xFF6B47C6)),
-    NONE("none", "No colour", Color(0xFFFFFFFF), Color(0xFF0D0D0D)),
+enum class GlassAccent(val key: String, val label: StringResource, val dark: Color, val light: Color) {
+    ICE("ice", MR.strings.glass_accent_ice, Color(0xFF9CC9FF), Color(0xFF2A6AB5)),
+    COPPER("copper", MR.strings.glass_accent_copper, Color(0xFFF0A47C), Color(0xFF9C4A1E)),
+    JADE("jade", MR.strings.glass_accent_jade, Color(0xFF6FD3A0), Color(0xFF17704A)),
+    VIOLET("violet", MR.strings.glass_accent_violet, Color(0xFFC2A8FF), Color(0xFF6B47C6)),
+    NONE("none", MR.strings.glass_accent_none, Color(0xFFFFFFFF), Color(0xFF0D0D0D)),
 }
 
 val glassAccent = mutableStateOf(GlassAccent.ICE)
@@ -127,7 +129,7 @@ fun phoneIsDark(): Boolean {
 
 /** Keeps [glassDark] in step with [glassMode] and the phone; called by the two Glass roots ([GlassPage], [GlassMaterialTheme]). */
 @Composable
-private fun ResolveGlassDark() {
+fun ResolveGlassDark() {
     val system = phoneIsDark()
     val dark = when (glassMode.value) {
         "dark" -> true
@@ -177,6 +179,9 @@ object Glass {
 
     /** The accent the user picked (Settings > Look); the name stays from when it was always ice. Reads the snapshot state, so everything that draws with it recolours live. */
     val ice: Color get() = if (glassDark.value) glassAccent.value.dark else glassAccent.value.light
+
+    /** The "off" side of a state shown only by [ice] against ink (a lit icon, the current volume): ink normally, quiet grey with No colour, where [ice] is ink too. */
+    val stateOff: Color get() = if (glassAccent.value == GlassAccent.NONE) secondary else ink
 
     /** Text / icon on an [ice] fill: black on the light dark-mode accents, white on the dark light-mode ones. */
     val onAccent: Color get() = mode(Color.Black, Color.White)

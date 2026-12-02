@@ -157,7 +157,7 @@ fun GlassVolumeList(
                         Text(
                             item.chapter.name,
                             Modifier.clickable { onClickChapter(item.chapter) },
-                            color = if (item.isCurrent) Glass.ice else Glass.ink,
+                            color = if (item.isCurrent) Glass.ice else Glass.stateOff,
                             fontSize = Glass.body,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

@@ -233,6 +233,8 @@ fun OcrLookupPopup(
     val density = LocalDensity.current
     // Popup option D (Thumb bar): the Glass card; nested lookups (recursive children) keep the plain glass frame.
     val glassCard = glass && !isRecursiveChild
+    // outside a Glass screen (the screen overlay, the player) nothing else keeps the light / dark mode current
+    if (glass) eu.kanade.presentation.glass.ResolveGlassDark()
 
     val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
     val popupWidthPref by dictionaryPreferences.popupWidth().collectAsState()

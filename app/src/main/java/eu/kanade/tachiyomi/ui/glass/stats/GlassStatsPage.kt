@@ -390,7 +390,7 @@ internal fun StatTile(t: Tile, modifier: Modifier) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(t.value, color = if (t.selected) Glass.ice else Glass.ink, fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.value, color = if (t.selected) Glass.ice else Glass.stateOff, fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(t.label, color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
         t.note?.let { Text(it, color = Glass.ice, fontSize = Glass.body, maxLines = 1) }
     }
@@ -643,7 +643,7 @@ internal fun GlassSearchBox(query: String, onChange: (String) -> Unit, placehold
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Glass.ink, fontSize = Glass.body),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.body),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Glass.ink),
                 modifier = Modifier.fillMaxWidth(),
             )

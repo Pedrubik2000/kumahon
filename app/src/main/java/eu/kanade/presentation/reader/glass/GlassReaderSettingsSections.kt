@@ -235,6 +235,7 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
             )
         }
         val volume by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumeProgress.collectAsState()
+        val pcSilent by eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.volumePcSilent.collectAsState()
         val context = androidx.compose.ui.platform.LocalContext.current
         GlassChip(
             stringResource(if (volume == null) MR.strings.glass_reader_sharper_volume else MR.strings.glass_reader_sharper_volume_stop),
@@ -249,7 +250,7 @@ internal fun GlassPagePagerRows(screenModel: ReaderSettingsScreenModel) {
         )
         Text(
             volume?.let { stringResource(MR.strings.glass_reader_sharper_volume_progress, it.first, it.second) }
-                ?: stringResource(MR.strings.glass_reader_sharper_volume_hint),
+                ?: if (pcSilent) stringResource(MR.strings.glass_reader_sharper_volume_pc_silent) else stringResource(MR.strings.glass_reader_sharper_volume_hint),
             color = Glass.secondary,
             fontSize = Glass.caption,
         )

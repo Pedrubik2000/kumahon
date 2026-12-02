@@ -136,7 +136,7 @@ internal fun RealDebridStep(model: GlassSetupModel) {
                     singleLine = true,
                     visualTransformation = MaskKey,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    textStyle = TextStyle(color = Glass.ink, fontSize = Glass.label, letterSpacing = 1.sp),
+                    textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.label, letterSpacing = 1.sp),
                     cursorBrush = SolidColor(Glass.ink),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -368,7 +368,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
             },
         ),
         stringResource(if (model.paired) MR.strings.glass_setup_known_paired_row else MR.strings.glass_setup_known_row),
-        glassAccent.value.label,
+        stringResource(glassAccent.value.label),
     )
     // the sources of the Known words step: a Jiten import on disk, kumapie paired, the kuma3 layer on
     var jitenImported by remember { mutableStateOf(false) }

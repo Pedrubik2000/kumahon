@@ -143,7 +143,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
                     GlassIcon(SectionIcons[s.id] ?: "gear", size = 22.dp)
                     SectionText(
                         stringResource(s.name),
-                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") glassAccent.value.label else stringResource(s.summary),
+                        if (s.id == "sources" && sourceLine.isNotEmpty()) sourceLine else if (s.id == "about") aboutText else if (s.id == "look") stringResource(glassAccent.value.label) else stringResource(s.summary),
                         Modifier.weight(1f),
                     )
                     GlassIcon("chevRight", size = 20.dp, tint = Glass.secondary)

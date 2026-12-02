@@ -311,7 +311,6 @@ private fun TimelineRow(
                 .padding(bottom = 10.dp)
                 .alpha(if (item.dimmed) 0.5f else 1f)
                 .clip(shape)
-                .background(Glass.panel)
                 .border(1.dp, Glass.line, shape)
                 .clickable(onClick = open)
                 .padding(10.dp),
@@ -463,7 +462,7 @@ private fun BellPopover(item: ReleaseItem, rows: List<VolumeRow>, title: String,
                         value = jp,
                         onValueChange = { jp = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Glass.ink, fontSize = Glass.body),
+                        textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.body),
                         cursorBrush = SolidColor(Glass.ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { close() }),

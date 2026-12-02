@@ -146,7 +146,7 @@ fun GlassHistoryList(model: HistoryScreenModel, titles: List<GlassTitle>, naviga
                     value = state.searchQuery.orEmpty(),
                     onValueChange = { model.updateSearchQuery(it.ifEmpty { null }) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Glass.ink, fontSize = Glass.body),
+                    textStyle = TextStyle(fontFamily = Glass.font, color = Glass.ink, fontSize = Glass.body),
                     cursorBrush = SolidColor(Glass.ice),
                     modifier = Modifier.fillMaxWidth(),
                 )
