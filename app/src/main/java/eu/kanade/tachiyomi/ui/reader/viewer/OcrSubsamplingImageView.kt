@@ -168,8 +168,9 @@ class OcrSubsamplingImageView(
         val screenH = brScreen.y - tlScreen.y
 
         if (ReaderPageImageView.outlineByWordColour) {
-            // only boxes with a coloured word, in that word's colour (red > green > blue)
-            KumapieColours.outlineColour(KumapieColours.of(context, block.fullText) { postInvalidate() })?.let { c ->
+            // only boxes with a coloured word, in that word's colour (red > green > blue); not furigana or tiny boxes
+            val shortSide = minOf(width * sWidth, height * sHeight) / minOf(sWidth, sHeight).coerceAtLeast(1)
+            if (!KumapieColours.outlineSkipped(block.fullText, shortSide)) KumapieColours.outlineColour(KumapieColours.of(context, block.fullText) { postInvalidate() })?.let { c ->
                 colourBorderPaint.color = c
                 canvas.drawRect(tlScreen.x, tlScreen.y, brScreen.x, brScreen.y, colourBorderPaint)
             }

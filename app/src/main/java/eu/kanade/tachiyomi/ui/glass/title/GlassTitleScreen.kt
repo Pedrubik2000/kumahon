@@ -397,39 +397,53 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             )
         }
 
-        val header: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                topRow()
-                HeroCover(entry)
-                when (primary) {
-                    is Primary.Resume -> Pill(
-                        stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
-                        onClick = { openVolume(primary.volume) },
+        val heroButtons: @Composable () -> Unit = {
+            when (primary) {
+                is Primary.Resume -> Pill(
+                    stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
+                    onClick = { openVolume(primary.volume) },
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                    icon = "play",
+                    centered = true,
+                )
+                is Primary.Fetch -> if (entry != null) {
+                    Pill(
+                        stringResource(MR.strings.glass_title_fetch_vol, primary.volume),
+                        onClick = { request(listOf(primary.volume)) },
                         modifier = Modifier.fillMaxWidth(),
                         primary = true,
-                        icon = "play",
+                        icon = "download",
                         centered = true,
                     )
-                    is Primary.Fetch -> if (entry != null) {
-                        Pill(
-                            stringResource(MR.strings.glass_title_fetch_vol, primary.volume),
-                            onClick = { request(listOf(primary.volume)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            primary = true,
-                            icon = "download",
-                            centered = true,
-                        )
-                    }
-                    Primary.None -> Unit
                 }
-                if (entry != null) {
-                    if (GlassTitleState.onHome(entry?.status)) {
-                        Pill(stringResource(MR.strings.glass_title_on_home), onClick = {}, modifier = Modifier.fillMaxWidth(), icon = "check", centered = true)
-                    } else {
-                        Pill(stringResource(MR.strings.glass_title_add_home), onClick = model::addToHome, modifier = Modifier.fillMaxWidth(), icon = "plus", centered = true)
-                    }
+                Primary.None -> Unit
+            }
+            if (entry != null) {
+                if (GlassTitleState.onHome(entry?.status)) {
+                    Pill(stringResource(MR.strings.glass_title_on_home), onClick = {}, modifier = Modifier.fillMaxWidth(), icon = "check", centered = true)
+                } else {
+                    Pill(stringResource(MR.strings.glass_title_add_home), onClick = model::addToHome, modifier = Modifier.fillMaxWidth(), icon = "plus", centered = true)
                 }
-                HeroTitle(entry, fallbackTitle = local?.manga?.title)
+            }
+        }
+        /** [compact] (portrait tablet): the cover small at the left, title and buttons at its right; else the left column. */
+        val header: @Composable (Boolean) -> Unit = { compact ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                topRow()
+                if (compact) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        HeroCover(entry, Modifier.width(170.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HeroTitle(entry, fallbackTitle = local?.manga?.title)
+                            heroButtons()
+                        }
+                    }
+                } else {
+                    HeroCover(entry)
+                    heroButtons()
+                    HeroTitle(entry, fallbackTitle = local?.manga?.title)
+                }
             }
         }
 
@@ -472,7 +486,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val left: @Composable () -> Unit = {
-            header()
+            header(false)
         }
 
         val aniListBlock: @Composable () -> Unit = {
@@ -596,7 +610,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     ) {
                         if (portrait) {
                             // header → AniList + sources bar → volumes
-                            fullSpan { Box(Modifier.widthIn(max = 260.dp)) { header() } }
+                            fullSpan { header(true) }
                             aniList(this)
                             volumeGrid(this)
                         } else {
@@ -605,7 +619,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                         }
                     }
                 }
-                if (maxWidth >= 900.dp) {
+                if (maxWidth >= 900.dp && maxWidth >= maxHeight) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(42.dp)) {
                         Box(
                             Modifier
@@ -791,12 +805,12 @@ internal fun TopRow(
 }
 
 @Composable
-private fun HeroCover(entry: AniListLibrary.Entry?) {
+private fun HeroCover(entry: AniListLibrary.Entry?, modifier: Modifier = Modifier.fillMaxWidth()) {
     AsyncImage(
         model = entry?.let { it.coverLarge ?: it.cover },
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RectangleShape).background(Glass.panel),
+        modifier = modifier.aspectRatio(2f / 3f).clip(RectangleShape).background(Glass.panel),
     )
 }
 

@@ -30,6 +30,15 @@ object KumapieColours {
     val COLOURS = mapOf("u" to 0xFFD32F2F.toInt(), "d" to 0xFF2E7D32.toInt(), "b" to 0xFF1565C0.toInt())
 
     /** The outline colour of a box whose word colours are [colours]: red beats green beats blue; null = no coloured word. */
+    /**
+     * No coloured outline for furigana (only kana, 3 characters or fewer) or a tiny box (its short side under 2 % of the
+     * page's short side): [shortSide] = the box's short side / the page's (his pick 2026-12-02; tune with his examples).
+     */
+    fun outlineSkipped(text: String, shortSide: Float): Boolean {
+        val t = text.filterNot { it.isWhitespace() }
+        return shortSide < 0.02f || (t.length <= 3 && t.all { it in '぀'..'ヿ' })
+    }
+
     fun outlineColour(colours: IntArray?): Int? =
         colours?.let { c -> listOf("u", "d", "b").firstNotNullOfOrNull { k -> COLOURS.getValue(k).takeIf { it in c } } }
     /** The colours are read again after a minute (cards fall due), as kumapie's provider did. */
