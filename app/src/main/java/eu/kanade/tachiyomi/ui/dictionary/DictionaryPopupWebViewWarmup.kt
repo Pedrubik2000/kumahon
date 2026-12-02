@@ -5,12 +5,19 @@ import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import eu.kanade.domain.ui.UiPreferences
+import chimahon.DictionaryPaths
+import chimahon.DictionaryRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -28,14 +35,60 @@ internal object DictionaryPopupWebViewWarmup {
     fun warm(context: Context, languageCode: String = "") {
         val appContext = context.applicationContext
         runOnMain {
+            val t0 = SystemClock.elapsedRealtime()
             val webView = warmedWebView?.takeIf { it.parent == null } ?: createWebView(appContext).also {
                 warmedWebView = it
             }
+            val t1 = SystemClock.elapsedRealtime()
             webView.setBaseContext(appContext)
             val shell = buildWarmShell(appContext, languageCode)
+            val t2 = SystemClock.elapsedRealtime()
             prepareDictionaryWebViewShell(appContext, webView, shell.bootstrapHtml, shell.backgroundColor)
+            Log.d(TAG, "warm webview_create_ms=${t1 - t0} shell_html_ms=${t2 - t1} shell_load_call_ms=${SystemClock.elapsedRealtime() - t2} lang=$languageCode")
         }
     }
+
+    private var lookupWarmedFor: String? = null
+
+    /**
+     * Runs one throwaway lookup off the main thread, after the repository's engine is rebuilt, so the first real tap
+     * does not pay for paging in the mmapped dictionary indexes, the language's deinflector rules and the JNI classes.
+     * Same repository session (no second copy of the dictionaries). Once per profile/language.
+     */
+    fun warmLookup(repository: DictionaryRepository, paths: DictionaryPaths, languageCode: String) {
+        val key = "$languageCode|${paths.hashCode()}"
+        synchronized(this) {
+            if (lookupWarmedFor == key) return
+            lookupWarmedFor = key
+        }
+        if (paths.termPaths.isEmpty()) return
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                val t0 = SystemClock.elapsedRealtime()
+                repository.warmUp(paths)
+                val t1 = SystemClock.elapsedRealtime()
+                val word = when (languageCode.lowercase()) {
+                    "en" -> "running"
+                    "de" -> "gehen"
+                    "es" -> "hablando"
+                    "fr" -> "parlons"
+                    "it" -> "parlare"
+                    "ru" -> "говорить"
+                    "ko" -> "먹었다"
+                    "zh" -> "中国"
+                    "ar" -> "كتاب"
+                    else -> "食べている"
+                }
+                val r = repository.lookup(word, paths, languageCode)
+                Log.d(TAG, "warmLookup engine_ms=${t1 - t0} first_lookup_ms=${SystemClock.elapsedRealtime() - t1} results=${r.results.size} lang=$languageCode")
+            } catch (e: Throwable) {
+                Log.w(TAG, "warmLookup failed", e)
+                synchronized(this@DictionaryPopupWebViewWarmup) { lookupWarmedFor = null }
+            }
+        }
+    }
+
+    const val TAG = "KumahonLookupWarm"
 
     fun acquire(context: Context, languageCode: String = ""): WebView {
         check(Looper.myLooper() == Looper.getMainLooper()) {

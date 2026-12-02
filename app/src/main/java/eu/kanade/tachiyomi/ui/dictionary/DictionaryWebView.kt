@@ -66,6 +66,7 @@ internal fun prepareDictionaryWebViewShell(
                 super.onPageFinished(view, url)
                 val s = view?.tag as? DictionaryWebViewState ?: return
                 s.pageReady = true
+                Log.d(DictionaryPopupWebViewWarmup.TAG, "shell page_finished_ms=${SystemClock.elapsedRealtime() - s.shellLoadStartMs}")
                 view.setTag(R.id.chima_webview_warm, true)
                 val enableRecursive = s.onRecursiveLookup != null
                 view.evaluateJavascript("window.DictionaryRenderer && window.DictionaryRenderer.setRecursiveLookupEnabled($enableRecursive);", null)
@@ -131,6 +132,7 @@ internal class DictionaryWebViewState(
     val ankiJsBridge: AnkiJsBridge = AnkiJsBridge(webViewProvider)
     val kumapieBridge: KumapieJsBridge = KumapieJsBridge(context, webViewProvider)
     var pageReady: Boolean = false
+    var shellLoadStartMs: Long = 0L
     var fontSize: Int = 16
 
     @Volatile var contentReadyGeneration: Long = 0
@@ -204,6 +206,7 @@ internal class DictionaryWebViewState(
 
     fun reloadShell(webView: WebView, html: String) {
         bootstrapHtml = html
+        shellLoadStartMs = SystemClock.elapsedRealtime()
         pageReady = false
         lastPayload = null
         lastResults = null

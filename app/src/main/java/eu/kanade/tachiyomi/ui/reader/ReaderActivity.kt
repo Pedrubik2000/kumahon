@@ -377,6 +377,7 @@ class ReaderActivity : BaseActivity() {
                 cachedTermPaths = dictPaths
                 dictionaryRepository.warmUp(dictPaths, profile.id)
                 DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
+                DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
             }
 
             lifecycleScope.launch {
@@ -1431,6 +1432,7 @@ class ReaderActivity : BaseActivity() {
                 cachedTermPaths = dictPaths
                 dictionaryRepository.warmUp(dictPaths, profile.id)
                 DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
+                DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
             }
         }
         when (val viewer = viewModel.state.value.viewer) {
