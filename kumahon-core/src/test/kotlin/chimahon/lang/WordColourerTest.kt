@@ -206,4 +206,24 @@ class WordColourerTest {
         c.reload()
         assertEquals("k", c.rows("猫").single().state)
     }
+
+    @Test fun incrementalIndexFollowsMinesRatingsAndDeletes() {
+        val c = WordColourer({ store }, { listOf(word("猫")) }, { false })
+        assertEquals("u", c.rows("猫").single().state)
+        val card = store.addCard("猫[ねこ]", "s", "m", null, null, null, JSONObject().put("Reading", "ねこ").toString())
+        c.reload()
+        assertEquals("b", c.rows("猫").single().state) // mined: blue
+        store.rate(card.id, 1, now = System.currentTimeMillis()) // Again: due today
+        c.reload()
+        assertEquals(Srs.state(store.card(card.id)!!.due), c.rows("猫").single().state)
+        store.rate(card.id, 4, now = System.currentTimeMillis()) // Easy: not due
+        c.reload()
+        assertEquals(Srs.state(store.card(card.id)!!.due), c.rows("猫").single().state)
+        store.undo(card.id)
+        c.reload()
+        assertEquals(Srs.state(store.card(card.id)!!.due), c.rows("猫").single().state)
+        store.updateCard(card.id, card.word, card.sentence, card.meaning, card.fields, Srs.DELETED)
+        c.reload()
+        assertEquals("u", c.rows("猫").single().state) // deleted: no card
+    }
 }

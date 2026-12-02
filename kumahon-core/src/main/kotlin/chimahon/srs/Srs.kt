@@ -56,8 +56,37 @@ class Srs(val db: SqlDb, private val device: String) {
     /** Every card but the deleted ones (tag `kumapie::deleted`: the sync has no deletes, a newer row carries the tag; duplicates, user 2026-11-17). */
     fun cards(): List<Card> = db.query("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %'") { card(it) }
 
+    /** [cards] of only these notes (a `note IN (..)` in SQL: a rating or a lookup needs a few cards, not all of them). */
+    fun cards(notes: Collection<Long>): List<Card> = if (notes.isEmpty()) emptyList() else
+        db.query("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND note IN (${notes.joinToString(",")})") { card(it) }
+
+    /** [cards] of only these card ids. */
+    fun cardsById(ids: Collection<Long>): List<Card> = ids.chunked(500).flatMap { part ->
+        db.query("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND id IN (${part.joinToString(",")})") { card(it) }
+    }
+
+    /** Every live card's (id, modified, due) and nothing else: no text columns read, to see which cards changed since the last look ([WordColourer]). */
+    fun stamps(): List<Triple<Long, Long, Long?>> =
+        db.query("SELECT id, modified, due FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %'") { Triple(it.long(0), it.long(1), if (it.isNull(2)) null else it.long(2)) }
+
+    /** Live cards whose `word` field holds [ch] (a card's key spelling has its first character in the field), lowest id first: a lookup's candidates without loading every card. */
+    fun cardsWith(ch: String, entity: String = ch): List<Card> =
+        db.query("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND (instr(word, ?) > 0 OR instr(word, ?) > 0) ORDER BY id", arrayOf(ch, entity)) { card(it) }
+
+    /** Called with a line like "rate timing 12 ms" after the slow-prone steps (the Android side sets it to Log tag KumahonTiming; this module has no Log). */
+    /** Taken BEFORE any transaction by whoever finds-or-makes a card (Cards.addMined, PopupRate.rateNew, AnkiCardCreator): one lock order, so no deadlock, and a word is carded once. */
+    val mineLock = Any()
+
+    @Volatile var timing: ((String) -> Unit)? = null
+    private inline fun <T> timed(what: String, block: () -> T): T {
+        val t = System.nanoTime()
+        try { return block() } finally { timing?.invoke("$what timing ${(System.nanoTime() - t) / 1_000_000} ms") }
+    }
+
     /** Cards due by [now] (never-rated ones too): rated ones first, oldest due first, then the never-rated, oldest created first (kumapie's ownReview order, without its audio and picture filter). */
-    fun due(now: Long): List<Card> = cards().filter { (it.due ?: 0L) <= now }.sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
+    fun due(now: Long): List<Card> = db.query(
+        "SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, COALESCE(due, created), id",
+        arrayOf("$now")) { card(it) }
 
     fun card(id: Long): Card? = db.query("SELECT $CARD_COLS FROM cards WHERE id = ?", arrayOf("$id")) { card(it) }.firstOrNull()
 
@@ -76,7 +105,7 @@ class Srs(val db: SqlDb, private val device: String) {
     }
 
     /** One rating (1-4) from the player: appended to the revlog with its context; answers the card's new state. */
-    fun rate(cardId: Long, rating: Int, watch: Watch = Watch(), answerMs: Long? = null, now: Long = System.currentTimeMillis(), revlogId: Long = newId(now)): Fsrs6.State {
+    fun rate(cardId: Long, rating: Int, watch: Watch = Watch(), answerMs: Long? = null, now: Long = System.currentTimeMillis(), revlogId: Long = newId(now)): Fsrs6.State = timed("rate") {
         require(rating in 1..4)
         val c = requireNotNull(card(cardId)) { "no card $cardId" }
         val before = c.stability?.let { Fsrs6.State(it, c.difficulty!!) }
@@ -96,14 +125,14 @@ class Srs(val db: SqlDb, private val device: String) {
             ))
             cache(cardId, after, now)
         }
-        return after
+        after
     }
 
     /** Cancels the card's last standing rating (a rating-0 row); answers its state now (null = new again). */
-    fun undo(cardId: Long, now: Long = System.currentTimeMillis()): Fsrs6.State? {
+    fun undo(cardId: Long, now: Long = System.currentTimeMillis()): Fsrs6.State? = timed("undo") {
         val c = requireNotNull(card(cardId)) { "no card $cardId" }
         val rows = history(cardId)
-        if (replay(rows, fsrs) == null) return null // nothing standing to undo
+        if (replay(rows, fsrs) == null) return@timed null // nothing standing to undo
         val back = replay(rows + (now to 0), fsrs)
         db.tx {
             append("revlog", mapOf(
@@ -113,7 +142,7 @@ class Srs(val db: SqlDb, private val device: String) {
             ))
             if (back == null) cache(cardId, null, null) else cache(cardId, back.state, back.lastReview)
         }
-        return back?.state
+        back?.state
     }
 
     /** A carded word seen in a scene that played to its end without being rated. */
@@ -144,8 +173,9 @@ class Srs(val db: SqlDb, private val device: String) {
     // kumapie's moveWords (CardIndex.MOVED, a rename table for old cards) is dropped: kumahon has no old cards.
 
     /** Card id -> (ratings standing, Agains), as kuma3's reps and lapses. */
-    fun counts(): Map<Long, Pair<Int, Int>> = HashMap<Long, Pair<Int, Int>>().apply {
-        db.query("SELECT card, SUM(CASE WHEN rating > 0 THEN 1 ELSE -1 END), SUM(rating = 1) FROM revlog GROUP BY card") { c -> put(c.long(0), c.int(1) to c.int(2)) }
+    fun counts(only: Collection<Long>? = null): Map<Long, Pair<Int, Int>> = HashMap<Long, Pair<Int, Int>>().apply {
+        if (only != null && only.isEmpty()) return@apply
+        db.query("SELECT card, SUM(CASE WHEN rating > 0 THEN 1 ELSE -1 END), SUM(rating = 1) FROM revlog" + only?.let { " WHERE card IN (${it.joinToString(",")})" }.orEmpty() + " GROUP BY card") { c -> put(c.long(0), c.int(1) to c.int(2)) }
     }
 
     /** The cached state of these cards (null = all) again from their revlog, after a sync brought other devices' rows. */

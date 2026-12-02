@@ -26,6 +26,10 @@ class WordColourer(
     private class Index(val cards: Map<String, List<String>>, val ids: Map<String, Long>, val marks: Set<String>, val time: Long)
     @Volatile private var index: Index? = null
 
+    /** What the last build read of each card: its stamp and keys, so the next build re-reads only the cards whose stamp changed. */
+    private class Known(val modified: Long, val due: Long?, val ready: Boolean, val keys: List<String>)
+    private val perCard = HashMap<Long, Known>()
+
     /** After a sync or a rating: the next [rows] reads the store again. */
     fun reload() { index = null }
 
@@ -34,13 +38,27 @@ class WordColourer(
         val cards = HashMap<String, MutableList<String>>()
         val ids = HashMap<String, Long>() // the lowest card id of each key: the card the popup shows and rates
         val ready = split("") != null
-        for (c in srs.cards()) {
-            val state = Srs.state(c.due, now)
-            for (k in keysOf(c, ready)) {
-                cards.getOrPut(k.lowercase()) { ArrayList() } += state
-                ids[k.lowercase()] = minOf(ids[k.lowercase()] ?: c.id, c.id)
+        // Only the (id, modified, due) of every card is read; the full row (and its keys) only of a card that is new or changed since the
+        // last build (a rating moves its due, an edit its modified), so a rating or a mine costs one card, not a reload of all of them.
+        val t = System.nanoTime()
+        val stamps = srs.stamps()
+        val seen = HashSet<Long>(stamps.size * 2)
+        val changed = ArrayList<Long>()
+        for ((id, modified, due) in stamps) {
+            seen += id
+            val old = perCard[id]
+            if (old == null || old.modified != modified || old.due != due || old.ready != ready) changed += id
+        }
+        perCard.keys.retainAll(seen)
+        for (c in srs.cardsById(changed)) perCard[c.id] = Known(c.modified, c.due, ready, keysOf(c, ready))
+        for ((id, k) in perCard) {
+            val state = Srs.state(k.due, now)
+            for (key in k.keys) {
+                cards.getOrPut(key.lowercase()) { ArrayList() } += state
+                ids[key.lowercase()] = minOf(ids[key.lowercase()] ?: id, id)
             }
         }
+        srs.timing?.invoke("colour index timing ${(System.nanoTime() - t) / 1_000_000} ms (${changed.size} of ${stamps.size} cards read)")
         // Words carded on another device (the hub's `carded`): mined, blue until a card here says more. One already in kumapie's list
         // as its `spelling<TAB>reading` was reviewed there: known, so it colours nothing itself (the list decides) and its forms are known
         // too. An unreviewed reading gives the bare spelling no blue while another reading of it was reviewed (an imported or marked spelling is not that: it stays blue).

@@ -18,7 +18,7 @@ object Cards {
     private var store: Srs? = null
 
     @Synchronized
-    fun store(context: Context): Srs = store ?: Srs(AndroidSqlDb.open(context.applicationContext), Build.MODEL).also { store = it }
+    fun store(context: Context): Srs = store ?: Srs(AndroidSqlDb.open(context.applicationContext), Build.MODEL).also { it.timing = { m -> Log.i("KumahonTiming", m) }; store = it }
 
     private var peer: PeerSync? = null
 
@@ -38,7 +38,17 @@ object Cards {
      */
     fun find(context: Context, word: String, reading: String): Srs.Card? {
         val want = WordKey.lookupKey(word, reading) ?: return null
-        return store(context).cards().sortedBy { it.id }.firstOrNull { keyOf(it) == want }
+        val t = System.nanoTime()
+        // the key's spelling starts with a character the card's word field holds: SQL narrows to those cards, lowest id first
+        val spelling = want.removePrefix("ja|").substringBefore('\t').ifEmpty { return null }
+        val first = String(Character.toChars(spelling.codePointAt(0)))
+        // WordKey.plain() decodes entities (&#NNNN;, &amp;) before the key is built, so the raw column may hold the character as an entity:
+        // search the character and its numeric entity; a card the narrowed search misses falls back to the full scan.
+        val srs = store(context)
+        val found = srs.cardsWith(first, "&#${spelling.codePointAt(0)};").firstOrNull { keyOf(it) == want }
+            ?: if (spelling.codePointAt(0) < 0x80 || '&' in first) srs.cards().sortedBy { it.id }.firstOrNull { keyOf(it) == want } else null
+        Log.i("KumahonTiming", "word card: ${if (found != null) "found" else "none"} in ${(System.nanoTime() - t) / 1_000_000} ms")
+        return found
     }
 
     /**
@@ -101,16 +111,15 @@ object Cards {
      * A word met here: its card in this store (made unless [find] has it) and a context when there is a sentence.
      * One at a time, so two quick taps make one card. Blocking.
      */
-    @Synchronized
     fun addMined(context: Context, word: String, reading: String, sentence: String, meaning: String, show: String?, episode: String?,
-                 page: Int? = null, image: ByteArray? = null): Srs.Card {
+                 page: Int? = null, image: ByteArray? = null): Srs.Card = synchronized(store(context).mineLock) {
         val card = find(context, word, reading)
             ?: store(context).addCard(furigana(word, reading), sentence, meaning, show, episode, null,
                 JSONObject().put("Reading", reading).toString(), "kumahon")
         addContext(context, card.id, show, episode, page, sentence, image)
         // the card is in the store: recolour the page now (red -> blue), not after the sync that follows (5 s + network)
         chimahon.ocr.KumapieColours.clear()
-        return card
+        card
     }
 
     /** The `word` field for a simple word, see [WordKey.furigana]. */

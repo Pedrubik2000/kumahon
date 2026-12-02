@@ -27,9 +27,11 @@ object PopupRate {
      */
     fun rateNew(srs: Srs, ease: Int, answerMs: Long, afterWrite: () -> Unit, make: () -> Long): Pair<Long, Long>? {
         val made = runCatching {
-            srs.db.tx {
-                val card = make()
-                card to (rate(srs, card, ease, answerMs) {} ?: error("the rating was not written")) // the throw rolls the card back
+            synchronized(srs.mineLock) { // before the tx, as Cards.addMined takes it: the same order
+                srs.db.tx {
+                    val card = make()
+                    card to (rate(srs, card, ease, answerMs) {} ?: error("the rating was not written")) // the throw rolls the card back
+                }
             }
         }.getOrNull() ?: return null
         afterWrite()

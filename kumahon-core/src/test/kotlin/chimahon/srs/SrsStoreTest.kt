@@ -70,4 +70,30 @@ class SrsStoreTest {
         assertEquals(10_000L, got.lastReview)
         assertEquals(0, PeerSync.pick(events, { it.getLong("id") }, { it.getString("key") }, b.revlogIds(), ours).size) // taken once
     }
+
+    @Test fun scopedQueriesMatchTheFullOnes() {
+        val s = store("scoped", "pc")
+        val a = mine(s, 1_000L)
+        val b = s.addCard("猫", "s", "m", null, null, null, JSONObject().put("Reading", "ねこ").toString(), now = 2_000L)
+        val c = s.addCard("犬", "s", "m", null, null, null, JSONObject().put("Reading", "いぬ").toString(), now = 3_000L)
+        s.rate(a.id, 3, now = 4_000L); s.rate(b.id, 1, now = 5_000L); s.rate(b.id, 3, now = 6_000L)
+        val timings = mutableListOf<String>()
+        s.timing = { timings += it }
+        s.rate(c.id, 4, now = 7_000L); s.undo(c.id, now = 8_000L)
+        assertEquals(listOf("rate", "undo"), timings.map { it.substringBefore(' ') })
+
+        assertEquals(s.cards().filter { it.note in setOf(a.note, c.note) }, s.cards(setOf(a.note, c.note)))
+        assertEquals(emptyList<Srs.Card>(), s.cards(emptyList<Long>()))
+        assertEquals(s.cards().filter { it.id == b.id }, s.cardsById(listOf(b.id)))
+        assertEquals(s.counts().filterKeys { it in setOf(a.id, b.id) }, s.counts(setOf(a.id, b.id)))
+        assertEquals(emptyMap<Long, Pair<Int, Int>>(), s.counts(emptyList<Long>()))
+        assertEquals(s.cards().map { Triple(it.id, it.modified, it.due) }.toSet(), s.stamps().toSet())
+        assertEquals(s.cards().filter { "魔" in it.word }.sortedBy { it.id }, s.cardsWith("魔"))
+        for (now in listOf(0L, 5_000L, Long.MAX_VALUE)) // SQL due() = the old filter and sort
+            assertEquals(s.cards().filter { (it.due ?: 0L) <= now }.sortedWith(compareBy({ it.due == null }, { it.due ?: it.created })), s.due(now))
+        // a deleted card is in none of them
+        s.updateCard(b.id, b.word, b.sentence, b.meaning, b.fields, Srs.DELETED, now = 9_000L)
+        assertEquals(emptyList<Srs.Card>(), s.cardsById(listOf(b.id)) + s.cardsWith("猫"))
+        assertEquals(false, s.stamps().any { it.first == b.id })
+    }
 }

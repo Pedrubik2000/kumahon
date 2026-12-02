@@ -334,7 +334,7 @@ object AnkiCardCreator {
                 // kumahon: a NEW own card counts in Stats ("cards from reading") as an AnkiDroid note does in addToAnkiOnly;
                 // a word that already has a card only gets a context. Stats reads this counter (LegacyStatsImporter).
                 // One lock for "is it new" and the insert (addMined's own, re-entrant): two quick taps are one card, one count.
-                val (isNew, mined) = synchronized(Cards) {
+                val (isNew, mined) = synchronized(Cards.store(context).mineLock) {
                     (Cards.find(context, word, reading) == null) to Cards.addMined(
                         context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
                         page = null, image = screenshotBytes,
