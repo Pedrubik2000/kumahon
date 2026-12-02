@@ -1,8 +1,8 @@
 package chimahon.lang
 
-import chimahon.srs.PeerSync
-import chimahon.srs.Srs
-import chimahon.srs.WordKey
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
+import kumahub.srs.WordKey
 
 /**
  * kumahon's own word colours, the same as kumapie's provider (`WordColours.query`): the text is split into words ([split]: the

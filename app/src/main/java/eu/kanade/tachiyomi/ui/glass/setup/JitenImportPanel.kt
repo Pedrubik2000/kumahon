@@ -39,12 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import chimahon.lang.JitenKnown
+import kumahub.srs.JitenKnown
 import chimahon.ocr.KumapieColours
 import chimahon.srs.Cards
-import chimahon.srs.JitenState
-import chimahon.srs.KnownLayers
-import chimahon.srs.importJiten
+import kumahub.srs.JitenState
+import kumahub.srs.KnownLayers
+import kumahub.srs.importJiten
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.Pill

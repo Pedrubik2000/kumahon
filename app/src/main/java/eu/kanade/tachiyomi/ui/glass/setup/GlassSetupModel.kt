@@ -12,8 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import chimahon.ocr.KumapieColours
 import chimahon.srs.Cards
-import chimahon.srs.HubScan
-import chimahon.srs.PeerSync
+import kumahub.srs.HubScan
+import kumahub.srs.PeerSync
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.hippo.unifile.UniFile

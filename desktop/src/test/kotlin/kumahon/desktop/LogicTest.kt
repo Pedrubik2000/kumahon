@@ -1,9 +1,9 @@
 package kumahon.desktop
 
-import chimahon.srs.JdbcSqlDb
-import chimahon.srs.FilePeerPrefs
-import chimahon.srs.PeerSync
-import chimahon.srs.Srs
+import kumahub.srs.JdbcSqlDb
+import kumahub.srs.FilePeerPrefs
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

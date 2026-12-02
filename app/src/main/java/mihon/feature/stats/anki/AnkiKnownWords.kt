@@ -6,7 +6,7 @@ import chimahon.anki.AnkiDroidBridge
 import chimahon.anki.AnkiDroidInventoryProvider
 import chimahon.anki.AnkiProfile
 import chimahon.ocr.KumapieColours
-import chimahon.srs.AnkiKnown
+import kumahub.srs.AnkiKnown
 import chimahon.srs.Cards
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +18,7 @@ import uy.kohesive.injekt.api.get
 /**
  * The kuma3 / AnkiDroid known-words layer on this device: reads the Mined deck(s) of the Mining profiles through the installed
  * build's provider ([AnkiDroidInventoryProvider]) and stores the known words ([AnkiKnown]) in kumahon's own store as a local layer
- * that is never synced ([chimahon.srs.Srs.replaceAnki]).
+ * that is never synced ([kumahub.srs.Srs.replaceAnki]).
  */
 object AnkiKnownWords {
     enum class State { NOT_INSTALLED, NEEDS_PERMISSION, READY }

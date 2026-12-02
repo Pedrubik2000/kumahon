@@ -13,7 +13,7 @@ import chimahon.chardict.CharacterDictionary
 import chimahon.srs.Cards
 import chimahon.srs.HubHost
 import eu.kanade.tachiyomi.data.dictionary.CharacterDictionaryJob
-import chimahon.srs.PeerSync
+import kumahub.srs.PeerSync
 import eu.kanade.presentation.more.settings.Preference
 import chimahon.ocr.KumapieColours
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget

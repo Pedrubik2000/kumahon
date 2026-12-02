@@ -1,11 +1,14 @@
 package chimahon.srs
 
+import kumahub.srs.HubScan
+import kumahub.srs.PeerSync
+
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Log
-import chimahon.srs.hub.HubServer
-import chimahon.srs.hub.HubStore
+import kumahub.srs.hub.HubServer
+import kumahub.srs.hub.HubStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 

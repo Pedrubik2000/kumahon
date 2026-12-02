@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
-import chimahon.srs.JdbcSqlDb
-import chimahon.srs.PeerSync
-import chimahon.srs.SqlDb
-import chimahon.srs.Srs
-import chimahon.srs.WordKey
+import kumahub.srs.JdbcSqlDb
+import kumahub.srs.PeerSync
+import kumahub.srs.SqlDb
+import kumahub.srs.Srs
+import kumahub.srs.WordKey
 import io.kotest.matchers.shouldBe
 import org.json.JSONObject
 import org.junit.jupiter.api.AfterEach

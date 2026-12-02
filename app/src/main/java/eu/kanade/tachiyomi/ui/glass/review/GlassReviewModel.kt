@@ -19,7 +19,7 @@ import chimahon.anki.SentenceTts
 import chimahon.audio.WordAudioService
 import chimahon.srs.Cards
 import kumahub.srs.Fsrs6
-import chimahon.srs.Srs
+import kumahub.srs.Srs
 import eu.kanade.presentation.glass.glassReviewDue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

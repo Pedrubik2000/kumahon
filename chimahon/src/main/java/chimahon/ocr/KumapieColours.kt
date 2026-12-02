@@ -9,8 +9,8 @@ import chimahon.chardict.CharacterDictionary
 import chimahon.lang.JapaneseModel
 import chimahon.lang.WordColourer
 import chimahon.srs.Cards
-import chimahon.srs.PeerSync
-import chimahon.srs.Srs
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
 import chimahon.srs.SyncTrigger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -307,7 +307,7 @@ object KumapieColours {
     }.getOrNull()
 
     /** The own card that colours [word] (or [text], the form on the page) there, by any key the page colours with; null = none. Blocking. */
-    fun cardOf(context: Context, word: String, text: String = ""): chimahon.srs.Srs.Card? = runCatching {
+    fun cardOf(context: Context, word: String, text: String = ""): kumahub.srs.Srs.Card? = runCatching {
         if (word.isBlank()) null else colourer(context).cardId(word, text.ifBlank { word })?.let { Cards.store(context).card(it) }
     }.getOrNull()
 

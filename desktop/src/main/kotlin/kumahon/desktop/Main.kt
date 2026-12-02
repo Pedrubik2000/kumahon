@@ -11,11 +11,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import chimahon.srs.FilePeerPrefs
+import kumahub.srs.FilePeerPrefs
 import kumahub.srs.Fsrs6
-import chimahon.srs.JdbcSqlDb
-import chimahon.srs.PeerSync
-import chimahon.srs.Srs
+import kumahub.srs.JdbcSqlDb
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.io.File

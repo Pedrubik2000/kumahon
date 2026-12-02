@@ -1,8 +1,8 @@
 package chimahon.lang
 
 import chimahon.lang.JapaneseModel.Token
-import chimahon.srs.JdbcSqlDb
-import chimahon.srs.Srs
+import kumahub.srs.JdbcSqlDb
+import kumahub.srs.Srs
 import org.json.JSONObject
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -184,7 +184,7 @@ class WordColourerTest {
         c.reload()
         assertEquals("k", c.rows("猫").single().state)
         // sent as kumapie's Progress part: marked[word] = [known, seconds]
-        val part = chimahon.srs.PeerSync.progress(store.myMarks(), "tab")!!.getJSONObject("tab")
+        val part = kumahub.srs.PeerSync.progress(store.myMarks(), "tab")!!.getJSONObject("tab")
         assertEquals(true, part.getJSONObject("marked").getJSONArray("猫").getBoolean(0))
         assertEquals(100L, part.getJSONObject("marked").getJSONArray("猫").getLong(1))
         store.mark("猫", false, nowSecs = 200)
@@ -195,8 +195,8 @@ class WordColourerTest {
     @Test fun myMarkBeatsOlderHubMarkAndLosesToNewer() {
         val hub = { at: Long, known: Boolean -> JSONObject().put("kumapie", JSONObject().put("marked", JSONObject().put("猫", org.json.JSONArray().put(known).put(at)))) }
         val mine = mapOf("猫" to (true to 100L))
-        assertEquals(setOf("猫"), chimahon.srs.KnownWords.marks(hub(50, false), mine))
-        assertEquals(emptySet<String>(), chimahon.srs.KnownWords.marks(hub(150, false), mine))
+        assertEquals(setOf("猫"), kumahub.srs.KnownWords.marks(hub(50, false), mine))
+        assertEquals(emptySet<String>(), kumahub.srs.KnownWords.marks(hub(150, false), mine))
     }
 
     @Test fun reloadSeesNewMarks() {

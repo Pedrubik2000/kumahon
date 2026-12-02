@@ -409,7 +409,7 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
                     }
                     model.found?.let { hits ->
                         when {
-                            hits.isEmpty() -> Text(stringResource(MR.strings.glass_setup_find_none, chimahon.srs.HubScan.PORT), color = Glass.secondary, fontSize = Glass.body)
+                            hits.isEmpty() -> Text(stringResource(MR.strings.glass_setup_find_none, kumahub.srs.HubScan.PORT), color = Glass.secondary, fontSize = Glass.body)
                             hits.size > 1 -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 hits.forEach { h -> GlassChip(h, selected = h == model.hub, onClick = { model.useHub(h) }) }
                             }

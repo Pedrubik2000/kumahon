@@ -1,5 +1,9 @@
 package chimahon.srs
 
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
+import kumahub.srs.WordKey
+
 import kumahub.srs.Fsrs6
 
 import android.content.Context

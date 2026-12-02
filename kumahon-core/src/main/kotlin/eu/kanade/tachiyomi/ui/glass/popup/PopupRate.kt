@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
-import chimahon.srs.Srs
+import kumahub.srs.Srs
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**

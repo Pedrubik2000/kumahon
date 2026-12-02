@@ -1,6 +1,6 @@
 package kumahon.desktop
 
-import chimahon.srs.PeerSync
+import kumahub.srs.PeerSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
