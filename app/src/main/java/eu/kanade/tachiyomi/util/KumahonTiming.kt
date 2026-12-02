@@ -29,6 +29,9 @@ object KumahonTiming {
     @Volatile private var turnedAt = 0L
     @Volatile private var turnedTo = -1
 
+    /** A step of opening a volume, from the reader's start (nothing once the first page is on screen). */
+    fun readerStep(what: String) { openedAt.takeIf { it > 0 }?.let { since("volume open: $what", it) } }
+
     fun readerOpened() { openedAt = SystemClock.elapsedRealtime(); turnedTo = -1 }
     fun pageSelected(index: Int) { turnedAt = SystemClock.elapsedRealtime(); turnedTo = index }
 

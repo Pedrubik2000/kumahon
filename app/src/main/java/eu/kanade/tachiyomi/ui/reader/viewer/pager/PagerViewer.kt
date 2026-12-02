@@ -83,6 +83,9 @@ abstract class PagerViewer(
      */
     val pager = createPager()
 
+    /** Done when the spread the volume opened on is on screen: until then the neighbour pages wait to decode (they took the CPU from it). */
+    val firstShown = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     /**
      * Configuration used by the pager, like allow taps, scale mode on images, page transitions...
      */

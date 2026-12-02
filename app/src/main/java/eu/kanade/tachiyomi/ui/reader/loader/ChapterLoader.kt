@@ -53,9 +53,11 @@ class ChapterLoader(
             try {
                 val loader = getPageLoader(chapter)
                 chapter.pageLoader = loader
+                eu.kanade.tachiyomi.util.KumahonTiming.readerStep("page loader ${loader::class.simpleName}")
 
                 val pages = loader.getPages()
                     .onEach { it.chapter = chapter }
+                eu.kanade.tachiyomi.util.KumahonTiming.readerStep("${pages.size} pages listed")
 
                 if (pages.isEmpty()) {
                     throw Exception(context.stringResource(MR.strings.page_list_empty_error))
@@ -92,7 +94,9 @@ class ChapterLoader(
      */
     private fun getPageLoader(chapter: ReaderChapter): PageLoader {
         val dbChapter = chapter.chapter
-        val isDownloaded = downloadManager.isChapterDownloaded(
+        // lazy: a local volume never needs this download-folder scan (part of the ~0.2-0.45 s before the pages)
+        val isDownloaded by lazy {
+            downloadManager.isChapterDownloaded(
             chapterName = dbChapter.name,
             chapterScanlator = dbChapter.scanlator,
             chapterUrl = dbChapter.url,
@@ -102,6 +106,7 @@ class ChapterLoader(
             sourceId = manga.source,
             skipCache = true,
         )
+        }
         return when {
             // SY -->
             source is MergedSource -> {
@@ -139,7 +144,7 @@ class ChapterLoader(
                 }
             }
             // SY <--
-            isDownloaded -> DownloadPageLoader(
+            source !is LocalSource && isDownloaded -> DownloadPageLoader(
                 chapter,
                 manga,
                 source,

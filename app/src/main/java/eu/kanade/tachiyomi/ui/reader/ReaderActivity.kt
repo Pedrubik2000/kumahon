@@ -423,6 +423,7 @@ class ReaderActivity : BaseActivity() {
 
             lifecycleScope.launchNonCancellable {
                 val initResult = viewModel.init(manga, chapter/* SY --> */, page/* SY <-- */)
+                eu.kanade.tachiyomi.util.KumahonTiming.readerStep("init done")
                 if (!initResult.getOrDefault(false)) {
                     val exception = initResult.exceptionOrNull() ?: IllegalStateException("Unknown err")
                     withUIContext {
@@ -471,6 +472,7 @@ class ReaderActivity : BaseActivity() {
             .filterNotNull()
             .onEach { chapters ->
                 if (readerPreferences.readerStartupDelay().get()) delay(200)
+                eu.kanade.tachiyomi.util.KumahonTiming.readerStep("chapters to the viewer")
                 setChapters(chapters)
             }
             .launchIn(lifecycleScope)

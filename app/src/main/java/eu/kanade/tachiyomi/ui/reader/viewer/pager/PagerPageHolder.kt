@@ -255,6 +255,8 @@ class PagerPageHolder(
         if (!reload) {
             initProgressIndicator()
             progressIndicator?.show()
+            // opening a volume: the spread it opens on decodes alone first (5 in parallel took ~1 s instead of ~0.3 s)
+            if (!viewer.firstShown.isCompleted && !isOpeningSpread()) withTimeoutOrNull(1_500) { viewer.firstShown.await() }
             if (extraPage == null) {
                 progressIndicator?.setProgress(0)
             } else {
@@ -272,6 +274,7 @@ class PagerPageHolder(
 
         try {
             val tSet = SystemClock.elapsedRealtime()
+            eu.kanade.tachiyomi.util.KumahonTiming.readerStep("page ${page.index + 1} decode starts")
             val (source, isAnimated, background) = withIOContext {
                 streamFn().buffered(16).use { source ->
                     // SY -->
@@ -309,6 +312,7 @@ class PagerPageHolder(
                     }
                 }
             }
+            eu.kanade.tachiyomi.util.KumahonTiming.readerStep("page ${page.index + 1} decoded (sharper/crop/background)")
             Log.i("KumahonLag", "setImage page=${page.index} extra=${extraPage?.index} ready after ${SystemClock.elapsedRealtime() - tSet}ms x=$left")
             if (!reload) {
                 aheadJob?.cancel()
@@ -650,8 +654,11 @@ class PagerPageHolder(
         showErrorLayout(error)
     }
 
+    private fun isOpeningSpread(): Boolean = page.chapter.requestedPage.let { it == page.index || it == extraPage?.index }
+
     override fun onImageLoaded() {
         super.onImageLoaded()
+        if (isOpeningSpread()) viewer.firstShown.complete(Unit)
         val timed = eu.kanade.tachiyomi.util.KumahonTiming.pageShown(page.index)
         progressIndicator?.hide()
         ocrOutlineVisible = viewer.activity.viewModel.isOcrOutlineVisible()
