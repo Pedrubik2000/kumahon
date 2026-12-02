@@ -331,6 +331,7 @@ fun OcrLookupPopup(
 
         val finalQuery = if (isRecursive) cleanQuery else query
         val generation = ++lookupGeneration
+        if (!isRecursive) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("lookup starts")
         contentReady = false
         val shouldShowLoading = !isRecursive && lastRenderedLookupGeneration < 0
 
@@ -1296,6 +1297,7 @@ fun OcrLookupPopup(
                         isLoading = isLoading,
                         onContentReadyChange = { ready ->
                             if (ready) {
+                                if (!isRecursiveChild) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("content ready, popup shown")
                                 contentReady = true
                                 lastRenderedLookupGeneration = lookupGeneration
                             } else {

@@ -40,6 +40,11 @@ object KumahonTiming {
         openedAt = SystemClock.elapsedRealtime(); turnedTo = -1
         if (tappedAt > 0 && openedAt - tappedAt < 10_000) log("tap -> reader starts", openedAt - tappedAt) else tappedAt = 0
     }
+    // Lookup popup: the reader's last finger-up, then each step until the popup is full ("popup: <step> (after the tap): N ms")
+    @Volatile private var touchUpAt = 0L
+    fun touchUp() { touchUpAt = SystemClock.elapsedRealtime() }
+    fun popupStep(what: String) { touchUpAt.takeIf { it > 0 && SystemClock.elapsedRealtime() - it < 15_000 }?.let { since("popup: $what (after the tap)", it) } }
+
     fun pageSelected(index: Int) { turnedAt = SystemClock.elapsedRealtime(); turnedTo = index }
 
     /** A page image is on screen; true when it is the page just opened or turned to (then its OCR is timed too). */

@@ -1332,6 +1332,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.moved()
+        if (ev.actionMasked == MotionEvent.ACTION_UP) eu.kanade.tachiyomi.util.KumahonTiming.touchUp()
         if (readerPreferences.ocrTwoFingerGestureEnabled().get()) {
             observeTwoFingerOcrTap(ev)
         }

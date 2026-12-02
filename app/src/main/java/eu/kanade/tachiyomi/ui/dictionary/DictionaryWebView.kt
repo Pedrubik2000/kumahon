@@ -249,12 +249,12 @@ internal class DictionaryWebViewState(
         if (canPatchExistingRender) {
             if (lastExistingExpressions != renderExistingExpressions && renderExistingExpressions != null) {
                 val json = org.json.JSONArray(renderExistingExpressions).toString()
-                webView.evaluateJavascript("DictionaryRenderer.updateAnkiStatus(${json.toJavascriptExpression()})", null)
+                eu.kanade.tachiyomi.util.KumahonTiming.popupStep("card state patched"); webView.evaluateJavascript("DictionaryRenderer.updateAnkiStatus(${json.toJavascriptExpression()})", null)
                 lastExistingExpressions = renderExistingExpressions
             }
             if (lastMediaDataUris != renderMediaDataUris && renderMediaDataUris != null) {
                 val json = org.json.JSONObject(renderMediaDataUris).toString()
-                webView.evaluateJavascript("DictionaryRenderer.updateMediaDataUris(${json.toJavascriptExpression()})", null)
+                eu.kanade.tachiyomi.util.KumahonTiming.popupStep("audio/pictures patched"); webView.evaluateJavascript("DictionaryRenderer.updateMediaDataUris(${json.toJavascriptExpression()})", null)
                 lastMediaDataUris = renderMediaDataUris
             }
             if (p != lastPayload) {
@@ -267,12 +267,12 @@ internal class DictionaryWebViewState(
         if (p == lastPayload && lastRenderSignature == signature) {
             if (lastExistingExpressions != renderExistingExpressions && renderExistingExpressions != null) {
                 val json = org.json.JSONArray(renderExistingExpressions).toString()
-                webView.evaluateJavascript("DictionaryRenderer.updateAnkiStatus(${json.toJavascriptExpression()})", null)
+                eu.kanade.tachiyomi.util.KumahonTiming.popupStep("card state patched"); webView.evaluateJavascript("DictionaryRenderer.updateAnkiStatus(${json.toJavascriptExpression()})", null)
                 lastExistingExpressions = renderExistingExpressions
             }
             if (lastMediaDataUris != renderMediaDataUris && renderMediaDataUris != null) {
                 val json = org.json.JSONObject(renderMediaDataUris).toString()
-                webView.evaluateJavascript("DictionaryRenderer.updateMediaDataUris(${json.toJavascriptExpression()})", null)
+                eu.kanade.tachiyomi.util.KumahonTiming.popupStep("audio/pictures patched"); webView.evaluateJavascript("DictionaryRenderer.updateMediaDataUris(${json.toJavascriptExpression()})", null)
                 lastMediaDataUris = renderMediaDataUris
             }
             clearPendingPayload()
@@ -303,6 +303,7 @@ internal class DictionaryWebViewState(
             "${renderExistingExpressions?.let { "window.DictionaryRenderer.updateAnkiStatus(${org.json.JSONArray(it).toString().toJavascriptExpression()});" }.orEmpty()}" +
             "${renderMediaDataUris?.takeIf { it.isNotEmpty() }?.let { "window.DictionaryRenderer.updateMediaDataUris(${org.json.JSONObject(it).toString().toJavascriptExpression()});" }.orEmpty()}" +
             "}"
+        eu.kanade.tachiyomi.util.KumahonTiming.popupStep("full render sent (card state ${renderExistingExpressions != null}, media ${renderMediaDataUris?.size ?: 0})")
         webView.evaluateJavascript(js, null)
 
         Log.i(
