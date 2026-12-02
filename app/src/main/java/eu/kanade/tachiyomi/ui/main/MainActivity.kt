@@ -299,6 +299,9 @@ class MainActivity : BaseActivity() {
                     if (isLaunch) {
                         // Set start screen
                         handleIntentAction(intent, navigator)
+                        // A plain launcher start is no action (handleIntentAction returns false before `ready = true`): the splash
+                        // then stayed its full SPLASH_MAX_DURATION (5 s) on every cold start; the start screen is set, so it may go.
+                        ready = true
 
                         // Reset Incognito Mode on relaunch
                         preferences.incognitoMode().set(false)
