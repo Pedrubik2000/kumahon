@@ -1674,10 +1674,15 @@ class ReaderActivity : BaseActivity() {
         val spreadPages = Regex("\\d+").findAll(state.currentPageText).mapNotNull { it.value.toIntOrNull() }.toList()
             .ifEmpty { listOfNotNull(state.currentPage.takeIf { it > 0 }) }
 
+        // the top bar shows the AniList native title (呪術廻戦) when the title is linked; else its own title (his request 2026-12-02)
+        val mangaId = state.manga?.id
+        val nativeTitle by androidx.compose.runtime.produceState<String?>(null, mangaId) {
+            value = mangaId?.let { runCatching { Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().nativeTitle(it) }.getOrNull() }
+        }
         ReaderAppBars(
             visible = state.menuVisible,
 
-            mangaTitle = state.manga?.title,
+            mangaTitle = nativeTitle ?: state.manga?.title,
             chapterTitle = state.currentChapter?.chapter?.name,
             navigateUp = onBackPressedDispatcher::onBackPressed,
             onClickTopAppBar = ::openMangaScreen,
