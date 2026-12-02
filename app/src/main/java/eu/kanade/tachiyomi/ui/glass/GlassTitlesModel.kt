@@ -113,6 +113,8 @@ class GlassTitlesModel(
         // ponytail: the next volume is read for the first 5 candidates (the phone Home's pager; the tablet hero is
         // the first), one chapter query each; per title if a screen needs it
         val next = mutableMapOf<Long, NextVolume>()
+        val markedUnread = Injekt.get<tachiyomi.core.common.preference.PreferenceStore>()
+            .getStringSet("glass_marked_unread", emptySet()).get().mapNotNullTo(mutableSetOf()) { it.toLongOrNull() }
         val candidates = GlassTitles.heroCandidates(list) { t ->
             t.localMangaId?.let { local[it] }?.let { it.readCount < it.totalChapters } == true
         }
@@ -124,6 +126,7 @@ class GlassTitlesModel(
                 GlassTitleState.emptyUrls(chapters),
                 c.total ?: 0, // AniList's volume count; totalChapters is the number of files
                 c.entry.progressVolumes,
+                markedUnread,
             ) ?: continue
             next[c.mediaId] = NextVolume(chapter.id, chapter.name, chapter.chapterNumber, chapter.lastPageRead)
             if (next.size == 5) break

@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.track.repository.TrackRepository
@@ -134,7 +135,20 @@ object GlassDownloads {
      * most chapters). Left out (unknown) when no tracked local series (the title page may still match one by name) or
      * its chapters could not be read.
      */
-    suspend fun volumesHere(mediaIds: Collection<Long>): Map<Long, Set<Int>> = withContext(Dispatchers.IO) {
+    suspend fun volumesHere(mediaIds: Collection<Long>): Map<Long, Set<Int>> =
+        chaptersHere(mediaIds).mapValues { (_, cs) -> cs.mapNotNullTo(mutableSetOf()) { GlassTitleState.volumeNumber(it) } }
+
+    /** Per media id, the volumes here that were marked unread by hand (the title page's "glass_marked_unread" chapter ids). */
+    suspend fun markedUnreadHere(mediaIds: Collection<Long>): Map<Long, Set<Int>> {
+        val marked = Injekt.get<tachiyomi.core.common.preference.PreferenceStore>()
+            .getStringSet("glass_marked_unread", emptySet()).get().mapNotNullTo(mutableSetOf()) { it.toLongOrNull() }
+        if (marked.isEmpty()) return emptyMap()
+        return chaptersHere(mediaIds).mapValues { (_, cs) ->
+            cs.filter { it.id in marked && !it.read }.mapNotNullTo(mutableSetOf()) { GlassTitleState.volumeNumber(it) }
+        }
+    }
+
+    private suspend fun chaptersHere(mediaIds: Collection<Long>): Map<Long, List<Chapter>> = withContext(Dispatchers.IO) {
         if (mediaIds.isEmpty()) return@withContext emptyMap()
         val tracks = runCatching { Injekt.get<TrackRepository>().getTracks() }.getOrNull() ?: return@withContext emptyMap()
         val getManga = Injekt.get<GetManga>()
@@ -148,7 +162,7 @@ object GlassDownloads {
                 if (series.isEmpty() || null in series) continue
                 val most = series.filterNotNull().maxBy { it.size }
                 val empty = GlassTitleState.emptyUrls(most)
-                put(id, most.filter { it.url !in empty }.mapNotNullTo(mutableSetOf()) { GlassTitleState.volumeNumber(it) })
+                put(id, most.filter { it.url !in empty })
             }
         }
     }
@@ -169,13 +183,14 @@ object GlassDownloads {
         here: Set<Int>,
         rows: List<RealDebridQueue.Row>,
         failed: Set<Int> = TitleGroup(null, rows, here).failedVolumes.toSet(),
+        markedUnread: Set<Int> = emptySet(),
     ): List<Cell> {
         fun has(state: State) = rows.filter { it.state == state }.flatMap { it.volumes }.toSet()
         val running = has(State.RUNNING)
         val queued = has(State.QUEUED)
         return (1..count).map { v ->
             when {
-                v in here -> if (v <= read) Cell.READ else Cell.HERE
+                v in here -> if (v <= read && v !in markedUnread) Cell.READ else Cell.HERE
                 v in running -> Cell.DOWNLOADING
                 v in queued -> Cell.QUEUED
                 v in failed -> Cell.FAILED // not here and its fetch failed: before AniList's read

@@ -144,6 +144,7 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
     val mediaIds = remember(rows) { rows.mapNotNull { it.mediaId }.distinct().sorted() }
     val finished = rows.count { it.state == State.DONE || it.state == State.FAILED }
     val here by produceState(emptyMap<Long, Set<Int>>(), mediaIds, finished) { value = GlassDownloads.volumesHere(mediaIds) }
+    val markedUnread by produceState(emptyMap<Long, Set<Int>>(), mediaIds, finished) { value = GlassDownloads.markedUnreadHere(mediaIds) }
     val groups = remember(rows, here) { GlassDownloads.group(rows, here) }
     val sourceNames = remember { Injekt.get<SourceCoverage>().sources(includeOff = true).associate { it.id to it.name } }
 
@@ -214,6 +215,7 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
             title = titleOf(g.mediaId),
             colours = colours,
             here = here[g.mediaId].orEmpty(),
+            markedUnread = markedUnread[g.mediaId].orEmpty(),
             sourceNames = sourceNames,
             position = position,
             slow = g.running?.let { GlassDownloads.isSlow(it, rows) } == true,
@@ -347,6 +349,7 @@ private fun TitleCard(
     title: GlassTitle?,
     colours: StatusColours,
     here: Set<Int>,
+    markedUnread: Set<Int>,
     sourceNames: Map<Long, String>,
     position: Int?,
     slow: Boolean,
@@ -420,7 +423,7 @@ private fun TitleCard(
                         group.rows,
                     )
                     VolumeBar(
-                        GlassDownloads.cells(count, title?.volumesRead ?: 0, here, group.rows, group.failedVolumes.toSet()),
+                        GlassDownloads.cells(count, title?.volumesRead ?: 0, here, group.rows, group.failedVolumes.toSet(), markedUnread),
                         colours,
                         height = if (expanded) 12.dp else 10.dp,
                     )

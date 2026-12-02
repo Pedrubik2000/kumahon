@@ -182,6 +182,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             entry?.progressVolumes ?: 0,
             count,
             active.keys,
+            markedUnread.mapNotNullTo(mutableSetOf()) { it.toLongOrNull() },
         )
         val current = when (primary) {
             is Primary.Resume -> primary.volume.number

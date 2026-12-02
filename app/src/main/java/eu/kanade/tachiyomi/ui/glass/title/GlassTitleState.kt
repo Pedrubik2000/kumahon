@@ -58,13 +58,13 @@ object GlassTitleState {
      * AniList, [progressVolumes]). Volumes above [total] (0 = unknown, no cap) are dropped: a chapter-range file
      * ("ch146-153") is no volume. Null when the page would Fetch or has nothing.
      */
-    fun nextUnread(chapters: List<Chapter>, empty: Set<String>, total: Int, progressVolumes: Int): Chapter? {
+    fun nextUnread(chapters: List<Chapter>, empty: Set<String>, total: Int, progressVolumes: Int, markedUnread: Set<Long> = emptySet()): Chapter? {
         val volumes = dedupe(
             chapters.filter { it.url !in empty }.mapNotNull { c ->
                 volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, c.lastPageRead) }
             },
         )
-        val resume = primary(inRange(volumes, total), progressVolumes, total, emptySet()) as? Primary.Resume ?: return null
+        val resume = primary(inRange(volumes, total), progressVolumes, total, emptySet(), markedUnread) as? Primary.Resume ?: return null
         return chapters.firstOrNull { it.id == resume.volume.chapterId }
     }
 
@@ -337,8 +337,10 @@ object GlassTitleState {
      * The primary pill: a volume being read (unread, page > 0), else the first unread volume here after the last one
      * read (here or on AniList); else fetch the first volume after the last read that is neither here nor queued.
      */
-    fun primary(local: List<LocalVolume>, progressVolumes: Int, count: Int, active: Set<Int>): Primary {
+    fun primary(local: List<LocalVolume>, progressVolumes: Int, count: Int, active: Set<Int>, markedUnread: Set<Long> = emptySet()): Primary {
         local.firstOrNull { !it.read && it.lastPageRead > 0 }?.let { return Primary.Resume(it) }
+        // marked unread by hand (a chapter id): wins over "after the last read", the lowest number first
+        local.filter { !it.read && it.chapterId in markedUnread }.minByOrNull { it.number }?.let { return Primary.Resume(it) }
         val lastRead = maxOf(progressVolumes, local.filter { it.read }.maxOfOrNull { it.number } ?: 0)
         local.firstOrNull { !it.read && it.number > lastRead }?.let { return Primary.Resume(it) }
         val here = local.map { it.number }.toSet()
