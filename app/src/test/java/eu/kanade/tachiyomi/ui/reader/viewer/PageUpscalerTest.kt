@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -23,5 +24,14 @@ class PageUpscalerTest {
         assertFalse(PageUpscaler.shouldUpscale(800, 5))
         // bounds that could not be read
         assertFalse(PageUpscaler.shouldUpscale(-1, -1))
+    }
+
+    @Test
+    fun `a page the PC did not answer for is not done`() {
+        val step = PageUpscaler::volumeStep
+        assertEquals(PageUpscaler.Step.DONE, step(false, false, true)) // nothing to redraw
+        assertEquals(PageUpscaler.Step.DONE, step(true, true, false))
+        assertEquals(PageUpscaler.Step.STOP, step(true, false, true)) // PC silent: stop the run
+        assertEquals(PageUpscaler.Step.SKIPPED, step(true, false, false)) // failed another way: not counted, go on
     }
 }

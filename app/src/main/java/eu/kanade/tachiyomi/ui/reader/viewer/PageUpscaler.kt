@@ -144,6 +144,22 @@ object PageUpscaler {
     /** "Sharpen this volume": pages done and pages in all; null while it does not run. */
     val volumeProgress = MutableStateFlow<Pair<Int, Int>?>(null)
 
+    /** True after a run stopped because the PC did not answer; cleared when a run starts or is stopped. */
+    val volumePcSilent = MutableStateFlow(false)
+
+    /** Set by the worker: the last page sent to the PC got no answer at all (off, asleep, another network). */
+    @Volatile
+    private var pcSilent = false
+
+    enum class Step { DONE, SKIPPED, STOP }
+
+    /** What "Sharpen this volume" does after a page: [queued] = it had to be redrawn, [made] = its redraw is on disk. */
+    fun volumeStep(queued: Boolean, made: Boolean, pcSilent: Boolean): Step = when {
+        !queued || made -> Step.DONE
+        pcSilent -> Step.STOP
+        else -> Step.SKIPPED
+    }
+
     /** Changes when a volume run starts or is stopped: an older run sees it and ends. */
     @Volatile
     private var volumeRun = 0
@@ -165,12 +181,15 @@ object PageUpscaler {
         chapter.ref()
         val run = synchronized(lock) {
             volumeProgress.value = 0 to todo.size
+            volumePcSilent.value = false
+            pcSilent = false
             ++volumeRun
         }
         val app = context.applicationContext
         thread(name = "sharper-volume", isDaemon = true) {
             try {
-                todo.forEachIndexed { n, page ->
+                var done = 0
+                todo.forEach { page ->
                     if (run != volumeRun) return@thread
                     if (chapter.pageLoader?.isRecycled != false) return@thread
                     // a page the reader has not loaded yet (a source on the network) has no stream: left out
@@ -186,8 +205,18 @@ object PageUpscaler {
                             }
                         }
                     }
+                    // a page the PC did not answer for is not done (nor is one that failed on this device)
+                    val made = key?.let { File(File(app.cacheDir, "sharper_pages"), "$it.jpg").length() > 0 } ?: false
+                    val step = volumeStep(key != null, made, pcSilent)
                     // under the lock, as stopVolume: a stop between the check and the write would be undone
-                    synchronized(lock) { if (run == volumeRun) volumeProgress.value = (n + 1) to todo.size }
+                    synchronized(lock) {
+                        if (run != volumeRun) return@thread
+                        if (step == Step.STOP) {
+                            volumePcSilent.value = true
+                            return@thread
+                        }
+                        if (step == Step.DONE) volumeProgress.value = ++done to todo.size
+                    }
                 }
                 Log.i(TAG, "volume done: ${todo.size} pages from page $from")
             } catch (e: Throwable) {
@@ -202,6 +231,7 @@ object PageUpscaler {
     fun stopVolume() {
         synchronized(lock) {
             volumeRun++
+            volumePcSilent.value = false
             volumeProgress.value = null
             waiting.removeAll { it.keep && it.onReady.isEmpty() }
             lock.notifyAll()
@@ -273,7 +303,17 @@ object PageUpscaler {
             .apply { if (boxes.isNotEmpty()) header("X-Text-Boxes", boxes) }
             .post(job.image.clone().readByteArray().toRequestBody())
             .build()
-        pcClient.newCall(request).execute().use { response ->
+        val response = try {
+            pcClient.newCall(request).execute()
+        } catch (e: java.io.IOException) {
+            // refused, connect timeout, no route, unknown host: nobody answered. A read timeout = a busy PC, not an off one.
+            pcSilent = e is java.net.ConnectException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException ||
+                (e is java.net.SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) == true)
+            Log.w(TAG, "page ${job.index}: the PC did not answer: ${e.message}")
+            return false
+        }
+        pcSilent = false
+        response.use {
             if (!response.isSuccessful) {
                 Log.w(TAG, "page ${job.index}: the PC answered ${response.code} ${response.body.string().take(120)}")
                 return false
