@@ -32,8 +32,10 @@ class DictionaryRepository(
      *
      * @param profileId optional profile ID for dedup tracking (empty = legacy callers)
      */
+    fun warmUp(paths: DictionaryPaths, profileId: String = "") = counted { warmUpLocked(paths, profileId) }
+
     @Synchronized
-    fun warmUp(paths: DictionaryPaths, profileId: String = "") {
+    private fun warmUpLocked(paths: DictionaryPaths, profileId: String) {
         if (chimahon.chardict.CharacterDictionary.importing) return // its files are being replaced: no session may map them
         val activeSession = session ?: HoshiDicts.createLookupObject().also { session = it }
 
@@ -54,8 +56,49 @@ class DictionaryRepository(
         }
     }
 
+    /** Lookups running or waiting for the lock: the background [prefetch] lets them go first. */
+    private val lookupsWaiting = java.util.concurrent.atomic.AtomicInteger(0)
+
+    fun lookup(query: String, paths: DictionaryPaths, languageCode: String = ""): LookupResult2 =
+        counted { lookupLocked(query, paths, languageCode, log = true) }
+
+    /** Marks a caller of the lock as waiting while [block] runs, so [prefetch] steps back for it. */
+    private inline fun <T> counted(block: () -> T): T {
+        lookupsWaiting.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            lookupsWaiting.decrementAndGet()
+        }
+    }
+
+    /** One prefetch lookup, only on the engine a real lookup set up: false = not warmed or other paths (never rebuild). */
     @Synchronized
-    fun lookup(query: String, paths: DictionaryPaths, languageCode: String = ""): LookupResult2 {
+    private fun prefetchOne(query: String, paths: DictionaryPaths, languageCode: String): Boolean {
+        if (session == null || paths != configuredPaths) return false
+        runCatching { lookupLocked(query, paths, languageCode, log = false) }
+        return true
+    }
+
+    /**
+     * Looks up every one of [queries] and throws the result away, so the dictionary pages a later tap reads are
+     * resident (a new string costs 57-129 ms on the tablet, 2 ms once its pages are warm). Before each lookup it waits
+     * while a real lookup runs or waits; a tap that comes during one prefetch lookup still waits for that one (it holds
+     * the lock). Returns how many were done.
+     * ponytail: the lock is the repository's; a read/write lock would let a tap run beside a prefetch lookup.
+     */
+    fun prefetch(queries: List<String>, paths: DictionaryPaths, languageCode: String, cancelled: () -> Boolean): Int {
+        var done = 0
+        for (q in queries) {
+            while (lookupsWaiting.get() > 0 && !cancelled()) Thread.sleep(20)
+            if (cancelled() || !prefetchOne(q, paths, languageCode)) break
+            done++
+        }
+        return done
+    }
+
+    @Synchronized
+    private fun lookupLocked(query: String, paths: DictionaryPaths, languageCode: String, log: Boolean): LookupResult2 {
         if (chimahon.chardict.CharacterDictionary.importing) return LookupResult2(emptyList(), cachedStyles, emptyMap(), null)
         val t0 = SystemClock.elapsedRealtime()
 
@@ -111,7 +154,7 @@ class DictionaryRepository(
 
         // Media loading is now deferred — don't block on I/O here
         val totalMs = SystemClock.elapsedRealtime() - t0
-        Log.i(
+        if (log) Log.i(
             "DictionaryRepo",
             "lookup_ms=$totalMs lookup_hoshidicts_ms=$lookupMs results=${results.size}",
         )
@@ -123,8 +166,10 @@ class DictionaryRepository(
         )
     }
 
+    fun loadMediaAsync(query: String, results: List<LookupResult>): Map<String, String> = counted { loadMediaLocked(query, results) }
+
     @Synchronized
-    fun loadMediaAsync(query: String, results: List<LookupResult>): Map<String, String> {
+    private fun loadMediaLocked(query: String, results: List<LookupResult>): Map<String, String> {
         val t0 = SystemClock.elapsedRealtime()
         val activeSession = session ?: return emptyMap()
         val mediaDataUris = buildMediaDataUris(activeSession, results)
@@ -136,8 +181,10 @@ class DictionaryRepository(
         return mediaDataUris
     }
 
+    fun queryKanji(char: String): KanjiResult? = counted { queryKanjiLocked(char) }
+
     @Synchronized
-    fun queryKanji(char: String): KanjiResult? {
+    private fun queryKanjiLocked(char: String): KanjiResult? {
         val activeSession = session ?: return null
         return try {
             HoshiDicts.queryKanji(activeSession, char)

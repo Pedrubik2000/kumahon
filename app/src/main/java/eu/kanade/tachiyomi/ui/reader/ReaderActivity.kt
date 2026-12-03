@@ -377,6 +377,7 @@ class ReaderActivity : BaseActivity() {
                 val dictPaths = eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths(this@ReaderActivity, profile)
                 cachedActiveProfile = profile
                 cachedTermPaths = dictPaths
+                eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.target = Triple(dictionaryRepository, dictPaths, profile.languageCode)
                 dictionaryRepository.warmUp(dictPaths, profile.id)
                 DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
                 DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
@@ -987,6 +988,7 @@ class ReaderActivity : BaseActivity() {
                             } catch (_: Exception) {
                                 null
                             }
+                            eu.kanade.tachiyomi.util.KumahonTiming.popupStep("tap lookup result ready")
                             val firstMatched = result?.results?.firstOrNull()?.matched
                             val charCount = firstMatched?.codePointCount(0, firstMatched.length)
 
@@ -1013,7 +1015,7 @@ class ReaderActivity : BaseActivity() {
                                     lookupString, fullText, charOffset, ocrWebView!!, dictionaryRepository,
                                     rect?.left ?: anchorX, rect?.top ?: anchorY,
                                     rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
-                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
+                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
                                 )
                                 ocrSelectionPanelState = null
                                 ocrPopupVisible = true
@@ -1057,6 +1059,7 @@ class ReaderActivity : BaseActivity() {
                             } catch (_: Exception) {
                                 null
                             }
+                            eu.kanade.tachiyomi.util.KumahonTiming.popupStep("tap lookup result ready")
                             val firstMatched = result?.results?.firstOrNull()?.matched
                             val charCount = firstMatched?.codePointCount(0, firstMatched.length)
 
@@ -1083,7 +1086,7 @@ class ReaderActivity : BaseActivity() {
                                     lookupString, fullText, charOffset, ocrWebView!!, dictionaryRepository,
                                     rect?.left ?: anchorX, rect?.top ?: anchorY,
                                     rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
-                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
+                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
                                 )
                                 ocrSelectionPanelState = null
                                 ocrPopupVisible = true
@@ -1287,6 +1290,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.paused = true // no dictionary warm-up in the background
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }
@@ -1304,6 +1308,7 @@ class ReaderActivity : BaseActivity() {
      */
     override fun onResume() {
         super.onResume()
+        eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.paused = false
         viewModel.restartReadTimer()
 
         // AM (DISCORD) -->
@@ -1434,6 +1439,7 @@ class ReaderActivity : BaseActivity() {
                 val dictPaths = eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths(this@ReaderActivity, profile)
                 cachedActiveProfile = profile
                 cachedTermPaths = dictPaths
+                eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.target = Triple(dictionaryRepository, dictPaths, profile.languageCode)
                 dictionaryRepository.warmUp(dictPaths, profile.id)
                 DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
                 DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
@@ -2780,6 +2786,7 @@ class ReaderActivity : BaseActivity() {
         val paths = cachedTermPaths
             ?: eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths(this, profile)
                 .also { cachedTermPaths = it }
+        eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.target = Triple(dictionaryRepository, paths, profile.languageCode)
         return profile to paths
     }
 
