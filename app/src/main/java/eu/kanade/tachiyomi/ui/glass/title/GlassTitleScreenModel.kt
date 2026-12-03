@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.download.LocalSeriesSync
+import eu.kanade.tachiyomi.util.KumahonTiming
 import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
@@ -140,6 +142,8 @@ class GlassTitleScreenModel(
     /** Chapter url -> its dateUpload when its file was deleted here: the row stays (read state), the volume does not. */
     private val deletedUrls = MutableStateFlow(emptyMap<String, Long>())
 
+    private val openedAt = android.os.SystemClock.elapsedRealtime()
+
     private val localFlow = combine(
         trackRepository.getTracksAsFlow()
             .map { tracks -> tracks.filter { it.trackerId == TrackerManager.ANILIST } }
@@ -156,18 +160,24 @@ class GlassTitleScreenModel(
                 // the files are only re-checked when the chapter list changes, not on every page turn
                 var seenKey = emptyList<Pair<String, Long>>()
                 var empty = emptySet<String>()
-                combine(chapterRepository.getChapterByMangaIdAsFlow(pair.first.id), deletedUrls) { chapters, deleted -> chapters to deleted }.map { (chapters, deleted) ->
+                combine(chapterRepository.getChapterByMangaIdAsFlow(pair.first.id), deletedUrls) { chapters, deleted -> chapters to deleted }.transform { (chapters, deleted) ->
+                    fun load(): LocalLoad {
+                        // deleted here and not replaced since (dateUpload unchanged); an emptied folder lists as "unreadable", so emptyUrls alone would miss them
+                        val gone = chapters.filter { deleted[it.url] == it.dateUpload }.mapTo(mutableSetOf()) { it.url }
+                        val volumes = chapters.filter { it.url !in empty && it.url !in gone }.mapNotNull { c ->
+                            GlassTitleState.volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, c.lastPageRead, c.bookmark) }
+                        }
+                        return LocalLoad(true, Local(pair.first, pair.second, chapters, GlassTitleState.dedupe(volumes)))
+                    }
                     val key = chapters.map { it.url to it.dateUpload } // dateUpload = file lastModified: a replaced file changes it
                     if (key != seenKey) {
+                        // first time: the database's list at once; the file check (one storage call per file) follows
+                        if (seenKey.isEmpty()) emit(load()).also { KumahonTiming.since("title page local: database", openedAt) }
                         empty = GlassTitleState.emptyUrls(chapters)
                         seenKey = key
+                        KumahonTiming.since("title page local: files checked", openedAt)
                     }
-                    // deleted here and not replaced since (dateUpload unchanged); an emptied folder lists as "unreadable", so emptyUrls alone would miss them
-                    val gone = chapters.filter { deleted[it.url] == it.dateUpload }.mapTo(mutableSetOf()) { it.url }
-                    val volumes = chapters.filter { it.url !in empty && it.url !in gone }.mapNotNull { c ->
-                        GlassTitleState.volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, c.lastPageRead, c.bookmark) }
-                    }
-                    LocalLoad(true, Local(pair.first, pair.second, chapters, GlassTitleState.dedupe(volumes)))
+                    emit(load())
                 }
             }
         }
@@ -212,7 +222,7 @@ class GlassTitleScreenModel(
     val covers: StateFlow<Map<Int, String>> = _covers.asStateFlow()
 
     /** Volume → its own first page ([LocalVolumeCovers]), filled in as each is ready; wins over [covers]. */
-    private val _localCovers = MutableStateFlow<Map<Int, File>>(emptyMap())
+    private val _localCovers = MutableStateFlow(lastCovers[mediaId].orEmpty()) // a reopen shows the own covers at once
     val localCovers: StateFlow<Map<Int, File>> = _localCovers.asStateFlow()
 
     /** The last failed AniList edit or fetch, shown quietly; null when none. */
@@ -258,13 +268,13 @@ class GlassTitleScreenModel(
                 }
                 .distinctUntilChangedBy { (mangaId, chapters) -> mangaId to chapters.mapValues { it.value.id } }
                 .collectLatest { (mangaId, chapters) ->
-                    _localCovers.update { covers -> covers.filterKeys { it in chapters } }
+                    _localCovers.update { covers -> covers.filterKeys { it in chapters } }.also { lastCovers[mediaId] = _localCovers.value }
                     // covers land in one update per 300 ms, not one recomposition per file
                     val pending = java.util.concurrent.ConcurrentHashMap<Int, File>()
                     fun flush() {
                         val batch = pending.toMap()
                         batch.keys.forEach { pending.remove(it) }
-                        if (batch.isNotEmpty()) _localCovers.update { it + batch }
+                        if (batch.isNotEmpty()) _localCovers.update { it + batch }.also { lastCovers[mediaId] = _localCovers.value }
                     }
                     kotlinx.coroutines.coroutineScope {
                         val flusher = launch { while (true) { kotlinx.coroutines.delay(300); flush() } }
@@ -662,5 +672,6 @@ class GlassTitleScreenModel(
         // ponytail: kept for the app's life, one small entry per title opened; a stale one is replaced within ~0.2 s
         val lastLocal = java.util.concurrent.ConcurrentHashMap<Long, Local>()
         val lastReadBytes = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+        val lastCovers = java.util.concurrent.ConcurrentHashMap<Long, Map<Int, File>>()
     }
 }
