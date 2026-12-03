@@ -2808,6 +2808,7 @@ class ReaderActivity : BaseActivity() {
 
     private var cachedActiveProfile: chimahon.anki.AnkiProfile? = null
     private var cachedTermPaths: chimahon.DictionaryPaths? = null
+    private var cachedTermPathsChars = -1
 
     private fun getOrRefreshLookupPaths(): Pair<chimahon.anki.AnkiProfile, chimahon.DictionaryPaths> {
         val prefs = Injekt.get<eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences>()
@@ -2821,6 +2822,9 @@ class ReaderActivity : BaseActivity() {
                 sourceLang = sourceLang,
             ).also { cachedActiveProfile = it }
         }
+        // a per-series character dictionary built or removed meanwhile: list the paths again
+        val chars = chimahon.chardict.CharacterDictionary.imported
+        if (chars != cachedTermPathsChars) { cachedTermPaths = null; cachedTermPathsChars = chars }
         val paths = cachedTermPaths
             ?: eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths(this, profile)
                 .also { cachedTermPaths = it }

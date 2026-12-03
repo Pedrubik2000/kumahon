@@ -91,7 +91,11 @@ object CharacterDictionary {
         prefs(context).edit().putLong("builtAt", now).apply()
         builtAtCache = now
         File(context.cacheDir, "faces").deleteRecursively()
+        imported++ // open lookup sessions take the new set of folders
     }
+
+    /** The per-series folders, first in every popup lookup (his pick 2026-12-03: the entry with the face shows again). */
+    fun termFolders(context: Context): List<String> = if (enabled(context)) folders(context).map { it.absolutePath } else emptyList()
 
     /** Disk check, off the main thread: forgets a build whose folders are gone. */
     fun verify(context: Context) { if (builtAt(context) > 0 && built(context).isEmpty()) touch(context) }
