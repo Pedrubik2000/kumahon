@@ -81,10 +81,14 @@ object GlassTitleState {
      */
     fun emptyUrls(chapters: List<Chapter>): Set<String> = runCatching {
         val dir = chapters.firstOrNull()?.url?.substringBefore('/') ?: return emptySet()
-        val files = Injekt.get<tachiyomi.source.local.io.LocalSourceFileSystem>().getFilesInMangaDirectory(dir)
-            .associateBy { it.name }
+        val fs = Injekt.get<tachiyomi.source.local.io.LocalSourceFileSystem>()
+        // one query for the folder (TreeList); UniFile's way took ~0.1 s a title and Home asks for several at start
+        val files: Map<String?, Pair<Boolean, Long>> =
+            (fs.getBaseDirectory()?.let { eu.kanade.tachiyomi.util.storage.TreeList.childrenOf(it, dir) }?.map { it.name to (it.isDirectory to it.length) }
+                ?: fs.getFilesInMangaDirectory(dir).map { it.name to (it.isDirectory to it.length()) })
+                .toMap()
         if (files.isEmpty()) return emptySet()
-        chapters.filter { c -> files[c.url.substringAfter('/')]?.let { !counts(it.isDirectory, it.length()) } ?: true }
+        chapters.filter { c -> files[c.url.substringAfter('/')]?.let { (isDir, length) -> !counts(isDir, length) } ?: true }
             .mapTo(mutableSetOf()) { it.url }
     }.getOrDefault(emptySet())
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
@@ -42,13 +43,18 @@ class GlassTitlesModel(
     private val volumeCounts: VolumeCounts = Injekt.get(),
 ) : ScreenModel {
 
+    // first load only: where Home's ~0.8 s goes (KumahonTiming "Home load: <step>")
+    private val t0 = android.os.SystemClock.elapsedRealtime()
+    @Volatile private var firstLoad = true
+    private fun step(what: String) { if (firstLoad) eu.kanade.tachiyomi.util.KumahonTiming.since("Home load: $what", t0) }
+
     /** null until the first load. */
     val titles: StateFlow<List<GlassTitle>?> = combine(
         combine(
-            flow { emitAll(aniList.entries) }, // first access reads the cache file: keep it off the main thread
-            trackRepository.getTracksAsFlow(),
-            getLibraryManga.subscribe(),
-        ) { entries, tracks, library -> load(entries, tracks, library) },
+            flow { emitAll(aniList.entries) }.onEach { step("AniList list read") }, // first access reads the cache file: keep it off the main thread
+            trackRepository.getTracksAsFlow().onEach { step("tracks read") },
+            getLibraryManga.subscribe().onEach { step("library read") },
+        ) { entries, tracks, library -> step("AniList list + tracks + library read"); load(entries, tracks, library).also { step("titles built"); firstLoad = false } },
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
     ) { list, counts -> GlassTitles.withCounts(list, counts) }
@@ -108,6 +114,7 @@ class GlassTitlesModel(
                     GlassTitles.Local(it.id, it.totalChapters.toInt(), it.readCount.toInt(), it.lastRead, numbers, chapters.map { c -> c.read })
                 }
             }
+        step("volumes of ${linked.size} linked titles read")
         val list = GlassTitles.build(entries, linked)
 
         // ponytail: the next volume is read for the first 5 candidates (the phone Home's pager; the tablet hero is
