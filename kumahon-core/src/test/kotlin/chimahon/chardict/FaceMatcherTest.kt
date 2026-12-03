@@ -1,5 +1,7 @@
 package chimahon.chardict
 
+import kumahub.chardict.*
+
 import chimahon.lang.JapaneseModel.Token
 import org.json.JSONArray
 import org.junit.jupiter.api.Assertions.assertArrayEquals

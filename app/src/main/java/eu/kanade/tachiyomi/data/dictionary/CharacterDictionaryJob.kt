@@ -15,7 +15,7 @@ import chimahon.DictionaryRepository
 import chimahon.HoshiDicts
 import chimahon.chardict.AndroidImages
 import chimahon.chardict.CharacterDictionary
-import chimahon.chardict.CharacterDictionaryBuilder
+import kumahub.chardict.CharacterDictionaryBuilder
 import chimahon.chardict.CharacterEntry
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.TrackerManager

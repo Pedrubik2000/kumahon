@@ -1,5 +1,7 @@
 package chimahon.chardict
 
+import kumahub.chardict.*
+
 
 import android.content.Context
 import android.text.format.DateUtils
