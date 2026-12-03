@@ -55,6 +55,8 @@ class GlassSettingsExtras(
     val onWebView: (() -> Unit)? = null,
     val onBrowser: (() -> Unit)? = null,
     val onShare: (() -> Unit)? = null,
+    /** Sharper tab: open "Compare on this page" (null = no button). */
+    val onCompare: (() -> Unit)? = null,
 )
 
 /** The panel is this wide on a tablet (over the page); on a phone it covers the screen width. */
@@ -134,7 +136,7 @@ fun GlassReaderSettingsPanel(
                 GlassSettingsSection.Light -> GlassLightSection(screenModel)
                 GlassSettingsSection.Turning -> GlassTurningSection(screenModel, extras, onClose)
                 GlassSettingsSection.Controls -> GlassControlsSection(screenModel)
-                GlassSettingsSection.Sharper -> GlassSharperSection(screenModel)
+                GlassSettingsSection.Sharper -> GlassSharperSection(screenModel, extras.onCompare)
             }
         }
         if (extras.onWebView != null || extras.onBrowser != null || extras.onShare != null) {

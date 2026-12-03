@@ -103,6 +103,7 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.NavBarType
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
+import eu.kanade.presentation.reader.glass.GlassCompareScreen
 import eu.kanade.presentation.reader.glass.GlassOcrPanel
 import eu.kanade.presentation.reader.glass.GlassStatsPanel
 import eu.kanade.presentation.reader.glass.GlassPageIndicator
@@ -260,6 +261,9 @@ class ReaderActivity : BaseActivity() {
     /** Given to PageUpscaler while this reader is open: the PC that redraws pages wants to know where the text is. */
     private val textBoxesForUpscaler: (ReaderPage, Boolean) -> String? = { page, fetch -> viewModel.textBoxesFor(page, fetch) }
     private var ocrSelectionPanelState by mutableStateOf<OcrSelectionPanelState?>(null)
+
+    /** The page(s) "Compare on this page" (Sharper pages) shows; null = closed. */
+    private var comparePages by mutableStateOf<List<ReaderPage>?>(null)
 
     private val twoFingerTapSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private var twoFingerTapTracking = false
@@ -571,6 +575,19 @@ class ReaderActivity : BaseActivity() {
                         onDismiss = ::dismissOcrSelectionPanel,
                     )
                 }
+            }
+
+            comparePages?.let { shown ->
+                GlassCompareScreen(
+                    pages = shown,
+                    volume = shown.first().chapter.pages,
+                    prefs = readerPreferences,
+                    onClose = { comparePages = null },
+                    onUsed = {
+                        comparePages = null
+                        (viewModel.state.value.viewer as? PagerViewer)?.reloadSharper()
+                    },
+                )
             }
 
             if (viewModel.showMangaStats && glassUi) {
@@ -1410,6 +1427,15 @@ class ReaderActivity : BaseActivity() {
             onWebView = ::openChapterInWebView.takeIf { http },
             onBrowser = ::openChapterInBrowser.takeIf { http },
             onShare = ::shareChapter.takeIf { http },
+            onCompare = {
+                val viewer = viewModel.state.value.viewer
+                val shown = (viewer as? PagerViewer)?.comparePages()
+                    ?: listOfNotNull((viewer as? WebtoonViewer)?.currentPage as? ReaderPage)
+                if (shown.isNotEmpty()) {
+                    viewModel.closeDialog()
+                    comparePages = shown
+                }
+            },
         )
     }
 

@@ -159,7 +159,7 @@ internal fun GlassStripRows(screenModel: ReaderSettingsScreenModel) {
 
 /** The Sharper tab: the switch, the model, the size cap, the PC helper and the "sharpen this volume" job. */
 @Composable
-internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel) {
+internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompare: (() -> Unit)? = null) {
     val prefs = screenModel.preferences
     val sharper by prefs.sharperPages().collectAsState()
     GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
@@ -210,6 +210,7 @@ internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel) {
             color = Glass.secondary,
             fontSize = Glass.caption,
         )
+        onCompare?.let { GlassChip(stringResource(MR.strings.glass_compare_button), selected = false, onClick = it, leading = "eye") }
         if (model != "mangajanai") GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
         GlassPrefValueRow(stringResource(MR.strings.glass_reader_sharper_pages_max), prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it } + (stringResource(MR.strings.glass_reader_sharper_pages_no_limit) to Int.MAX_VALUE))
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {

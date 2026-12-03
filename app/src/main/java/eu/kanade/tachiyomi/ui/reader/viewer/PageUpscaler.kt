@@ -84,7 +84,13 @@ object PageUpscaler {
         var keep: Boolean,
         /** The volume [index] counts in, given by whoever asked for the page (for [textBoxes]). */
         var pages: List<ReaderPage>?,
-    )
+    ) {
+        /** A job of [compare]: told (made, redraw ms, the PC did not answer) when it ends; never dropped for a model change. */
+        var onDone: ((Boolean, Long, Boolean) -> Unit)? = null
+
+        /** Only Compare wants it: false once reading or "Sharpen this volume" asked for the same page (then Close keeps it). */
+        var compareOnly = false
+    }
 
     /**
      * Where the text of a page is, as "x0,y0,x1,y1;..." in fractions of the page; "" when it has no text that is
@@ -199,7 +205,7 @@ object PageUpscaler {
                     val image = page.stream?.let { open -> runCatching { open().use { Buffer().readFrom(it) } }.getOrNull() }
                     var key: String? = null
                     if (image != null) {
-                        lookUp(app, image, model(), null, page.index, pages, maxSide = Int.MAX_VALUE, keep = true) { key = it }
+                        lookUp(app, image, model(), null, page.index, pages, maxSide = Int.MAX_VALUE, keep = true, queued = { key = it })
                     }
                     key?.let { waitingFor ->
                         synchronized(lock) {
@@ -257,9 +263,9 @@ object PageUpscaler {
     /** A model of the PC helper is an [Upscaler.Model] whose asset is "pc/<the helper's model name>". */
     private val Upscaler.Model.onPc: Boolean get() = asset.startsWith("pc/")
 
-    private fun model(): Upscaler.Model {
-        val denoise = prefs.sharperPagesDenoise().get()
-        val picked = prefs.sharperPagesModel().get()
+    private fun model() = modelFor(prefs.sharperPagesModel().get(), prefs.sharperPagesDenoise().get())
+
+    private fun modelFor(picked: String, denoise: Boolean): Upscaler.Model {
         val fast = picked == "fast"
         if (pc().isNotEmpty()) {
             val name = when {
@@ -296,7 +302,7 @@ object PageUpscaler {
         } else {
             // ponytail: a page whose text boxes came too late (15 s) is redrawn without them and that copy is kept
             // like any other; a page left blurry while it is being read would be worse. Clearing the cache redoes it.
-            runCatching { hook(page, !job.keep) }.getOrNull() ?: "".also {
+            runCatching { hook(page, !job.keep || job.onDone != null) }.getOrNull() ?: "".also {
                 Log.i(TAG, "page ${job.index}: where its text is, is not known; redrawn without text boxes")
             }
         }
@@ -404,6 +410,7 @@ object PageUpscaler {
         keep: Boolean = false,
         /** Told the page's key when it waits to be redrawn (or is being redrawn) after this call. */
         queued: ((String) -> Unit)? = null,
+        onDone: ((Boolean, Long, Boolean) -> Unit)? = null,
     ): Buffer? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
@@ -427,12 +434,16 @@ object PageUpscaler {
         synchronized(lock) {
             // The worker may have finished this page since the look above.
             cached()?.let { return it }
-            if (key in failed) return null
+            // a Compare asks again on purpose ("Try again")
+            if (key in failed) if (onDone == null) return null else failed -= key
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
             val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep, pages)
             job.index = index
             job.pages = pages
             job.keep = job.keep || keep
+            if (onDone != null) job.onDone = onDone
+            // a job Compare made, until anyone else asks for it; Close then drops only these
+            job.compareOnly = if (known == null) onDone != null else job.compareOnly && onDone != null
             if (onReady != null && onReady !in job.onReady) job.onReady.add(onReady)
             if (known == null) waiting.add(job)
             while (waiting.size > MAX_WAITING) {
@@ -501,19 +512,21 @@ object PageUpscaler {
                 pausedFor = null
                 // A page queued before the model was changed in the settings would be redrawn for nothing.
                 val current = model()
-                waiting.removeAll { it.model != current }
+                waiting.removeAll { it.model != current && it.onDone == null }
                 waiting.minByOrNull(::rank)?.also {
                     waiting.remove(it)
                     working = it
                 }
             }
         } ?: return
+        val start = SystemClock.elapsedRealtime()
         val made = try {
             if (job.model.onPc) redrawOnPc(job) else redraw(context, job)
         } catch (e: Throwable) {
             Log.w(TAG, "page left as it is", e)
             false
         }
+        job.onDone?.let { runCatching { it(made, SystemClock.elapsedRealtime() - start, pcSilent) } }
         // A PC that does not answer (off, asleep, another network) must not be asked page after page at once,
         // and its pages are not marked failed: they are asked for again when they are next loaded.
         if (!made && job.model.onPc) Thread.sleep(5_000)
@@ -533,6 +546,41 @@ object PageUpscaler {
      * pages, so without this each page file was read and hashed several times per page turn.
      */
     fun firstAsk(id: String): Boolean = synchronized(lock) { asked.add(id) }
+
+    /**
+     * "Compare on this page": one page's [image] redrawn with the model [picked] ("best", "fast", "mangajanai"),
+     * whatever the live settings say and whatever the page's size. Returns the redraw when it is already in the cache;
+     * else it is queued and [done] is called (worker thread) with the redraw or null, the redraw's ms and whether the PC
+     * did not answer. [done] is also called at once (null) when this page cannot be redrawn at all.
+     */
+    fun compare(
+        context: Context,
+        image: Buffer,
+        index: Int,
+        pages: List<ReaderPage>?,
+        picked: String,
+        denoise: Boolean,
+        done: (Buffer?, Long, Boolean) -> Unit,
+    ): Buffer? {
+        val app = context.applicationContext
+        val model = modelFor(picked, denoise)
+        var queued = false
+        val ready = lookUp(app, image, model, null, index, pages, Int.MAX_VALUE, true, { queued = true }) { made, ms, silent ->
+            done(if (made) lookUp(app, image, model, null, index, pages, Int.MAX_VALUE, true) else null, ms, silent)
+        }
+        if (ready == null && !queued) done(null, 0, false)
+        return ready
+    }
+
+    /** Compare closed: what it still waits for is not redrawn (a redraw in progress ends, and stays saved). */
+    fun cancelCompare() {
+        synchronized(lock) {
+            // a page reading or "Sharpen this volume" also waits for stays queued (only Compare stops hearing of it)
+            waiting.removeAll { it.compareOnly }
+            waiting.forEach { it.onDone = null }
+            working?.onDone = null
+        }
+    }
 
     /** The reader was closed: nothing that still waits is redrawn. */
     fun cancelAll() {

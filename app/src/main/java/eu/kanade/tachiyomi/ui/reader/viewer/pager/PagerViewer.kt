@@ -243,6 +243,15 @@ abstract class PagerViewer(
         pager.eInkMode = config.eInkMode
     }
 
+    /** The page on screen, or the two of a spread (Compare on this page). */
+    fun comparePages(): List<ReaderPage> =
+        adapter.joinedItems.getOrNull(pager.currentItem)?.let { listOfNotNull(it.first as? ReaderPage, it.second as? ReaderPage) }.orEmpty()
+
+    /** Loads the page(s) on screen again, e.g. after another model was chosen. */
+    fun reloadSharper() {
+        comparePages().forEach { getPageHolder(it)?.reloadSharper() }
+    }
+
     override fun destroy() {
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.cancelAll()
         super.destroy()

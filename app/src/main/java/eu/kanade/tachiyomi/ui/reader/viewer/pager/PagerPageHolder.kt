@@ -375,7 +375,7 @@ class PagerPageHolder(
     private var aheadJob: Job? = null
 
     /** The sharper version of this page was made in the background: load the page again (PageUpscaler). */
-    private val reloadSharper: () -> Unit = {
+    internal val reloadSharper: () -> Unit = {
         scope.launch { if (isAttachedToWindow && page.status is Page.State.Ready) setImage(reload = true) }
     }
 
