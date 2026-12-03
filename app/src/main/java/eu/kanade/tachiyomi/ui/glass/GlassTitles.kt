@@ -68,6 +68,17 @@ enum class Here { EVERY, SOME, NOTHING }
 
 enum class GlassSort { LAST_READ, TITLE, VOLUMES_HERE }
 
+/** Home's row orders (Pedro, 2026-12-02); [key] is what the preference keeps. */
+enum class HomeSort(val key: String) {
+    RECENT("recent"), CATCH_UP("catch_up"), ADDED("added"), SHORTEST("shortest"), RATED("rated");
+
+    companion object {
+        val READING = listOf(RECENT, CATCH_UP)
+        val PLANNING = listOf(ADDED, SHORTEST, RATED)
+        fun of(key: String, default: HomeSort) = entries.firstOrNull { it.key == key } ?: default
+    }
+}
+
 /**
  * The Library panel past search and sort. [published] = AniList MediaStatus (FINISHED / RELEASING). Genres and
  * included tags are "has every one", like Browse's AniList `genre_in` / `tag_in`.
@@ -216,8 +227,26 @@ object GlassTitles {
     fun isCaughtUp(t: GlassTitle) = t.localMangaId != null && t.volumesHere > 0 && unreadHere(t) == 0
 
     /** Home rows: most recently read/updated first. */
-    fun reading(list: List<GlassTitle>) = list.filter { ListFilter.READING.matches(it) }.caughtUpLast({ it.lastTouched }, ::unreadHere)
-    fun planning(list: List<GlassTitle>) = sort(list.filter { ListFilter.PLANNING.matches(it) }, GlassSort.LAST_READ)
+    fun reading(list: List<GlassTitle>, sort: HomeSort = HomeSort.RECENT): List<GlassTitle> {
+        val reading = list.filter { ListFilter.READING.matches(it) }
+        if (sort != HomeSort.CATCH_UP) return reading.caughtUpLast({ it.lastTouched }, ::unreadHere)
+        // fewest volumes left to the newest one out; unknown counts after them; caught up at the end
+        val (open, done) = reading.partition { (left(it) ?: 1) > 0 }
+        return open.sortedWith(compareBy<GlassTitle> { left(it) ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched }) +
+            done.sortedByDescending { it.lastTouched }
+    }
+
+    fun planning(list: List<GlassTitle>, sort: HomeSort = HomeSort.ADDED): List<GlassTitle> {
+        val planning = list.filter { ListFilter.PLANNING.matches(it) }
+        return when (sort) {
+            HomeSort.SHORTEST -> planning.sortedWith(compareBy<GlassTitle> { it.total ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched })
+            HomeSort.RATED -> planning.sortedWith(compareByDescending<GlassTitle> { it.entry.averageScore ?: -1 }.thenByDescending { it.lastTouched })
+            else -> sort(planning, GlassSort.LAST_READ)
+        }
+    }
+
+    /** Volumes out ([GlassTitle.total]) not read yet; null when the count is unknown. */
+    fun left(t: GlassTitle): Int? = t.total?.let { (it - t.volumesRead).coerceAtLeast(0) }
 
     /**
      * The title with a next volume here ([heroCandidates] gives it to one); else the most recently updated Reading

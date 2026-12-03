@@ -270,3 +270,42 @@ private fun HistoryRow(
 private fun openHistoryTitle(mangaId: Long, titles: List<GlassTitle>, navigator: Navigator) {
     titles.firstOrNull { it.localMangaId == mangaId }?.let { openTitle(navigator, it) } ?: navigator.push(MangaScreen(mangaId))
 }
+
+/** Home row sort (canvas kumahon-home-sort B): every order as plain words, the chosen one bold; one tap changes it. */
+@Composable
+fun SortTabs(sorts: List<eu.kanade.tachiyomi.ui.glass.HomeSort>, sort: eu.kanade.tachiyomi.ui.glass.HomeSort, onSort: (eu.kanade.tachiyomi.ui.glass.HomeSort) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        sorts.forEach { s ->
+            val on = s == sort
+            Box(Modifier.height(36.dp).clip(RectangleShape).clickable { onSort(s) }.padding(end = 18.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    stringResource(sortLabel(s)),
+                    color = if (on) Glass.ink else Glass.secondary,
+                    fontSize = Glass.body,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+private fun sortLabel(s: eu.kanade.tachiyomi.ui.glass.HomeSort) = when (s) {
+    eu.kanade.tachiyomi.ui.glass.HomeSort.RECENT -> MR.strings.glass_home_sort_recent
+    eu.kanade.tachiyomi.ui.glass.HomeSort.CATCH_UP -> MR.strings.glass_home_sort_catch_up
+    eu.kanade.tachiyomi.ui.glass.HomeSort.ADDED -> MR.strings.glass_home_sort_added
+    eu.kanade.tachiyomi.ui.glass.HomeSort.SHORTEST -> MR.strings.glass_home_sort_shortest
+    eu.kanade.tachiyomi.ui.glass.HomeSort.RATED -> MR.strings.glass_home_sort_rated
+}
+
+/** Under a cover, what the order is by: "2 left" / "Caught up", "3 vols", "★ 82"; null for the time orders. */
+@Composable
+fun sortHint(t: eu.kanade.tachiyomi.ui.glass.GlassTitle, sort: eu.kanade.tachiyomi.ui.glass.HomeSort): String? = when (sort) {
+    eu.kanade.tachiyomi.ui.glass.HomeSort.CATCH_UP -> eu.kanade.tachiyomi.ui.glass.GlassTitles.left(t)?.let {
+        if (it == 0) stringResource(MR.strings.glass_hist_caught_up) else stringResource(MR.strings.glass_home_n_left, it)
+    }
+    eu.kanade.tachiyomi.ui.glass.HomeSort.SHORTEST -> t.total?.let { stringResource(MR.strings.glass_home_n_vols, it) }
+    eu.kanade.tachiyomi.ui.glass.HomeSort.RATED -> t.entry.averageScore?.let { "★ $it" }
+    else -> null
+}

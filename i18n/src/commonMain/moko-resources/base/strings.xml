@@ -1432,6 +1432,13 @@
     <string name="glass_n_volumes">%1$d volumes</string>
     <string name="glass_row_reading">Reading</string>
     <string name="glass_row_planning">Plan to read</string>
+    <string name="glass_home_sort_recent">Most recent</string>
+    <string name="glass_home_sort_catch_up">Fewest to catch up</string>
+    <string name="glass_home_sort_added">Recently added</string>
+    <string name="glass_home_sort_shortest">Shortest first</string>
+    <string name="glass_home_sort_rated">Best rated</string>
+    <string name="glass_home_n_left">%1$d left</string>
+    <string name="glass_home_n_vols">%1$d vols</string>
     <string name="glass_phone_continue">CONTINUE READING</string>
     <string name="glass_phone_also">ALSO READING</string>
     <string name="glass_phone_start">Start</string>

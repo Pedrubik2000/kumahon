@@ -233,4 +233,19 @@ class GlassTitlesTest {
         GlassTitles.volumeLabel(next.copy(number = 3.5)) shouldBe "3.5"
         GlassTitles.volumeLabel(next.copy(number = -1.0)) shouldBe "Vol. 03"
     }
+
+    @Test
+    fun `home sorts - fewest to catch up, shortest, best rated`() {
+        // left: 1 = 6 - 2 = 4, 2 = 14 - 9 = 5, 5 = 10 - 0 = 10; a caught-up one goes last
+        val caught = GlassTitle(entry(6, "CURRENT", volumes = 3), 16, 3, 3, lastRead = 9_000)
+        ids(GlassTitles.reading(list + caught, HomeSort.CATCH_UP)) shouldBe listOf(1L, 2L, 5L, 6L)
+        val plans = listOf(
+            GlassTitle(entry(7, "PLANNING", volumes = 12).copy(averageScore = 70)),
+            GlassTitle(entry(8, "PLANNING", volumes = 2).copy(averageScore = 85)),
+            GlassTitle(entry(9, "PLANNING", volumes = null)),
+        )
+        ids(GlassTitles.planning(plans, HomeSort.SHORTEST)) shouldBe listOf(8L, 7L, 9L)
+        ids(GlassTitles.planning(plans, HomeSort.RATED)) shouldBe listOf(8L, 7L, 9L)
+        HomeSort.of("nonsense", HomeSort.ADDED) shouldBe HomeSort.ADDED
+    }
 }

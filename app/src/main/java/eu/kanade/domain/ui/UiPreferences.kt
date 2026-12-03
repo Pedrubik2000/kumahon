@@ -61,6 +61,10 @@ class UiPreferences(
     /** Glass title page: a volume shows its cover only once it is read or started. */
     fun glassHideUnreadCovers() = preferenceStore.getBoolean("pref_glass_hide_unread_covers", false)
 
+    /** Home's row orders: [eu.kanade.tachiyomi.ui.glass.HomeSort] keys. */
+    fun glassHomeReadingSort() = preferenceStore.getString("pref_glass_home_reading_sort", "recent")
+    fun glassHomePlanningSort() = preferenceStore.getString("pref_glass_home_planning_sort", "added")
+
     /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
     fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
 

@@ -55,10 +55,14 @@ import eu.kanade.tachiyomi.ui.glass.GlassTitles
 import eu.kanade.tachiyomi.ui.glass.GlassTitlesModel
 import eu.kanade.tachiyomi.ui.glass.Hero
 import eu.kanade.tachiyomi.ui.glass.openTitle
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.glass.discover.NeedsList
 import kotlinx.coroutines.launch
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.ui.glass.HomeSort
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -80,8 +84,14 @@ fun GlassPhoneHomePage(
     val slides = remember(list) {
         GlassTitles.heroes(list).map { Hero(it, resume = true) }.ifEmpty { listOfNotNull(GlassTitles.hero(list)) }
     }
-    val reading = remember(list) { GlassTitles.reading(list) }
-    val planning = remember(list) { GlassTitles.planning(list) }
+    // each row's order, kept across opens (Pedro, 2026-12-02)
+    val prefs = remember { Injekt.get<UiPreferences>() }
+    val readingSortPref = remember { prefs.glassHomeReadingSort() }
+    val planningSortPref = remember { prefs.glassHomePlanningSort() }
+    val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
+    val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
+    val reading = remember(list, readingSort) { GlassTitles.reading(list, readingSort) }
+    val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
     val pager = rememberPagerState { slides.size }
     val scope = rememberCoroutineScope()
 
@@ -150,8 +160,8 @@ fun GlassPhoneHomePage(
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
             )
         }
-        Shelf(stringResource(MR.strings.glass_row_reading), reading, isReading = true, navigator, onSeeAll, historyModel, list)
-        Shelf(stringResource(MR.strings.glass_row_planning), planning, isReading = false, navigator, onSeeAll)
+        Shelf(stringResource(MR.strings.glass_row_reading), reading, isReading = true, navigator, onSeeAll, HomeSort.READING, readingSort, { readingSortPref.set(it.key) }, historyModel, list)
+        Shelf(stringResource(MR.strings.glass_row_planning), planning, isReading = false, navigator, onSeeAll, HomeSort.PLANNING, planningSort, { planningSortPref.set(it.key) })
 
         Row(Modifier.padding(start = 16.dp, top = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (model.refreshing) {
@@ -161,11 +171,7 @@ fun GlassPhoneHomePage(
                     fontSize = Glass.body,
                     modifier = Modifier.height(Glass.chip).padding(top = 10.dp),
                 )
-            } else {
-                Pill(stringResource(MR.strings.glass_refresh), onClick = model::refresh, small = true)
             }
-            // ponytail: way back to Novels/Anime/Dictionary until the new screens exist
-            Pill(stringResource(MR.strings.glass_classic_view), onClick = { navigator.push(HomeScreen) }, small = true)
         }
     }
 }
@@ -283,6 +289,9 @@ private fun Shelf(
     isReading: Boolean,
     navigator: Navigator,
     onSeeAll: () -> Unit,
+    sorts: List<HomeSort>,
+    sort: HomeSort,
+    onSort: (HomeSort) -> Unit,
     historyModel: eu.kanade.tachiyomi.ui.history.HistoryScreenModel? = null,
     all: List<GlassTitle> = emptyList(),
 ) {
@@ -313,8 +322,11 @@ private fun Shelf(
         GlassHistoryList(historyModel, all, navigator, Modifier.padding(horizontal = 16.dp))
         return
     }
+    SortTabs(sorts, sort, onSort, Modifier.padding(start = 16.dp))
     LazyRow(
         Modifier.padding(top = 4.dp),
+        // a new order starts at its first cover (a kept state would follow the old first one by key)
+        state = androidx.compose.runtime.key(sort) { androidx.compose.foundation.lazy.rememberLazyListState() },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
@@ -326,7 +338,13 @@ private fun Shelf(
                 modifier = Modifier.width(112.dp),
                 progress = t.readFraction.takeIf { isReading },
                 meter = {
-                    if (isReading) ReadCaption(t)
+                    // the poster line already says "N vols" for Plan to read
+                    val hint = sortHint(t, sort).takeIf { sort != HomeSort.SHORTEST }
+                    if (hint != null) {
+                        Text(hint, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
+                    } else if (isReading) {
+                        ReadCaption(t)
+                    }
                     Text(
                         posterLine(t, isReading),
                         color = Glass.secondary,

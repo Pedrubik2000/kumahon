@@ -53,9 +53,13 @@ import eu.kanade.tachiyomi.ui.glass.GlassTitlesModel
 import eu.kanade.tachiyomi.ui.glass.Hero
 import eu.kanade.tachiyomi.ui.glass.openTitle
 import eu.kanade.tachiyomi.ui.glass.statusLabel
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.glass.discover.NeedsList
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.ui.glass.HomeSort
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -65,8 +69,14 @@ fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: e
     val titles by model.titles.collectAsStateWithLifecycle()
     val list = titles ?: return
     val hero = remember(list) { GlassTitles.hero(list) }
-    val reading = remember(list) { GlassTitles.reading(list) }
-    val planning = remember(list) { GlassTitles.planning(list) }
+    // each row's order, kept across opens (Pedro, 2026-12-02)
+    val prefs = remember { Injekt.get<UiPreferences>() }
+    val readingSortPref = remember { prefs.glassHomeReadingSort() }
+    val planningSortPref = remember { prefs.glassHomePlanningSort() }
+    val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
+    val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
+    val reading = remember(list, readingSort) { GlassTitles.reading(list, readingSort) }
+    val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(470.dp)) {
@@ -81,9 +91,9 @@ fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: e
             }
         }
         Spacer(Modifier.height(10.dp))
-        Shelf(stringResource(MR.strings.glass_row_reading), reading, navigator, historyModel, list)
+        Shelf(stringResource(MR.strings.glass_row_reading), reading, navigator, HomeSort.READING, readingSort, { readingSortPref.set(it.key) }, historyModel, list)
         Spacer(Modifier.height(24.dp))
-        Shelf(stringResource(MR.strings.glass_row_planning), planning, navigator)
+        Shelf(stringResource(MR.strings.glass_row_planning), planning, navigator, HomeSort.PLANNING, planningSort, { planningSortPref.set(it.key) })
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -95,13 +105,10 @@ private fun Header(model: GlassTitlesModel, navigator: Navigator) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Refresh (Settings > AniList "Sync now") and Classic view (Settings > Advanced) left Home (Pedro, 2026-12-02)
         if (model.refreshing) {
             Text(stringResource(MR.strings.glass_refreshing), color = Glass.secondary, fontSize = Glass.body)
-        } else {
-            Pill(stringResource(MR.strings.glass_refresh), onClick = model::refresh, small = true)
         }
-        // ponytail: way back to Novels/Anime/Dictionary until the new screens exist
-        Pill(stringResource(MR.strings.glass_classic_view), onClick = { navigator.push(HomeScreen) }, small = true)
         // chimahon: a fresh install over an existing folder links its series one by one, paced for AniList
         val adopting by LocalSeriesSync.adopting.collectAsStateWithLifecycle()
         adopting?.let { (done, of) ->
@@ -215,6 +222,9 @@ private fun Shelf(
     name: String,
     titles: List<GlassTitle>,
     navigator: Navigator,
+    sorts: List<HomeSort>,
+    sort: HomeSort,
+    onSort: (HomeSort) -> Unit,
     historyModel: eu.kanade.tachiyomi.ui.history.HistoryScreenModel? = null,
     all: List<GlassTitle> = emptyList(),
 ) {
@@ -234,18 +244,26 @@ private fun Shelf(
             GlassHistoryList(historyModel, all, navigator, Modifier.padding(end = 32.dp))
             return@Column
         }
+        SortTabs(sorts, sort, onSort, Modifier.padding(top = 0.dp))
         LazyRow(
+            // a new order starts at its first cover (a kept state would follow the old first one by key)
+            state = androidx.compose.runtime.key(sort) { androidx.compose.foundation.lazy.rememberLazyListState() },
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = PaddingValues(end = 32.dp),
         ) {
             items(titles, key = { it.mediaId }) { t ->
+                val hint = sortHint(t, sort)
                 CoverCard(
                     cover = t.entry.cover,
                     title = t.name,
                     onClick = { openTitle(navigator, t) },
                     modifier = Modifier.width(110.dp),
                     progress = t.readFraction,
-                    meter = if (historyModel != null) ({ ReadCaption(t) }) else null,
+                    meter = when {
+                        hint != null -> ({ Text(hint, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1) })
+                        historyModel != null -> ({ ReadCaption(t) })
+                        else -> null
+                    },
                 )
             }
         }
