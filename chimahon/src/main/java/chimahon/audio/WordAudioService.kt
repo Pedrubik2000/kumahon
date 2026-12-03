@@ -205,6 +205,11 @@ class WordAudioService(
     }
 
     private suspend fun fetchOnlineAudio(term: String, reading: String, source: WordAudioSource): List<WordAudioResult> {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        try { return fetchOnlineAudio0(term, reading, source) } finally { android.util.Log.i("KumahonTiming", "net: word audio list ${source.name}: ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+    }
+
+    private suspend fun fetchOnlineAudio0(term: String, reading: String, source: WordAudioSource): List<WordAudioResult> {
         val url = source.url
             .replace("{term}", term)
             .replace("{reading}", reading)

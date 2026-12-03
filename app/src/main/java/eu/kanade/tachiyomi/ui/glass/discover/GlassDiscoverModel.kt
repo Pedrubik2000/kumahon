@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.discover
 
+import tachiyomi.core.common.util.lang.withIOContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -215,7 +216,14 @@ class GlassDiscoverModel(
         recsAsked = true
         screenModelScope.launch {
             gate.withLock {
-                runCatching { parseRecs(trackerManager.aniList.discoverApi.mangaRecommendations(top.map { it.mediaId })) }
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                val key = top.map { it.mediaId }.toString()
+                runCatching {
+                    val saved = withIOContext { eu.kanade.tachiyomi.util.DayCache.get("recs", key) }
+                    val body = saved ?: trackerManager.aniList.discoverApi.mangaRecommendations(top.map { it.mediaId })
+                    parseRecs(body).also { if (saved == null) withIOContext { eu.kanade.tachiyomi.util.DayCache.put("recs", key, body) } }
+                }
+                    .also { eu.kanade.tachiyomi.util.KumahonTiming.since("net: Discover recommendations (ok=${it.isSuccess})", t0) }
                     .onSuccess { (pairs, adult) ->
                         adultAllowed = adult ?: adultAllowed
                         val names = top.associate { it.mediaId to NextVolumeRanking.name(it) }
@@ -279,9 +287,13 @@ class GlassDiscoverModel(
 
     private suspend fun loadPage(f: BrowseFilters, page: Int) {
         val result = gate.withLock {
+            val t0 = android.os.SystemClock.elapsedRealtime()
             runCatching {
-                parseBrowse(trackerManager.aniList.discoverApi.browseManga(f.variables(page, adultAllowed == true)))
-            }
+                val vars = f.variables(page, adultAllowed == true)
+                val saved = withIOContext { eu.kanade.tachiyomi.util.DayCache.get("browse", vars.toString()) }
+                val body = saved ?: trackerManager.aniList.discoverApi.browseManga(vars)
+                parseBrowse(body).also { if (saved == null) withIOContext { eu.kanade.tachiyomi.util.DayCache.put("browse", vars.toString(), body) } }
+            }.also { eu.kanade.tachiyomi.util.KumahonTiming.since("net: Discover browse page $page (ok=${it.isSuccess})", t0) }
         }
         result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         val cur = browse
@@ -289,7 +301,14 @@ class GlassDiscoverModel(
         result
             .onSuccess { p ->
                 adultAllowed = p.adultAllowed ?: adultAllowed
-                val got = if (f.myList == MyList.ONLY_PLANNING) p.entries.filter { it.status == "PLANNING" } else p.entries
+                // a saved page (up to a day old) knows old list states: his list cache has the current ones
+                val mine = aniList.entries.value.takeIf { it.isNotEmpty() }?.associate { it.mediaId to it.status }
+                val now = if (mine == null) p.entries else p.entries.map { it.copy(status = mine[it.mediaId] ?: "") }
+                val got = when (f.myList) {
+                    MyList.ONLY_PLANNING -> now.filter { it.status == "PLANNING" }
+                    MyList.HIDE -> now.filter { it.status.isEmpty() }
+                    null -> now
+                }
                 val s = cur.copy(
                     entries = (cur.entries + got).distinctBy { it.mediaId },
                     page = page,

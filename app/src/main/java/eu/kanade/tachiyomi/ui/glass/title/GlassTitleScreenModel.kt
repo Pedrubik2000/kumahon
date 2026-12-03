@@ -237,7 +237,7 @@ class GlassTitleScreenModel(
             _sources.value = coverageService.sources()
             val e = entry.filterNotNull().first()
             loadCoverage(e, force = false)
-            launch { refreshEntry() }
+            launch { val t0 = android.os.SystemClock.elapsedRealtime(); refreshEntry(); eu.kanade.tachiyomi.util.KumahonTiming.since("net: title AniList entry", t0) }
             // a title with every volume on the tablet asks MangaDex nothing
             if (GlassTitleState.needsMangaDex(e.volumes, load.first { it.ready }.local?.volumes.orEmpty())) {
                 _covers.value = volumeCovers.get(e)
@@ -323,6 +323,8 @@ class GlassTitleScreenModel(
     private suspend fun refreshEntry() {
         val anilist = trackerManager.aniList
         if (!anilist.isLoggedIn || !onList) return
+        // at most once a day per title (his own edits update the cache from AniList's answer already)
+        if (eu.kanade.tachiyomi.util.DayCache.get("entry", mediaId.toString()) != null) return
         try {
             val probe = Track.create(anilist.id).apply {
                 manga_id = 0L
@@ -340,6 +342,7 @@ class GlassTitleScreenModel(
                     score = remote.score.toInt(),
                 ),
             )
+            eu.kanade.tachiyomi.util.DayCache.put("entry", mediaId.toString(), "")
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
