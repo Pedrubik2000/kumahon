@@ -2699,6 +2699,7 @@
     <string name="glass_compare_use">Use %1$s</string>
     <string name="glass_compare_close">Close</string>
     <string name="glass_compare_hint">Hold the page to see the original.</string>
+    <string name="glass_compare_pc_busy">The PC is in use: MangaJaNai is slower now (about 25 s a page).</string>
     <string name="glass_compare_no_pc">MangaJaNai needs the PC helper (set it below in Sharper pages).</string>
     <string name="glass_compare_large">This page is already large: the change may be small.</string>
     <string name="glass_reader_sharper_volume">Sharpen this volume now</string>

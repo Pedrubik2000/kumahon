@@ -175,6 +175,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.sample
@@ -207,6 +210,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 class ReaderActivity : BaseActivity() {
 
     companion object {
+        private const val COMPARE_OPEN = "kumahon_compare_open"
         private val ocrProgressHudTopPadding = 124.dp
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?/* SY --> */, page: Int? = null/* SY <-- */): Intent {
@@ -358,6 +362,14 @@ class ReaderActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.textBoxes = textBoxesForUpscaler
+        // Compare was open when the tablet turned: open it again on the same page once that page is shown
+        if (savedInstanceState?.getBoolean(COMPARE_OPEN) == true) {
+            lifecycleScope.launch {
+                val pager = viewModel.state.map { it.viewer }.filterIsInstance<PagerViewer>().first()
+                withTimeoutOrNull(10_000) { pager.firstShown.await() }
+                pager.comparePages().takeIf { it.isNotEmpty() }?.let { comparePages = it }
+            }
+        }
 
         val shouldWarmOcrResources = viewModel.isOcrEnabled()
         if (shouldWarmOcrResources) {
@@ -1289,6 +1301,11 @@ class ReaderActivity : BaseActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(COMPARE_OPEN, comparePages != null)
     }
 
     /**

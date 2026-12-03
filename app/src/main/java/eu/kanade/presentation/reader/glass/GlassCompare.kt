@@ -127,6 +127,14 @@ fun GlassCompareScreen(
     val gen = remember(which, clean) { object { @Volatile var alive = true } }
     DisposableEffect(gen) { onDispose { gen.alive = false; PageUpscaler.cancelCompare() } }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = SystemClock.elapsedRealtime() } }
+    // the PC helper works only a quarter of the time while someone uses the PC: say so (its /health knows)
+    var pcBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(pc) {
+        while (hasPc) {
+            pcBusy = withContext(Dispatchers.IO) { pcPlaying(pc, prefs.sharperPagesPcToken().get()) }
+            delay(20_000)
+        }
+    }
     LaunchedEffect(which) { original = withContext(Dispatchers.IO) { runCatching { page.stream?.invoke()?.use { it.readBytes() } }.getOrNull() } }
 
     fun start(model: String) {
@@ -250,6 +258,7 @@ fun GlassCompareScreen(
                             }
                         }
                     }
+                    if (hasPc && pcBusy) Text(stringResource(MR.strings.glass_compare_pc_busy), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.padding(top = 4.dp))
                     if (!hasPc) Text(stringResource(MR.strings.glass_compare_no_pc), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.padding(top = 4.dp))
                     originalBitmap?.let {
                         if (!PageUpscaler.shouldUpscale(it.width, it.height, maxSide)) {
@@ -288,3 +297,12 @@ fun GlassCompareScreen(
         }
     }
 }
+
+/** The PC helper's /health says someone uses the PC (it then works a quarter of the time); false when it can't be asked. */
+private fun pcPlaying(pc: String, token: String): Boolean = runCatching {
+    val c = java.net.URL("http://${pc.trim().substringAfter("://").trimEnd('/')}/health").openConnection() as java.net.HttpURLConnection
+    c.connectTimeout = 2_000
+    c.readTimeout = 2_000
+    c.setRequestProperty("X-Token", token.trim())
+    try { org.json.JSONObject(c.inputStream.bufferedReader().readText()).optBoolean("playing") } finally { c.disconnect() }
+}.getOrDefault(false)
