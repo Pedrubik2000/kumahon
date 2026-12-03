@@ -76,6 +76,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -207,6 +208,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 r.volumes.any { it !in here && it !in active }
         }
         val colours = StatusPalette.current() // read once per screen, passed down
+        // until the local files are known (~0.2 s) the parts built from them would say "not on this device": they keep their place, invisible
+        val localAlpha = Modifier.alpha(if (localReady) 1f else 0f)
         val sourceName = { id: Long -> sources.firstOrNull { it.id == id }?.name ?: coverage[id]?.sourceName.orEmpty() }
 
         // Select mode (canvas kumahon-volume-actions C): pick volumes, then Read / Unread / Mark / Get / Delete files
@@ -323,7 +326,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 )
             } else {
                 val pills: @Composable () -> Unit = {
-                    if (readNow.isNotEmpty()) {
+                    if (readNow.isNotEmpty() && readBytes > 0) { // no "0 MB" while the size is counted
                         Pill(
                             stringResource(MR.strings.glass_title_delete_read, GlassTitleState.sizeText(readBytes)),
                             onClick = { deleteAsk = readNow },
@@ -333,7 +336,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     if (cells.isNotEmpty()) {
                         Pill(stringResource(MR.strings.glass_title_select), onClick = { selecting = true }, icon = "check", small = true)
                     }
-                    if (fetchable.isNotEmpty()) {
+                    if (localReady && fetchable.isNotEmpty()) {
                         // ponytail: no size: Coverage keeps links, not the link texts that carry sizes (X3DL)
                         Pill(
                             stringResource(MR.strings.glass_title_fetch_n, fetchable.size),
@@ -353,7 +356,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                         Text(stringResource(MR.strings.glass_n_volumes, count), fontSize = Glass.heading, fontWeight = FontWeight.SemiBold)
                         // only the states on this page
                         StatusLegend(
-                            Modifier.weight(1f),
+                            Modifier.weight(1f).then(localAlpha),
                             cover = entry?.let { it.coverLarge ?: it.cover },
                             colours = colours,
                             oneLine = true,
@@ -399,7 +402,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val heroButtons: @Composable () -> Unit = {
-            when (primary) {
+            Box(localAlpha) { when (primary) {
                 is Primary.Resume -> Pill(
                     stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
                     onClick = { openVolume(primary.volume) },
@@ -419,7 +422,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     )
                 }
                 Primary.None -> Unit
-            }
+            } }
             if (entry != null) {
                 if (GlassTitleState.onHome(entry?.status)) {
                     Pill(stringResource(MR.strings.glass_title_on_home), onClick = {}, modifier = Modifier.fillMaxWidth(), icon = "check", centered = true)
@@ -453,6 +456,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             // while a volume is neither on the device nor queued; or a source needs a visit; or none is on
             val visit = sources.firstOrNull { coverage[it.id]?.state == Coverage.State.NEEDS_VISIT }
             val note = when {
+                !localReady -> null
                 missing.isNotEmpty() -> if (phone) "" else stringResource(MR.strings.glass_title_missing_ranges, CoverageMatch.ranges(missing)) // the phone's card says it
                 visit != null -> "${visit.name} ${stringResource(MR.strings.glass_title_needs_visit)}"
                 sources.isEmpty() -> stringResource(MR.strings.glass_title_no_sources)
@@ -515,11 +519,12 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         val volumeGrid: LazyGridScope.() -> Unit = {
             fullSpan { volumesHeader(false) }
-            failed.forEach { r ->
+            if (localReady) failed.forEach { r ->
                 fullSpan { FailedRow(r, here, active.keys, request) }
             }
             items(cells, key = { it.number }) { cell ->
                 VolumeCellView(
+                    modifier = localAlpha,
                     cell = cell,
                     localCover = localCovers[cell.number],
                     // a cover shows once the volume is read or started
@@ -552,8 +557,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         GlassPage {
-            // until the local files are known, nothing: drawn earlier, every volume looks "not on this device" (~0.1 s)
-            if (!localReady) return@GlassPage
             if (!phone) entry?.banner?.let { banner ->
                 AsyncImage(
                     model = banner,
@@ -1167,12 +1170,13 @@ private fun VolumeCellView(
     /** Select mode: null = off; else whether this cell is picked and whether it is the locked reading volume. */
     select: CellSelect? = null,
     onToggle: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     val local = cell.local
     val failed = cell.state == VolState.FAILED
     val image = volumeImage(localCover, cover, seriesCover) // the series cover stands in (dimmed) when neither exists
-    Box {
+    Box(modifier) {
         VolumeTile(
             state = cell.state,
             number = cell.number,
