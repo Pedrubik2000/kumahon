@@ -131,7 +131,9 @@ class GlassTitleScreenModel(
         pending,
     ) { entries, p -> p ?: entries.firstOrNull { it.mediaId == mediaId } ?: library.get(mediaId) }
         .flowOn(Dispatchers.IO)
-        .stateIn(screenModelScope, SharingStarted.Eagerly, null)
+        // the first frame already has it (Home / Discover loaded the list): no "not on your list" frame, no layout jump
+        // ponytail: reads the list file on the main thread if nothing touched it yet (~300 KB); never seen from the UI
+        .stateIn(screenModelScope, SharingStarted.Eagerly, library.get(mediaId))
 
     /** On Pedro's AniList list (the cache), not only visited from Discover. */
     val onList: Boolean get() = library.entries.value.any { it.mediaId == mediaId }
@@ -209,7 +211,7 @@ class GlassTitleScreenModel(
         .stateIn(screenModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Enabled Real-Debrid sources in the preferred order. */
-    private val _sources = MutableStateFlow<List<HttpSource>>(emptyList())
+    private val _sources = MutableStateFlow(coverageService.sources()) // in memory: an empty first frame said "no source is on"
     val sources: StateFlow<List<HttpSource>> = _sources.asStateFlow()
 
     private val _coverage = MutableStateFlow<Map<Long, Coverage>>(emptyMap())
@@ -237,7 +239,7 @@ class GlassTitleScreenModel(
             loadCoverage(e, force = false)
             launch { refreshEntry() }
             // a title with every volume on the tablet asks MangaDex nothing
-            if (GlassTitleState.needsMangaDex(e.volumes, localFlow.first().local?.volumes.orEmpty())) {
+            if (GlassTitleState.needsMangaDex(e.volumes, load.first { it.ready }.local?.volumes.orEmpty())) {
                 _covers.value = volumeCovers.get(e)
                     .filterKeys { it % 1.0 == 0.0 }
                     .mapKeys { it.key.toInt() }
