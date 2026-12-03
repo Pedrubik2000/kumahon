@@ -60,6 +60,48 @@ object CharacterEntry {
     fun nativeName(glossary: String): String? =
         nodes(glossary).filterIsInstance<JSONObject>().firstOrNull { it.optJSONObject("data")?.optString("id") == "name" }?.optString("content")?.ifEmpty { null }
 
+    /** What the quick card shows of a character entry; every field but [romaji] may be missing. */
+    class Card(
+        val native: String?, val romaji: String, val role: String?, val honorific: String?,
+        val description: String?, val series: String?, val portrait: String?,
+    )
+
+    /** The title after "From: " (the work the entry is from), or null. */
+    fun series(glossary: String): String? =
+        nodes(glossary).filterIsInstance<String>().firstOrNull { it.trimStart().startsWith("From: ") }?.substringAfter("From: ")?.trim()?.ifEmpty { null }
+
+    /** A per-series dictionary ([seriesDicts]: the folder names under chardicts) shows its work's title, or "Characters"; any other keeps its name. */
+    fun sourceLabel(dictName: String, glossary: String, seriesDicts: Set<String>): String =
+        if (dictName in seriesDicts) series(glossary) ?: "Characters" else dictName
+
+    private val ROLES = mapOf("Protagonist" to "Main character", "Main Character" to "Main character", "Side Character" to "Supporting", "Minor Role" to "Background")
+
+    private fun flat(v: Any?): String = when (v) {
+        is String -> v
+        is JSONArray -> (0 until v.length()).joinToString("") { flat(v.opt(it)) }
+        is JSONObject -> if (v.optString("tag") == "br") " " else flat(v.opt("content"))
+        else -> ""
+    }
+
+    /** The entry as a quick card draws it, or null when it is not a character entry. */
+    fun card(glossary: String): Card? = runCatching {
+        val (romaji, _) = character(glossary) ?: return null
+        val all = nodes(glossary).filterIsInstance<JSONObject>().toList()
+        val root = org.json.JSONTokener(glossary).nextValue().let { if (it is JSONArray) it.optJSONObject(0) else it as? JSONObject }
+        val banner = root?.optJSONArray("content")?.optJSONObject(0)?.takeIf { !it.has("data") }?.optJSONArray("content")
+        val honorific = banner?.optJSONObject(0)?.optString("content")?.ifEmpty { null }?.let { shown ->
+            val gloss = banner?.optJSONObject(1)?.optString("content").orEmpty().removePrefix(" — ").substringBefore(" (").trim().lowercase()
+            if (gloss.isEmpty()) shown else "$shown · $gloss"
+        }
+        val details = all.firstOrNull { it.optString("tag") == "details" && flat(it.optJSONArray("content")?.opt(0)) == "Description" }
+        Card(
+            nativeName(glossary), romaji,
+            all.firstOrNull { it.optJSONObject("data")?.optString("id") == "role" }?.optString("content")?.let { ROLES[it] },
+            honorific, details?.optJSONArray("content")?.opt(1)?.let(::flat)?.replace(Regex("\\s+"), " ")?.trim()?.ifEmpty { null },
+            series(glossary), portraitPath(glossary),
+        )
+    }.getOrNull()
+
     /** The file of a character entry's portrait (the img inside its "portrait-container", not the voice actor's later one), or null. */
     fun portraitPath(glossary: String): String? =
         nodes(glossary).filterIsInstance<JSONObject>().firstOrNull { it.optJSONObject("data")?.optString("id") == "portrait-container" }

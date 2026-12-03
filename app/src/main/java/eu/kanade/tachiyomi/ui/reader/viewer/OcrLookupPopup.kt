@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -271,7 +272,9 @@ fun OcrLookupPopup(
     // Quick word card (settings: "Quick word card"): the native card first; null = today's popup (setting off, no result, no meaning text, an error building it)
     val quickCardPref by dictionaryPreferences.quickWordCard().collectAsState()
     var fullOpened by remember(lookupString, visible) { mutableStateOf(false) }
-    val quickCard = remember(results.firstOrNull(), glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.firstOrNull()) else null }
+    val quickCard = remember(results.firstOrNull(), glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.firstOrNull(), context) else null }
+    var quickWrapPx by remember(quickCard, lookupString) { mutableIntStateOf(0) } // a character card is as tall as its content (reported by the card)
+    var chromePx by remember { mutableIntStateOf(0) } // the recursive / close chrome above the card is part of the popup
     val showQuick = quickCard != null && !fullOpened && currentFrame?.query == lookupString // never the last word's card for a frame
     // the popup is quick-sized from the tap until the results say there is nothing to draw
     val quickLayout = glassCard && quickCardPref && !fullOpened && (currentFrame?.query != lookupString || quickCard != null)
@@ -504,7 +507,7 @@ fun OcrLookupPopup(
         val sw = screenWidthPx.toDp()
         val sh = screenHeightPx.toDp()
         if (glassCard) {
-            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else 420.dp, minOf(480.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)))
+            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else (if (quickCard?.char != null) 460.dp else 420.dp), minOf(minOf(480.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)), if (quickWrapPx > 0) (quickWrapPx + chromePx).toDp() else 480.dp))
             return@with Pair(
                 if (sw < 600.dp) sw - 20.dp else minOf(520.dp, sw * 0.92f),
                 if (sw < 600.dp) sh * 0.58f else minOf(680.dp, sh * 0.88f),
@@ -1262,9 +1265,11 @@ fun OcrLookupPopup(
             border = if (glass) androidx.compose.foundation.BorderStroke(1.dp, eu.kanade.presentation.glass.Glass.line) else null,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.onSizeChanged { chromePx = it.height }) {
                 RecursiveLookupChrome()
                 if (recursiveNavMode == "popup" && dismissOnOutsideTap) {
                     PopupCloseChrome()
+                }
                 }
                 val entriesBody: @Composable () -> Unit = {
                   Box(Modifier.fillMaxSize()) {
@@ -1345,6 +1350,8 @@ fun OcrLookupPopup(
                         ankiEnabled = ankiEnabled,
                         phone = screenWidthPx < with(density) { 600.dp.toPx() },
                         quick = quickCard.takeIf { showQuick },
+                        quickMedia = mediaDataUris,
+                        onQuickHeight = { quickWrapPx = it },
                         onOpenFull = { fullOpened = true },
                         pageReady = contentReady,
                         content = entriesBody,

@@ -263,4 +263,31 @@ class FaceMatcherTest {
         assertFalse(ReadWorks.needsRebuild(ReadWorks.add(emptyList(), "Kuma"), emptyList(), nf, now = 2_000L))
         assertTrue(JSONArray(card("x")).length() == 1)
     }
+
+    @Test fun `a character entry reads as a quick card`() {
+        val c = Character(id = "2", name = "Fujiko Chouno", nameOriginal = "蝶野不二子", role = "side", description = "The former club [b]president[/b].\nNice.")
+        val items = builder.buildContent(c, "c2.jpg", 80 to 100, null, null, "ポンコツ風紀委員").join(",")
+        val banner = ContentBuilder.honorificBanner("先輩", "Senior (school/work)").toString()
+        val quick = CharacterEntry.card("[{\"type\":\"structured-content\",\"content\":[$banner,$items]}]")!!
+        assertEquals("蝶野不二子", quick.native)
+        assertEquals("Fujiko Chouno", quick.romaji)
+        assertEquals("Supporting", quick.role)
+        assertEquals("先輩 · senior", quick.honorific)
+        assertEquals("The former club president. Nice.", quick.description)
+        assertEquals("ポンコツ風紀委員", quick.series)
+        assertEquals("c2.jpg", quick.portrait)
+        // no banner, no description: only what the entry has
+        val plain = CharacterEntry.card(card("w"))!!
+        assertNull(plain.honorific)
+        assertNull(plain.description)
+        assertEquals("Main character", plain.role)
+        assertNull(CharacterEntry.card("""[{"content":["x"]}]"""))
+    }
+
+    @Test fun `a per-series dictionary shows its work, not its folder`() {
+        val raw = card("薬屋のひとりごと")
+        assertEquals("薬屋のひとりごと", CharacterEntry.sourceLabel("yakuya-123", raw, setOf("yakuya-123")))
+        assertEquals("Characters", CharacterEntry.sourceLabel("f", """[{"content":["x"]}]""", setOf("f")))
+        assertEquals("JMdict", CharacterEntry.sourceLabel("JMdict", raw, setOf("yakuya-123")))
+    }
 }

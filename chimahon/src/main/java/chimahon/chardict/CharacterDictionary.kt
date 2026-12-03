@@ -96,6 +96,14 @@ object CharacterDictionary {
 
     /** The per-series folders, first in every popup lookup (his pick 2026-12-03: the entry with the face shows again). */
     fun termFolders(context: Context): List<String> = if (enabled(context)) folders(context).map { it.absolutePath } else emptyList()
+    /** The dictName of every per-series dictionary (its folder name), for [CharacterEntry.sourceLabel]. */
+    // not @Synchronized: the main thread asks while faces() may hold the lock for a whole page; a race = one more listing
+    @Volatile private var namesAt = -1
+    @Volatile private var names = emptySet<String>()
+    fun seriesNames(context: Context): Set<String> {
+        if (namesAt != imported) { names = folders(context).map { it.name }.toSet(); namesAt = imported }
+        return names
+    }
 
     /** Disk check, off the main thread: forgets a build whose folders are gone. */
     fun verify(context: Context) { if (builtAt(context) > 0 && built(context).isEmpty()) touch(context) }

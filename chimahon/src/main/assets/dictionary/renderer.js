@@ -2145,7 +2145,7 @@
 
       const label = document.createElement('span');
       label.className = 'dict-name-label';
-      label.textContent = dictName;
+      label.textContent = dictGlossaries[0].dictLabel || dictName;
       dictHeader.appendChild(label);
 
       let _collapseTogglePending = false;

@@ -44,7 +44,7 @@ internal data class DictionaryRenderSignature(
     val ownStore: Boolean = false,
 )
 
-private fun buildResultEntryJson(result: LookupResult, index: Int, priorityMap: Map<String, Int>, groupPitches: Boolean): JsonObject {
+private fun buildResultEntryJson(result: LookupResult, index: Int, priorityMap: Map<String, Int>, groupPitches: Boolean, seriesDicts: Set<String> = emptySet()): JsonObject {
     val glossaries = result.term.glossaries.sortedByDictionaryPriority(priorityMap) { it.dictName }
     val frequencies = result.term.frequencies.sortedByDictionaryPriority(priorityMap) { it.dictName }
     val pitches = result.term.pitches.sortedByDictionaryPriority(priorityMap) { it.dictName }
@@ -74,7 +74,7 @@ private fun buildResultEntryJson(result: LookupResult, index: Int, priorityMap: 
                 }
                 putJsonArray("glossaries") {
                     for (g in glossaries) {
-                        add(buildGlossaryPayload(g))
+                        add(buildGlossaryPayload(g, seriesDicts))
                     }
                 }
                 putJsonArray("frequencies") {
@@ -258,8 +258,9 @@ internal fun buildResultEntryJsonStrings(
     groupPitches: Boolean,
 ): List<String> {
     val priorityMap = dictionaryPriorityMap(profile, context)
+    val seriesDicts = chimahon.chardict.CharacterDictionary.seriesNames(context)
     return results.mapIndexed { index, result ->
-        buildResultEntryJson(result, index, priorityMap, groupPitches).toString()
+        buildResultEntryJson(result, index, priorityMap, groupPitches, seriesDicts).toString()
     }
 }
 
@@ -310,10 +311,12 @@ private fun dictionaryPriorityMap(profile: AnkiProfile, context: Context): Map<S
 private fun dictionaryPriority(priorityMap: Map<String, Int>, dictName: String?): Int =
     dictName?.let { priorityMap[it] } ?: Int.MAX_VALUE
 
-private fun buildGlossaryPayload(glossary: chimahon.GlossaryEntry): JsonObject =
+private fun buildGlossaryPayload(glossary: chimahon.GlossaryEntry, seriesDicts: Set<String> = emptySet()): JsonObject =
     buildJsonObject {
         val definitionTags = splitTags(glossary.definitionTags)
         put("dictName", glossary.dictName)
+        // a per-series character dictionary is shown as its work, never as its folder name
+        if (glossary.dictName in seriesDicts) put("dictLabel", chimahon.chardict.CharacterEntry.sourceLabel(glossary.dictName, glossary.glossary, seriesDicts))
         put("glossary", glossary.glossary)
         put("definitionTags", glossary.definitionTags)
         putJsonArray("definitionTagList") {

@@ -5,7 +5,7 @@ object QuickMeaning {
     const val MAX_LINES = 3
 
     /** [dictionary] first dictionary with meaning text, [tags] its part of speech (the glossary's own tag pills), [lines] up to 3, [hidden] meaning lines cut + other dictionaries. */
-    class Card(val dictionary: String, val tags: List<String>, val lines: List<String>, val others: List<String>, val hidden: Int)
+    class Card(val dictionary: String, val tags: List<String>, val lines: List<String>, val others: List<String>, val hidden: Int, val index: Int = 0)
 
     /** [entries] = (dictionary name, raw glossary, definition tags) in the user's dictionary order; null = no entry has a meaning line. */
     fun of(entries: List<Triple<String, String, String>>): Card? {
@@ -17,7 +17,7 @@ object QuickMeaning {
             val pills = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }
             val tags = pills.ifEmpty { e.third.split(' ').filter { it.isNotBlank() } }.distinct().take(2)
             val others = entries.filterIndexed { j, o -> j != i && o.first != e.first }.map { it.first }.distinct()
-            return Card(e.first, tags, lines.take(MAX_LINES), others, (lines.size - MAX_LINES).coerceAtLeast(0) + others.size)
+            return Card(e.first, tags, lines.take(MAX_LINES), others, (lines.size - MAX_LINES).coerceAtLeast(0) + others.size, i)
         }
         return null
     }

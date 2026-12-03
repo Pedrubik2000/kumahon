@@ -95,6 +95,10 @@ internal fun GlassLookupCard(
     phone: Boolean,
     /** Not null = draw the native quick card over the page (the Column below stays composed, invisible, so the WebView keeps rendering for Mine, audio and the full view). */
     quick: QuickModel? = null,
+    /** The dictionary media the page loaded ("dict\u0000path" to data URI): the character card's face. */
+    quickMedia: Map<String, String> = emptyMap(),
+    /** The height (px) a character card needs: the popup shrinks to it. */
+    onQuickHeight: (Int) -> Unit = {},
     onOpenFull: () -> Unit = {},
     /** The WebView has drawn this lookup: Mine, audio and Card act through it, so they wait for it (else they hit the last word). */
     pageReady: Boolean = true,
@@ -232,11 +236,12 @@ internal fun GlassLookupCard(
 
         // ── dictionary jump chips ──
         val names = result?.term?.glossaries?.map { it.dictName }?.distinct().orEmpty()
+        val seriesDicts = remember(result) { chimahon.chardict.CharacterDictionary.seriesNames(context) }
         if (names.size > 1) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 names.forEachIndexed { i, name ->
                     GlassChip(
-                        name, dictionary == i,
+                        result?.term?.glossaries?.firstOrNull { it.dictName == name }?.let { chimahon.chardict.CharacterEntry.sourceLabel(name, it.glossary, seriesDicts) } ?: name, dictionary == i,
                         { dictionary = i; webView.evaluateJavascript("window.DictionaryRenderer && window.DictionaryRenderer.scrollToDictionary(${JSONObject.quote(name)});", null) },
                         Modifier.widthIn(max = 200.dp),
                     )
@@ -274,7 +279,7 @@ internal fun GlassLookupCard(
         }
     }
     if (quick != null) QuickLookupCard(
-        model = quick, state = state, status = note ?: if (state == null) "" else word?.preview?.card.let { PopupLogic.statusLine(state, it?.created, it?.due, System.currentTimeMillis()) },
+        model = quick, media = quickMedia, onHeight = onQuickHeight, state = state, status = note ?: if (state == null) "" else word?.preview?.card.let { PopupLogic.statusLine(state, it?.created, it?.due, System.currentTimeMillis()) },
         bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
         labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
         showPitchText = showPitchText,

@@ -1,12 +1,28 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,16 +60,24 @@ internal class QuickModel(
     val pitch: Int?,
     val moraCount: Int,
     val frequencies: List<String>,
+    /** The first shown entry as a character card (null: an ordinary word), and the dictionary its face is read from. */
+    val char: chimahon.chardict.CharacterEntry.Card? = null,
+    val charDict: String = "",
 )
 
 /** Null = nothing to draw (no meaning text) or anything went wrong: the caller then shows today's popup. Never throws. */
-internal fun quickModel(result: LookupResult?): QuickModel? = runCatching {
+internal fun quickModel(result: LookupResult?, context: android.content.Context): QuickModel? = runCatching {
     result ?: return@runCatching null
     val t = result.term
-    val meaning = QuickMeaning.of(t.glossaries.map { Triple(it.dictName, it.glossary, it.definitionTags) }) ?: return@runCatching null
+    // a per-series character dictionary is named by its work, never by its folder
+    val series = chimahon.chardict.CharacterDictionary.seriesNames(context)
+    fun label(g: chimahon.GlossaryEntry) = chimahon.chardict.CharacterEntry.sourceLabel(g.dictName, g.glossary, series)
+    val meaning = QuickMeaning.of(t.glossaries.map { Triple(label(it), it.glossary, it.definitionTags) }) ?: return@runCatching null
+    val shown = t.glossaries.getOrNull(meaning.index) // exactly the entry the meaning lines came from
+    val char = shown?.let { chimahon.chardict.CharacterEntry.card(it.glossary) }
     val pitch = PopupLogic.positions(t.pitches.map { it.pitchPositions.toList() }).firstOrNull()
     val freqs = t.frequencies.mapNotNull { e -> e.frequencies.firstOrNull()?.let { "${e.dictName} ${it.displayValue}" } }.take(2)
-    QuickModel(t.expression, t.reading, result.matched, meaning, pitch, PopupLogic.morae(t.reading).size, freqs)
+    QuickModel(t.expression, t.reading, result.matched, meaning, pitch, PopupLogic.morae(t.reading).size, freqs, char, shown?.dictName.orEmpty())
 }.onFailure { android.util.Log.w("QuickLookupCard", "no quick card: $it") }.getOrNull()
 
 /** The handlers of GlassLookupCard (its own functions, not copies). */
@@ -74,6 +98,8 @@ internal class QuickActions(
 @Composable
 internal fun QuickLookupCard(
     model: QuickModel,
+    media: Map<String, String>,
+    onHeight: (Int) -> Unit,
     state: String?,
     status: String,
     bar: PopupLogic.Bar,
@@ -95,10 +121,14 @@ internal fun QuickLookupCard(
         eu.kanade.tachiyomi.util.KumahonTiming.popupStep("quick card shown")
     }
     val colour = stateColour(state)
+    val ch = model.char
     Column(
-        modifier.fillMaxSize().background(Glass.panel).clickable(onClick = actions.open).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        // an ordinary word fills the popup; a character is as tall as its content and says so, so the popup shrinks to it
+        modifier.then(if (ch == null) Modifier.fillMaxSize() else Modifier.wrapContentHeight(Alignment.Top, unbounded = true).fillMaxWidth().onSizeChanged { onHeight(it.height) })
+            .background(Glass.panel).clickable(onClick = actions.open).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (ch == null) 6.dp else 10.dp),
     ) {
+        if (ch != null) CharacterTop(model, ch, media, colour, audioEnabled, actions.audio) else {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 for ((text, ruby) in PopupLogic.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
@@ -151,6 +181,7 @@ internal fun QuickLookupCard(
             )
         }
         }
+        }
         when {
             state == null -> Unit
             bar == PopupLogic.Bar.MINE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,4 +219,78 @@ private fun QuickArrows(enabled: Boolean, open: () -> Unit) {
         GlassRoundButton("arrowUp", open, Modifier.size(40.dp), description = "Open")
         GlassRoundButton("arrowDown", open, Modifier.size(40.dp), description = "Open")
     }
+}
+
+/**
+ * A character name (mockup A, "Face left"): the 3:4 face beside reading + headword, "native · romaji", the role and honorific chips and
+ * the series; under both, up to two lines of the description and "More · tap to open". No face column when the entry has no portrait.
+ */
+@Composable
+private fun ColumnScope.CharacterTop(
+    model: QuickModel,
+    ch: chimahon.chardict.CharacterEntry.Card,
+    media: Map<String, String>,
+    colour: androidx.compose.ui.graphics.Color,
+    audioEnabled: Boolean,
+    audio: () -> Unit,
+) {
+    val key = ch.portrait?.let { "${model.charDict}\u0000$it" }
+    // the page loads its media after the first frame: a plain block holds the face's place until then; no portrait or none came = no column
+    val face by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key, media) {
+        value = withContext(Dispatchers.IO) {
+            media[key]?.substringAfter("base64,", "")?.takeIf { it.isNotEmpty() }?.let {
+                runCatching {
+                    val b = android.util.Base64.decode(it, android.util.Base64.DEFAULT)
+                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+    // the grey block holds the face's place for a second at most; with no portrait by then there is no face column
+    var waiting by remember(key) { mutableStateOf(true) }
+    LaunchedEffect(key) { delay(1000); waiting = false }
+    val phone = LocalConfiguration.current.screenWidthDp < 600
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (key != null && (face != null || waiting)) {
+            val box = Modifier.size(if (phone) 84.dp else 120.dp, if (phone) 112.dp else 160.dp)
+            face?.let { Image(it, null, box, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.64f)) }
+            ?: Box(box.background(Glass.soft2))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                    for ((text, ruby) in PopupLogic.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
+                            Text(text, color = colour, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
+                        }
+                    }
+                }
+                if (audioEnabled) GlassRoundButton("speaker", audio, Modifier.size(40.dp), description = "Play audio")
+            }
+            Text(
+                buildAnnotatedString {
+                    if (ch.native != null) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(ch.native) }; append(" · ") }
+                    withStyle(SpanStyle(color = Glass.secondary)) { append(ch.romaji) }
+                },
+                color = Glass.ink, fontSize = Glass.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (ch.role != null || ch.honorific != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ch.role?.let { Chip(it, Glass.ice, Glass.panel) }
+                ch.honorific?.let { Chip(it, Glass.soft2, Glass.ink) }
+            }
+            ch.series?.let { Text(it, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+    ch.description?.let { Text(it, color = Glass.ink, fontSize = Glass.body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlassIcon("chevDown", size = 16.dp, tint = Glass.ice)
+        Text(buildAnnotatedString { withStyle(SpanStyle(color = Glass.ice)) { append("More") }; append(" · tap to open") }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
+    Text(text, color = fg, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.background(bg).padding(horizontal = 9.dp, vertical = 3.dp))
 }
