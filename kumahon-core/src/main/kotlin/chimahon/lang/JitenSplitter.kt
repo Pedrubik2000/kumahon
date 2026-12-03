@@ -28,7 +28,8 @@ open class JitenSplitter(private val lexicon: File, private val systemDic: File,
     private var parser: JitenParser? = null
     private var sudachi: Tokenizer? = null
 
-    private fun parser(): JitenParser = parser ?: lexicon.inputStream().use { JitenLexicon.load(it) }.let { lex ->
+    // the lexicon memory-mapped from a binary copy made once from the .tsv.gz (KumaHub 5aafcba): ~5 s parse -> ~0 ms
+    private fun parser(): JitenParser = parser ?: JitenLexicon.cached(lexicon, File(lexicon.parentFile, "jiten-lexicon.bin")).let { lex ->
         JitenParser(lex, MorphologicalAnalyser(lex, systemDic.toPath(), userDic?.toPath()))
     }.also { parser = it }
 

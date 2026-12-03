@@ -186,6 +186,7 @@ class JapaneseModel(
         e.printStackTrace() // the only trace of why: on Android it lands in logcat (System.err)
         synchronized(Companion) { jiten = null }
         for (f in splitterFiles) f.delete()
+        File(dir, "jiten-lexicon.bin").delete() // JitenSplitter's mapped copy of the lexicon (104 MB)
         state()?.let { writeState(it.first, true) } // this release doesn't load here: not fetched again until its version changes
         droppedAt = System.currentTimeMillis()
         failure = "Jiten's files dropped: ${e.message ?: e}"
