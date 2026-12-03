@@ -170,7 +170,7 @@ object KumapieColours {
      * The reader opened [title]. Its Japanese title: the description's first line when that is one (the Real-Debrid
      * import puts AniList's there), the title itself when Japanese, else AniList's best match, asked once per run.
      */
-    fun reading(context: Context, title: String, description: String?, onNoted: () -> Unit = {}) {
+    fun reading(context: Context, title: String, description: String?, mangaId: Long = 0L, onNoted: () -> Unit = {}) {
         val first = description?.lineSequence()?.firstOrNull()?.trim()
         work = listOfNotNull(first, title).firstOrNull { it.length <= 60 && '。' !in it && JAPANESE.containsMatchIn(it) }
             ?: works[title]?.takeIf { it.isNotEmpty() } // "": AniList had no match
@@ -179,7 +179,7 @@ object KumapieColours {
         warm()
         if (title.isBlank()) return
         // the character dictionary's set of works: noted once the Japanese title is known (the plain title first would add a second entry for the same manga)
-        work?.let { CharacterDictionary.note(context.applicationContext, it); onNoted(); return }
+        work?.let { CharacterDictionary.note(context.applicationContext, it, mangaId); onNoted(); return }
         if (works[title] == "") return // AniList said no match: not asked again, not noted again
         if (System.currentTimeMillis() - (aniListFailedAt[title] ?: 0L) < ANILIST_RETRY_MS) return // failed a moment ago: not hammered
         val app = context.applicationContext // not the Activity: the queued task must not hold it
@@ -189,7 +189,7 @@ object KumapieColours {
             val native = answer.getOrNull()
             works[title] = native.orEmpty()
             native?.let { if (readingTitle == title) work = it; Log.i("KumapieColours", "reading $title: AniList says $it") }
-            CharacterDictionary.note(app, native ?: title); onNoted() // AniList has no match: the title it is
+            CharacterDictionary.note(app, native ?: title, mangaId); onNoted() // AniList has no match: the title it is
         }
     }
 

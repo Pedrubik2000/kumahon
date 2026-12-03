@@ -42,7 +42,7 @@ class CharacterDictionaryBuilder(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val onProgress: (String) -> Unit = {},
 ) {
-    /** Work titles (a manga folder name, "くま クマ 熊 ベアー17") to AniList, with [followFranchise] their prequels/sequels/source, then [build]. */
+    /** Work titles (a manga folder name, "くま クマ 熊 ベアー17") to AniList, with [followFranchise] their prequels and source (never sequels), then [build]. */
     fun buildForTitles(works: List<String>, out: File, followFranchise: Boolean = true): BuildResult {
         val appTitles = LinkedHashMap<MediaRef, MutableList<String>>()
         val unresolved = ArrayList<String>()
@@ -51,9 +51,9 @@ class CharacterDictionaryBuilder(
         for ((n, work) in works.withIndex()) {
             if (n > 0) sleep(mediaPauseMs)
             onProgress("Looking up $work")
-            var refs = try { anilist.resolve(work) } catch (e: IOException) { unresolved.add("$work: ${e.message}"); continue }
+            var refs = try { anilist.resolve(work, exact = true) } catch (e: IOException) { unresolved.add("$work: ${e.message}"); continue }
             if (refs.isEmpty()) { unresolved.add(work); notFound.add(work); continue }
-            if (followFranchise) refs = anilist.franchise(refs)
+            if (followFranchise) refs = anilist.franchise(refs, prequelsOnly = true)
             resolved.add(work)
             for (r in refs) appTitles.getOrPut(r) { ArrayList() }.add(work)
         }

@@ -10,11 +10,12 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * kumahon's own character dictionary (no kumapie): what the reader opened, what the last build had, the status line, the
- * "faces" switch, and the faces themselves, looked up in a HoshiDicts session over that one dictionary. The build and the import
- * are `CharacterDictionaryJob` in :app.
+ * kumahon's own character dictionaries: one small HIDDEN one per work the reader opened (a folder in filesDir/chardicts, never in a
+ * profile or the dictionary list), plus its prequels' characters. What the reader opened, the status line, the switches, and the faces,
+ * looked up in a HoshiDicts session over those folders. The build and the import are `CharacterDictionaryJob` in :app.
  */
 object CharacterDictionary {
+    /** The title of the OLD combined dictionary the job used to import: only the clean-up of it uses this. */
     const val TITLE = YomitanCharacterZip.DEFAULT_TITLE
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("kumahon_chardict", Context.MODE_PRIVATE)
@@ -24,14 +25,56 @@ object CharacterDictionary {
     fun facesEnabled(context: Context) = prefs(context).getBoolean("faces", true)
     fun setFacesEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("faces", on).apply() }
 
-    /** Where the imported dictionary is (the folder `importDictionaryFromStream` writes). */
-    fun dir(context: Context) = File(File(File(context.getExternalFilesDir(null), "dictionaries"), "term"), TITLE)
+    /** The whole feature: off = no builds and the folders are deleted ([setEnabled]). */
+    fun enabled(context: Context) = prefs(context).getBoolean("enabled", true)
+    @Synchronized fun setEnabled(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("enabled", on).apply()
+        if (!on) { release(); trash(root(context)); touch(context) }
+    }
+
+    fun root(context: Context) = File(context.filesDir, "chardicts")
+    /** The folder name of a work (a name this long fits a file system). */
+    private fun folder(work: String) = CharacterEntry.workKey(work).let { it.take(50) + "-" + it.hashCode().toUInt() }
+    /** Never the root: a work whose key is empty ("!?") has no folder. */
+    fun dirOf(context: Context, work: String): File {
+        require(CharacterEntry.workKey(work).isNotEmpty()) { "work without a key" }
+        return File(root(context), folder(work))
+    }
+
+    /** Puts [imported] in place as [work]'s folder; sessions are closed meanwhile (faces() waits), and a switch turned off during the build wins. */
+    @Synchronized fun install(context: Context, work: String, imported: File, ownStatus: String?) {
+        release()
+        val dest = dirOf(context, work)
+        dest.deleteRecursively()
+        dest.parentFile?.mkdirs()
+        try {
+            check(imported.renameTo(dest) || imported.copyRecursively(dest, overwrite = true)) { "could not move $work" }
+        } catch (e: Exception) {
+            dest.deleteRecursively()
+            throw e
+        }
+        if (!enabled(context)) { dest.deleteRecursively(); return }
+        markBuilt(context, ownStatus)
+    }
+    /** Renamed away first, then deleted: a session opening the folders meanwhile never sees a half-deleted one (names starting with "." are skipped). */
+    private fun trash(f: File) {
+        if (!f.exists()) return
+        val t = File(f.parentFile, ".trash-" + f.name)
+        t.deleteRecursively()
+        if (f.renameTo(t)) t.deleteRecursively() else f.deleteRecursively()
+    }
+    private fun folders(context: Context) = root(context).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
+
+    private fun built(context: Context) = folders(context).map { it.name }.toSet()
+
+    /** The old combined dictionary is cleaned out once ([CharacterDictionaryJob.removeLegacy]). */
+    fun legacyGone(context: Context) = prefs(context).getBoolean("legacyGone", false)
+    fun markLegacyGone(context: Context) { prefs(context).edit().putBoolean("legacyGone", true).apply(); imported++ }
 
     /** The works the reader opened, in order (a Japanese title when known, else the title). */
     fun works(context: Context) = list(context, "works")
-    fun builtWorks(context: Context) = list(context, "builtWorks")
 
-    /** Time of the last build (ms), 0 = none built. Kept in memory (the draw path asks): loaded once, updated by [markBuilt]/[verify]. */
+    /** Time of the last change to the folders (ms), 0 = none. Kept in memory (the draw path asks): loaded once, updated by [touch]. */
     @Volatile private var builtAtCache = -1L
     fun builtAt(context: Context): Long {
         var v = builtAtCache
@@ -40,23 +83,29 @@ object CharacterDictionary {
     }
     fun present(context: Context) = builtAt(context) > 0
 
-    /** Disk check, off the main thread: forgets a build whose folder is gone. */
-    fun verify(context: Context) {
-        if (builtAt(context) > 0 && !dir(context).isDirectory) {
-            prefs(context).edit().putLong("builtAt", 0).apply()
-            builtAtCache = 0
-        }
+    /** The folders changed (a work built or removed): faces' sessions and cache start again. */
+    @Synchronized private fun touch(context: Context) {
+        val now = if (built(context).isEmpty()) 0L else System.currentTimeMillis()
+        prefs(context).edit().putLong("builtAt", now).apply()
+        builtAtCache = now
+        File(context.cacheDir, "faces").deleteRecursively()
     }
 
-    /** True from just before the job replaces the dictionary's files until it has marked the build: [faces] answers nothing. */
+    /** Disk check, off the main thread: forgets a build whose folders are gone. */
+    fun verify(context: Context) { if (builtAt(context) > 0 && built(context).isEmpty()) touch(context) }
+
+    /** True while the old dictionary's files are being removed: [DictionaryRepository] opens no session then. */
     @Volatile var importing = false
 
     /** The reader opened [title]: added to the set (the job comes later). True when the set changed. */
     @Synchronized
-    fun note(context: Context, title: String): Boolean {
+    fun note(context: Context, title: String, mangaId: Long = 0): Boolean {
         val before = works(context)
         val now = System.currentTimeMillis()
         val key = CharacterEntry.workKey(title.trim())
+        if (key.isEmpty()) return false
+        // which manga it is, for [CharacterDictionaryJob.sweep] (the tracker's status)
+        if (mangaId != 0L && key.isNotEmpty() && mangaIds(context)[key] != mangaId) prefs(context).edit().putString("mangaIds", JSONObject((mangaIds(context) + (key to mangaId)) as Map<*, *>).toString()).apply()
         // when each work was last opened (workKey to ms); written at most hourly per work
         val opened = openedAt(context).toMutableMap()
         val added = ReadWorks.add(before, title.trim())
@@ -74,12 +123,14 @@ object CharacterDictionary {
         return after != before
     }
 
-    private fun openedAt(context: Context): Map<String, Long> =
-        runCatching { JSONObject(prefs(context).getString("openedAt", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrDefault(emptyMap())
+    private fun longMap(context: Context, key: String): Map<String, Long> =
+        runCatching { JSONObject(prefs(context).getString(key, "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrDefault(emptyMap())
+    private fun openedAt(context: Context) = longMap(context, "openedAt")
+    /** workKey to the manga's id, as the reader last opened it. */
+    fun mangaIds(context: Context) = longMap(context, "mangaIds")
 
     /** Works AniList had no media for, workKey to when it was tried: left out of [needsRebuild] for a week. */
-    private fun notFoundAt(context: Context): Map<String, Long> =
-        runCatching { JSONObject(prefs(context).getString("notFound", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrDefault(emptyMap())
+    private fun notFoundAt(context: Context) = longMap(context, "notFound")
 
     /** [notFound] are tried now; the [resolved] ones are not "not found" any more. */
     fun recordNotFound(context: Context, notFound: List<String>, resolved: List<String> = emptyList()) {
@@ -89,29 +140,32 @@ object CharacterDictionary {
         prefs(context).edit().putString("notFound", JSONObject(map as Map<*, *>).toString()).apply()
     }
 
-    fun needsRebuild(context: Context): Boolean {
-        val read = works(context)
-        if (read.isEmpty()) return false
-        val nf = notFoundAt(context)
-        val now = System.currentTimeMillis()
-        return ReadWorks.needsRebuild(read, builtWorks(context), nf, now) || (!present(context) && ReadWorks.pending(read, nf, now).isNotEmpty()) ||
-            (present(context) && prefs(context).getInt("format", 1) < FORMAT) // built by an older version of the builder: once more
+    /** The works to build now: no folder yet, and AniList did not fail to find them in the last week. */
+    fun pending(context: Context): List<String> {
+        val have = built(context)
+        val ids = mangaIds(context) // a work without a manga id (noted by an older version) waits until the reader opens it again
+        return ReadWorks.pending(works(context), notFoundAt(context), System.currentTimeMillis())
+            .filter { CharacterEntry.workKey(it) in ids && folder(it) !in have }
+    }
+    fun needsBuild(context: Context) = enabled(context) && pending(context).isNotEmpty()
+
+    /** [work] is finished on AniList (or no longer read): its folder is deleted and it leaves the set until the reader opens it again. */
+    @Synchronized fun finish(context: Context, work: String) {
+        release()
+        val key = CharacterEntry.workKey(work)
+        if (key.isNotEmpty()) trash(dirOf(context, work))
+        prefs(context).edit().putString("works", JSONArray(works(context).filter { CharacterEntry.workKey(it) != key }).toString()).apply()
+        touch(context)
     }
 
-    /** What the builder writes: 2 = the pieces of dotted names (ソフィナ・ブリビア) are headwords too. Raise it when the zip's content changes. */
-    const val FORMAT = 2
-
-    /** The folder as it is on disk (files, total size, newest mtime; "none" when absent): changes when an import touched it. */
-    fun fingerprint(context: Context): String {
-        val files = dir(context).takeIf { it.isDirectory }?.walkTopDown()?.filter { it.isFile }?.toList() ?: return "none"
-        return "${files.size}/${files.sumOf { it.length() }}/${files.maxOfOrNull { it.lastModified() } ?: 0}"
-    }
-
-    /** A failed import may have left the folder half written: forget the build and the folder so nothing opens it. */
-    fun reset(context: Context) {
-        prefs(context).edit().putLong("builtAt", 0).apply()
-        builtAtCache = 0
-        dir(context).deleteRecursively()
+    /** Folders of works that are no longer in the set (aged out): deleted. */
+    @Synchronized fun prune(context: Context) {
+        val keep = works(context).map(::folder).toSet()
+        val gone = folders(context).filter { it.name !in keep }
+        if (gone.isEmpty()) return
+        release()
+        gone.forEach(::trash)
+        touch(context)
     }
 
     /** The job's progress line ("" = not running) and the last failure. */
@@ -121,31 +175,24 @@ object CharacterDictionary {
     fun building(context: Context): String = prefs(context).getString("building", "").orEmpty()
     fun setError(context: Context, message: String) { prefs(context).edit().putString("error", message).apply() }
 
-    /** Counts imports: a lookup session opened before it is stale (DictionaryTab reopens when it changed). */
+    /** Counts changes the lookup sessions have to follow (DictionaryTab reopens when it changed). */
     @Volatile var imported = 0
         private set
 
-    /** [ownStatus]: the job's own status text; `building` is cleared only while it still holds that (a newer "waiting" stays). */
-    @Synchronized fun markBuilt(context: Context, works: List<String>, characters: Int, notFound: List<String> = emptyList(), ownStatus: String? = null) {
-        recordNotFound(context, notFound, works)
-        val now = System.currentTimeMillis()
-        val e = prefs(context).edit().putString("builtWorks", JSONArray(works).toString()).putInt("characters", characters)
-            .putLong("builtAt", now).putString("error", "").putInt("format", FORMAT)
+    /** A work's folder is in place. [ownStatus]: the job's own status text; `building` is cleared only while it still holds that (a newer "waiting" stays). */
+    @Synchronized fun markBuilt(context: Context, ownStatus: String? = null) {
+        val e = prefs(context).edit().putString("error", "")
         if (ownStatus == null || building(context) == ownStatus) e.putString("building", "")
         e.apply()
-        builtAtCache = now
-        imported++
-        File(context.cacheDir, "faces").deleteRecursively() // the pictures of the old build
+        touch(context)
     }
 
     fun status(context: Context): String {
         val p = prefs(context)
         // a build that died with the process leaves its line behind: stale after half an hour
-        p.getString("building", "").orEmpty().takeIf { it.isNotEmpty() && System.currentTimeMillis() - p.getLong("buildingAt", 0) < 30 * 60_000 }?.let { return "Building... $it" }
+        p.getString("building", "").orEmpty().takeIf { it.isNotEmpty() && System.currentTimeMillis() - p.getLong("buildingAt", 0) < 30 * 60_000 }?.let { return "Building: $it" }
         val error = p.getString("error", "").orEmpty().takeIf { it.isNotEmpty() }?.let { " (last try failed: $it)" }.orEmpty()
-        if (!present(context)) return (if (works(context).isEmpty()) "None: it is built when you read a manga" else "None yet, ${works(context).size} works waiting") + error
-        val at = DateUtils.getRelativeTimeSpanString(builtAt(context), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-        return "${p.getInt("characters", 0)} characters, built $at, from ${builtWorks(context).size} works$error"
+        return "${built(context).size} series$error"
     }
 
     // --- faces ---
@@ -167,7 +214,7 @@ object CharacterDictionary {
         release()
         missing.clear()
         session = HoshiDicts.createLookupObject().also {
-            HoshiDicts.rebuildQuery(it, arrayOf(dir(context).absolutePath), emptyArray(), emptyArray(), emptyArray())
+            HoshiDicts.rebuildQuery(it, folders(context).map { f -> f.absolutePath }.toTypedArray(), emptyArray(), emptyArray(), emptyArray())
         }
         sessionStamp = stamp
         return session
@@ -179,7 +226,7 @@ object CharacterDictionary {
      */
     @Synchronized
     fun faces(context: Context, text: String, words: List<JapaneseModel.Token>, work: String?, autoKnown: (String) -> Boolean, commonWord: (List<JapaneseModel.Token>) -> Boolean = { false }): List<FaceMatcher.Hit>? {
-        if (importing || !present(context)) return null // not an answer: ask again later
+        if (!enabled(context) || !present(context)) return null
         verify(context) // worker thread
         if (!present(context)) return null
         val s = session(context)

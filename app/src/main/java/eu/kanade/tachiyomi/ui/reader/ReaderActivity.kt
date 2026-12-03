@@ -474,8 +474,9 @@ class ReaderActivity : BaseActivity() {
             .onEach {
                 // kumapie's faces on the OCR text: only this manga's characters.
                 val app = applicationContext // not this: the callback must not hold the Activity
-                chimahon.ocr.KumapieColours.reading(this, it.title, it.description) { eu.kanade.tachiyomi.data.dictionary.CharacterDictionaryJob.schedule(app) }
-                // the character dictionary: debounced, and only if the set of works changed
+                chimahon.ocr.KumapieColours.reading(this, it.title, it.description, it.id) { eu.kanade.tachiyomi.data.dictionary.CharacterDictionaryJob.schedule(app) }
+                // the character dictionaries: a work Completed or Dropped on AniList loses its own first; then debounced, and only if a work has none yet
+                if (chimahon.chardict.CharacterDictionary.enabled(app)) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { eu.kanade.tachiyomi.data.dictionary.CharacterDictionaryJob.sweep(app) }
                 eu.kanade.tachiyomi.data.dictionary.CharacterDictionaryJob.schedule(this)
                 updateViewer()
             }

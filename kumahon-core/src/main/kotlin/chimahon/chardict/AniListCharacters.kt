@@ -218,17 +218,17 @@ class AniListCharacters(
 
     /**
      * AniList media of a work title ("くま クマ 熊 ベアー17"): the volume number is cut off, the best book/manga match
-     * is found and every book, manga or anime whose title starts with its title is added (novel + manga + spin-offs +
+     * is found (with [exact] only the titles equal to it: no later season) and every book, manga or anime whose title starts with its title is added (novel + manga + spin-offs +
      * the anime: AniList puts some characters only on the anime). Empty when AniList doesn't know the title.
      */
-    fun resolve(work: String): List<MediaRef> {
+    fun resolve(work: String, exact: Boolean = false): List<MediaRef> {
         val base = work.trim().replace(Regex("[\\s　]*(第?[0-9０-９]+巻?|vol\\.?\\s*[0-9０-９]+|\\([0-9０-９]+\\))\\s*$", RegexOption.IGNORE_CASE), "")
         for (q in linkedSetOf(base, norm(base), work)) {
             if (q.isEmpty()) continue
             val found = search(q, "MANGA")
             if (found.isNotEmpty()) {
                 val top = hitTitle(found[0])
-                val same = (found + search(q, "ANIME")).filter { hitTitle(it).startsWith(top) }.map { it.ref }.distinct()
+                val same = (found + search(q, "ANIME")).filter { if (exact) hitTitle(it) == top else hitTitle(it).startsWith(top) }.map { it.ref }.distinct()
                 return same.ifEmpty { listOf(found[0].ref) }
             }
         }
@@ -239,10 +239,12 @@ class AniListCharacters(
      * The seasons before and after (PREQUEL/SEQUEL, followed on) and the source novel/manga: a sequel's AniList entry
      * lists only a few characters. At most [cap] media (long franchises and AniList's rate limit). Relations are
      * followed from anime only, as the Python does: a manga's own sequels come from [resolve]'s title match.
+     * [prequelsOnly]: walks PREQUEL backwards from every media (never a SEQUEL: spoilers) and takes the source manga of each.
      */
-    fun franchise(media: List<MediaRef>, cap: Int = 15): List<MediaRef> {
+    fun franchise(media: List<MediaRef>, cap: Int = 15, prequelsOnly: Boolean = false): List<MediaRef> {
         val seen = media.toMutableList()
-        val todo = ArrayDeque(media.filter { it.type == "ANIME" })
+        val follow = if (prequelsOnly) setOf("PREQUEL", "ADAPTATION") else setOf("PREQUEL", "SEQUEL", "ADAPTATION")
+        val todo = ArrayDeque(if (prequelsOnly) media else media.filter { it.type == "ANIME" })
         while (todo.isNotEmpty() && seen.size < cap) {
             val next = todo.removeFirst()
             val edges = try {
@@ -255,10 +257,10 @@ class AniListCharacters(
                 val node = e.optJSONObject("node") ?: continue
                 val ref = MediaRef(node.optInt("id"), str(node, "type") ?: continue)
                 val rel = str(e, "relationType")
-                if (ref in seen || rel !in setOf("PREQUEL", "SEQUEL", "ADAPTATION")) continue
+                if (ref in seen || rel !in follow) continue
                 if (ref.type == "MANGA" || rel != "ADAPTATION") {
                     seen.add(ref)
-                    if (ref.type == "ANIME") todo.add(ref)
+                    if (ref.type == "ANIME" || (prequelsOnly && rel == "PREQUEL")) todo.add(ref)
                 }
             }
         }

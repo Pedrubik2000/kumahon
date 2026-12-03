@@ -68,6 +68,7 @@ object SettingsAnkiScreen : SearchableSettings {
         var hubOn by remember { mutableStateOf(HubHost.enabled(context)) }
         var hubLine by remember { mutableStateOf(HubHost.subtitle(context)) }
         var characters by remember { mutableStateOf("") }
+        var charDicts by remember { mutableStateOf(CharacterDictionary.enabled(context)) }
         var faces by remember { mutableStateOf(CharacterDictionary.facesEnabled(context)) }
         var colouring by remember { mutableStateOf(KumapieColours.enabled(context)) }
         var colouringServer by remember { mutableStateOf(KumapieColours.server(context)) }
@@ -94,14 +95,22 @@ object SettingsAnkiScreen : SearchableSettings {
                         )
                     },
                 ),
-                Preference.PreferenceItem.TextPreference(
-                    title = "Character dictionary: rebuild now",
-                    subtitle = characters,
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            CharacterDictionaryJob.rebuildNow(context)
-                            characters = CharacterDictionary.status(context)
-                        }
+                Preference.PreferenceItem.CustomPreference(
+                    title = "Character dictionaries",
+                    content = {
+                        SwitchPreferenceWidget(
+                            title = "Character dictionaries",
+                            subtitle = "A small one per series you read, for faces. Removed when you finish or drop it." + if (charDicts && characters.isNotEmpty()) "\n$characters" else "",
+                            checked = charDicts,
+                            onCheckedChanged = {
+                                charDicts = it
+                                scope.launch(Dispatchers.IO) {
+                                    CharacterDictionary.setEnabled(context, it)
+                                    if (it) CharacterDictionaryJob.schedule(context)
+                                    KumapieColours.clear()
+                                }
+                            },
+                        )
                     },
                 ),
                 Preference.PreferenceItem.CustomPreference(

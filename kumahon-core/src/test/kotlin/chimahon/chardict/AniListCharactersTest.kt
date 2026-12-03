@@ -148,6 +148,17 @@ class AniListCharactersTest {
         assertEquals(listOf(MediaRef(97929, "MANGA"), MediaRef(1, "MANGA"), MediaRef(127550, "ANIME")), refs)
     }
 
+    @Test fun resolveExactLeavesLaterSeasonsOut() {
+        val api = AniListCharacters({ body ->
+            when (JSONObject(body).getJSONObject("variables").getString("t")) {
+                "MANGA" -> search(hit(1, "MANGA", "Title"), hit(2, "MANGA", "Title 2"))
+                else -> search(hit(3, "ANIME", "Title"), hit(4, "ANIME", "Title The Final Season"))
+            }
+        }, { }, { 0 })
+        assertEquals(listOf(MediaRef(1, "MANGA"), MediaRef(3, "ANIME")), api.resolve("Title", exact = true))
+        assertEquals(4, api.resolve("Title").size)
+    }
+
     @Test fun resolveUnknownTitleIsEmptyAfterTryingEachSpelling() {
         val asked = ArrayList<String>()
         val api = AniListCharacters({ body -> asked.add(JSONObject(body).getJSONObject("variables").getString("s")); search() }, { }, { 0 })
@@ -175,6 +186,19 @@ class AniListCharactersTest {
         }, { }, { 0 })
         // the ADAPTATION to an anime (501) and the SIDE_STORY are not followed; the source manga (500) is kept
         assertEquals(listOf("ANIME:100", "ANIME:101", "MANGA:500", "ANIME:102"), api.franchise(listOf(MediaRef(100, "ANIME"))).map { it.toString() })
+    }
+
+    @Test fun franchisePrequelsOnlyNeverFollowsASequel() {
+        val graph = mapOf(
+            101 to listOf(Triple("PREQUEL", 100, "ANIME"), Triple("SEQUEL", 102, "ANIME")),
+            100 to listOf(Triple("PREQUEL", 99, "MANGA"), Triple("ADAPTATION", 500, "MANGA"), Triple("SEQUEL", 101, "ANIME")),
+            99 to listOf(Triple("SEQUEL", 98, "MANGA")),
+            500 to listOf(),
+        )
+        val api = AniListCharacters({ body ->
+            relations(*graph.getValue(JSONObject(body).getJSONObject("variables").getInt("id")).toTypedArray())
+        }, { }, { 0 })
+        assertEquals(listOf("ANIME:101", "ANIME:100", "MANGA:99", "MANGA:500"), api.franchise(listOf(MediaRef(101, "ANIME")), prequelsOnly = true).map { it.toString() })
     }
 
     @Test fun franchiseStopsAtTheCapAndKeepsWhatItHasOnAFailure() {
