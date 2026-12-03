@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -145,11 +146,12 @@ class GlassTitleScreenModel(
             .distinctUntilChanged(),
         entry.distinctUntilChangedBy { it?.titles },
     ) { tracks, e -> tracks to e }
-        .map { (tracks, e) -> resolveLocal(tracks, e) }
+        .map { (tracks, e) -> resolveLocal(tracks, e) to (e != null) }
         .distinctUntilChanged()
-        .flatMapLatest { pair ->
+        .flatMapLatest { (pair, entryKnown) ->
             if (pair == null) {
-                flowOf<Local?>(null)
+                // none before the entry is known may only mean "not matched by name yet"
+                flowOf(LocalLoad(entryKnown, null))
             } else {
                 // the files are only re-checked when the chapter list changes, not on every page turn
                 var seenKey = emptyList<Pair<String, Long>>()
@@ -165,18 +167,32 @@ class GlassTitleScreenModel(
                     val volumes = chapters.filter { it.url !in empty && it.url !in gone }.mapNotNull { c ->
                         GlassTitleState.volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, c.lastPageRead, c.bookmark) }
                     }
-                    Local(pair.first, pair.second, chapters, GlassTitleState.dedupe(volumes))
+                    LocalLoad(true, Local(pair.first, pair.second, chapters, GlassTitleState.dedupe(volumes)))
                 }
             }
         }
-        .onEach { _localReady.value = true }
+        .filter { it.ready || !lastLocal.containsKey(mediaId) } // a reopen keeps the last files until the new ones are known
+        .onEach { if (it.local != null) lastLocal[mediaId] = it.local }
         .flowOn(Dispatchers.IO)
 
-    /** False until the first look for this title's local series is done (null [local] before it is "not loaded", not "none"). */
-    private val _localReady = MutableStateFlow(false)
-    val localReady: StateFlow<Boolean> = _localReady.asStateFlow()
+    /**
+     * [ready] false = the local files are not known yet (a null [local] then is "not loaded", not "none"). One value,
+     * so the page never sees "ready" with the old files. Starts from this title's last open: a reopen is whole at once.
+     */
+    data class LocalLoad(val ready: Boolean, val local: Local?)
 
-    val local: StateFlow<Local?> = localFlow.stateIn(screenModelScope, SharingStarted.Eagerly, null)
+    val load: StateFlow<LocalLoad> = localFlow.stateIn(
+        screenModelScope,
+        SharingStarted.Eagerly,
+        lastLocal[mediaId]?.let { LocalLoad(true, it) } ?: LocalLoad(false, null),
+    )
+
+    val local: StateFlow<Local?> = load.map { it.local }.stateIn(screenModelScope, SharingStarted.Eagerly, load.value.local)
+
+    /** The last "Delete read" size of this title, shown until it is counted again. */
+    var readBytes: Long
+        get() = lastReadBytes[mediaId] ?: 0L
+        set(v) { lastReadBytes[mediaId] = v }
 
     val rows: StateFlow<List<RealDebridQueue.Row>> = queue.rows
         .map { rows -> rows.filter { it.mediaId == mediaId } }
@@ -211,7 +227,7 @@ class GlassTitleScreenModel(
             loadCoverage(e, force = false)
             launch { refreshEntry() }
             // a title with every volume on the tablet asks MangaDex nothing
-            if (GlassTitleState.needsMangaDex(e.volumes, localFlow.first()?.volumes.orEmpty())) {
+            if (GlassTitleState.needsMangaDex(e.volumes, localFlow.first().local?.volumes.orEmpty())) {
                 _covers.value = volumeCovers.get(e)
                     .filterKeys { it % 1.0 == 0.0 }
                     .mapKeys { it.key.toInt() }
@@ -640,5 +656,11 @@ class GlassTitleScreenModel(
         }
         if (localTrack != null) track.toDomainTrack(idRequired = false)?.let { insertTrack.await(it) }
         return track
+    }
+
+    private companion object {
+        // ponytail: kept for the app's life, one small entry per title opened; a stale one is replaced within ~0.2 s
+        val lastLocal = java.util.concurrent.ConcurrentHashMap<Long, Local>()
+        val lastReadBytes = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     }
 }

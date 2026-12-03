@@ -76,6 +76,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -152,8 +154,9 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val model = rememberScreenModel { GlassTitleScreenModel(mediaId) }
 
         val entry by model.entry.collectAsStateWithLifecycle()
-        val local by model.local.collectAsStateWithLifecycle()
-        val localReady by model.localReady.collectAsStateWithLifecycle()
+        val load by model.load.collectAsStateWithLifecycle()
+        val local = load.local
+        val localReady = load.ready
         val markedUnread by model.markedUnread.collectAsState()
         val rows by model.rows.collectAsStateWithLifecycle()
         val sources by model.sources.collectAsStateWithLifecycle()
@@ -209,7 +212,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
         val colours = StatusPalette.current() // read once per screen, passed down
         // until the local files are known (~0.2 s) the parts built from them would say "not on this device": they keep their place, invisible
-        val localAlpha = Modifier.alpha(if (localReady) 1f else 0f)
+        val shown by animateFloatAsState(if (localReady) 1f else 0f, tween(if (localReady) 120 else 0), label = "local")
+        val localAlpha = Modifier.alpha(shown)
         val sourceName = { id: Long -> sources.firstOrNull { it.id == id }?.name ?: coverage[id]?.sourceName.orEmpty() }
 
         // Select mode (canvas kumahon-volume-actions C): pick volumes, then Read / Unread / Mark / Get / Delete files
@@ -230,8 +234,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         LaunchedEffect(deletable, local) { pickedBytes = if (deletable.isEmpty()) 0L else model.sizeOf(deletable) }
         // "Delete read": the read volumes still on the tablet (not the one being read)
         val readNow = GlassTitleState.selectRead(cells, readUpTo, reading)
-        var readBytes by remember { mutableLongStateOf(0L) }
-        LaunchedEffect(readNow, local) { readBytes = if (readNow.isEmpty()) 0L else model.sizeOf(readNow) }
+        var readBytes by remember { mutableLongStateOf(model.readBytes) }
+        LaunchedEffect(readNow, local) { readBytes = (if (readNow.isEmpty()) 0L else model.sizeOf(readNow)).also { model.readBytes = it } }
         var deleteAsk by remember { mutableStateOf<Set<Int>?>(null) }
         var sheetBytes by remember { mutableLongStateOf(0L) }
         LaunchedEffect(deleteAsk, local) { sheetBytes = deleteAsk?.let { model.sizeOf(GlassTitleState.deletable(cells, it, reading)) } ?: 0L }
