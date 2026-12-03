@@ -46,6 +46,7 @@ screens and what they do are the same.
 - **Library** is the whole list. Filter by list, genre, tag or length, or by what is on the tablet. Each cover shows how many volumes you have.
 - Progress goes back to AniList by volume as you finish them.
 - A **Covers | History** switch on Home shows what you read last, with Resume on each row. Series you are caught up on go to the end of *Reading*.
+- Each row has its own order, and Home remembers it: *Reading* by **Most recent** or **Fewest to catch up** ("2 left" under each cover); *Plan to read* by **Recently added**, **Shortest first** or **Best rated**.
 
 ## 🧭 Discover
 
