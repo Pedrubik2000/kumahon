@@ -10,6 +10,8 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.anilist.VolumeCounts
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +65,7 @@ class GlassTitlesModel(
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: Home model made", android.os.Process.getStartElapsedRealtime())
         // volume counts AniList doesn't give (releasing titles), from MangaDex; once per app run, ends with this model
         screenModelScope.launch(Dispatchers.IO) {
             volumeCounts.fill(GlassTitles.fillOrder(titles.filterNotNull().first()))
@@ -125,17 +128,24 @@ class GlassTitlesModel(
         val candidates = GlassTitles.heroCandidates(list) { t ->
             t.localMangaId?.let { local[it] }?.let { it.readCount < it.totalChapters } == true
         }
-        for (c in candidates) {
-            val manga = local.getValue(c.localMangaId!!).manga
-            val chapters = getChaptersByMangaId.await(manga.id, applyFilter = true)
-            val chapter = GlassTitleState.nextUnread(
-                chapters,
-                GlassTitleState.emptyUrls(chapters),
-                c.total ?: 0, // AniList's volume count; totalChapters is the number of files
-                c.entry.progressVolumes,
-                markedUnread,
-            ) ?: continue
-            next[c.mediaId] = NextVolume(chapter.id, chapter.name, chapter.chapterNumber, chapter.lastPageRead)
+        // five at a time side by side (a query + a folder listing each, ~40 ms): 200 ms one after another at start
+        for (chunk in candidates.chunked(5)) {
+            val found = kotlinx.coroutines.coroutineScope {
+                chunk.map { c ->
+                    async {
+                        val manga = local.getValue(c.localMangaId!!).manga
+                        val chapters = getChaptersByMangaId.await(manga.id, applyFilter = true)
+                        GlassTitleState.nextUnread(
+                            chapters,
+                            GlassTitleState.emptyUrls(chapters),
+                            c.total ?: 0, // AniList's volume count; totalChapters is the number of files
+                            c.entry.progressVolumes,
+                            markedUnread,
+                        )?.let { c.mediaId to NextVolume(it.id, it.name, it.chapterNumber, it.lastPageRead) }
+                    }
+                }.awaitAll()
+            }
+            for (f in found.filterNotNull()) if (next.size < 5) next[f.first] = f.second
             if (next.size == 5) break
         }
         return if (next.isEmpty()) list else list.map { t -> next[t.mediaId]?.let { t.copy(next = it) } ?: t }
