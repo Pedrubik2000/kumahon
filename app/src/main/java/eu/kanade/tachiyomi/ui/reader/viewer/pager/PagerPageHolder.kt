@@ -297,6 +297,7 @@ class PagerPageHolder(
                             mergePages(first, second)
                         }
                         // SY <--
+                        eu.kanade.tachiyomi.util.KumahonTiming.readerStep("page ${page.index + 1} read + sharper check")
                         val isAnimated = ImageUtil.isAnimatedAndSupported(itemSource)
                         val background = if (!isAnimated && viewer.config.automaticBackground) {
                             ImageUtil.chooseBackground(context, itemSource.peek())
@@ -321,9 +322,9 @@ class PagerPageHolder(
                 // after the opening spread is on screen: its decode must not share the CPU with the look-ahead
                 aheadJob = scope.launch { withTimeoutOrNull(1_500) { viewer.firstShown.await() }; withIOContext { sharperAhead() } }
             }
-            // a joined spread: decoded here, on this IO thread, and handed over as a picture (the view decoding the
-            // JPEG itself took ~320 ms, twice a single page). Not with crop borders (the view crops while decoding).
-            val ready = if (extraPage != null && !isAnimated && !viewer.config.imageCropBorders) {
+            // a page or joined spread: decoded here, on this IO thread, and handed over as a picture (the view decoding
+            // the JPEG itself took ~320 ms a spread, 100-220 ms a page). Not with crop borders (the view crops while decoding).
+            val ready = if (!isAnimated && !viewer.config.imageCropBorders) {
                 withIOContext {
                     val t0 = SystemClock.elapsedRealtime()
                     runCatching {
