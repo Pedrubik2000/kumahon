@@ -75,9 +75,9 @@ internal fun quickModel(result: LookupResult?, context: android.content.Context)
     val meaning = QuickMeaning.of(t.glossaries.map { Triple(label(it), it.glossary, it.definitionTags) }) ?: return@runCatching null
     val shown = t.glossaries.getOrNull(meaning.index) // exactly the entry the meaning lines came from
     val char = shown?.let { chimahon.chardict.CharacterEntry.card(it.glossary) }
-    val pitch = PopupLogic.positions(t.pitches.map { it.pitchPositions.toList() }).firstOrNull()
+    val pitch = kumahub.glossary.Reading.positions(t.pitches.map { it.pitchPositions.toList() }).firstOrNull()
     val freqs = t.frequencies.mapNotNull { e -> e.frequencies.firstOrNull()?.let { "${e.dictName} ${it.displayValue}" } }.take(2)
-    QuickModel(t.expression, t.reading, result.matched, meaning, pitch, PopupLogic.morae(t.reading).size, freqs, char, shown?.dictName.orEmpty())
+    QuickModel(t.expression, t.reading, result.matched, meaning, pitch, kumahub.glossary.Reading.morae(t.reading).size, freqs, char, shown?.dictName.orEmpty())
 }.onFailure { android.util.Log.w("QuickLookupCard", "no quick card: $it") }.getOrNull()
 
 /** The handlers of GlassLookupCard (its own functions, not copies). */
@@ -128,10 +128,10 @@ internal fun QuickLookupCard(
             .background(Glass.panel).clickable(onClick = actions.open).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(if (ch == null) 6.dp else 10.dp),
     ) {
-        if (ch != null) CharacterTop(model, ch, media, colour, audioEnabled, actions.audio) else {
+        if (ch != null) CharacterTop(model.expression, model.reading, model.matched, model.charDict, ch, media, colour, audioEnabled, actions.audio) else {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                for ((text, ruby) in PopupLogic.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
+                for ((text, ruby) in kumahub.glossary.Reading.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
                         Text(text, color = colour, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
@@ -226,15 +226,21 @@ private fun QuickArrows(enabled: Boolean, open: () -> Unit) {
  * the series; under both, up to two lines of the description and "More · tap to open". No face column when the entry has no portrait.
  */
 @Composable
-private fun ColumnScope.CharacterTop(
-    model: QuickModel,
+internal fun ColumnScope.CharacterTop(
+    expression: String,
+    reading: String,
+    matched: String,
+    charDict: String,
     ch: chimahon.chardict.CharacterEntry.Card,
     media: Map<String, String>,
     colour: androidx.compose.ui.graphics.Color,
     audioEnabled: Boolean,
     audio: () -> Unit,
+    /** The full popup: the whole description, no "More" row, no headword when the Glass card above draws it. */
+    full: Boolean = false,
+    showHeadword: Boolean = true,
 ) {
-    val key = ch.portrait?.let { "${model.charDict}\u0000$it" }
+    val key = ch.portrait?.let { "${charDict}\u0000$it" }
     // the page loads its media after the first frame: a plain block holds the face's place until then; no portrait or none came = no column
     val face by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key, media) {
         value = withContext(Dispatchers.IO) {
@@ -257,9 +263,9 @@ private fun ColumnScope.CharacterTop(
             ?: Box(box.background(Glass.soft2))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            if (showHeadword) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                    for ((text, ruby) in PopupLogic.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
+                    for ((text, ruby) in kumahub.glossary.Reading.furigana(expression.ifEmpty { matched }, reading)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
                             Text(text, color = colour, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
@@ -282,8 +288,8 @@ private fun ColumnScope.CharacterTop(
             ch.series?.let { Text(it, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
-    ch.description?.let { Text(it, color = Glass.ink, fontSize = Glass.body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    ch.description?.let { Text(it, color = Glass.ink, fontSize = Glass.body, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
+    if (!full) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         GlassIcon("chevDown", size = 16.dp, tint = Glass.ice)
         Text(buildAnnotatedString { withStyle(SpanStyle(color = Glass.ice)) { append("More") }; append(" · tap to open") }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
     }

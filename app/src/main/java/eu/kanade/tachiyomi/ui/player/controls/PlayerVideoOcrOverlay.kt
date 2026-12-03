@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
-import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +23,6 @@ import chimahon.DictionaryRepository
 import chimahon.MediaInfo
 import chimahon.ocr.OcrLanguage
 import eu.kanade.tachiyomi.data.ocr.recognizePage
-import eu.kanade.tachiyomi.ui.dictionary.DictionaryPopupWebViewWarmup
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.dictionary.OcrBlockCanvas
 import eu.kanade.tachiyomi.ui.dictionary.OcrSelection
@@ -81,9 +79,6 @@ internal fun PlayerVideoOcrOverlay(
             sourceLang = source?.lang.orEmpty(),
         )
     }
-    val webView: WebView = remember(activeProfile.languageCode) {
-        DictionaryPopupWebViewWarmup.acquire(context, activeProfile.languageCode)
-    }
     val boxScaleX = dictionaryPreferences.ocrBoxScaleX().get()
     val boxScaleY = dictionaryPreferences.ocrBoxScaleY().get()
     val mediaRequest = remember(capturedFrame.request, activeProfile.ankiCropMode) {
@@ -96,12 +91,6 @@ internal fun PlayerVideoOcrOverlay(
     LaunchedEffect(activeProfile) {
         withContext(Dispatchers.IO) {
             repository.warmUp(getDictionaryPaths(context, activeProfile), activeProfile.id)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            DictionaryPopupWebViewWarmup.recycle(context, webView)
         }
     }
 
@@ -239,7 +228,6 @@ internal fun PlayerVideoOcrOverlay(
                     fullText = selected.sentence,
                     charOffset = selected.sentenceOffset,
                     onDismiss = { selection = null },
-                    webView = webView,
                     repository = repository,
                     anchorX = selected.anchorX,
                     anchorY = selected.anchorY,

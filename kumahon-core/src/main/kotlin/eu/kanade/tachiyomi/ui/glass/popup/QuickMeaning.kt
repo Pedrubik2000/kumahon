@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
+import kumahub.glossary.GlossaryNodes
+
 /** What the quick lookup card shows of a word's glossaries: the first dictionary's label and at most [MAX_LINES] meaning lines. */
 object QuickMeaning {
     const val MAX_LINES = 3
@@ -28,7 +30,7 @@ object QuickMeaning {
     fun labelOnly(line: String): Boolean = line.replace(BRACKETED, "").trim().length <= 3
 
     /** The pattern in kanji, as the mockup shows it (中高). */
-    fun patternKanji(n: Int, moraCount: Int): String = when (PopupLogic.patternName(n, moraCount)) {
+    fun patternKanji(n: Int, moraCount: Int): String = when (kumahub.glossary.Reading.patternName(n, moraCount)) {
         "heiban" -> "平板"
         "atamadaka" -> "頭高"
         "odaka" -> "尾高"

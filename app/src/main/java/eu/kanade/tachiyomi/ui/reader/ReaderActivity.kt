@@ -127,7 +127,8 @@ import eu.kanade.tachiyomi.databinding.ReaderActivityBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
-import eu.kanade.tachiyomi.ui.dictionary.DictionaryPopupWebViewWarmup
+import eu.kanade.tachiyomi.ui.dictionary.DictionaryLookupWarmup
+import eu.kanade.tachiyomi.ui.dictionary.NativeEntriesController
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.dictionary.cropAroundAnchor
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -311,7 +312,6 @@ class ReaderActivity : BaseActivity() {
         val lookupString: String,
         val fullText: String,
         val charOffset: Int,
-        val webView: android.webkit.WebView,
         val repository: chimahon.DictionaryRepository,
         val anchorX: Float,
         val anchorY: Float,
@@ -392,8 +392,7 @@ class ReaderActivity : BaseActivity() {
                 cachedTermPaths = dictPaths
                 eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.target = Triple(dictionaryRepository, dictPaths, profile.languageCode)
                 dictionaryRepository.warmUp(dictPaths, profile.id)
-                DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
-                DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
+                DictionaryLookupWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
             }
 
             lifecycleScope.launch {
@@ -420,10 +419,6 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.setComposeOverlay()
-        if (shouldWarmOcrResources) {
-            DictionaryPopupWebViewWarmup.warm(this)
-        }
-
         if (viewModel.needsInit()) {
             val manga = intent.extras?.getLong("manga", -1) ?: -1L
             val chapter = intent.extras?.getLong("chapter", -1) ?: -1L
@@ -502,9 +497,7 @@ class ReaderActivity : BaseActivity() {
                     ReaderViewModel.Event.PageChanged -> {
                         displayRefreshHost.flash()
                     }
-                    ReaderViewModel.Event.InitializeOcrResources -> {
-                        DictionaryPopupWebViewWarmup.warm(this, cachedActiveProfile?.languageCode.orEmpty())
-                    }
+                    ReaderViewModel.Event.InitializeOcrResources -> {}
                     is ReaderViewModel.Event.SetOrientation -> {
                         setOrientation(event.orientation)
                     }
@@ -908,13 +901,10 @@ class ReaderActivity : BaseActivity() {
             dismissOcrSelectionPanel()
         }
 
-        // The popup WebView is warmed by DictionaryPopupWebViewWarmup without being
-        // attached to the reader root during startup.
         val popupState = ocrPopupState
         if (popupState != null || ocrPopupVisible) {
             val defaultProfile = chimahon.anki.AnkiProfile.EMPTY
             val defaultRepo = remember { dictionaryRepository }
-            val defaultWebView = remember { ocrWebView ?: createOcrWebView(this@ReaderActivity).also { ocrWebView = it } }
 
             OcrLookupPopup(
                 visible = ocrPopupVisible,
@@ -924,7 +914,6 @@ class ReaderActivity : BaseActivity() {
                 onDismiss = {
                     ocrPopupVisible = false
                 },
-                webView = popupState?.webView ?: defaultWebView,
                 repository = popupState?.repository ?: defaultRepo,
                 anchorX = popupState?.anchorX ?: 0f,
                 anchorY = popupState?.anchorY ?: 0f,
@@ -1037,9 +1026,8 @@ class ReaderActivity : BaseActivity() {
                                 } else {
                                     null
                                 }
-                                ensureOcrResources()
                                 ocrPopupState = OcrPopupState(
-                                    lookupString, fullText, charOffset, ocrWebView!!, dictionaryRepository,
+                                    lookupString, fullText, charOffset, dictionaryRepository,
                                     rect?.left ?: anchorX, rect?.top ?: anchorY,
                                     rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
                                     isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
@@ -1108,9 +1096,8 @@ class ReaderActivity : BaseActivity() {
                                 } else {
                                     null
                                 }
-                                ensureOcrResources()
                                 ocrPopupState = OcrPopupState(
-                                    lookupString, fullText, charOffset, ocrWebView!!, dictionaryRepository,
+                                    lookupString, fullText, charOffset, dictionaryRepository,
                                     rect?.left ?: anchorX, rect?.top ?: anchorY,
                                     rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
                                     isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
@@ -1262,9 +1249,8 @@ class ReaderActivity : BaseActivity() {
         } else {
             null
         }
-        ensureOcrResources()
         ocrPopupState = OcrPopupState(
-            lookupString, text, offset, ocrWebView!!, dictionaryRepository,
+            lookupString, text, offset, dictionaryRepository,
             anchor.left, anchor.top, anchor.width, anchor.height,
             false, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
         )
@@ -1312,7 +1298,6 @@ class ReaderActivity : BaseActivity() {
     override fun onDestroy() {
         super.onDestroy()
         viewModel.state.value.viewer?.destroy()
-        releaseOcrResources()
         config = null
         menuToggleToast?.cancel()
         readingModeToast?.cancel()
@@ -1463,7 +1448,6 @@ class ReaderActivity : BaseActivity() {
     private fun toggleOcrFromReader(caller: String) {
         val enabled = viewModel.toggleOcrEnabled(caller)
         if (enabled) {
-            DictionaryPopupWebViewWarmup.warm(this, cachedActiveProfile?.languageCode.orEmpty())
             lifecycleScope.launchIO {
                 val prefs = Injekt.get<DictionaryPreferences>()
                 val manga = viewModel.manga
@@ -1479,8 +1463,7 @@ class ReaderActivity : BaseActivity() {
                 cachedTermPaths = dictPaths
                 eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.target = Triple(dictionaryRepository, dictPaths, profile.languageCode)
                 dictionaryRepository.warmUp(dictPaths, profile.id)
-                DictionaryPopupWebViewWarmup.warm(this@ReaderActivity, profile.languageCode)
-                DictionaryPopupWebViewWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
+                DictionaryLookupWarmup.warmLookup(dictionaryRepository, dictPaths, profile.languageCode)
             }
         }
         when (val viewer = viewModel.state.value.viewer) {
@@ -1554,11 +1537,11 @@ class ReaderActivity : BaseActivity() {
                 ) {
                     when (event.keyCode) {
                         KeyEvent.KEYCODE_VOLUME_UP -> {
-                            popup.webView.evaluateJavascript("window.DictionaryRenderer?.navigate(-1);", null)
+                            NativeEntriesController.top?.step?.invoke(-1)
                             return true
                         }
                         KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                            popup.webView.evaluateJavascript("window.DictionaryRenderer?.navigate(1);", null)
+                            NativeEntriesController.top?.step?.invoke(1)
                             return true
                         }
                     }
@@ -2794,17 +2777,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     // ==================== Dictionary Popup State ====================
-    private var ocrWebView: android.webkit.WebView? = null
     private val dictionaryRepository: chimahon.DictionaryRepository by injectLazy()
-
-    private fun ensureOcrResources() {
-        ocrWebView ?: createOcrWebView(this).also { ocrWebView = it }
-    }
-
-    private fun releaseOcrResources() {
-        DictionaryPopupWebViewWarmup.recycle(this, ocrWebView)
-        ocrWebView = null
-    }
 
     private var cachedActiveProfile: chimahon.anki.AnkiProfile? = null
     private var cachedTermPaths: chimahon.DictionaryPaths? = null
@@ -2848,9 +2821,4 @@ class ReaderActivity : BaseActivity() {
         return profile to deferred
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createOcrWebView(ctx: Context): android.webkit.WebView {
-        val profileLang = getOrRefreshLookupPaths().first.languageCode
-        return DictionaryPopupWebViewWarmup.acquire(ctx, profileLang)
-    }
 }

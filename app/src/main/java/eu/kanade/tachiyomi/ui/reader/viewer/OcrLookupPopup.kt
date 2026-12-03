@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.reader.viewer
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
-import android.webkit.WebView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,14 +69,14 @@ import chimahon.util.ImageEncoder
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.theme.colorscheme.CustomColorScheme
-import eu.kanade.tachiyomi.ui.dictionary.DictionaryEntryWebView
+import eu.kanade.tachiyomi.ui.dictionary.NativeDictionaryEntries
+import eu.kanade.tachiyomi.ui.dictionary.NativeEntriesController
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.dictionary.TabInfo
 import eu.kanade.tachiyomi.ui.dictionary.buildKanjiEntryJson
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryColorScheme
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
 import eu.kanade.tachiyomi.ui.dictionary.orderLookupResultsForDisplay
-import eu.kanade.tachiyomi.ui.dictionary.stopDictionaryAudio
 import eu.kanade.tachiyomi.ui.glass.popup.GlassAnchorOutline
 import eu.kanade.tachiyomi.ui.glass.popup.GlassLookupCard
 import eu.kanade.tachiyomi.ui.glass.popup.quickModel
@@ -134,7 +133,6 @@ fun OcrLookupPopup(
     fullText: String,
     charOffset: Int,
     onDismiss: () -> Unit,
-    webView: WebView,
     repository: DictionaryRepository,
     anchorX: Float,
     anchorY: Float,
@@ -196,7 +194,7 @@ fun OcrLookupPopup(
         onDispose { chimahon.ocr.KumapieColours.place = null }
     }
     var childPopupRequest by remember { mutableStateOf<RecursivePopupRequest?>(null) }
-    val childPopupWebView = remember(context) { WebView(context) }
+    val entries = remember(context) { NativeEntriesController(context) }
     var contentReady by remember(visible) { mutableStateOf(false) }
     // Tracks the lookupGeneration value at the time content was last painted.
     // Used to distinguish a fresh lookup (hide stale content) from a same-lookup
@@ -204,39 +202,28 @@ fun OcrLookupPopup(
     var lastRenderedLookupGeneration by remember { mutableIntStateOf(-1) }
     var lookupGeneration by remember { mutableIntStateOf(0) }
 
-    androidx.compose.runtime.DisposableEffect(childPopupWebView) {
-        onDispose { childPopupWebView.destroy() }
-    }
-
     fun dismissPopup() {
         if (!isRecursiveChild) {
             childPopupRequest = null
-            webView.evaluateJavascript(
-                "window.DictionaryRenderer && window.DictionaryRenderer.clearRecursiveSelection();",
-                null,
-            )
         }
         onDismiss()
     }
 
-    androidx.compose.runtime.DisposableEffect(webView, childPopupRequest) {
-        if (childPopupRequest != null) {
-            webView.setOnScrollChangeListener { _, _, _, _, _ ->
-                childPopupRequest = null
-                webView.evaluateJavascript(
-                    "window.DictionaryRenderer && window.DictionaryRenderer.clearRecursiveSelection();",
-                    null,
-                )
-            }
-        }
-        onDispose { webView.setOnScrollChangeListener(null) }
+    androidx.compose.runtime.DisposableEffect(visible) {
+        val previous = NativeEntriesController.top
+        if (visible) NativeEntriesController.top = entries
+        onDispose { if (NativeEntriesController.top === entries) NativeEntriesController.top = previous }
+    }
+    // scrolling the entries closes a nested popup
+    LaunchedEffect(childPopupRequest != null) {
+        if (childPopupRequest != null) androidx.compose.runtime.snapshotFlow { entries.list.isScrollInProgress }.collect { if (it) childPopupRequest = null }
     }
 
     val density = LocalDensity.current
     // Popup option D (Thumb bar): the Glass card; nested lookups (recursive children) keep the plain glass frame.
     val glassCard = glass && !isRecursiveChild
     // outside a Glass screen (the screen overlay, the player) nothing else keeps the light / dark mode current
-    if (glass) eu.kanade.presentation.glass.ResolveGlassDark()
+    eu.kanade.presentation.glass.ResolveGlassDark() // the native entries are always drawn in the Glass look
 
     val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
     val popupWidthPref by dictionaryPreferences.popupWidth().collectAsState()
@@ -897,14 +884,8 @@ fun OcrLookupPopup(
 
     LaunchedEffect(visible) {
         if (!visible) {
-            stopDictionaryAudio(webView)
-            if (!isRecursiveChild) {
-                childPopupRequest = null
-                webView.evaluateJavascript(
-                    "window.DictionaryRenderer && window.DictionaryRenderer.clearRecursiveSelection();",
-                    null,
-                )
-            }
+            entries.release()
+            if (!isRecursiveChild) childPopupRequest = null
         }
     }
 
@@ -1004,29 +985,16 @@ fun OcrLookupPopup(
                         ),
                     )
                     val matchedLength = matched.codePointCount(0, matched.length)
-                    webView.evaluateJavascript(
-                        "window.DictionaryRenderer && window.DictionaryRenderer.resolveRecursiveSelection($matchedLength);",
-                    ) { encodedRect ->
-                        val rect = runCatching {
-                            val decoded = org.json.JSONTokener(encodedRect).nextValue() as? String
-                            decoded?.let { org.json.JSONObject(it) }
-                        }.getOrNull()
-                        val cssScale = density.density
-                        childPopupRequest = RecursivePopupRequest(
-                            query = matched,
-                            sentence = targetSentence,
-                            sentenceOffset = targetOffset,
-                            tapX = (rect?.optDouble("x")?.toFloat() ?: x ?: 0f) * cssScale,
-                            tapY = (rect?.optDouble("y")?.toFloat() ?: y ?: 0f) * cssScale,
-                            anchorWidth = (rect?.optDouble("width")?.toFloat() ?: 0f) * cssScale,
-                            anchorHeight = (rect?.optDouble("height")?.toFloat() ?: 0f) * cssScale,
-                            deferredResult = resolvedResult,
-                        )
-                    }
-                } else {
-                    webView.evaluateJavascript(
-                        "window.DictionaryRenderer && window.DictionaryRenderer.clearRecursiveSelection();",
-                        null,
+                    val cssScale = density.density
+                    childPopupRequest = RecursivePopupRequest(
+                        query = matched,
+                        sentence = targetSentence,
+                        sentenceOffset = targetOffset,
+                        tapX = (x ?: 0f) * cssScale,
+                        tapY = (y ?: 0f) * cssScale,
+                        anchorWidth = matchedLength * 16f * cssScale,
+                        anchorHeight = 20f * cssScale,
+                        deferredResult = resolvedResult,
                     )
                 }
             }
@@ -1259,7 +1227,7 @@ fun OcrLookupPopup(
                     // Consume taps on the popup itself to prevent them from falling through to the reader
                 },
             shape = RoundedCornerShape(if (glass) 16.dp else if (eInkMode) 0.dp else 8.dp),
-            color = if (glass) eu.kanade.presentation.glass.Glass.panel else bgColor,
+            color = eu.kanade.presentation.glass.Glass.panel,
             tonalElevation = 0.dp,
             shadowElevation = if (eInkMode) 0.dp else 6.dp,
             border = if (glass) androidx.compose.foundation.BorderStroke(1.dp, eu.kanade.presentation.glass.Glass.line) else null,
@@ -1273,56 +1241,33 @@ fun OcrLookupPopup(
                 }
                 val entriesBody: @Composable () -> Unit = {
                   Box(Modifier.fillMaxSize()) {
-                    DictionaryEntryWebView(
-                        glassPopup = glassCard,
-                        ownStore = glass,
+                    NativeDictionaryEntries(
                         results = results,
-                        styles = styles,
-                        mediaDataUris = mediaDataUris,
+                        entryJsons = entryJsons,
+                        media = mediaDataUris,
+                        controller = entries,
+                        profile = activeProfile,
+                        existingExpressions = existingExpressions,
                         placeholder = if (isLoading || currentFrame == null) "" else "No results found",
-                        headerText = lookupString.take(20) + if (lookupString.length > 20) "…" else "",
+                        cardOwnsFirst = glassCard,
+                        wordAudioEnabled = wordAudioEnabled,
+                        // Suppress autoplay when the popup is hidden (warm popup still in composition).
+                        autoplay = visible && wordAudioAutoplay,
                         fontSize = popupFontSizePref,
-                        showFrequencyHarmonic = showFreqHarmonic,
-                        showFrequencyAverage = showFreqAverage,
-                        groupTerms = groupTerms,
                         showPitchDiagram = showPitchDiagram,
                         showPitchNumber = showPitchNumber,
                         showPitchText = showPitchText,
-                        activeProfile = activeProfile,
-                        existingExpressions = existingExpressions,
-                        tabs = lookupStackState.buildTabs(),
-                        recursiveNavMode = recursiveNavMode,
-                        renderRecursiveChrome = false,
-                        customCss = customCss,
-                        wordAudioEnabled = wordAudioEnabled,
-                        // Suppress autoplay when the popup is hidden (warm shell still in
-                        // composition). Without this the WebView fires audio on a new lookup
-                        // result even while the popup is invisible to the user.
-                        wordAudioAutoplayOverride = if (visible) wordAudioAutoplay else false,
-                        groupPitches = groupPitches,
-                        requestFocusOnMount = true,
-                        entryJsons = entryJsons,
-                        webViewProvider = { webView },
-                        onAnkiLookup = onAnkiLookup,
-                        onRecursiveLookup = onRecursiveLookup,
-                        onTabSelect = onTabSelect,
-                        onBack = onBack,
-                        hideOnContentInvalidated = true,
-                        isLoading = isLoading,
-                        onContentReadyChange = { ready ->
-                            if (ready) {
+                        aiSense = !glass,
+                        readyKey = lookupGeneration to isLoading,
+                        onAnki = onAnkiLookup ?: { _, _, _, _, _ -> },
+                        onLookup = { word, x, y, sentence, offset, type -> onRecursiveLookup(word, sentence, offset, x, y, type) },
+                        onReady = {
+                            if (!isLoading && currentFrame != null) {
                                 if (!isRecursiveChild) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("content ready, popup shown")
                                 contentReady = true
                                 lastRenderedLookupGeneration = lookupGeneration
-                            } else {
-                                // Hide stale content only when a new top-level lookup
-                                // has started. Same-generation invalidations (e.g. Anki
-                                // status patches) keep the current content visible.
-                                if (lookupGeneration != lastRenderedLookupGeneration) {
-                                    contentReady = false
-                                }
+                                onContentReadyChange?.invoke(true)
                             }
-                            onContentReadyChange?.invoke(ready)
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1341,7 +1286,18 @@ fun OcrLookupPopup(
                         result = results.firstOrNull(),
                         fallbackTitle = currentFrame?.query ?: lookupString,
                         existingExpressions = existingExpressions,
-                        webView = webView,
+                        onPress = { which ->
+                            val first = results.firstOrNull()
+                            val picked = entries.selectedDict[0].orEmpty()
+                            when (which) {
+                                "audio" -> first?.let { entries.audio(it.term.expression, it.term.reading) }
+                                // duplicates prevented: a word already mined has no Mine (the page hid its button)
+                                "mine" -> if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(0, -1, picked, "", false)
+                                "open" -> onAnkiLookup?.invoke(0, -1, picked, "", true)
+                            }
+                        },
+                        onStep = { entries.step(it) },
+                        onJump = { entries.jump(it) },
                         showPitchDiagram = showPitchDiagram,
                         showPitchNumber = showPitchNumber,
                         showPitchText = showPitchText,
@@ -1353,7 +1309,6 @@ fun OcrLookupPopup(
                         quickMedia = mediaDataUris,
                         onQuickHeight = { quickWrapPx = it },
                         onOpenFull = { fullOpened = true },
-                        pageReady = contentReady,
                         content = entriesBody,
                     )
                 } else {
@@ -1438,15 +1393,8 @@ fun OcrLookupPopup(
             lookupString = request.query,
             fullText = request.sentence,
             charOffset = request.sentenceOffset,
-            onDismiss = {
-                childPopupRequest = null
-                webView.evaluateJavascript(
-                    "window.DictionaryRenderer && window.DictionaryRenderer.clearRecursiveSelection();",
-                    null,
-                )
-            },
+            onDismiss = { childPopupRequest = null },
             dismissOnOutsideTap = true,
-            webView = childPopupWebView,
             repository = repository,
             anchorX = tapScreenX,
             anchorY = tapScreenY,

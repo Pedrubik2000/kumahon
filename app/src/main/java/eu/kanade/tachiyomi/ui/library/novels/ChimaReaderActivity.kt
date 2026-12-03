@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
-import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +37,7 @@ import chimahon.ocr.OcrResult
 import com.canopus.chimareader.data.BookStorage
 import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import eu.kanade.tachiyomi.data.ocr.recognizePage
-import eu.kanade.tachiyomi.ui.dictionary.DictionaryPopupWebViewWarmup
+import eu.kanade.tachiyomi.ui.dictionary.NativeEntriesController
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPopup
@@ -62,7 +61,6 @@ import uy.kohesive.injekt.api.get
 class ChimaReaderActivity : NovelReaderActivity() {
 
     private val readerPreferences: eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences by uy.kohesive.injekt.injectLazy()
-    private var popupWebView: WebView? = null
     private val novelReaderSettings by lazy { com.canopus.chimareader.data.NovelReaderSettings(this, getSettingsNamespace()) }
 
     private var cachedActiveProfile: chimahon.anki.AnkiProfile? = null
@@ -104,7 +102,6 @@ class ChimaReaderActivity : NovelReaderActivity() {
         val warmPaths = cachedTermPaths ?: getDictionaryPaths(this, activeProfile)
         cachedActiveProfile = activeProfile
         cachedTermPaths = warmPaths
-        DictionaryPopupWebViewWarmup.warm(this, activeProfile.languageCode)
 
         lifecycleScope.launch(Dispatchers.Default) {
             Injekt.get<DictionaryRepository>().warmUp(warmPaths, activeProfile.id)
@@ -189,25 +186,17 @@ class ChimaReaderActivity : NovelReaderActivity() {
         }
     }
 
-    @android.annotation.SuppressLint("SetJavaScriptEnabled")
-    private fun ensurePopupWebView(): WebView {
-        return popupWebView ?: DictionaryPopupWebViewWarmup.acquire(
-            this,
-            getOrRefreshLookupPaths().first.languageCode,
-        ).also { popupWebView = it }
-    }
-
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (isPopupActive) {
-            popupWebView?.let { webView ->
+            NativeEntriesController.top?.let { entries ->
                 if (event.action == android.view.KeyEvent.ACTION_DOWN) {
                     when (event.keyCode) {
                         android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
-                            webView.evaluateJavascript("window.DictionaryRenderer?.navigate(-1);", null)
+                            entries.step(-1)
                             return true
                         }
                         android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                            webView.evaluateJavascript("window.DictionaryRenderer?.navigate(1);", null)
+                            entries.step(1)
                             return true
                         }
                     }
@@ -460,8 +449,6 @@ class ChimaReaderActivity : NovelReaderActivity() {
             val state = lookupState
             if (state != null || popupVisible) {
                 val popupState = state ?: LookupState("", "", 0f, 0f, 0f, 0f, isVerticalWriting, chimahon.anki.AnkiProfile.EMPTY)
-                val webView = remember { ensurePopupWebView() }
-
                 OcrLookupPopup(
                     visible = popupVisible,
                     lookupString = if (popupVisible) popupState.word else "",
@@ -474,7 +461,6 @@ class ChimaReaderActivity : NovelReaderActivity() {
                         cancelActiveLookup()
                         isPopupActive = false
                     },
-                    webView = webView,
                     repository = repo,
                     anchorX = popupState.anchorX,
                     anchorY = popupState.anchorY,
@@ -508,8 +494,6 @@ class ChimaReaderActivity : NovelReaderActivity() {
     override fun onDestroy() {
         super.onDestroy()
         cancelActiveLookup()
-        DictionaryPopupWebViewWarmup.recycle(this, popupWebView)
-        popupWebView = null
         lookupState = null
         selectionRects.clear()
         pendingLookupRects.clear()

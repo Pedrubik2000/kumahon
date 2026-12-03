@@ -60,19 +60,6 @@ private fun ProcessTextLookupOverlay(
     val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
     val activeProfile = remember { dictionaryPreferences.profileStore.getActiveProfile() }
     val repository = remember { Injekt.get<DictionaryRepository>() }
-    val webView = remember(activeProfile.languageCode) {
-        prepareDictionaryWebViewShell(context, languageCode = activeProfile.languageCode)
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.runCatching {
-                stopLoading()
-                destroy()
-            }
-        }
-    }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -100,7 +87,6 @@ private fun ProcessTextLookupOverlay(
                 fullText = query,
                 charOffset = 0,
                 onDismiss = onClose,
-                webView = webView,
                 repository = repository,
                 anchorX = screenWidthPx / 2f,
                 anchorY = anchorY,

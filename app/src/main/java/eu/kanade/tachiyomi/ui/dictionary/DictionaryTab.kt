@@ -2,8 +2,9 @@ package eu.kanade.tachiyomi.ui.dictionary
 
 import android.os.SystemClock
 import android.util.Base64
-import android.webkit.WebView
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -216,7 +217,7 @@ data object DictionaryTab : Tab {
         var hasSearched by remember { mutableStateOf(false) }
         var shouldMountWebView by remember { mutableStateOf(false) }
         var searchJob by remember { mutableStateOf<Job?>(null) }
-        var retainedWebView by remember { mutableStateOf<WebView?>(null) }
+        val entries = remember { NativeEntriesController(context) }
         val focusManager = LocalFocusManager.current
         val focusRequester = remember { FocusRequester() }
 
@@ -482,11 +483,7 @@ data object DictionaryTab : Tab {
             onDispose {
                 searchJob?.cancel()
                 sessionManager.close()
-                retainedWebView?.runCatching {
-                    stopLoading()
-                    destroy()
-                }
-                retainedWebView = null
+                entries.release()
             }
         }
 
@@ -666,48 +663,40 @@ data object DictionaryTab : Tab {
                 results.isEmpty() && hasSearched && entryJsons == null -> Text(stringResource(MR.strings.no_results_found))
             }
 
+            eu.kanade.presentation.glass.ResolveGlassDark()
             if (shouldMountWebView) {
-                // Create the WebView only when the user starts searching, so the search bar
-                // renders immediately when opening the tab.
-                DictionaryEntryWebView(
+                // The lookup history: one chip per word looked up inside an entry
+                if (lookupStack.size > 1) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        lookupStack.forEachIndexed { i, frame ->
+                            eu.kanade.presentation.glass.GlassChip(frame.query.take(16), i == activeTabIndex, { activeTabIndex = i })
+                        }
+                    }
+                }
+                NativeDictionaryEntries(
                     results = results,
-                    styles = styles,
-                    mediaDataUris = mediaDataUris,
-                    placeholder = if (hasSearched) {
-                        stringResource(MR.strings.no_results_found)
-                    } else {
-                        "Search to view dictionary entries"
-                    },
-                    showFrequencyHarmonic = showFreqHarmonic,
-                    showFrequencyAverage = showFreqAverage,
-                    groupTerms = groupTerms,
+                    entryJsons = entryJsons,
+                    media = mediaDataUris,
+                    controller = entries,
+                    profile = activeProfile,
+                    existingExpressions = existingExpressions,
+                    placeholder = if (hasSearched) stringResource(MR.strings.no_results_found) else "Search to view dictionary entries",
+                    cardOwnsFirst = false,
+                    wordAudioEnabled = wordAudioEnabled,
+                    autoplay = false,
+                    fontSize = popupFontSizePref,
                     showPitchDiagram = showPitchDiagram,
                     showPitchNumber = showPitchNumber,
                     showPitchText = showPitchText,
-                    activeProfile = activeProfile,
-                    existingExpressions = existingExpressions,
-                    tabs = buildTabs(),
-                    recursiveNavMode = recursiveNavMode,
-                    fontSize = popupFontSizePref,
-                    customCss = customCss,
-                    wordAudioEnabled = wordAudioEnabled,
-                    entryJsons = entryJsons,
-                    webViewProvider = { context ->
-                        retainedWebView ?: WebView(context).also { retainedWebView = it }
-                    },
-                    onAnkiLookup = onAnkiLookup,
-                    onRecursiveLookup = { word, _, _, _, _, type -> stackLookup(word, type) },
-                    onTabSelect = { idx ->
-                        if (idx in lookupStack.indices) activeTabIndex = idx
-                    },
-                    onBack = {
-                        if (activeTabIndex > 0) activeTabIndex--
-                    },
-                    groupPitches = groupPitches,
-                    forceDefaultTheme = true,
+                    aiSense = true,
+                    readyKey = activeTabIndex,
+                    onAnki = onAnkiLookup ?: { _, _, _, _, _ -> },
+                    onLookup = { word, _, _, _, _, type -> stackLookup(word, type) },
+                    onReady = {},
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .background(eu.kanade.presentation.glass.Glass.panel),
                 )
             } else {
                 Column(

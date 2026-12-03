@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
-import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -13,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import chimahon.DictionaryRepository
 import chimahon.MediaInfo
 import chimahon.anki.AnkiScreenshotMode
-import eu.kanade.tachiyomi.ui.dictionary.DictionaryPopupWebViewWarmup
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
@@ -69,19 +67,10 @@ internal fun PlayerSubtitleLookupPopup(
             sourceLang = source?.lang.orEmpty(),
         )
     }
-    val webView: WebView = remember(activeProfile.languageCode) {
-        DictionaryPopupWebViewWarmup.acquire(context, activeProfile.languageCode)
-    }
 
     LaunchedEffect(activeProfile) {
         withContext(Dispatchers.IO) {
             repository.warmUp(getDictionaryPaths(context, activeProfile), activeProfile.id)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            DictionaryPopupWebViewWarmup.recycle(context, webView)
         }
     }
 
@@ -106,7 +95,6 @@ internal fun PlayerSubtitleLookupPopup(
         fullText = request?.fullText.orEmpty(),
         charOffset = request?.charOffset ?: 0,
         onDismiss = onDismiss,
-        webView = webView,
         repository = repository,
         anchorX = request?.anchorX ?: 0f,
         anchorY = request?.anchorY ?: 0f,

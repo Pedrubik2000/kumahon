@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
 import android.os.SystemClock
-import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,15 +76,18 @@ internal fun stateColour(state: String?): Color = when (state) {
 
 /**
  * Reader lookup popup, option D "Thumb bar": headword (coloured by the word's state, furigana), pitch, status line, dictionary
- * jump chips, then [content] (the dictionary WebView) and the actions at the bottom. [webView] is told what to do through its
- * DictionaryRenderer (audio, mine, scroll, open the card), so selection, dictionary choice and duplicates act as in the old popup.
+ * jump chips, then [content] (the native dictionary entries) and the actions at the bottom. The popup acts on [onPress] (audio, mine, open card)
+ * and the entries scroll on [onStep] / [onJump].
  */
 @Composable
 internal fun GlassLookupCard(
     result: LookupResult?,
     fallbackTitle: String,
     existingExpressions: Set<String>,
-    webView: WebView,
+    /** "audio", "mine" or "open" for the first entry (the popup acts: its Mine is performAnkiLookup). */
+    onPress: (String) -> Unit,
+    onStep: (Int) -> Unit,
+    onJump: (String) -> Unit,
     showPitchDiagram: Boolean,
     showPitchNumber: Boolean,
     showPitchText: Boolean,
@@ -100,8 +102,6 @@ internal fun GlassLookupCard(
     /** The height (px) a character card needs: the popup shrinks to it. */
     onQuickHeight: (Int) -> Unit = {},
     onOpenFull: () -> Unit = {},
-    /** The WebView has drawn this lookup: Mine, audio and Card act through it, so they wait for it (else they hit the last word). */
-    pageReady: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -137,8 +137,8 @@ internal fun GlassLookupCard(
     val bar = if (state == null || !(hasCard || makesCard)) PopupLogic.Bar.MINE else PopupLogic.bar(state, hasCard)
     var dictionary by remember(expression) { mutableIntStateOf(0) }
 
-    fun press(which: String) { webView.evaluateJavascript("window.DictionaryRenderer && window.DictionaryRenderer.press('$which');", null) }
-    fun step(delta: Int) { webView.evaluateJavascript("window.DictionaryRenderer && window.DictionaryRenderer.step($delta);", null) }
+    fun press(which: String) = onPress(which)
+    fun step(delta: Int) = onStep(delta)
     fun mark() {
         val known = word?.marked != true
         scope.launch {
@@ -203,7 +203,7 @@ internal fun GlassLookupCard(
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    val pieces = if (result == null) listOf(fallbackTitle to "") else PopupLogic.furigana(expression.ifEmpty { matched }, reading)
+                    val pieces = if (result == null) listOf(fallbackTitle to "") else kumahub.glossary.Reading.furigana(expression.ifEmpty { matched }, reading)
                     for ((text, ruby) in pieces) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
@@ -242,7 +242,7 @@ internal fun GlassLookupCard(
                 names.forEachIndexed { i, name ->
                     GlassChip(
                         result?.term?.glossaries?.firstOrNull { it.dictName == name }?.let { chimahon.chardict.CharacterEntry.sourceLabel(name, it.glossary, seriesDicts) } ?: name, dictionary == i,
-                        { dictionary = i; webView.evaluateJavascript("window.DictionaryRenderer && window.DictionaryRenderer.scrollToDictionary(${JSONObject.quote(name)});", null) },
+                        { dictionary = i; onJump(name) },
                         Modifier.widthIn(max = 200.dp),
                     )
                 }
@@ -283,7 +283,7 @@ internal fun GlassLookupCard(
         bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
         labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
         showPitchText = showPitchText,
-        actions = QuickActions(open = onOpenFull, audio = { if (pageReady) press("audio") }, mark = ::mark, openCard = { if (pageReady) press("open") }, mine = { if (pageReady) press("mine") }, rate = ::rate, undo = ::undo),
+        actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = { press("mine") }, rate = ::rate, undo = ::undo),
         modifier = Modifier.matchParentSize(),
     )
     }
@@ -319,12 +319,12 @@ internal fun RateButton(label: String, interval: String?, good: Boolean, again: 
 
 /** The pitch under the headword: the reading with the line over its high morae and the drop, [n] and the pattern name, per distinct downstep number (the three settings decide what shows). */
 @Composable
-private fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, number: Boolean, text: Boolean) {
+internal fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, number: Boolean, text: Boolean) {
     if (reading.isEmpty() || !(diagram || number || text)) return
-    val positions = PopupLogic.positions(result.term.pitches.map { it.pitchPositions.toList() }).take(3)
+    val positions = kumahub.glossary.Reading.positions(result.term.pitches.map { it.pitchPositions.toList() }).take(3)
     if (positions.isEmpty()) return
     for (n in positions) {
-        val pitch = PopupLogic.pitch(reading, n) ?: continue
+        val pitch = kumahub.glossary.Reading.pitch(reading, n) ?: continue
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row {
                 pitch.morae.forEachIndexed { i, mora ->
