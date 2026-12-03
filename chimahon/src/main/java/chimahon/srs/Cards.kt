@@ -32,7 +32,10 @@ object Cards {
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
         PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty()) { Log.i("kumahon", it) }.also {
-            it.places = { placesOf(app) }
+            it.places = {
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                placesOf(app).also { Log.i("KumahonTiming", "sync: places read ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+            }
             it.partsCache = java.io.File(app.filesDir, "kumasync/hub_parts.json") // the hub then sends only changed parts
             it.label = android.provider.Settings.Global.getString(app.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL // display only
         }
