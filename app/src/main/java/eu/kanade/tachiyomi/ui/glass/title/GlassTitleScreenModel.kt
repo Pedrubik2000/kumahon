@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -168,7 +169,12 @@ class GlassTitleScreenModel(
                 }
             }
         }
+        .onEach { _localReady.value = true }
         .flowOn(Dispatchers.IO)
+
+    /** False until the first look for this title's local series is done (null [local] before it is "not loaded", not "none"). */
+    private val _localReady = MutableStateFlow(false)
+    val localReady: StateFlow<Boolean> = _localReady.asStateFlow()
 
     val local: StateFlow<Local?> = localFlow.stateIn(screenModelScope, SharingStarted.Eagerly, null)
 

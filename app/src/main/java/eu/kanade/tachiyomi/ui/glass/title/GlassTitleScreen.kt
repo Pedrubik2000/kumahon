@@ -152,6 +152,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         val entry by model.entry.collectAsStateWithLifecycle()
         val local by model.local.collectAsStateWithLifecycle()
+        val localReady by model.localReady.collectAsStateWithLifecycle()
         val markedUnread by model.markedUnread.collectAsState()
         val rows by model.rows.collectAsStateWithLifecycle()
         val sources by model.sources.collectAsStateWithLifecycle()
@@ -551,6 +552,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         GlassPage {
+            // until the local files are known, nothing: drawn earlier, every volume looks "not on this device" (~0.1 s)
+            if (!localReady) return@GlassPage
             if (!phone) entry?.banner?.let { banner ->
                 AsyncImage(
                     model = banner,
