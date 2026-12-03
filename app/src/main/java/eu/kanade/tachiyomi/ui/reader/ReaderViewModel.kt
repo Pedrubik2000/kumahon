@@ -1857,18 +1857,6 @@ class ReaderViewModel @JvmOverloads constructor(
         }
     }
 
-    /**
-     * The text boxes of [page] as "x0,y0,x1,y1;..." in fractions of the page, for the PC that redraws pages
-     * (PageUpscaler.textBoxes): "" = no text known, null = not known within 15 s. Blocks the calling thread (never
-     * the main one). With [fetch] and OCR on, the page is read like the reader reads it when it is shown; otherwise
-     * only what is already stored is used.
-     */
-    fun textBoxesFor(page: ReaderPage, fetch: Boolean): String? = runBlocking {
-        withTimeoutOrNull(15_000) { if (fetch && isOcrEnabled()) getOcrBlocks(page) else getCachedOcrBlocks(page) }
-    }?.joinToString(";") {
-        String.format(java.util.Locale.US, "%.4f,%.4f,%.4f,%.4f", it.xmin, it.ymin, it.xmax, it.ymax)
-    }
-
     suspend fun getCachedOcrBlocks(page: ReaderPage): List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock> {
         val chapterId = page.chapter.chapter.id ?: return emptyList()
         val ocrSource = state.value.ocrSource

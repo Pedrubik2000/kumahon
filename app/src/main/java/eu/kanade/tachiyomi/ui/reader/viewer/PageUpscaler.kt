@@ -66,7 +66,6 @@ object PageUpscaler {
     private const val REST_MS = 2000
 
     private const val TAG = "KumahonUpscale"
-    private const val PC_JANAI = "pc/mangajanai"
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
@@ -82,7 +81,7 @@ object PageUpscaler {
         var index: Int,
         val onReady: MutableList<() -> Unit>,
         var keep: Boolean,
-        /** The volume [index] counts in, given by whoever asked for the page (for [textBoxes]). */
+        /** The volume [index] counts in, given by whoever asked for the page. */
         var pages: List<ReaderPage>?,
     ) {
         /** A job of [compare]: told (made, redraw ms, the PC did not answer) when it ends; never dropped for a model change. */
@@ -91,17 +90,6 @@ object PageUpscaler {
         /** Only Compare wants it: false once reading or "Sharpen this volume" asked for the same page (then Close keeps it). */
         var compareOnly = false
     }
-
-    /**
-     * Where the text of a page is, as "x0,y0,x1,y1;..." in fractions of the page; "" when it has no text that is
-     * known; null when that could not be found out in time (the page is then redrawn without boxes).
-     * The second argument: true = the page may be read by the OCR now (a page being read or about to be), false =
-     * only what is already stored (a whole-volume run must not send every page to an OCR service).
-     * The reader sets it while it is open. Called on the worker thread and may take a while.
-     * The PC helper redraws these boxes with Real-CUGAN (clean letters) and the rest with MangaJaNai (dot screens).
-     */
-    @Volatile
-    var textBoxes: ((ReaderPage, Boolean) -> String?)? = null
 
     private val lock = Object()
     private val waiting = ArrayDeque<Job>()
@@ -263,13 +251,16 @@ object PageUpscaler {
     /** A model of the PC helper is an [Upscaler.Model] whose asset is "pc/<the helper's model name>". */
     private val Upscaler.Model.onPc: Boolean get() = asset.startsWith("pc/")
 
-    private fun model() = modelFor(prefs.sharperPagesModel().get(), prefs.sharperPagesDenoise().get())
+    /** The saved model choice; "mangajanai" (until 1.6.5) is now "nomos". */
+    fun modelName(saved: String): String = if (saved == "mangajanai") "nomos" else saved
+
+    private fun model() = modelFor(modelName(prefs.sharperPagesModel().get()), prefs.sharperPagesDenoise().get())
 
     private fun modelFor(picked: String, denoise: Boolean): Upscaler.Model {
         val fast = picked == "fast"
         if (pc().isNotEmpty()) {
             val name = when {
-                picked == "mangajanai" -> "mangajanai"
+                picked == "nomos" -> "nomos"
                 fast -> if (denoise) "waifu2x-clean" else "waifu2x"
                 else -> if (denoise) "cugan-clean" else "cugan"
             }
@@ -295,21 +286,9 @@ object PageUpscaler {
     /** The page as it is on disk goes to the PC, the 2x page comes back as a JPEG. */
     private fun redrawOnPc(job: Job): Boolean {
         val start = SystemClock.elapsedRealtime()
-        val hook = textBoxes
-        val page = job.pages?.getOrNull(job.index)
-        val boxes = if (job.model.asset != PC_JANAI || hook == null || page == null) {
-            ""
-        } else {
-            // ponytail: a page whose text boxes came too late (15 s) is redrawn without them and that copy is kept
-            // like any other; a page left blurry while it is being read would be worse. Clearing the cache redoes it.
-            runCatching { hook(page, !job.keep || job.onDone != null) }.getOrNull() ?: "".also {
-                Log.i(TAG, "page ${job.index}: where its text is, is not known; redrawn without text boxes")
-            }
-        }
         val request = Request.Builder()
             .url("http://${pc()}/sharpen?model=${job.model.asset.removePrefix("pc/")}")
             .header("X-Token", prefs.sharperPagesPcToken().get().trim())
-            .apply { if (boxes.isNotEmpty()) header("X-Text-Boxes", boxes) }
             .post(job.image.clone().readByteArray().toRequestBody())
             .build()
         val response = try {
@@ -420,8 +399,7 @@ object PageUpscaler {
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
-        // "2": what the helper makes for MangaJaNai changed (levels, text boxes); older copies are not shown again
-        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/') + if (model.asset == PC_JANAI) "2" else ""
+        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/')
         val file = File(File(context.cacheDir, "sharper_pages"), "$key.jpg")
         fun cached(): Buffer? {
             if (file.length() == 0L) return null
@@ -548,7 +526,7 @@ object PageUpscaler {
     fun firstAsk(id: String): Boolean = synchronized(lock) { asked.add(id) }
 
     /**
-     * "Compare on this page": one page's [image] redrawn with the model [picked] ("best", "fast", "mangajanai"),
+     * "Compare on this page": one page's [image] redrawn with the model [picked] ("best", "fast", "nomos"),
      * whatever the live settings say and whatever the page's size. Returns the redraw when it is already in the cache;
      * else it is queued and [done] is called (worker thread) with the redraw or null, the redraw's ms and whether the PC
      * did not answer. [done] is also called at once (null) when this page cannot be redrawn at all.

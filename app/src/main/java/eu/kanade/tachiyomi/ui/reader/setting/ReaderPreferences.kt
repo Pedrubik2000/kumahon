@@ -84,7 +84,7 @@ class ReaderPreferences(
 
     fun sharperPagesDenoise() = preferenceStore.getBoolean("sharper_pages_denoise", true)
 
-    /** "best" (Real-CUGAN), "fast" (waifu2x) or "mangajanai" (only a PC helper has it; else it means "best"). */
+    /** "best" (Real-CUGAN), "fast" (waifu2x) or "nomos" (only a PC helper has it; else it means "best"; "mangajanai" until 1.6.5 = "nomos"). */
     fun sharperPagesModel() = preferenceStore.getString("sharper_pages_model", "best")
 
     /** Pages with a shorter side above this many pixels are not redrawn (PageUpscaler). */

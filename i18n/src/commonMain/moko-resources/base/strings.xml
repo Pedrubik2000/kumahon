@@ -2674,7 +2674,7 @@
     <string name="glass_reader_sharper_model_fast">Fast</string>
     <string name="glass_reader_sharper_model_best_hint">Real-CUGAN: the clearest letters.</string>
     <string name="glass_reader_sharper_model_fast_hint">waifu2x: about half the wait, softer lines.</string>
-    <string name="glass_reader_sharper_model_janai_hint">For black-and-white scans, keeps the dot patterns. Slower; only with a PC.</string>
+    <string name="glass_reader_sharper_model_nomos_hint">Keeps the dot patterns and cleans JPEG blocks. As fast as Best; only with a PC.</string>
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
     <string name="glass_reader_sharper_pages_no_limit">No limit</string>
@@ -2699,8 +2699,8 @@
     <string name="glass_compare_use">Use %1$s</string>
     <string name="glass_compare_close">Close</string>
     <string name="glass_compare_hint">Hold the page to see the original.</string>
-    <string name="glass_compare_pc_busy">The PC is in use: MangaJaNai is slower now (about 25 s a page).</string>
-    <string name="glass_compare_no_pc">MangaJaNai needs the PC helper (set it below in Sharper pages).</string>
+    <string name="glass_compare_pc_busy">The PC is in use: its versions take a little longer now.</string>
+    <string name="glass_compare_no_pc">NomosUni needs the PC helper (set it below in Sharper pages).</string>
     <string name="glass_compare_large">This page is already large: the change may be small.</string>
     <string name="glass_reader_sharper_volume">Sharpen this volume now</string>
     <string name="glass_reader_sharper_volume_stop">Stop sharpening</string>

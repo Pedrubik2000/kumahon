@@ -9,9 +9,9 @@ class GlassCompareTest {
     @Test
     fun `choices and the order they are made in`() {
         assertEquals(listOf("original", "best", "fast"), compareChoices(pc = false))
-        assertEquals(listOf("original", "best", "fast", "mangajanai"), compareChoices(pc = true))
+        assertEquals(listOf("original", "best", "fast", "nomos"), compareChoices(pc = true))
         assertEquals(listOf("fast", "best"), compareMakeOrder(pc = false))
-        assertEquals(listOf("fast", "best", "mangajanai"), compareMakeOrder(pc = true))
+        assertEquals(listOf("fast", "best", "nomos"), compareMakeOrder(pc = true))
     }
 
     @Test

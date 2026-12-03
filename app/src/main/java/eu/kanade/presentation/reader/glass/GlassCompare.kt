@@ -70,11 +70,11 @@ import okio.Buffer
 import tachiyomi.i18n.MR
 import java.util.Locale
 
-/** The choices in the order shown. MangaJaNai only with a PC helper. */
-internal fun compareChoices(pc: Boolean): List<String> = listOf("original", "best", "fast") + if (pc) listOf("mangajanai") else emptyList()
+/** The choices in the order shown. NomosUni only with a PC helper. */
+internal fun compareChoices(pc: Boolean): List<String> = listOf("original", "best", "fast") + if (pc) listOf("nomos") else emptyList()
 
 /** The order the versions are made in: the quickest first. */
-internal fun compareMakeOrder(pc: Boolean): List<String> = listOf("fast", "best") + if (pc) listOf("mangajanai") else emptyList()
+internal fun compareMakeOrder(pc: Boolean): List<String> = listOf("fast", "best") + if (pc) listOf("nomos") else emptyList()
 
 /** "4.1" for 4123 ms. */
 internal fun compareSeconds(ms: Long): String = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
@@ -111,7 +111,8 @@ fun GlassCompareScreen(
     val pc by prefs.sharperPagesPc().collectAsState()
     val hasPc = pc.isNotBlank()
     val sharperOn by prefs.sharperPages().collectAsState()
-    val usedModel by prefs.sharperPagesModel().collectAsState()
+    val savedModel by prefs.sharperPagesModel().collectAsState()
+    val usedModel = PageUpscaler.modelName(savedModel)
     val maxSide by prefs.sharperPagesMaxSide().collectAsState()
     var clean by remember { mutableStateOf(prefs.sharperPagesDenoise().get()) }
     var which by remember { mutableIntStateOf(0) }
@@ -150,7 +151,7 @@ fun GlassCompareScreen(
     LaunchedEffect(original, gen) {
         if (original != null) withContext(Dispatchers.IO) { compareMakeOrder(hasPc).forEach(::start) }
     }
-    if (shown == "mangajanai" && !hasPc) shown = "original"
+    if (shown == "nomos" && !hasPc) shown = "original"
 
     val originalBitmap = rememberBitmap(original)
     val versionBitmap = rememberBitmap(versions[shown]?.bytes)
@@ -164,7 +165,7 @@ fun GlassCompareScreen(
     }
 
     @Composable
-    fun label(model: String) = name(model)?.let { stringResource(it) } ?: "MangaJaNai"
+    fun label(model: String) = name(model)?.let { stringResource(it) } ?: "NomosUni"
 
     @Composable
     fun stateLine(v: Version, model: String): String = when (v.phase) {
