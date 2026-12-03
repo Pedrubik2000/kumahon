@@ -157,6 +157,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         Injekt.importModule(SYDomainModule())
         // SY <--
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: modules ready", android.os.Process.getStartElapsedRealtime())
         setupExhLogging() // EXH logging
         if (!LogcatLogger.isInstalled) {
             val minLogPriority = when {
@@ -171,6 +172,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             LogcatLogger.loggers += AndroidLogcatLogger(minLogPriority)
         }
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: logging ready", android.os.Process.getStartElapsedRealtime())
         setupNotificationChannels()
 
         // kumahon: when two imports run, WorkManager shows the second one's progress as a plain notification, and
@@ -179,6 +181,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         cancelNotification(eu.kanade.tachiyomi.data.download.RealDebridImportJob.ID_TORRENT_PROGRESS)
         cancelNotification(Notifications.ID_REAL_DEBRID_PROGRESS)
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: notifications ready", android.os.Process.getStartElapsedRealtime())
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
@@ -222,6 +225,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             .onEach { ImageUtil.hardwareBitmapThreshold = it }
             .launchIn(scope)
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: prefs + bitmaps", android.os.Process.getStartElapsedRealtime())
         setAppCompatDelegateThemeMode(Injekt.get<UiPreferences>().themeMode().get())
         // the accent colour, before any Glass screen (and the reader) draws its first frame
         eu.kanade.presentation.glass.loadGlassAccent()
@@ -230,12 +234,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         )
 
         // KMK -->
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: theme + accent", android.os.Process.getStartElapsedRealtime())
         MangaCoverMetadata.load()
         // KMK <--
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: cover metadata", android.os.Process.getStartElapsedRealtime())
         WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
         eu.kanade.tachiyomi.glance.ChimahonWidgetManager.start(this)
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: widgets", android.os.Process.getStartElapsedRealtime())
         if (!WorkManager.isInitialized()) {
             WorkManager.initialize(this, Configuration.Builder().build())
         }
@@ -245,14 +252,17 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             SyncDataJob.startNow(this@App)
         }
 
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: work + sync", android.os.Process.getStartElapsedRealtime())
         initializeMigrator()
 
         // Chimahon -->
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: migrator", android.os.Process.getStartElapsedRealtime())
         com.canopus.chimareader.data.NovelMigration.migrateOldBooks(this)
         chimahon.DictionaryRepository.migrateFlatDictionaries(File(getExternalFilesDir(null), "dictionaries"))
         if (Injekt.get<ImmersionStatsPreferences>().uiEnabled().get()) {
             LegacyStatsImportJob.start(this)
         }
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: novel + dictionary moves", android.os.Process.getStartElapsedRealtime())
         mihon.feature.stats.anki.AnkiKnownWords.refreshOnStart(this)
         mihon.feature.stats.anki.OwnCardsBackfill.runOnStart(this)
         // KumaHub places: the manga history rows (the sync thread calls this, blocking)
@@ -265,7 +275,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 }
             }
         }
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: anki + cards", android.os.Process.getStartElapsedRealtime())
         eu.kanade.tachiyomi.data.releases.ReleasesWorker.schedule(this)
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: Application done", android.os.Process.getStartElapsedRealtime())
         // Chimahon <--
     }
 
@@ -423,6 +435,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         val printers = mutableListOf<Printer>()
 
         val logFolder = Injekt.get<StorageManager>().getLogsDirectory()
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: logs folder", android.os.Process.getStartElapsedRealtime())
 
         if (logFolder != null) {
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
@@ -450,7 +463,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         )
 
         xLogD("Application booting...")
-        xLogD(CrashLogUtil(applicationContext).getDebugInfo())
+        // only when debug lines are kept: building it (WebView version, time zone) cost ~0.1 s of every start
+        if (logLevel <= LogLevel.DEBUG) xLogD(CrashLogUtil(applicationContext).getDebugInfo())
     }
 
     private inner class DisableIncognitoReceiver : BroadcastReceiver() {

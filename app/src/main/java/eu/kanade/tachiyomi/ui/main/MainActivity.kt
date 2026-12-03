@@ -209,9 +209,11 @@ class MainActivity : BaseActivity() {
         val isLaunch = savedInstanceState == null
 
         // Prevent splash screen showing up on configuration changes
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: main screen starts", android.os.Process.getStartElapsedRealtime())
         val splashScreen = if (isLaunch) installSplashScreen() else null
 
         super.onCreate(savedInstanceState)
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: main screen created", android.os.Process.getStartElapsedRealtime())
 
         val didMigration = if (isLaunch) {
             Migrator.awaitAndRelease()
