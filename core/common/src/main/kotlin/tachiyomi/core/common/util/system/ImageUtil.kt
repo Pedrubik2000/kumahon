@@ -385,7 +385,9 @@ object ImageUtil {
      */
     fun chooseBackground(context: Context, imageSource: BufferedSource): Drawable {
         val decoder = ImageDecoder.newInstance(imageSource.inputStream())
-        val image = decoder?.decode()
+        // a quarter-size picture: the checks below are all proportional to the page (the "5 px" edge becomes 20);
+        // the full-size decode cost 190-380 ms a page on the Tab S7+, before every page could appear
+        val image = decoder?.decode(sampleSize = 4)
         decoder?.recycle()
 
         val whiteColor = Color.WHITE
