@@ -152,11 +152,14 @@ class ChapterLoader(
                 downloadProvider,
             )
             source is LocalSource -> source.getFormat(chapter.chapter).let { format ->
+                eu.kanade.tachiyomi.util.KumahonTiming.readerStep("volume file found")
                 when (format) {
                     is Format.Directory -> DirectoryPageLoader(format.file)
                     is Format.Archive -> {
                         if (format.file.length() == 0L) error(EMPTY_VOLUME)
-                        ArchivePageLoader(format.file.archiveReader(context))
+                        val archive = format.file.archiveReader(context)
+                        eu.kanade.tachiyomi.util.KumahonTiming.readerStep("archive opened")
+                        ArchivePageLoader(archive)
                     }
                     is Format.Epub -> {
                         if (format.file.length() == 0L) error(EMPTY_VOLUME)

@@ -37,7 +37,7 @@ object KumahonTiming {
     fun tapped() { tappedAt = SystemClock.elapsedRealtime() }
 
     fun readerOpened() {
-        openedAt = SystemClock.elapsedRealtime(); turnedTo = -1
+        openedAt = SystemClock.elapsedRealtime(); turnedTo = -1; drawn.clear()
         if (tappedAt > 0 && openedAt - tappedAt < 10_000) log("tap -> reader starts", openedAt - tappedAt) else tappedAt = 0
     }
     // Lookup popup: the reader's last finger-up, then each step until the popup is full ("popup: <step> (after the tap): N ms")
@@ -45,10 +45,18 @@ object KumahonTiming {
     fun touchUp() { touchUpAt = SystemClock.elapsedRealtime() }
     fun popupStep(what: String) { touchUpAt.takeIf { it > 0 && SystemClock.elapsedRealtime() - it < 15_000 }?.let { since("popup: $what (after the tap)", it) } }
 
-    fun pageSelected(index: Int) { turnedAt = SystemClock.elapsedRealtime(); turnedTo = index }
+    // pages whose image is already drawn in a live holder (preloaded): a turn to one shows it at once
+    private val drawn = java.util.Collections.synchronizedSet(HashSet<Int>())
+    fun pageGone(index: Int) { drawn.remove(index) }
+
+    fun pageSelected(index: Int) {
+        if (openedAt == 0L && index in drawn) { log("page turn -> page ${index + 1} shown (already drawn)", 0); turnedTo = -1; return }
+        turnedAt = SystemClock.elapsedRealtime(); turnedTo = index
+    }
 
     /** A page image is on screen; true when it is the page just opened or turned to (then its OCR is timed too). */
     fun pageShown(index: Int): Boolean {
+        drawn.add(index)
         if (index != turnedTo) return false
         if (openedAt > 0) {
             since("volume open -> first page", openedAt); openedAt = 0

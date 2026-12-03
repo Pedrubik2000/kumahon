@@ -19,4 +19,10 @@ class OcrLookupPrefetchTest {
         val q = OcrLookupPrefetch.queries(listOf(block("あ".repeat(400))))
         assertEquals(250, q.size)
     }
+
+    @Test
+    fun `nothing is warmed twice`() {
+        OcrLookupPrefetch.markWarmed(listOf("ZZ1", "ZZ2"))
+        assertEquals(listOf("ZZ3"), OcrLookupPrefetch.notWarmed(listOf("ZZ1", "ZZ3", "ZZ2")))
+    }
 }

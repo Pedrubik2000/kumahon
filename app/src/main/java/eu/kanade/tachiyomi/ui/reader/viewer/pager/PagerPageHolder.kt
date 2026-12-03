@@ -138,6 +138,7 @@ class PagerPageHolder(
      */
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        eu.kanade.tachiyomi.util.KumahonTiming.pageGone(page.index)
         loadJob?.cancel()
         loadJob = null
         extraLoadJob?.cancel()

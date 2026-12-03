@@ -565,6 +565,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (manga != null) {
                     // SY -->
                     sourceManager.isInitialized.first { it }
+                    eu.kanade.tachiyomi.util.KumahonTiming.readerStep("sources ready")
                     val source = sourceManager.getOrStub(manga.source)
                     val metadataSource = source.getMainSource<MetadataSource<*, *>>()
                     val metadata = if (metadataSource != null) {
@@ -624,9 +625,11 @@ class ReaderViewModel @JvmOverloads constructor(
                         // SY <--
                     )
 
+                    val first = chapterList.first { chapterId == it.chapter.id }
+                    eu.kanade.tachiyomi.util.KumahonTiming.readerStep("chapter list ready")
                     loadChapter(
                         loader!!,
-                        chapterList.first { chapterId == it.chapter.id },
+                        first,
                         // SY -->
                         page,
                         // SY <--
