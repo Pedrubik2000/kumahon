@@ -27,6 +27,9 @@ class DictionaryPreferences(
 
     fun ocrBoxOpacity() = preferenceStore.getFloat("pref_ocr_box_opacity", 0.0f)
 
+    /** 1.7.1's reader slider wrote the box scale of every box (250 % made them cover each other): set back to 1 once. */
+    fun ocrBoxScaleReset172() = preferenceStore.getBoolean("pref_ocr_box_scale_reset_172", false)
+
     /** "cloud" (default) or "local" */
     fun ocrEngine() = preferenceStore.getString("pref_ocr_engine", "cloud")
 

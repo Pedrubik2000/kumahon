@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -182,7 +183,8 @@ internal fun <T> GlassPrefValueRow(label: String, pref: Preference<T>, options: 
 /** label | slider | value, as in the mockup's filter rows. */
 @Composable
 internal fun GlassSliderRow(label: String, value: Int, range: IntRange, valueText: String, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // a two-line label ("Tapped text size") was cut at a fixed 40 dp
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, Modifier.width(92.dp), fontSize = Glass.body, maxLines = 2)
         Slider(
             value = value.toFloat(),
