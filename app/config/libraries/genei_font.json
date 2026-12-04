@@ -1,0 +1,15 @@
+{
+  "uniqueId": "okoneya:genei-antique",
+  "name": "GenEi Antique (源暎アンチック)",
+  "artifactVersion": "5.1",
+  "description": "The font of the OCR text over manga pages (res/font/genei_antique.ttf).",
+  "website": "https://okoneya.jp/font/",
+  "developers": [
+    {
+      "name": "おたもん (okoneya)"
+    }
+  ],
+  "licenses": [
+    "kumahon_genei_ofl"
+  ]
+}

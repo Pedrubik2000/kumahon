@@ -87,8 +87,8 @@ class OcrSubsamplingImageView(
         isAntiAlias = true
         textSize = 14f * context.resources.displayMetrics.density
         color = Color.BLACK
-        // a manga-lettering font, bold, easier to read over the page (jefe, 2026-12-03)
-        typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, eu.kanade.tachiyomi.R.font.zen_kaku_gothic_antique_bold) }.getOrNull()
+        // manga lettering (antique: gothic kanji, mincho kana; jefe picked B, 2026-12-03), easier to read over the page (jefe, 2026-12-03)
+        typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, eu.kanade.tachiyomi.R.font.genei_antique) }.getOrNull()
             ?: android.graphics.Typeface.DEFAULT_BOLD
     }
 
