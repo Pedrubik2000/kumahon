@@ -98,7 +98,7 @@ Three ways to find what to read next, based on what you finished:
 </p>
 
 <p align="center">
-  <img src="./.github/readme-images/glass/stats.jpg" alt="Stats: reading time, characters read, speed, streak and new cards, with the reading time of the last 14 days" width="60%" />
+  <img src="./.github/readme-images/glass/stats.jpg" alt="Stats: reading time, characters read, speed, streak and new cards, the reading time of the last 7 days, goals and titles" width="60%" />
 </p>
 
 - **Reader**: a top bar (volume, single / double pages, OCR, page bookmark) and a slim page bar that says where you are. Settings, statistics, volumes and the long-press menu open in a side panel.
