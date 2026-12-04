@@ -223,8 +223,9 @@ internal fun GlassLookupCard(
                     }
                 }
             }
+            // Mark known also for a word mined elsewhere (rating buttons, no card here yet): else the popup has no way to mark it
+            if (hasCard || makesCard) GlassRoundButton("check", ::mark, outlined = true, description = "Marked known", tint = if (word?.marked == true) Glass.green else null)
             if (hasCard) {
-                GlassRoundButton("check", ::mark, outlined = true, description = "Marked known", tint = if (word?.marked == true) Glass.green else null)
                 val openable = ankiEnabled && added
                 Box(
                     Modifier.size(Glass.button).clip(RectangleShape).background(Glass.soft2).clickable(enabled = openable) { press("open") },
@@ -281,7 +282,7 @@ internal fun GlassLookupCard(
     if (quick != null) QuickLookupCard(
         model = quick, media = quickMedia, onHeight = onQuickHeight, state = state, status = note ?: if (state == null) "" else word?.preview?.card.let { PopupLogic.statusLine(state, it?.created, it?.due, System.currentTimeMillis()) },
         bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
-        labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
+        labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard || makesCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
         showPitchText = showPitchText,
         actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = { press("mine") }, rate = ::rate, undo = ::undo),
         modifier = Modifier.matchParentSize(),

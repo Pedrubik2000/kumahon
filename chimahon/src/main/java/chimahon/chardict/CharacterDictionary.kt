@@ -67,7 +67,11 @@ object CharacterDictionary {
     }
     private fun folders(context: Context) = root(context).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
 
-    private fun built(context: Context) = folders(context).map { it.name }.toSet()
+    private fun built(context: Context): Set<String> {
+        // a crash between trash()'s rename and delete leaves a .trash-* folder behind
+        root(context).listFiles { f -> f.name.startsWith(".trash-") }?.forEach { it.deleteRecursively() }
+        return folders(context).map { it.name }.toSet()
+    }
 
     /** The old combined dictionary is cleaned out once ([CharacterDictionaryJob.removeLegacy]). */
     fun legacyGone(context: Context) = prefs(context).getBoolean("legacyGone", false)

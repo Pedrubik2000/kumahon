@@ -51,7 +51,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kumahub.glossary.GlossaryNodes
 import kumahub.glossary.GlossaryTree
 import kumahub.glossary.GlossaryTree.Block
 import kumahub.glossary.GlossaryTree.Inline
@@ -151,15 +150,10 @@ private fun dictsOf(r: LookupResult, priority: Map<String, Int>, series: Set<Str
         .sortedWith(compareBy({ priority[it.value.dictName] ?: Int.MAX_VALUE }, { it.index })).map { it.value }
     return ordered.groupBy { it.dictName }.map { (name, gs) ->
         val label = chimahon.chardict.CharacterEntry.sourceLabel(name, gs.first().glossary, series)
-        val first = GlossaryNodes.meaningLines(GlossaryNodes.build(gs.first().glossary)).firstOrNull().orEmpty()
-        val senses = gs.sumOf { g -> countSenses(GlossaryTree.parse(g.glossary)) }
+        val first = GlossaryTree.firstMeaning(gs.first().glossary)
+        val senses = gs.sumOf { g -> GlossaryTree.senses(GlossaryTree.parse(g.glossary)) }
         Dict(name, label, gs.map { it.glossary }, first, senses.coerceAtLeast(1))
     }
-}
-
-private fun countSenses(blocks: List<Block>): Int {
-    val groups = (blocks.firstOrNull() as? GlossaryTree.ListBlock)?.takeIf { it.role == "sense-groups" }
-    return groups?.items?.count { (it.blocks.singleOrNull() as? GlossaryTree.Box)?.role == "sense-group" } ?: 1
 }
 
 @Composable

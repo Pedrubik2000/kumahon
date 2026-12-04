@@ -81,8 +81,6 @@ object PageUpscaler {
         var index: Int,
         val onReady: MutableList<() -> Unit>,
         var keep: Boolean,
-        /** The volume [index] counts in, given by whoever asked for the page. */
-        var pages: List<ReaderPage>?,
     ) {
         /** A job of [compare]: told (made, redraw ms, the PC did not answer) when it ends; never dropped for a model change. */
         var onDone: ((Boolean, Long, Boolean) -> Unit)? = null
@@ -415,9 +413,8 @@ object PageUpscaler {
             // a Compare asks again on purpose ("Try again")
             if (key in failed) if (onDone == null) return null else failed -= key
             val known = working?.takeIf { it.key == key } ?: waiting.firstOrNull { it.key == key }
-            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep, pages)
+            val job = known ?: Job(key, file, image.clone(), model, index, mutableListOf(), keep)
             job.index = index
-            job.pages = pages
             job.keep = job.keep || keep
             if (onDone != null) job.onDone = onDone
             // a job Compare made, until anyone else asks for it; Close then drops only these
