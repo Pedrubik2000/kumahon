@@ -325,9 +325,7 @@ private fun EntryHead(r: LookupResult, ctx: Ctx, audioOn: Boolean, ankiOn: Boole
             if (ankiOn && added) IconBox("cards", open, "Open card")
         }
         eu.kanade.tachiyomi.ui.glass.popup.PitchRows(t.reading, r, pitch.first, pitch.second, pitch.third)
-        val freq = t.frequencies.mapNotNull { e -> e.frequencies.firstOrNull()?.let { "${e.dictName} ${it.displayValue}" } }.take(3)
-        val line = freq.joinToString("  ·  ")
-        if (line.isNotEmpty()) Text(line, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FreqBand.of(t.frequencies.toList())?.let { FreqBand.Pill(it, Modifier.padding(vertical = 4.dp)) }
         val steps = r.process.joinToString(" ← ") { it.name }
         if (steps.isNotEmpty()) Text(steps, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -536,7 +534,7 @@ private fun PlainLine(p: GlossaryTree.Para, ctx: Ctx, size: androidx.compose.ui.
                 )) { append(n.text) }
                 pop()
             }
-            is GlossaryTree.Tag -> withStyle(SpanStyle(color = Glass.secondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, background = Glass.soft2.copy(alpha = 0.6f))) { append(" ${n.text} ") }.also { append(" ") }
+            is GlossaryTree.Tag -> withStyle(SpanStyle(color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, background = FreqBand.tagColour(n.text, n.code))) { append(" ${n.text} ") }.also { append(" ") }
             GlossaryTree.Break -> append("\n")
             is GlossaryTree.Img -> {}
         }

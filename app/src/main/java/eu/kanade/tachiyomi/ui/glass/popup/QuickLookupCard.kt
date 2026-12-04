@@ -59,7 +59,7 @@ internal class QuickModel(
     val meaning: QuickMeaning.Card,
     val pitch: Int?,
     val moraCount: Int,
-    val frequencies: List<String>,
+    val frequency: eu.kanade.tachiyomi.ui.dictionary.FreqBand.Band?,
     /** The first shown entry as a character card (null: an ordinary word), and the dictionary its face is read from. */
     val char: chimahon.chardict.CharacterEntry.Card? = null,
     val charDict: String = "",
@@ -76,7 +76,7 @@ internal fun quickModel(result: LookupResult?, context: android.content.Context)
     val shown = t.glossaries.getOrNull(meaning.index) // exactly the entry the meaning lines came from
     val char = shown?.let { chimahon.chardict.CharacterEntry.card(it.glossary) }
     val pitch = kumahub.glossary.Reading.positions(t.pitches.map { it.pitchPositions.toList() }).firstOrNull()
-    val freqs = t.frequencies.mapNotNull { e -> e.frequencies.firstOrNull()?.let { "${e.dictName} ${it.displayValue}" } }.take(2)
+    val freqs = eu.kanade.tachiyomi.ui.dictionary.FreqBand.of(t.frequencies.toList())
     QuickModel(t.expression, t.reading, result.matched, meaning, pitch, kumahub.glossary.Reading.morae(t.reading).size, freqs, char, shown?.dictName.orEmpty())
 }.onFailure { android.util.Log.w("QuickLookupCard", "no quick card: $it") }.getOrNull()
 
@@ -149,8 +149,8 @@ internal fun QuickLookupCard(
                 )
                 if (showPitchText) Text(QuickMeaning.patternKanji(n, model.moraCount), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
             }
-            if (model.frequencies.isNotEmpty()) {
-                Text(model.frequencies.joinToString(" · "), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (model.frequency != null) {
+                eu.kanade.tachiyomi.ui.dictionary.FreqBand.Pill(model.frequency)
             }
         }
         if (state != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
