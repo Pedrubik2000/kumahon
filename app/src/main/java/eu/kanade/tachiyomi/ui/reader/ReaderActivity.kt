@@ -1593,9 +1593,11 @@ class ReaderActivity : BaseActivity() {
         val ocrBoxScaleY by dictionaryPreferences.ocrBoxScaleY().collectAsState()
         val ocrBoxOpacity by dictionaryPreferences.ocrBoxOpacity().collectAsState()
         val tappedTextSize by readerPreferences.ocrTappedTextSize().collectAsState()
+        val tappedBackground by readerPreferences.ocrTappedBackground().collectAsState()
 
-        LaunchedEffect(state.viewer, ocrOutlineVisible, outlineByWordColour, outlineWidth, outlineOpacity, ocrBoxScaleX, ocrBoxScaleY, ocrBoxOpacity, tappedTextSize) {
+        LaunchedEffect(state.viewer, ocrOutlineVisible, outlineByWordColour, outlineWidth, outlineOpacity, ocrBoxScaleX, ocrBoxScaleY, ocrBoxOpacity, tappedTextSize, tappedBackground) {
             eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.tappedZoom = tappedTextSize / 100f
+            eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.tappedBackground = tappedBackground
             eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.outlineByWordColour = outlineByWordColour
             eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.outlineWidthDp = outlineWidth
             eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.outlineOpacity = outlineOpacity

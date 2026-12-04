@@ -87,6 +87,9 @@ class OcrSubsamplingImageView(
         isAntiAlias = true
         textSize = 14f * context.resources.displayMetrics.density
         color = Color.BLACK
+        // a manga-lettering font, bold, easier to read over the page (jefe, 2026-12-03)
+        typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, eu.kanade.tachiyomi.R.font.zen_kaku_gothic_antique_bold) }.getOrNull()
+            ?: android.graphics.Typeface.DEFAULT_BOLD
     }
 
     private val borderPaint = Paint().apply {
@@ -189,10 +192,7 @@ class OcrSubsamplingImageView(
         }
 
         if (original == host.activeOcrBlock) {
-            val activeBackgroundAlpha = maxOf(
-                (255 * host.ocrBoxOpacity).roundToInt().coerceIn(0, 255),
-                180,
-            )
+            val activeBackgroundAlpha = (ReaderPageImageView.tappedBackground * 255 / 100).coerceIn(0, 255) // reader setting "Box background"
             drawOcrTextBox(
                 canvas = canvas,
                 block = block,
@@ -264,6 +264,15 @@ class OcrSubsamplingImageView(
                 // Per-line rendering logic (matches reference userscript)
                 // kumapie's word colours for the whole block (words cross lines), sliced per line.
                 val colours = KumapieColours.of(context, block.fullText) { postInvalidate() }
+                // one background behind the whole box, not a strip per line (jefe, 2026-12-03); the lines then draw none
+                // ponytail: the lines' rotation is ignored for this panel
+                val panel = geometries.mapNotNull { getLineRect(it, host.ocrBoxScaleX, host.ocrBoxScaleY) }
+                    .reduceOrNull { a, b -> RectF(a).apply { union(b) } }
+                if (panel != null) {
+                    val pad = 3f * context.resources.displayMetrics.density
+                    canvas.drawRect(panel.left - pad, panel.top - pad, panel.right + pad, panel.bottom + pad, backgroundPaint)
+                }
+                backgroundPaint.alpha = 0
                 var currentOffset = 0
                 for (i in block.lines.indices) {
                     val text = block.lines[i]

@@ -655,6 +655,7 @@
     <string name="pref_ocr_outline_width">Outline width</string>
     <string name="pref_ocr_outline_opacity">Outline opacity</string>
     <string name="pref_ocr_text_box_size">Tapped text size</string>
+    <string name="pref_ocr_tapped_background">Box background</string>
     <string name="pref_ocr_outline_word_colour_hint">Only boxes with a coloured word: red, then green, then blue</string>
     <string name="pref_skip_read_chapters">Skip chapters marked read</string>
     <string name="pref_skip_filtered_chapters">Skip filtered chapters</string>

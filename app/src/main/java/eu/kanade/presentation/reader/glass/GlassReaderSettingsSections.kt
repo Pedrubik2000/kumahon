@@ -104,6 +104,8 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
     // only the tapped box grows (bigger text and tap targets); all boxes growing covered each other (jefe, 2026-12-03)
     val tapped by prefs.ocrTappedTextSize().collectAsState()
     GlassSliderRow(stringResource(MR.strings.pref_ocr_text_box_size), tapped, 100..250, "$tapped %") { prefs.ocrTappedTextSize().set(it / 10 * 10) }
+    val bg by prefs.ocrTappedBackground().collectAsState()
+    GlassSliderRow(stringResource(MR.strings.pref_ocr_tapped_background), bg, 0..100, "$bg %") { prefs.ocrTappedBackground().set(it / 5 * 5) }
     GlassCap(stringResource(MR.strings.glass_rset_scope))
     GlassValueRow(stringResource(MR.strings.pref_category_reading_mode), modes.map { stringResource(it.stringRes) to it }, readingMode) { screenModel.onChangeReadingMode(it) }
     GlassValueRow(stringResource(MR.strings.rotation_type), ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }

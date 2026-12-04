@@ -1,0 +1,15 @@
+{
+  "uniqueId": "googlefonts:zen-kakugothic",
+  "name": "Zen Kaku Gothic Antique",
+  "artifactVersion": "1",
+  "description": "The font of the OCR text over manga pages (res/font/zen_kaku_gothic_antique_bold.ttf).",
+  "website": "https://github.com/googlefonts/zen-kakugothic",
+  "developers": [
+    {
+      "name": "The Zen Kaku Gothic Project Authors"
+    }
+  ],
+  "licenses": [
+    "kumahon_zenkaku_ofl"
+  ]
+}

@@ -103,6 +103,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
         @Volatile var outlineOpacity = 100
         /** Reader setting "Tapped text size" (1 = off): the tapped box is drawn and hit this much bigger. */
         @Volatile var tappedZoom = 1f
+        /** Reader setting "Box background": the tapped box's white panel, % opacity. */
+        @Volatile var tappedBackground = 70
     }
 
     /** [block] as drawn and hit: bigger while it is the tapped one ([tappedZoom]). */

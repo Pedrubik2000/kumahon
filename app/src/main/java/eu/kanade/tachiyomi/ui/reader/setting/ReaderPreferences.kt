@@ -138,6 +138,7 @@ class ReaderPreferences(
     fun ocrOutlineWordColourWidth() = preferenceStore.getInt("reader_ocr_outline_word_colour_width", 3) // dp, 1-8
     fun ocrOutlineWordColourOpacity() = preferenceStore.getInt("reader_ocr_outline_word_colour_opacity", 100) // %, 10-100
     fun ocrTappedTextSize() = preferenceStore.getInt("reader_ocr_tapped_text_size", 100) // %, 100-250: the tapped box drawn bigger
+    fun ocrTappedBackground() = preferenceStore.getInt("reader_ocr_tapped_background", 70) // %, 0-100: its white panel
 
     fun ocrAutoOnDownload() = preferenceStore.getBoolean("ocr_auto_on_download", false)
 
