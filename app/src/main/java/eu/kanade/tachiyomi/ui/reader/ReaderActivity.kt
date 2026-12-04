@@ -1578,15 +1578,7 @@ class ReaderActivity : BaseActivity() {
         val colorOverlayBlendMode = remember(colorOverlayMode) {
             ReaderPreferences.ColorFilterMode.getOrNull(colorOverlayMode)?.second
         }
-        val dictionaryPreferences = remember {
-            Injekt.get<DictionaryPreferences>().also {
-                if (!it.ocrBoxScaleReset172().get()) {
-                    it.ocrBoxScaleX().set(1f)
-                    it.ocrBoxScaleY().set(1f)
-                    it.ocrBoxScaleReset172().set(true)
-                }
-            }
-        }
+        val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
         val ocrOutlineVisible by readerPreferences.ocrOutlineVisible().collectAsState()
         val outlineByWordColour by readerPreferences.ocrOutlineByWordColour().collectAsState()
         val outlineWidth by readerPreferences.ocrOutlineWordColourWidth().collectAsState()

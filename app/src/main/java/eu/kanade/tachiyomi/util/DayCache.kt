@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.util
 
 import android.app.Application
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.security.MessageDigest
@@ -16,8 +19,11 @@ object DayCache {
     private val app: Application by injectLazy()
     private val dir by lazy { File(app.filesDir, "netcache") }
 
+    /** The AniList account signed in ("" when none): another account's answers (its list entries) are not this one's. */
+    private val account get() = runCatching { Injekt.get<TrackerManager>().aniList.getUsername() }.getOrDefault("")
+
     private fun file(kind: String, key: String): File {
-        val hash = MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
+        val hash = MessageDigest.getInstance("SHA-1").digest("$account/$key".toByteArray()).joinToString("") { "%02x".format(it) }
         return File(dir, "$kind-$hash")
     }
 
