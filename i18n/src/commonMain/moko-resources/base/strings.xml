@@ -2704,6 +2704,9 @@
     <string name="glass_compare_pc_busy">The PC is in use: its versions take a little longer now.</string>
     <string name="glass_compare_no_pc">NomosUni needs the PC helper (set it below in Sharper pages).</string>
     <string name="glass_compare_large">This page is already large: the change may be small.</string>
+    <string name="glass_compare_paused">Paused: %1$s</string>
+    <string name="glass_compare_no_page">This page couldn't be read.</string>
+    <string name="glass_compare_no_use">Sharper pages work only when you read page by page, not in webtoon view.</string>
     <string name="glass_reader_sharper_volume">Sharpen this volume now</string>
     <string name="glass_reader_sharper_volume_stop">Stop sharpening</string>
     <string name="glass_reader_sharper_volume_progress">%1$d of %2$d pages done</string>

@@ -228,7 +228,8 @@ object PageUpscaler {
             volumeRun++
             volumePcSilent.value = false
             volumeProgress.value = null
-            waiting.removeAll { it.keep && it.onReady.isEmpty() }
+            // a Compare's page stays: Compare waits for it (it showed "Making…" for ever once it was dropped here)
+            waiting.removeAll { it.keep && it.onReady.isEmpty() && it.onDone == null }
             lock.notifyAll()
         }
     }
@@ -458,17 +459,24 @@ object PageUpscaler {
                 workOnce(context)
             } catch (e: Throwable) {
                 Log.w(TAG, "page left as it is", e)
-                // the queue is emptied: an error that repeats must not make this loop spin
-                synchronized(lock) {
+                // the queue is emptied: an error that repeats must not make this loop spin. A Compare hears of its pages.
+                val told = synchronized(lock) {
+                    val dropped = (waiting + listOfNotNull(working)).mapNotNull { it.onDone }
                     working = null
                     waiting.clear()
+                    dropped
                 }
+                told.forEach { runCatching { it(false, 0, false) } }
             }
         }
     }
 
     /** Why the worker pauses, as last logged (one log line per pause, not one every ten seconds). */
+    @Volatile
     private var pausedFor: String? = null
+
+    /** Why nothing is redrawn now ("the device is warm (thermal status 2)"), or null. Compare shows it. */
+    val paused: String? get() = pausedFor
 
     private fun workOnce(context: Context) {
         val job = synchronized(lock) {
@@ -501,7 +509,7 @@ object PageUpscaler {
             Log.w(TAG, "page left as it is", e)
             false
         }
-        job.onDone?.let { runCatching { it(made, SystemClock.elapsedRealtime() - start, pcSilent) } }
+        job.onDone?.let { job.onDone = null; runCatching { it(made, SystemClock.elapsedRealtime() - start, pcSilent) } }
         // A PC that does not answer (off, asleep, another network) must not be asked page after page at once,
         // and its pages are not marked failed: they are asked for again when they are next loaded.
         if (!made && job.model.onPc) Thread.sleep(5_000)

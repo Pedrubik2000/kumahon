@@ -95,16 +95,15 @@ private fun rememberBitmap(bytes: ByteArray?): ImageBitmap? = produceState<Image
 /**
  * "Compare on this page" (layout B: the page, and beside it, or under it on a phone, the versions to look at).
  * [pages]: the page on screen, or the two of a spread (the first is the one compared; "Other page" switches).
- * [volume]: the pages of the volume (the PC helper finds the text boxes with it).
+ * Each page counts in its own volume (a spread can join the last page of one volume and the first of the next).
  */
 @Composable
 fun GlassCompareScreen(
     pages: List<ReaderPage>,
-    volume: List<ReaderPage>?,
     prefs: ReaderPreferences,
     onClose: () -> Unit,
-    /** A version was chosen: the model is set; the reader shows the page again. */
-    onUsed: () -> Unit,
+    /** A version was chosen: the model is set; the reader shows the page again. Null: this view has no sharper pages (webtoon). */
+    onUsed: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,13 +135,17 @@ fun GlassCompareScreen(
             delay(20_000)
         }
     }
-    LaunchedEffect(which) { original = withContext(Dispatchers.IO) { runCatching { page.stream?.invoke()?.use { it.readBytes() } }.getOrNull() } }
+    var unreadable by remember(which) { mutableStateOf(false) }
+    LaunchedEffect(which) {
+        original = withContext(Dispatchers.IO) { runCatching { page.stream?.invoke()?.use { it.readBytes() } }.getOrNull() }
+        unreadable = original == null
+    }
 
     fun start(model: String) {
         val bytes = original ?: return
         val began = SystemClock.elapsedRealtime()
         versions[model] = Version(Phase.Making, began)
-        val ready = PageUpscaler.compare(context, Buffer().write(bytes), page.index, volume, model, clean) { out, ms, silent ->
+        val ready = PageUpscaler.compare(context, Buffer().write(bytes), page.index, page.chapter.pages, model, clean) { out, ms, silent ->
             if (gen.alive) versions[model] = if (out != null) Version(Phase.Ready, ms, out.readByteArray()) else Version(if (silent) Phase.Silent else Phase.Failed)
         }
         if (ready != null && gen.alive) versions[model] = Version(Phase.Ready, 0, ready.readByteArray())
@@ -169,7 +172,8 @@ fun GlassCompareScreen(
 
     @Composable
     fun stateLine(v: Version, model: String): String = when (v.phase) {
-        Phase.Making -> stringResource(MR.strings.glass_compare_making, (now - v.ms) / 1000)
+        Phase.Making -> PageUpscaler.paused?.let { stringResource(MR.strings.glass_compare_paused, it) }
+            ?: stringResource(MR.strings.glass_compare_making, (now - v.ms) / 1000)
         Phase.Ready -> if (v.ms > 0) stringResource(MR.strings.glass_compare_ready_took, compareSeconds(v.ms)) else stringResource(MR.strings.glass_compare_ready)
         Phase.Failed -> stringResource(MR.strings.glass_compare_failed)
         Phase.Silent -> stringResource(MR.strings.glass_compare_pc_silent)
@@ -215,6 +219,7 @@ fun GlassCompareScreen(
                         contentScale = ContentScale.Fit,
                     )
                 }
+                if (unreadable) Text(stringResource(MR.strings.glass_compare_no_page), color = Glass.secondary, fontSize = Glass.body)
                 val showing = if (holding) "original" else shown
                 val v = versions[showing]
                 Text(
@@ -248,7 +253,7 @@ fun GlassCompareScreen(
                             Column(Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(label(model), fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
-                                    if (model == usedModel && sharperOn && model != "original") {
+                                    if (model == usedModel && sharperOn && model != "original" && onUsed != null) {
                                         Text(stringResource(MR.strings.glass_compare_in_use), color = Glass.ice, fontSize = Glass.caption)
                                     }
                                 }
@@ -268,7 +273,8 @@ fun GlassCompareScreen(
                     }
                     Text(stringResource(MR.strings.glass_compare_hint), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
                 }
-                compareUse(shown)?.let { model ->
+                if (onUsed == null) Text(stringResource(MR.strings.glass_compare_no_use), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.padding(bottom = 8.dp))
+                if (onUsed != null) compareUse(shown)?.let { model ->
                     GlassWideButton(
                         stringResource(MR.strings.glass_compare_use, label(model)),
                         onClick = {

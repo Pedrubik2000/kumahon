@@ -583,12 +583,14 @@ class ReaderActivity : BaseActivity() {
             comparePages?.let { shown ->
                 GlassCompareScreen(
                     pages = shown,
-                    volume = shown.first().chapter.pages,
                     prefs = readerPreferences,
                     onClose = { comparePages = null },
-                    onUsed = {
-                        comparePages = null
-                        (viewModel.state.value.viewer as? PagerViewer)?.reloadSharper()
+                    // webtoon view has no sharper pages: there "Use" would change nothing
+                    onUsed = (viewModel.state.value.viewer as? PagerViewer)?.let { pager ->
+                        {
+                            comparePages = null
+                            pager.reloadSharper()
+                        }
                     },
                 )
             }
