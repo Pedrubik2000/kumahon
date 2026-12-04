@@ -1,0 +1,15 @@
+{
+  "uniqueId": "notofonts:noto-serif-jp",
+  "name": "Noto Serif JP",
+  "artifactVersion": "2.003",
+  "description": "The font of the OCR text over manga pages (res/font/noto_serif_jp_bold.otf).",
+  "website": "https://github.com/notofonts/noto-cjk",
+  "developers": [
+    {
+      "name": "Adobe, Google"
+    }
+  ],
+  "licenses": [
+    "kumahon_notoserif_ofl"
+  ]
+}
