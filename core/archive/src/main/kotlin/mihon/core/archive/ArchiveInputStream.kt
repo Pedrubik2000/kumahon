@@ -20,6 +20,23 @@ class ArchiveInputStream(
     @Volatile
     private var isClosed = false
 
+    /**
+     * kumahon: the file ended inside an entry (a hoster's cut-short upload). That entry
+     * reads as far as it goes, then the archive ends there, so the pages before it still open and unpack.
+     */
+    var truncated = false
+        private set
+
+    private inline fun <T> orEnd(end: T, block: () -> T): T = try {
+        block()
+    } catch (e: ArchiveException) {
+        // "Truncated input file" skipping an entry; RAR5 says "I/O error when unstoring file" reading a stored one
+        val msg = e.message.orEmpty()
+        if (!msg.startsWith("Truncated") && msg != "I/O error when unstoring file") throw e
+        truncated = true
+        end
+    }
+
     private val archive = Archive.readNew()
 
     init {
@@ -54,15 +71,16 @@ class ArchiveInputStream(
      */
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0
+        if (truncated) return -1
         val buffer = ByteBuffer.wrap(b, off, len)
-        Archive.readData(archive, buffer)
+        orEnd(Unit) { Archive.readData(archive, buffer) }
         val count = buffer.position() - off
         return if (count > 0) count else -1
     }
 
     private fun read(buffer: ByteBuffer) {
         buffer.clear()
-        Archive.readData(archive, buffer)
+        if (!truncated) orEnd(Unit) { Archive.readData(archive, buffer) }
         buffer.flip()
     }
 
@@ -76,7 +94,8 @@ class ArchiveInputStream(
     }
 
     fun getNextEntry(): MihonArchiveEntry? {
-        return Archive.readNextHeader(archive).takeUnless { it == 0L }?.let { entry ->
+        if (truncated) return null
+        return orEnd(0L) { Archive.readNextHeader(archive) }.takeUnless { it == 0L }?.let { entry ->
             val name = ArchiveEntry.pathnameUtf8(entry) ?: ArchiveEntry.pathname(entry)?.decodeToString() ?: return null
             val isFile = ArchiveEntry.filetype(entry) == ArchiveEntry.AE_IFREG
             // SY -->

@@ -943,6 +943,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                     created += file
                     if (volumeFile && !hasNumber) unnumbered += name
                 }
+                if (stream.truncated) logcat(LogPriority.WARN) { "Real-Debrid import: ${bundle.name} is cut short; kept what it has" }
             }
         }
         // chimahon --> a small archive with no volume number next to numbered volumes is no volume (a group's ad)
