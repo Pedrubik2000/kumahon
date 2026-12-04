@@ -99,8 +99,10 @@ internal fun GlassLookupCard(
     quick: QuickModel? = null,
     /** The dictionary media the page loaded ("dict\u0000path" to data URI): the character card's face. */
     quickMedia: Map<String, String> = emptyMap(),
-    /** The height (px) a character card needs: the popup shrinks to it. */
+    /** The height (px) the quick card needs: the popup shrinks to it. */
     onQuickHeight: (Int) -> Unit = {},
+    /** The tallest the quick card may be (the popup's limit less its chrome): taller meanings scroll. */
+    quickMaxHeight: androidx.compose.ui.unit.Dp = 480.dp,
     onOpenFull: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -284,6 +286,8 @@ internal fun GlassLookupCard(
         bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
         labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard || makesCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
         showPitchText = showPitchText,
+        showPitchDiagram = showPitchDiagram,
+        maxHeight = quickMaxHeight,
         actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = { press("mine") }, rate = ::rate, undo = ::undo),
         modifier = Modifier.matchParentSize(),
     )
@@ -318,6 +322,32 @@ internal fun RateButton(label: String, interval: String?, good: Boolean, again: 
     }
 }
 
+/** The reading with the line over its high morae and the drop of downstep [n] (the quick card and [PitchRows]); the plain reading when [diagram] is off. */
+@Composable
+internal fun PitchMorae(reading: String, n: Int, diagram: Boolean) {
+    val pitch = kumahub.glossary.Reading.pitch(reading, n)
+    if (pitch == null) {
+        Text(reading, color = Glass.ink, fontSize = Glass.label, maxLines = 1)
+        return
+    }
+    Row {
+        pitch.morae.forEachIndexed { i, mora ->
+            val high = diagram && pitch.high[i]
+            val drop = diagram && pitch.drop == i
+            Text(
+                mora, color = Glass.ink, fontSize = Glass.label, maxLines = 1,
+                modifier = Modifier
+                    .drawBehind {
+                        val w = 2.dp.toPx()
+                        if (high) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(0f, w / 2), Offset(size.width, w / 2), w)
+                        if (drop) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
+                    }
+                    .padding(start = 1.dp, end = if (drop) 3.dp else 1.dp, top = 3.dp),
+            )
+        }
+    }
+}
+
 /** The pitch under the headword: the reading with the line over its high morae and the drop, [n] and the pattern name, per distinct downstep number (the three settings decide what shows). */
 @Composable
 internal fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, number: Boolean, text: Boolean) {
@@ -327,22 +357,7 @@ internal fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, 
     for (n in positions) {
         val pitch = kumahub.glossary.Reading.pitch(reading, n) ?: continue
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row {
-                pitch.morae.forEachIndexed { i, mora ->
-                    val high = diagram && pitch.high[i]
-                    val drop = diagram && pitch.drop == i
-                    Text(
-                        mora, color = Glass.ink, fontSize = Glass.label, maxLines = 1,
-                        modifier = Modifier
-                            .drawBehind {
-                                val w = 2.dp.toPx()
-                                if (high) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(0f, w / 2), Offset(size.width, w / 2), w)
-                                if (drop) drawLine(Glass.ink.copy(alpha = 0.85f), Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
-                            }
-                            .padding(start = 1.dp, end = if (drop) 3.dp else 1.dp, top = 3.dp),
-                    )
-                }
-            }
+            PitchMorae(reading, n, diagram)
             if (number) Text("[$n]", color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RectangleShape).background(Glass.ink.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
             if (text) Text(pitch.name, color = Glass.secondary, fontSize = Glass.caption)

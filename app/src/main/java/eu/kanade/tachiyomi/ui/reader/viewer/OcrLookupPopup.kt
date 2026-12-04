@@ -490,11 +490,13 @@ fun OcrLookupPopup(
         Pair(point.x.toFloat(), point.y.toFloat())
     }
 
+    // the quick popup's limit; the card is as tall as its content up to it (less the chrome above the card)
+    val quickCapDp = with(density) { minOf(480.dp, screenHeightPx.toDp() * (if (screenWidthPx.toDp() < 600.dp) 0.58f else 0.88f)) }
     val (maxWidthDp, maxHeightDp) = with(density) {
         val sw = screenWidthPx.toDp()
         val sh = screenHeightPx.toDp()
         if (glassCard) {
-            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else (if (quickCard?.char != null) 460.dp else 420.dp), minOf(minOf(480.dp, sh * (if (sw < 600.dp) 0.58f else 0.88f)), if (quickWrapPx > 0) (quickWrapPx + chromePx).toDp() else 480.dp))
+            if (quickLayout) return@with Pair(if (sw < 600.dp) sw - 20.dp else (if (quickCard?.char != null) 460.dp else 420.dp), minOf(quickCapDp, if (quickWrapPx > 0) (quickWrapPx + chromePx).toDp() else 480.dp))
             return@with Pair(
                 if (sw < 600.dp) sw - 20.dp else minOf(520.dp, sw * 0.92f),
                 if (sw < 600.dp) sh * 0.58f else minOf(680.dp, sh * 0.88f),
@@ -1308,6 +1310,7 @@ fun OcrLookupPopup(
                         quick = quickCard.takeIf { showQuick },
                         quickMedia = mediaDataUris,
                         onQuickHeight = { quickWrapPx = it },
+                        quickMaxHeight = quickCapDp - with(density) { chromePx.toDp() },
                         onOpenFull = { fullOpened = true },
                         content = entriesBody,
                     )

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -115,6 +116,9 @@ internal fun QuickLookupCard(
     showPitchText: Boolean,
     actions: QuickActions,
     modifier: Modifier = Modifier,
+    showPitchDiagram: Boolean = true,
+    /** The popup's limit: a word card is as tall as its content up to this, then its meanings scroll. */
+    maxHeight: androidx.compose.ui.unit.Dp = 480.dp,
 ) {
     LaunchedEffect(model.expression, model.reading) {
         withFrameNanos { }
@@ -123,8 +127,10 @@ internal fun QuickLookupCard(
     val colour = stateColour(state)
     val ch = model.char
     Column(
-        // an ordinary word fills the popup; a character is as tall as its content and says so, so the popup shrinks to it
-        modifier.then(if (ch == null) Modifier.fillMaxSize() else Modifier.wrapContentHeight(Alignment.Top, unbounded = true).fillMaxWidth().onSizeChanged { onHeight(it.height) })
+        // as tall as its content (a word up to the popup's limit, then its meanings scroll) and says so: the popup shrinks to it
+        modifier.wrapContentHeight(Alignment.Top, unbounded = true).fillMaxWidth()
+            .then(if (ch == null) Modifier.heightIn(max = maxHeight) else Modifier)
+            .onSizeChanged { onHeight(it.height) }
             .background(Glass.panel).clickable(onClick = actions.open).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(if (ch == null) 6.dp else 10.dp),
     ) {
@@ -141,7 +147,10 @@ internal fun QuickLookupCard(
             if (audioEnabled) GlassRoundButton("speaker", actions.audio, Modifier.size(40.dp), description = "Play audio")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (model.reading.isNotEmpty() && model.reading != model.expression) Text(model.reading, color = Glass.ink, fontSize = Glass.body, maxLines = 1)
+            val diagram = model.pitch != null && showPitchDiagram
+            // with a pitch the reading carries its line (as in the full popup), also for a word written in kana only
+            if (diagram) PitchMorae(model.reading.ifEmpty { model.expression }, model.pitch!!, true)
+            else if (model.reading.isNotEmpty() && model.reading != model.expression) Text(model.reading, color = Glass.ink, fontSize = Glass.body, maxLines = 1)
             model.pitch?.let { n ->
                 Text(
                     "$n", color = Glass.ink, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
@@ -163,7 +172,7 @@ internal fun QuickLookupCard(
             letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
         )
         // the meanings wrap (up to 4 lines each) and scroll in the space left, so the buttons stay at the bottom
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         m.lines.forEachIndexed { i, line ->
             Text("${i + 1}. $line", color = Glass.ink, fontSize = Glass.body, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
