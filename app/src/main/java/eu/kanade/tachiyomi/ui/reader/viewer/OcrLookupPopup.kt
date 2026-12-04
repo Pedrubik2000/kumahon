@@ -260,9 +260,12 @@ fun OcrLookupPopup(
     val quickCardPref by dictionaryPreferences.quickWordCard().collectAsState()
     var fullOpened by remember(lookupString, visible) { mutableStateOf(false) }
     val quickCard = remember(results.firstOrNull(), glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.firstOrNull(), context) else null }
-    var quickWrapPx by remember(quickCard, lookupString) { mutableIntStateOf(0) } // a character card is as tall as its content (reported by the card)
+    var quickWrapPx by remember(quickCard, lookupString) { mutableIntStateOf(0) } // the quick card is as tall as its content (reported by the card)
     var chromePx by remember { mutableIntStateOf(0) } // the recursive / close chrome above the card is part of the popup
     val showQuick = quickCard != null && !fullOpened && currentFrame?.query == lookupString // never the last word's card for a frame
+    // until the card has said how tall it is, the popup stays invisible: it appears once at its final size and place
+    // (Pedro, 2026-12-04: drawn at full height for two frames, then shrinking and moving, felt weird)
+    val quickMeasuring = showQuick && quickWrapPx == 0
     // the popup is quick-sized from the tap until the results say there is nothing to draw
     val quickLayout = glassCard && quickCardPref && !fullOpened && (currentFrame?.query != lookupString || quickCard != null)
 
@@ -1192,7 +1195,7 @@ fun OcrLookupPopup(
             modifier = modifier
                 .width(actualWidthDp)
                 .height(actualHeightDp)
-                .alpha(if (showQuick || contentReady || isLoading || errorMessage != null) 1f else 0f)
+                .alpha(if (!quickMeasuring && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
                 .pointerInput(Unit) {
                     if (!popupSwipeToDismissPref) return@pointerInput
                     awaitPointerEventScope {
@@ -1355,13 +1358,13 @@ fun OcrLookupPopup(
         }
     } else {
         // drawn before the card so the card stays above it
-        if (glassCard && visible && (contentReady || showQuick) && anchorWidth > 0f && anchorHeight > 0f) {
+        if (glassCard && visible && !quickMeasuring && (contentReady || showQuick) && anchorWidth > 0f && anchorHeight > 0f) {
             GlassAnchorOutline(anchorX, anchorY, anchorWidth, anchorHeight, layoutResult.x, layoutResult.y, layoutResult.widthPx, layoutResult.heightPx)
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (visible && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (visible && !quickMeasuring && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
                 .offset(
                     x = with(LocalDensity.current) { if (visible) layoutResult.x.toDp() else hideOffset },
                     y = with(LocalDensity.current) { if (visible) layoutResult.y.toDp() else hideOffset },
