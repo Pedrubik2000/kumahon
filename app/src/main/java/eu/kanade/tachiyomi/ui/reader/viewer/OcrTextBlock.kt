@@ -40,6 +40,24 @@ data class OcrLineGeometry(
 )
 
 /**
+ * The block (and its lines) grown [z] times around the block's centre, moved back inside the page when it fits:
+ * the tapped box drawn bigger ("Tapped text size"), its lines keeping their places relative to each other.
+ */
+fun OcrTextBlock.zoomed(z: Float): OcrTextBlock {
+    val cx = (xmin + xmax) / 2f
+    val cy = (ymin + ymax) / 2f
+    fun shift(lo: Float, hi: Float) = if (hi - lo >= 1f) 0f else if (lo < 0f) -lo else if (hi > 1f) 1f - hi else 0f
+    val dx = shift(cx + (xmin - cx) * z, cx + (xmax - cx) * z)
+    val dy = shift(cy + (ymin - cy) * z, cy + (ymax - cy) * z)
+    fun x(v: Float) = cx + (v - cx) * z + dx
+    fun y(v: Float) = cy + (v - cy) * z + dy
+    return copy(
+        xmin = x(xmin), ymin = y(ymin), xmax = x(xmax), ymax = y(ymax),
+        lineGeometries = lineGeometries?.map { it.copy(xmin = x(it.xmin), ymin = y(it.ymin), xmax = x(it.xmax), ymax = y(it.ymax)) },
+    )
+}
+
+/**
  * Returns the full text of the block by joining all lines.
  * Lines are concatenated without separator (correct for Japanese, no spaces between lines).
  */

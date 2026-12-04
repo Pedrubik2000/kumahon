@@ -138,16 +138,18 @@ class OcrSubsamplingImageView(
 
         // Draw passive OCR text boxes at the configured opacity. The active tapped
         // box keeps the old transparent-background feel and paints only the OCR text.
-        for (block in host.ocrBlocks) {
-            drawOcrBlock(canvas, block, host)
-        }
+        // the tapped box last: when it is drawn bigger it covers its neighbours, not the other way round
+        val active = host.activeOcrBlock
+        for (block in host.ocrBlocks) if (block != active) drawOcrBlock(canvas, block, host)
+        if (active != null && active in host.ocrBlocks) drawOcrBlock(canvas, active, host)
     }
 
     /**
      * Draw a single OCR block. Inactive blocks use the configured opacity; the active
      * block is rendered at full opacity with match highlighting.
      */
-    private fun drawOcrBlock(canvas: Canvas, block: OcrTextBlock, host: ReaderPageImageView) {
+    private fun drawOcrBlock(canvas: Canvas, original: OcrTextBlock, host: ReaderPageImageView) {
+        val block = host.shown(original)
         // Calculate center and size, then apply scale around center
         val centerX = (block.xmin + block.xmax) / 2f
         val centerY = (block.ymin + block.ymax) / 2f
@@ -186,7 +188,7 @@ class OcrSubsamplingImageView(
             )
         }
 
-        if (block == host.activeOcrBlock) {
+        if (original == host.activeOcrBlock) {
             val activeBackgroundAlpha = maxOf(
                 (255 * host.ocrBoxOpacity).roundToInt().coerceIn(0, 255),
                 180,
@@ -698,6 +700,13 @@ class OcrSubsamplingImageView(
         val nxPadding = sourcePaddingPx / sWidth
         val nyPadding = sourcePaddingPx / sHeight
 
+        // the tapped box, drawn bigger, takes taps over its whole drawn size
+        host.activeOcrBlock?.takeIf { ReaderPageImageView.tappedZoom > 1f }?.let { a ->
+            val z = host.shown(a)
+            OcrHitTester.findBlock(listOf(z), nx, ny, host.ocrBoxScaleX, host.ocrBoxScaleY, nxPadding, nyPadding) { b ->
+                OcrNormalizedBounds(b.xmin, b.ymin, b.xmax, b.ymax)
+            }?.let { return a }
+        }
         return OcrHitTester.findBlock(
             blocks = host.ocrBlocks,
             x = nx,

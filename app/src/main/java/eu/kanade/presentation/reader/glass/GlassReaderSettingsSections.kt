@@ -60,7 +60,6 @@ import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
-import uy.kohesive.injekt.api.get
 import java.text.NumberFormat
 
 // One composable per section of the Glass settings panel. Every preference of the classic tabs (ReadingModePage,
@@ -102,15 +101,9 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
         GlassSliderRow(stringResource(MR.strings.pref_ocr_outline_width), ow, 1..8, "$ow dp") { prefs.ocrOutlineWordColourWidth().set(it) }
         GlassSliderRow(stringResource(MR.strings.pref_ocr_outline_opacity), oo, 10..100, "$oo %") { prefs.ocrOutlineWordColourOpacity().set(it) }
     }
-    // bigger OCR boxes = bigger text and bigger tap targets; both axes (Settings > Dictionary keeps X / Y apart)
-    val dict = remember { uy.kohesive.injekt.Injekt.get<eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences>() }
-    val boxScale by dict.ocrBoxScaleX().collectAsState()
-    val boxPct = (boxScale * 100).toInt()
-    GlassSliderRow(stringResource(MR.strings.pref_ocr_text_box_size), boxPct, 100..250, "$boxPct %") { v ->
-        val s = (v / 10 * 10) / 100f
-        dict.ocrBoxScaleX().set(s)
-        dict.ocrBoxScaleY().set(s)
-    }
+    // only the tapped box grows (bigger text and tap targets); all boxes growing covered each other (jefe, 2026-12-03)
+    val tapped by prefs.ocrTappedTextSize().collectAsState()
+    GlassSliderRow(stringResource(MR.strings.pref_ocr_text_box_size), tapped, 100..250, "$tapped %") { prefs.ocrTappedTextSize().set(it / 10 * 10) }
     GlassCap(stringResource(MR.strings.glass_rset_scope))
     GlassValueRow(stringResource(MR.strings.pref_category_reading_mode), modes.map { stringResource(it.stringRes) to it }, readingMode) { screenModel.onChangeReadingMode(it) }
     GlassValueRow(stringResource(MR.strings.rotation_type), ReaderOrientation.entries.map { stringResource(it.stringRes) to it }, orientation) { screenModel.onChangeOrientation(it) }

@@ -101,7 +101,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
         @Volatile var outlineByWordColour = false
         @Volatile var outlineWidthDp = 3
         @Volatile var outlineOpacity = 100
+        /** Reader setting "Tapped text size" (1 = off): the tapped box is drawn and hit this much bigger. */
+        @Volatile var tappedZoom = 1f
     }
+
+    /** [block] as drawn and hit: bigger while it is the tapped one ([tappedZoom]). */
+    internal fun shown(block: OcrTextBlock): OcrTextBlock =
+        if (block == activeOcrBlock && tappedZoom > 1f) block.zoomed(tappedZoom) else block
 
     var ocrOutlineVisible: Boolean = false
         set(value) {
@@ -660,7 +666,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     private fun getTermRect(block: OcrTextBlock, startOffset: Int, count: Int): RectF? {
         val ssiv = pageView as? OcrSubsamplingImageView ?: return null
-        return ssiv.getMatchedWordRect(block, startOffset, count, ocrBoxScaleX, ocrBoxScaleY)
+        return ssiv.getMatchedWordRect(shown(block), startOffset, count, ocrBoxScaleX, ocrBoxScaleY)
     }
 
     override fun onDetachedFromWindow() {
@@ -791,7 +797,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
         // Immediately trigger dictionary popup at the tapped character position
         val ssiv = pageView as? SubsamplingScaleImageView ?: return true
-        val charOffset = getCharOffset(block, viewX, viewY, ssiv) ?: 0
+        val charOffset = getCharOffset(shown(block), viewX, viewY, ssiv) ?: 0
 
         if (wasActive == block && activeOcrCharOffset == charOffset) {
             logcat { "OCR tap: same character tapped, dismissing popup" }
@@ -824,7 +830,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
         ocrPopupLookupString = lookupString
 
-        val anchorBounds = getOcrBlockScreenBounds(block, viewX, viewY, ssiv)
+        val anchorBounds = getOcrBlockScreenBounds(shown(block), viewX, viewY, ssiv)
 
         onShowOcrPopup?.invoke(
             lookupString, sentenceText, sentenceOffset,
