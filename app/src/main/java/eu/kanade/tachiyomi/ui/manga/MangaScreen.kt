@@ -85,7 +85,6 @@ import exh.source.MERGED_SOURCE_ID
 import exh.source.anyIs
 import exh.source.getMainSource
 import exh.source.isEhBasedSource
-import exh.ui.metadata.MetadataViewScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -365,15 +364,6 @@ class MangaScreen(
             onMigrateClicked = null,
             // SY -->
             previewsRowCount = successState.previewsRowCount,
-            onMetadataViewerClicked = {
-                openMetadataViewer(
-                    navigator,
-                    successState.manga,
-                    // KMK -->
-                    successState.seedColor,
-                    // KMK <--
-                )
-            },
             onEditInfoClicked = screenModel::showEditMangaInfoDialog,
             onRecommendClicked = {},
             onMergedSettingsClicked = {},
@@ -765,16 +755,6 @@ class MangaScreen(
     }
 
     // SY -->
-    private fun openMetadataViewer(
-        navigator: Navigator,
-        manga: Manga,
-        // KMK -->
-        seedColor: Color?,
-        // KMK <--
-    ) {
-        navigator.push(MetadataViewScreen(manga.id, manga.source, seedColor?.toArgb()))
-    }
-
     private fun mergedMangaAction(
         context: Context,
         navigator: Navigator,

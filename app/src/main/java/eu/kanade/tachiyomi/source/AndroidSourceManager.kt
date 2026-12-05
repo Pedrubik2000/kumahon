@@ -6,21 +6,13 @@ import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.Excnn
-import eu.kanade.tachiyomi.source.online.all.Lanraragi
-import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Nyaa
-import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.all.WpRaw
 import eu.kanade.tachiyomi.source.online.all.X3dl
-import eu.kanade.tachiyomi.source.online.english.EightMuses
 import exh.source.BlacklistedSources
-import exh.source.DelegatedHttpSource
 import exh.source.EHENTAI_EXT_SOURCES
-import exh.source.EIGHTMUSES_SOURCE_ID
 import exh.source.EXHENTAI_EXT_SOURCES
-import exh.source.EnhancedHttpSource
 import exh.source.MERGED_SOURCE_ID
-import exh.source.handleSourceLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +33,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.reflect.KClass
 
 class AndroidSourceManager(
     private val context: Context,
@@ -128,11 +119,6 @@ class AndroidSourceManager(
             it.id !in BlacklistedSources.HIDDEN_SOURCES
         }
 
-    fun getDelegatedSources() = sourcesMapFlow.value.values
-        .filterIsInstance<EnhancedHttpSource>()
-        .mapNotNull { enhancedHttpSource ->
-            enhancedHttpSource.enhancedSource as? DelegatedHttpSource
-        }
     // SY <--
 
     // KMK -->
@@ -149,86 +135,4 @@ class AndroidSourceManager(
         }
         return StubSource(id = id, lang = "", name = "")
     }
-
-    // SY -->
-    companion object {
-        private const val fillInSourceId = Long.MAX_VALUE
-
-        /*
-         * If an extension is declaring sub-classes based on the main class, then set `factory=true` and
-         * only put the package without the class name. For example:
-         * "eu.kanade.tachiyomi.extension.all.mangadex" instead of "eu.kanade.tachiyomi.extension.all.mangadex.MangaDex"
-         */
-        val DELEGATED_SOURCES = listOf(
-            DelegatedSource(
-                "Pururin",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.pururin.Pururin",
-                Pururin::class,
-            ),
-            DelegatedSource(
-                "8Muses",
-                EIGHTMUSES_SOURCE_ID,
-                "eu.kanade.tachiyomi.extension.en.eightmuses.EightMuses",
-                EightMuses::class,
-            ),
-            DelegatedSource(
-                "NHentai",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.nhentai.NHentai",
-                NHentai::class,
-            ),
-            DelegatedSource(
-                "LANraragi",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.lanraragi.LANraragi",
-                Lanraragi::class,
-            ),
-        )
-
-        val currentDelegatedSources: MutableMap<Long, DelegatedSource> =
-            ListenMutableMap(mutableMapOf(), ::handleSourceLibrary)
-
-        data class DelegatedSource(
-            val sourceName: String,
-            val sourceId: Long,
-            val originalSourceQualifiedClassName: String,
-            val newSourceClass: KClass<out DelegatedHttpSource>,
-            val factory: Boolean = false,
-        )
-    }
-
-    private class ListenMutableMap<K, V>(
-        private val internalMap: MutableMap<K, V>,
-        private val listener: () -> Unit,
-    ) : MutableMap<K, V> by internalMap {
-        override fun clear() {
-            val clearResult = internalMap.clear()
-            listener()
-            return clearResult
-        }
-
-        override fun put(key: K, value: V): V? {
-            val putResult = internalMap.put(key, value)
-            if (putResult == null) {
-                listener()
-            }
-            return putResult
-        }
-
-        override fun putAll(from: Map<out K, V>) {
-            internalMap.putAll(from)
-            listener()
-        }
-
-        override fun remove(key: K): V? {
-            val removeResult = internalMap.remove(key)
-            if (removeResult != null) {
-                listener()
-            }
-            return removeResult
-        }
-    }
-
-    // SY <--
 }

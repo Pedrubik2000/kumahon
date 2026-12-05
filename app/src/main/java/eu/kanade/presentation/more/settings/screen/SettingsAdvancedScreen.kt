@@ -71,7 +71,6 @@ import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.toast
 import exh.log.EHLogLevel
-import exh.pref.DelegateSourcePreferences
 import exh.source.ExhPreferences
 import exh.util.toAnnotatedString
 import kotlinx.collections.immutable.persistentListOf
@@ -717,7 +716,6 @@ object SettingsAdvancedScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
         val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
         val exhPreferences = remember { Injekt.get<ExhPreferences>() }
-        val delegateSourcePreferences = remember { Injekt.get<DelegateSourcePreferences>() }
         val securityPreferences = remember { Injekt.get<SecurityPreferences>() }
         return Preference.PreferenceGroup(
             title = stringResource(SYMR.strings.developer_tools),
@@ -728,18 +726,6 @@ object SettingsAdvancedScreen : SearchableSettings {
                     subtitle = stringResource(
                         SYMR.strings.enable_source_blacklist_summary,
                         stringResource(MR.strings.app_name),
-                    ),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = delegateSourcePreferences.delegateSources(),
-                    title = stringResource(SYMR.strings.toggle_delegated_sources),
-                    subtitle = stringResource(
-                        SYMR.strings.toggle_delegated_sources_summary,
-                        stringResource(MR.strings.app_name),
-                        AndroidSourceManager.DELEGATED_SOURCES
-                            .filter { it.sourceName !in listOf("Pururin", "Tsumino", "HBrowse", "8Muses", "NHentai") }
-                            .map { it.sourceName }.distinct()
-                            .joinToString(),
                     ),
                 ),
                 Preference.PreferenceItem.ListPreference(
