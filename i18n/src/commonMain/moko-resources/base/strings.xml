@@ -1425,7 +1425,7 @@
     <string name="glass_acc_expired_line">AniList login expired · Sign in again</string>
     <string name="glass_acc_list_empty">Your AniList list is empty. Add manga on AniList, then refresh.</string>
     <string name="glass_acc_other">Other trackers</string>
-    <string name="glass_acc_other_sub">MyAnimeList · Kitsu · MangaUpdates · Shikimori · Simkl · Bangumi · MangaBaka</string>
+    <string name="glass_acc_other_sub">MangaDex</string>
     <string name="glass_resume">Resume</string>
     <string name="glass_volumes">Volumes</string>
     <string name="glass_hero_vol">Vol. %1$s</string>
