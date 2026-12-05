@@ -32,7 +32,6 @@ fun GlassOcrPanel(
     ocrLoading: Boolean,
     onToggleOcr: () -> Unit,
     selected: ReaderOcrSource,
-    mokuroAvailable: Boolean,
     onSelectSource: (ReaderOcrSource) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -43,7 +42,7 @@ fun GlassOcrPanel(
         GlassDivider()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassCap(stringResource(MR.strings.glass_ocr_source))
-            ReaderOcrSource.availableSources(BuildConfig.HAS_LOCAL_OCR, mokuroAvailable).forEach { source ->
+            ReaderOcrSource.availableSources(BuildConfig.HAS_LOCAL_OCR).forEach { source ->
                 val on = source == selected
                 val ink = if (on) Glass.onInk else Glass.ink
                 val shape = RectangleShape
@@ -74,7 +73,6 @@ fun GlassOcrPanel(
 
 private fun ReaderOcrSource.description() = when (this) {
     ReaderOcrSource.AUTOMATIC -> MR.strings.glass_ocr_desc_auto
-    ReaderOcrSource.MOKURO -> MR.strings.glass_ocr_desc_mokuro
     ReaderOcrSource.GOOGLE_LENS -> MR.strings.glass_ocr_desc_lens
     ReaderOcrSource.LOCAL -> MR.strings.glass_ocr_desc_local
 }

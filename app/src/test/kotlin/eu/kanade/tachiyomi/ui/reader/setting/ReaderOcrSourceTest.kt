@@ -15,30 +15,28 @@ class ReaderOcrSourceTest {
     fun `automatic preserves the existing OCR pipeline`() {
         val source = ReaderOcrSource.AUTOMATIC
 
-        assertTrue(source.usesMokuro)
         assertTrue(source.usesPersistentCache)
         assertNull(source.recognitionEngine)
     }
 
     @Test
     fun `explicit sources have strict policies`() {
-        assertTrue(ReaderOcrSource.MOKURO.usesMokuro)
-        assertFalse(ReaderOcrSource.MOKURO.usesPersistentCache)
-        assertNull(ReaderOcrSource.MOKURO.recognitionEngine)
-
-        assertFalse(ReaderOcrSource.GOOGLE_LENS.usesMokuro)
         assertFalse(ReaderOcrSource.GOOGLE_LENS.usesPersistentCache)
         assertEquals(OcrEngineType.CLOUD, ReaderOcrSource.GOOGLE_LENS.recognitionEngine)
 
-        assertFalse(ReaderOcrSource.LOCAL.usesMokuro)
         assertFalse(ReaderOcrSource.LOCAL.usesPersistentCache)
         assertEquals(OcrEngineType.LOCAL, ReaderOcrSource.LOCAL.recognitionEngine)
     }
 
     @Test
     fun `local source is only offered when available`() {
-        assertEquals(ReaderOcrSource.entries, ReaderOcrSource.availableSources(localOcrAvailable = true, mokuroAvailable = true))
-        assertFalse(ReaderOcrSource.LOCAL in ReaderOcrSource.availableSources(localOcrAvailable = false, mokuroAvailable = true))
+        assertEquals(ReaderOcrSource.entries, ReaderOcrSource.availableSources(localOcrAvailable = true))
+        assertFalse(ReaderOcrSource.LOCAL in ReaderOcrSource.availableSources(localOcrAvailable = false))
+    }
+
+    @Test
+    fun `a stored mokuro setting is no longer a source`() {
+        assertTrue(ReaderOcrSource.entries.none { it.name == "MOKURO" })
     }
 
     @Test

@@ -705,7 +705,6 @@ class ReaderActivity : BaseActivity() {
                         ocrLoading = state.ocrScanProgress != null,
                         onToggleOcr = { toggleOcrFromReader("panel") },
                         selected = state.ocrSource,
-                        mokuroAvailable = state.mokuroAvailable,
                         onSelectSource = ::selectOcrSourceFromReader,
                         onClose = onDismissRequest,
                     )
@@ -1629,7 +1628,6 @@ class ReaderActivity : BaseActivity() {
             ocrEnabled = ocrEnabled,
             ocrLoading = state.ocrScanProgress != null,
             ocrSource = state.ocrSource,
-            mokuroAvailable = viewModel.isMokuroAvailable(),
             onToggleOcr = { toggleOcrFromReader("button") },
             onSelectOcrSource = ::selectOcrSourceFromReader,
             onClickOcrSource = viewModel::openOcrSourceDialog,

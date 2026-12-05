@@ -187,10 +187,6 @@ class ReaderViewModel @JvmOverloads constructor(
         val ocrSource: ReaderOcrSource,
     )
 
-    private data class MokuroChapterData(
-        val mokuro: chimahon.ocr.MokuroVolume,
-        val imageFiles: List<chimahon.ocr.ImageFileInfo>,
-    )
 
     private val ocrCacheMutex = Mutex()
     private val ocrCache = LinkedHashMap<OcrCacheKey, List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>()
@@ -203,8 +199,6 @@ class ReaderViewModel @JvmOverloads constructor(
     private val ocrDiagLoggedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     private val maxOcrCacheEntries = 120
 
-    private val mokuroChapterCache = mutableMapOf<Long, MokuroChapterData>()
-    private val mokuroLoadMutex = mutableMapOf<Long, Mutex>()
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
@@ -529,8 +523,6 @@ class ReaderViewModel @JvmOverloads constructor(
                 downloadManager.addDownloadsToStartOfQueue(listOf(it))
             }
         }
-        mokuroChapterCache.clear()
-        mokuroLoadMutex.clear()
     }
 
     /**
@@ -632,10 +624,6 @@ class ReaderViewModel @JvmOverloads constructor(
                     )
 
                     val chapter = chapterList.first { chapterId == it.chapter.id }
-                    chapter.chapter.toDomainChapter()?.let { domainChapter ->
-                        val mokuroAvailable = checkMokuroFileExists(domainChapter, source)
-                        mutableState.update { it.copy(mokuroAvailable = mokuroAvailable) }
-                    }
 
                     Result.success(true)
                 } else {
@@ -762,11 +750,6 @@ class ReaderViewModel @JvmOverloads constructor(
             try {
                 loadChapter(loader, chapter)
 
-                val manga = manga ?: return@launchIO
-                val source = sourceManager.getOrStub(manga.source)
-                val domainChapter = chapter.chapter.toDomainChapter() ?: return@launchIO
-                val mokuroAvailable = checkMokuroFileExists(domainChapter, source)
-                mutableState.update { it.copy(mokuroAvailable = mokuroAvailable) }
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -1374,7 +1357,6 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun getOcrBoxOpacity(): Float = dictionaryPreferences.ocrBoxOpacity().get()
 
-    fun isMokuroAvailable(): Boolean = state.value.mokuroAvailable
 
     fun setOcrSource(source: ReaderOcrSource): Boolean {
         val manga = manga ?: return false
@@ -1986,378 +1968,6 @@ class ReaderViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun loadMokuroChapter(
-        chapter: Chapter,
-        source: Source,
-    ): MokuroChapterData? {
-        val chapterId = chapter.id ?: return null
-
-        mokuroChapterCache[chapterId]?.let { return it }
-
-        val mutex = synchronized(mokuroLoadMutex) {
-            mokuroLoadMutex.getOrPut(chapterId) { Mutex() }
-        }
-
-        return mutex.withLock {
-            mokuroChapterCache[chapterId]?.let { return@withLock it }
-
-            val file = resolveChapterFile(chapter, source) ?: return@withLock null
-            val (chapterFile, baseDir, chapterName) = file
-
-            val isArchive = !chapterFile.isDirectory && (
-                chapterName.endsWith(".epub", ignoreCase = true) ||
-                    Archive.isSupported(chapterFile)
-                )
-            val content = readMokuroContent(chapterFile, chapterName, baseDir, isArchive)
-                ?: return@withLock null
-
-            val imageFiles = resolveChapterImageFiles(chapterFile, chapterName)
-
-            val mokuro = chimahon.ocr.Mokuro.parseMokuro(content)
-                ?: return@withLock null
-
-            val data = MokuroChapterData(mokuro, imageFiles)
-            mokuroChapterCache[chapterId] = data
-            logcat { "Mokuro: cached chapter $chapterId with ${mokuro.pages.size} pages, ${imageFiles.size} images" }
-            data
-        }
-    }
-
-    private fun getMokuroBlocksForPage(
-        chapterData: MokuroChapterData,
-        pageIndex: Int,
-    ): List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>? {
-        val mokuroPage = chimahon.ocr.Mokuro.resolveMokuroPage(
-            chapterData.mokuro,
-            chapterData.imageFiles,
-            pageIndex,
-        ) ?: return null
-
-        return chimahon.ocr.Mokuro.convertMokuroBlocks(mokuroPage).map { block ->
-            eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock(
-                xmin = block.xmin,
-                ymin = block.ymin,
-                xmax = block.xmax,
-                ymax = block.ymax,
-                lines = block.lines,
-                vertical = block.vertical,
-                lineGeometries = block.lineGeometries?.map { lg ->
-                    eu.kanade.tachiyomi.ui.reader.viewer.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                },
-            )
-        }
-    }
-
-    private suspend fun prewarmMokuroOcr(
-        manga: Manga,
-        chapter: Chapter,
-        source: Source,
-        totalPages: Int,
-        startPage: Int = 0,
-        count: Int = 4,
-    ) {
-        val chapterId = chapter.id ?: return
-        val chapterData = loadMokuroChapter(chapter, source) ?: return
-
-        val endPage = minOf(startPage + count, totalPages)
-        for (pageIndex in startPage until endPage) {
-            val cacheKey = OcrCacheKey(chapterId, pageIndex, ReaderOcrSource.AUTOMATIC)
-            ocrCacheMutex.withLock {
-                if (ocrCache.containsKey(cacheKey)) return@withLock
-            }
-
-            getMokuroBlocksForPage(chapterData, pageIndex)?.let { rawBlocks ->
-                val blocks = rawBlocks.map { it.copy(language = chimahon.ocr.OcrLanguage.JAPANESE.bcp47) }
-                ocrCacheMutex.withLock {
-                    ocrCache[cacheKey] = blocks
-                    trimOcrCacheLocked()
-                }
-                ocrCacheManager.saveOcrBlocks(
-                    manga = manga,
-                    chapter = chapter,
-                    source = source,
-                    pageIndex = pageIndex,
-                    blocks = blocks.map {
-                        chimahon.ocr.OcrTextBlock(
-                            xmin = it.xmin,
-                            ymin = it.ymin,
-                            xmax = it.xmax,
-                            ymax = it.ymax,
-                            lines = it.lines,
-                            vertical = it.vertical,
-                            lineGeometries = it.lineGeometries?.map { lg ->
-                                chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                            },
-                            language = it.language,
-                        )
-                    },
-                    language = chimahon.ocr.OcrLanguage.JAPANESE.bcp47,
-                )
-            }
-        }
-        logcat { "Mokuro: prewarmed OCR for pages $startPage-${endPage - 1} of chapter $chapterId" }
-    }
-
-    private fun buildMokuroExtensionUrl(manga: Manga, chapter: Chapter, source: Source): String? {
-        if (source !is eu.kanade.tachiyomi.source.online.HttpSource) return null
-        if (!source.name.equals("Mokuro", ignoreCase = true)) return null
-
-        val parts = chapter.url.split("|", limit = 2)
-        if (parts.size != 2) return null
-        val (seriesPath, volumeName) = parts
-
-        return "https://mokuro.moe/mokuro-reader".toHttpUrl().newBuilder()
-            .addPathSegment(seriesPath)
-            .addPathSegment("$volumeName.mokuro")
-            .build()
-            .toString()
-    }
-
-    private suspend fun tryLoadMokuroFromUrl(
-        mokuroUrl: String,
-        manga: Manga,
-        chapter: Chapter,
-        source: Source,
-        pageIndex: Int,
-        totalPages: Int,
-    ): List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>? {
-        return runCatching {
-            val request = okhttp3.Request.Builder()
-                .url(mokuroUrl)
-                .header("Referer", "https://mokuro.moe/catalog")
-                .build()
-
-            val content = networkClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    logcat(LogPriority.ERROR) { "Mokuro fetch failed: ${response.code}" }
-                    return@runCatching null
-                }
-                response.body?.string() ?: return@runCatching null
-            }
-
-            val mokuro = chimahon.ocr.Mokuro.parseMokuro(content)
-                ?: run {
-                    logcat(LogPriority.ERROR) { "Mokuro: failed to parse JSON" }
-                    return@runCatching null
-                }
-
-            val imageFiles = resolveChapterImageFiles(chapter, source)
-            val mokuroPage = if (imageFiles.isEmpty()) {
-                mokuro.pages.getOrNull(pageIndex)
-            } else {
-                chimahon.ocr.Mokuro.resolveMokuroPage(mokuro, imageFiles, pageIndex)
-            } ?: return@runCatching null
-
-            chimahon.ocr.Mokuro.convertMokuroBlocks(mokuroPage).map { block ->
-                eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock(
-                    xmin = block.xmin,
-                    ymin = block.ymin,
-                    xmax = block.xmax,
-                    ymax = block.ymax,
-                    lines = block.lines,
-                    vertical = block.vertical,
-                    lineGeometries = block.lineGeometries?.map { lg ->
-                        eu.kanade.tachiyomi.ui.reader.viewer.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                    },
-                )
-            }
-        }.getOrNull()
-    }
-
-    private fun resolveChapterImageFiles(chapter: Chapter, source: Source): List<chimahon.ocr.ImageFileInfo> {
-        if (source.isLocal() == false) return emptyList()
-
-        val parts = chapter.url.split('/', limit = 2)
-        if (parts.size != 2) return emptyList()
-        val (mangaDirName, chapterName) = parts
-
-        val mangaDir = localFileSystem.getBaseDirectory()
-            ?.findFile(mangaDirName)
-            ?: return emptyList()
-
-        val chapterFile = mangaDir.findFile(chapterName)
-            ?: return emptyList()
-
-        return resolveChapterImageFiles(chapterFile, chapterName)
-    }
-
-    private fun resolveChapterImageFiles(
-        chapterFile: com.hippo.unifile.UniFile,
-        chapterName: String,
-    ): List<chimahon.ocr.ImageFileInfo> {
-        if (chapterFile.isDirectory) {
-            return chapterFile.listFiles()
-                ?.filter { it.isFile && isImageExtension(it.name) }
-                ?.sortedWith { f1, f2 ->
-                    f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty())
-                }
-                ?.map { f -> f.name.orEmpty().toMokuroImageFileInfo() }
-                .orEmpty()
-        }
-
-        if (chapterName.endsWith(".epub", ignoreCase = true)) {
-            return runCatching {
-                chapterFile.epubReader(application).use { epub ->
-                    epub.getImagesFromPages().map { it.toMokuroImageFileInfo() }
-                }
-            }.getOrElse { e ->
-                logcat(LogPriority.ERROR, e) { "Mokuro: failed to read EPUB image list for $chapterName" }
-                emptyList()
-            }
-        }
-
-        if (Archive.isSupported(chapterFile)) {
-            return runCatching {
-                chapterFile.archiveReader(application).use { reader ->
-                    reader.useEntries { entries ->
-                        entries
-                            .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
-                            .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
-                            .map { it.name.toMokuroImageFileInfo() }
-                            .toList()
-                    }
-                }
-            }.getOrElse { e ->
-                logcat(LogPriority.ERROR, e) { "Mokuro: failed to read archive image list for $chapterName" }
-                emptyList()
-            }
-        }
-
-        return emptyList()
-    }
-
-    private fun String.toMokuroImageFileInfo(): chimahon.ocr.ImageFileInfo {
-        val fileName = substringAfterLast('/').substringAfterLast('\\')
-        return chimahon.ocr.ImageFileInfo(
-            name = fileName,
-            relativePath = this,
-            basename = fileName.substringBeforeLast('.'),
-        )
-    }
-
-    private suspend fun tryLoadMokuroBlocks(
-        manga: Manga,
-        chapter: Chapter,
-        source: Source,
-        pageIndex: Int,
-    ): List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>? {
-        val chapterData = loadMokuroChapter(chapter, source) ?: return null
-        return getMokuroBlocksForPage(chapterData, pageIndex)
-    }
-
-    private fun readMokuroContent(
-        chapterFile: com.hippo.unifile.UniFile,
-        chapterName: String,
-        parentDir: com.hippo.unifile.UniFile,
-        isArchive: Boolean,
-    ): String? {
-        val mokuroBaseName = if (isArchive) {
-            chapterName.substringBeforeLast('.')
-        } else {
-            chapterName
-        }
-
-        if (chapterFile.isDirectory) {
-            val insideFile = chapterFile.listFiles()?.firstOrNull {
-                it.name?.endsWith(".mokuro", ignoreCase = true) == true
-            }
-            if (insideFile != null) {
-                logcat { "Mokuro: found inside chapter folder: ${insideFile.name}" }
-                return insideFile.openInputStream().use { it.bufferedReader().readText() }
-            }
-        }
-
-        mokuroBaseName.mokuroSidecarBaseNames().forEach { baseName ->
-            val siblingFile = parentDir.findFile("$baseName.mokuro")
-            if (siblingFile != null && siblingFile.isFile == true) {
-                logcat { "Mokuro: found as sibling: $baseName.mokuro" }
-                return siblingFile.openInputStream().use { it.bufferedReader().readText() }
-            }
-        }
-
-        if (isArchive) {
-            val archiveContent = runCatching {
-                chapterFile.archiveReader(application).use { reader ->
-                    val entry = reader.useEntries { entries ->
-                        entries.firstOrNull {
-                            it.isFile && it.name.endsWith(".mokuro", ignoreCase = true)
-                        }
-                    } ?: return@runCatching null
-
-                    reader.getInputStream(entry.name)!!.bufferedReader().use {
-                        val text = it.readText()
-                        logcat { "Mokuro: found inside archive file: ${chapterFile.name}/${entry.name}" }
-                        text
-                    }
-                }
-            }.getOrElse { e ->
-                logcat(LogPriority.ERROR, e) { "Mokuro: failed to read .mokuro file in archive for $chapterName" }
-                null
-            }
-
-            if (archiveContent != null) {
-                return archiveContent
-            }
-        }
-
-        logcat { "Mokuro: no .mokuro file found for $chapterName (tried inside folder, inside archive and siblings)" }
-        return null
-    }
-
-    private fun String.mokuroSidecarBaseNames(): List<String> {
-        val hashless = replace(Regex("_[A-Za-z0-9]{6}$"), "")
-        return if (hashless == this) listOf(this) else listOf(this, hashless)
-    }
-
-    private fun checkMokuroFileExists(chapter: Chapter, source: Source): Boolean {
-        if (source.name.equals("Mokuro", ignoreCase = true)) return true
-
-        val file = resolveChapterFile(chapter, source) ?: return false
-        val (chapterFile, baseDir, chapterName) = file
-
-        val isArchive = !chapterFile.isDirectory && (
-            chapterName.endsWith(".epub", ignoreCase = true) ||
-                Archive.isSupported(chapterFile)
-            )
-
-        val mokuroBaseName = if (isArchive) {
-            chapterName.substringBeforeLast('.')
-        } else {
-            chapterName
-        }
-
-        if (chapterFile.isDirectory) {
-            val insideFile = chapterFile.listFiles()?.firstOrNull {
-                it.name?.endsWith(".mokuro", ignoreCase = true) == true
-            }
-            if (insideFile != null) return true
-        }
-
-        mokuroBaseName.mokuroSidecarBaseNames().forEach { baseName ->
-            val siblingFile = baseDir.findFile("$baseName.mokuro")
-            if (siblingFile != null && siblingFile.isFile == true) return true
-        }
-
-        if (isArchive) {
-            val hasMokuro = runCatching {
-                chapterFile.archiveReader(application).use { reader ->
-                    reader.useEntries { entries ->
-                        entries.any { it.isFile && it.name.endsWith(".mokuro", ignoreCase = true) }
-                    }
-                }
-            }.getOrDefault(false)
-
-            if (hasMokuro) return true
-        }
-
-        return false
-    }
-
-    private fun isImageExtension(name: String?): Boolean {
-        val ext = name?.substringAfterLast('.', "")?.lowercase() ?: return false
-        return ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif", "heif", "heic", "jxl")
-    }
-
     private suspend fun fetchOcrBlocks(
         page: ReaderPage,
         ocrSource: ReaderOcrSource,
@@ -2392,109 +2002,6 @@ class ReaderViewModel @JvmOverloads constructor(
                     "twoFinger=${readerPreferences.ocrTwoFingerGestureEnabled().get()}"
             }
         }
-
-        if (
-            ocrSource.usesMokuro &&
-            (
-                source.isLocal() ||
-                    downloadProvider.findChapterDir(
-                        domainChapter.name,
-                        domainChapter.scanlator,
-                        domainChapter.url,
-                        manga.ogTitle,
-                        source,
-                    ) != null
-                )
-        ) {
-            tryLoadMokuroBlocks(manga, domainChapter, source, page.index)?.let { rawBlocks ->
-                val blocks = rawBlocks.map { it.copy(language = ocrLang.bcp47) }
-                ocrCacheMutex.withLock {
-                    ocrCache[cacheKey] = blocks
-                    trimOcrCacheLocked()
-                }
-                savePersistentOcrBlocks(
-                    ocrSource = ocrSource,
-                    manga = manga,
-                    chapter = domainChapter,
-                    source = source,
-                    pageIndex = page.index,
-                    blocks = blocks.map {
-                        chimahon.ocr.OcrTextBlock(
-                            xmin = it.xmin,
-                            ymin = it.ymin,
-                            xmax = it.xmax,
-                            ymax = it.ymax,
-                            lines = it.lines,
-                            vertical = it.vertical,
-                            lineGeometries = it.lineGeometries?.map { lg ->
-                                chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                            },
-                            language = it.language,
-                        )
-                    },
-                    language = ocrLang.bcp47,
-                )
-                val elapsedMs = SystemClock.elapsedRealtime() - startMs
-                logcat { "OCR mokuro path: chapter=${page.chapter.chapter.id} page=${page.index} blocks=${blocks.size} time=${elapsedMs}ms" }
-
-                if (ocrSource == ReaderOcrSource.AUTOMATIC && page.index < 3) {
-                    val totalPages = page.chapter.pages?.size ?: 0
-                    if (totalPages > 0) {
-                        viewModelScope.launchIO {
-                            prewarmMokuroOcr(manga, domainChapter, source, totalPages, startPage = page.index + 1)
-                        }
-                    }
-                }
-
-                return blocks
-            }
-        }
-
-        val mokuroUrl = if (ocrSource.usesMokuro) {
-            buildMokuroExtensionUrl(manga, domainChapter, source)
-        } else {
-            null
-        }
-        if (mokuroUrl != null) {
-            tryLoadMokuroFromUrl(mokuroUrl, manga, domainChapter, source, page.index, page.chapter.pages?.size ?: 0)?.let { rawBlocks ->
-                val mokuroLang = chimahon.ocr.OcrLanguage.JAPANESE.bcp47
-                val blocks = rawBlocks.map { it.copy(language = mokuroLang) }
-                ocrCacheMutex.withLock {
-                    ocrCache[cacheKey] = blocks
-                    while (ocrCache.size > maxOcrCacheEntries) {
-                        val firstKey = ocrCache.keys.firstOrNull() ?: break
-                        ocrCache.remove(firstKey)
-                    }
-                }
-                savePersistentOcrBlocks(
-                    ocrSource = ocrSource,
-                    manga = manga,
-                    chapter = domainChapter,
-                    source = source,
-                    pageIndex = page.index,
-                    blocks = blocks.map {
-                        chimahon.ocr.OcrTextBlock(
-                            xmin = it.xmin,
-                            ymin = it.ymin,
-                            xmax = it.xmax,
-                            ymax = it.ymax,
-                            lines = it.lines,
-                            vertical = it.vertical,
-                            lineGeometries = it.lineGeometries?.map { lg ->
-                                chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                            },
-                            language = it.language,
-                        )
-                    },
-                    language = mokuroLang,
-                )
-                val elapsedMs = SystemClock.elapsedRealtime() - startMs
-                logcat { "OCR mokuro extension fetch: chapter=$chapterId page=${page.index} blocks=${blocks.size} time=${elapsedMs}ms" }
-                return blocks
-            }
-        }
-
-        if (ocrSource == ReaderOcrSource.MOKURO) return emptyList()
 
         if (ocrSource.usesPersistentCache) {
             val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, source, page.index)
@@ -2683,7 +2190,6 @@ class ReaderViewModel @JvmOverloads constructor(
         @field:IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
         val ocrScanProgress: OcrScanProgress? = null,
         val ocrSource: ReaderOcrSource = ReaderOcrSource.AUTOMATIC,
-        val mokuroAvailable: Boolean = false,
 
         // SY -->
         /** for display page number in double-page mode */

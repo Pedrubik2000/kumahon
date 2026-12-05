@@ -94,7 +94,6 @@ class Downloader(
 ) {
 
     private val ocrManager: OcrManager by lazy { Injekt.get() }
-    private val mokuroSidecarCopier: MokuroSidecarCopier by lazy { Injekt.get() }
 
     /**
      * Store for persisting downloads across restarts.
@@ -462,7 +461,6 @@ class Downloader(
             } else {
                 mangaDir.findFile(chapterDirname)
             }
-            mokuroSidecarCopier.onDownloadComplete(download, finalChapterDir)
 
             val promotedQueuedOcr = ocrManager.markChapterReadyForOcr(download.manga, download.chapter)
             if (promotedQueuedOcr) {

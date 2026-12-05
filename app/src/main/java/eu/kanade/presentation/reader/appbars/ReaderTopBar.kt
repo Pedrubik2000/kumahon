@@ -48,7 +48,6 @@ fun ReaderTopBar(
     ocrEnabled: Boolean = false,
     ocrLoading: Boolean = false,
     ocrSource: ReaderOcrSource = ReaderOcrSource.AUTOMATIC,
-    mokuroAvailable: Boolean = false,
     onToggleOcr: (() -> Unit)? = null,
     onSelectOcrSource: (ReaderOcrSource) -> Unit = {},
 ) {
@@ -64,7 +63,6 @@ fun ReaderTopBar(
                     enabled = ocrEnabled || !ocrLoading,
                     ocrEnabled = ocrEnabled,
                     selectedSource = ocrSource,
-                    mokuroAvailable = mokuroAvailable,
                     onToggleOcr = it,
                     onSelectSource = onSelectOcrSource,
                 )
@@ -125,7 +123,6 @@ private fun OcrSourceAction(
     enabled: Boolean,
     ocrEnabled: Boolean,
     selectedSource: ReaderOcrSource,
-    mokuroAvailable: Boolean,
     onToggleOcr: () -> Unit,
     onSelectSource: (ReaderOcrSource) -> Unit,
 ) {
@@ -169,7 +166,7 @@ private fun OcrSourceAction(
                 expanded = sourceMenuExpanded,
                 onDismissRequest = { sourceMenuExpanded = false },
             ) {
-                ReaderOcrSource.availableSources(BuildConfig.HAS_LOCAL_OCR, mokuroAvailable).forEach { source ->
+                ReaderOcrSource.availableSources(BuildConfig.HAS_LOCAL_OCR).forEach { source ->
                     DropdownMenuItem(
                         text = { Text(source.displayName()) },
                         onClick = {
@@ -196,7 +193,6 @@ private fun ReaderOcrSource.displayName(): String {
     return stringResource(
         when (this) {
             ReaderOcrSource.AUTOMATIC -> KMR.strings.ocr_source_automatic
-            ReaderOcrSource.MOKURO -> KMR.strings.ocr_source_mokuro
             ReaderOcrSource.GOOGLE_LENS -> KMR.strings.ocr_source_google_lens
             ReaderOcrSource.LOCAL -> KMR.strings.ocr_source_local
         },

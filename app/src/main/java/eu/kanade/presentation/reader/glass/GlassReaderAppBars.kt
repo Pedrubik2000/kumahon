@@ -465,14 +465,12 @@ private val glassRound: Modifier get() = Modifier.size(44.dp).background(Glass.p
 /** The pill's word: "Auto", "Lens", "Local", "Mokuro". */
 internal fun ReaderOcrSource.shortLabel() = when (this) {
     ReaderOcrSource.AUTOMATIC -> MR.strings.glass_ocr_short_auto
-    ReaderOcrSource.MOKURO -> KMR.strings.ocr_source_mokuro
     ReaderOcrSource.GOOGLE_LENS -> MR.strings.glass_ocr_short_lens
     ReaderOcrSource.LOCAL -> KMR.strings.ocr_source_local
 }
 
 internal fun ReaderOcrSource.label() = when (this) {
     ReaderOcrSource.AUTOMATIC -> KMR.strings.ocr_source_automatic
-    ReaderOcrSource.MOKURO -> KMR.strings.ocr_source_mokuro
     ReaderOcrSource.GOOGLE_LENS -> KMR.strings.ocr_source_google_lens
     ReaderOcrSource.LOCAL -> KMR.strings.ocr_source_local
 }

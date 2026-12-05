@@ -109,7 +109,6 @@ fun ReaderAppBars(
     ocrEnabled: Boolean = false,
     ocrLoading: Boolean = false,
     ocrSource: ReaderOcrSource = ReaderOcrSource.AUTOMATIC,
-    mokuroAvailable: Boolean = false,
     onToggleOcr: (() -> Unit)? = null,
     onSelectOcrSource: (ReaderOcrSource) -> Unit = {},
     /** Glass: the live session numbers under the title. */
@@ -184,7 +183,6 @@ fun ReaderAppBars(
                     ocrEnabled = ocrEnabled,
                     ocrLoading = ocrLoading,
                     ocrSource = ocrSource,
-                    mokuroAvailable = mokuroAvailable,
                     onToggleOcr = onToggleOcr,
                     onSelectOcrSource = onSelectOcrSource,
                     // Chimahon <--
