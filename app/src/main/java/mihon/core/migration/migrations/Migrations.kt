@@ -47,6 +47,7 @@ val migrations: List<Migration>
         IntegratedHentaiMigration(),
         SetupAppUpdateMigration(),
         SetupImmersionStatsJobsMigration(),
+        CancelAnimeJobsMigration(),
         EHentaiMigration(),
         MergedMangaDedupeModeMigration(),
         // KMK <--
