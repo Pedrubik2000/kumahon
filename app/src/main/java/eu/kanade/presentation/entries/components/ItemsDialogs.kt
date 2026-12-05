@@ -29,7 +29,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlin.math.absoluteValue
-import tachiyomi.domain.entries.anime.interactor.FetchInterval as AnimeFetchInterval
 import tachiyomi.domain.manga.interactor.FetchInterval as MangaFetchInterval
 
 @Composable
@@ -130,11 +129,7 @@ fun SetIntervalDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         val size = DpSize(width = maxWidth / 2, height = 128.dp)
-                        val maxInterval = if (isManga) {
-                            MangaFetchInterval.MAX_INTERVAL
-                        } else {
-                            AnimeFetchInterval.MAX_INTERVAL
-                        }
+                        val maxInterval = MangaFetchInterval.MAX_INTERVAL
                         val items = (0..maxInterval)
                             .map {
                                 if (it == 0) {

@@ -8,8 +8,6 @@ import com.canopus.chimareader.ui.reader.resolveNovelSourceNavigationTarget
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.interactor.GetChapter
-import tachiyomi.domain.entries.anime.interactor.GetAnime
-import tachiyomi.domain.episode.interactor.GetEpisode
 import tachiyomi.domain.immersion.model.AnalyticsSourceOccurrence
 import tachiyomi.domain.immersion.model.SourceKind
 import tachiyomi.domain.immersion.model.parseCanonicalSourceLocator
@@ -74,25 +72,7 @@ object StatsSourceNavigator {
             }
             SourceKind.SUBTITLE_CUE,
             SourceKind.VIDEO_OCR_REGION,
-            -> {
-                val animeId = locator.parts.getOrNull(0)
-                    ?.removePrefix("video:")
-                    ?.toLongOrNull()
-                    ?: return null
-                val episodeId = locator.parts.getOrNull(1)
-                    ?.removePrefix("episode:")
-                    ?.toLongOrNull()
-                    ?: return null
-                val positionPart = if (locator.sourceKind == SourceKind.SUBTITLE_CUE) 4 else 2
-                val positionMillis = locator.parts.getOrNull(positionPart)
-                    ?.toLongOrNull()
-                    ?.takeIf { it >= 0 }
-                    ?: return null
-                val anime = Injekt.get<GetAnime>().await(animeId) ?: return null
-                val episode = Injekt.get<GetEpisode>().await(episodeId) ?: return null
-                if (episode.animeId != anime.id) return null
-                Destination.Video(anime.id, episode.id, positionMillis)
-            }
+            -> null // Trim: no video player any more
         }
     }
 

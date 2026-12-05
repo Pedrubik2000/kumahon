@@ -27,14 +27,6 @@ import eu.kanade.domain.track.interactor.SyncChapterProgressWithTrack
 import eu.kanade.domain.track.interactor.TrackChapter
 import mihon.data.extension.repository.ExtensionStoreRepositoryImpl
 import mihon.data.extension.service.ExtensionStoreService
-import mihon.data.repository.AnimeExtensionRepoRepositoryImpl
-import mihon.domain.animeextensionrepo.interactor.CreateAnimeExtensionRepo
-import mihon.domain.animeextensionrepo.interactor.DeleteAnimeExtensionRepo
-import mihon.domain.animeextensionrepo.interactor.GetAnimeExtensionRepo
-import mihon.domain.animeextensionrepo.interactor.GetAnimeExtensionRepoCount
-import mihon.domain.animeextensionrepo.interactor.ReplaceAnimeExtensionRepo
-import mihon.domain.animeextensionrepo.interactor.UpdateAnimeExtensionRepo
-import mihon.domain.animeextensionrepo.repository.AnimeExtensionRepoRepository
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.extension.interactor.AddExtensionStore
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
@@ -48,19 +40,14 @@ import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.domain.upcoming.interactor.GetUpcomingManga
 import tachiyomi.data.category.CategoryRepositoryImpl
 import tachiyomi.data.chapter.ChapterRepositoryImpl
-import tachiyomi.data.custombutton.CustomButtonRepositoryImpl
-import tachiyomi.data.history.AnimeHistoryRepositoryImpl
 import tachiyomi.data.history.HistoryRepositoryImpl
 import tachiyomi.data.history.SearchHistoryRepositoryImpl
 import tachiyomi.data.manga.MangaRepositoryImpl
 import tachiyomi.data.release.ReleaseServiceImpl
 import tachiyomi.data.source.SourceRepositoryImpl
 import tachiyomi.data.source.StubSourceRepositoryImpl
-import tachiyomi.data.source.anime.AnimeSourceRepositoryImpl
-import tachiyomi.data.source.anime.StubAnimeSourceRepositoryImpl
 import tachiyomi.data.track.TrackRepositoryImpl
 import tachiyomi.data.updates.UpdatesRepositoryImpl
-import tachiyomi.data.updates.anime.AnimeUpdatesRepositoryImpl
 import tachiyomi.domain.category.interactor.CreateCategoryWithName
 import tachiyomi.domain.category.interactor.DeleteCategory
 import tachiyomi.domain.category.interactor.GetCategories
@@ -81,27 +68,16 @@ import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.repository.ChapterRepository
-import tachiyomi.domain.custombuttons.interactor.CreateCustomButton
-import tachiyomi.domain.custombuttons.interactor.DeleteCustomButton
-import tachiyomi.domain.custombuttons.interactor.GetCustomButtons
-import tachiyomi.domain.custombuttons.interactor.ReorderCustomButton
-import tachiyomi.domain.custombuttons.interactor.ToggleFavoriteCustomButton
-import tachiyomi.domain.custombuttons.interactor.UpdateCustomButton
-import tachiyomi.domain.custombuttons.repository.CustomButtonRepository
 import tachiyomi.domain.history.interactor.ClearSearchHistory
 import tachiyomi.domain.history.interactor.DeleteSearchHistory
 import tachiyomi.domain.history.interactor.GetAllHistory
-import tachiyomi.domain.history.interactor.GetAnimeHistory
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.GetSearchHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
-import tachiyomi.domain.history.interactor.RemoveAnimeHistory
 import tachiyomi.domain.history.interactor.RemoveHistory
-import tachiyomi.domain.history.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.interactor.UpsertSearchHistory
-import tachiyomi.domain.history.repository.AnimeHistoryRepository
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.history.repository.SearchHistoryRepository
 import tachiyomi.domain.manga.interactor.FetchInterval
@@ -118,9 +94,6 @@ import tachiyomi.domain.manga.interactor.UpdateMangaNotes
 import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.domain.release.service.ReleaseService
-import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
-import tachiyomi.domain.source.anime.repository.AnimeSourceRepository
-import tachiyomi.domain.source.anime.repository.StubAnimeSourceRepository
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.interactor.GetSourcesWithNonLibraryManga
 import tachiyomi.domain.source.repository.SourceRepository
@@ -130,8 +103,6 @@ import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.domain.track.repository.TrackRepository
-import tachiyomi.domain.updates.anime.interactor.GetAnimeUpdates
-import tachiyomi.domain.updates.anime.repository.AnimeUpdatesRepository
 import tachiyomi.domain.updates.interactor.GetUpdates
 import tachiyomi.domain.updates.repository.UpdatesRepository
 import uy.kohesive.injekt.api.InjektModule
@@ -215,10 +186,6 @@ class DomainModule : InjektModule {
         addFactory { RemoveHistory(get()) }
         addFactory { GetTotalReadDuration(get()) }
 
-        addSingletonFactory<AnimeHistoryRepository> { AnimeHistoryRepositoryImpl(get()) }
-        addFactory { GetAnimeHistory(get()) }
-        addFactory { UpsertAnimeHistory(get()) }
-        addFactory { RemoveAnimeHistory(get()) }
 
         addSingletonFactory<SearchHistoryRepository> { SearchHistoryRepositoryImpl(get()) }
         addFactory { GetSearchHistory(get()) }
@@ -228,13 +195,6 @@ class DomainModule : InjektModule {
 
         addFactory { DeleteDownload(get(), get()) }
 
-        addSingletonFactory<CustomButtonRepository> { CustomButtonRepositoryImpl(get()) }
-        addFactory { CreateCustomButton(get()) }
-        addFactory { DeleteCustomButton(get()) }
-        addFactory { GetCustomButtons(get()) }
-        addFactory { UpdateCustomButton(get()) }
-        addFactory { ReorderCustomButton(get()) }
-        addFactory { ToggleFavoriteCustomButton(get()) }
 
 
 
@@ -244,8 +204,6 @@ class DomainModule : InjektModule {
 
         addSingletonFactory<UpdatesRepository> { UpdatesRepositoryImpl(get()) }
         addFactory { GetUpdates(get()) }
-        addSingletonFactory<AnimeUpdatesRepository> { AnimeUpdatesRepositoryImpl(get()) }
-        addFactory { GetAnimeUpdates(get()) }
 
         addSingletonFactory<SourceRepository> { SourceRepositoryImpl(get(), get()) }
         addSingletonFactory<StubSourceRepository> { StubSourceRepositoryImpl(get()) }
@@ -269,16 +227,6 @@ class DomainModule : InjektModule {
         addFactory { RemoveExtensionStore(get()) }
         addFactory { UpdateExtensionStores(get()) }
 
-        addSingletonFactory<AnimeExtensionRepoRepository> { AnimeExtensionRepoRepositoryImpl(get()) }
-        addSingletonFactory<StubAnimeSourceRepository> { StubAnimeSourceRepositoryImpl(get()) }
-        addSingletonFactory<AnimeSourceRepository> { AnimeSourceRepositoryImpl(get(), get()) }
-        addFactory { GetRemoteAnime(get()) }
-        addFactory { GetAnimeExtensionRepo(get()) }
-        addFactory { GetAnimeExtensionRepoCount(get()) }
-        addFactory { CreateAnimeExtensionRepo(get(), get()) }
-        addFactory { DeleteAnimeExtensionRepo(get()) }
-        addFactory { ReplaceAnimeExtensionRepo(get()) }
-        addFactory { UpdateAnimeExtensionRepo(get(), get()) }
 
         addFactory { ToggleIncognito(get()) }
         addFactory { GetIncognitoState(get(), get(), get()) }

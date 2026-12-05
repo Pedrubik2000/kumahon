@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.compose.runtime.Immutable
 import com.canopus.chimareader.data.BookStorage
 import tachiyomi.core.common.util.lang.withIOContext
-import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.immersion.model.AnalyticsTitleRow
 import tachiyomi.domain.immersion.model.MediaKind
 import tachiyomi.domain.immersion.model.TitleId
@@ -92,7 +91,6 @@ class StatsTitleMetadataResolver internal constructor(
         fun create(
             application: Application = Injekt.get(),
             mangaRepository: MangaRepository = Injekt.get(),
-            animeRepository: AnimeRepository = Injekt.get(),
         ) = StatsTitleMetadataResolver(
             mangaLookup = { ids ->
                 mangaRepository.getMangaByIds(ids.toList())
@@ -125,17 +123,7 @@ class StatsTitleMetadataResolver internal constructor(
                         )
                     }
             },
-            videoLookup = { ids ->
-                animeRepository.getAnimeByIds(ids.toList())
-                    .associate { anime ->
-                        anime.id to StatsTitleLocalRecord(
-                            displayTitle = anime.title,
-                            author = anime.author,
-                            coverLocation = anime.thumbnailUrl,
-                            favorite = anime.favorite,
-                        )
-                    }
-            },
+            videoLookup = { emptyMap() }, // Trim: anime library removed; video titles keep their stored stats
         )
     }
 }

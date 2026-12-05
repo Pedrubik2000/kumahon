@@ -27,12 +27,6 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.toChapterUpdate
 import tachiyomi.domain.download.service.DownloadPreferences
-import tachiyomi.domain.entries.anime.interactor.GetAnime
-import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.episode.interactor.GetEpisode
-import tachiyomi.domain.episode.interactor.UpdateEpisode
-import tachiyomi.domain.episode.model.Episode
-import tachiyomi.domain.episode.model.toEpisodeUpdate
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
@@ -51,11 +45,8 @@ import eu.kanade.tachiyomi.BuildConfig.APPLICATION_ID as ID
 class NotificationReceiver : BroadcastReceiver() {
 
     private val getManga: GetManga by injectLazy()
-    private val getAnime: GetAnime by injectLazy()
     private val getChapter: GetChapter by injectLazy()
-    private val getEpisode: GetEpisode by injectLazy()
     private val updateChapter: UpdateChapter by injectLazy()
-    private val updateEpisode: UpdateEpisode by injectLazy()
     private val downloadManager: DownloadManager by injectLazy()
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -133,17 +124,6 @@ class NotificationReceiver : BroadcastReceiver() {
                 val mangaId = intent.getLongExtra(EXTRA_MANGA_ID, -1)
                 if (mangaId > -1) {
                     downloadChapters(urls, mangaId)
-                }
-            }
-            ACTION_MARK_AS_SEEN -> {
-                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-                if (notificationId > -1) {
-                    dismissNotification(context, notificationId, intent.getIntExtra(EXTRA_GROUP_ID, 0))
-                }
-                val urls = intent.getStringArrayExtra(EXTRA_EPISODE_URL) ?: return
-                val animeId = intent.getLongExtra(EXTRA_ANIME_ID, -1)
-                if (animeId > -1) {
-                    markAsSeen(urls, animeId)
                 }
             }
         }
@@ -279,14 +259,6 @@ class NotificationReceiver : BroadcastReceiver() {
             val manga = getManga.await(mangaId) ?: return@launchIO
             val chapters = chapterUrls.mapNotNull { getChapter.await(it, mangaId) }
             downloadManager.downloadChapters(manga, chapters)
-        }
-    }
-
-    private fun markAsSeen(episodeUrls: Array<String>, animeId: Long) {
-        launchIO {
-            val toUpdate = episodeUrls.mapNotNull { getEpisode.await(it, animeId) }
-                .map { it.copy(seen = true).toEpisodeUpdate() }
-            updateEpisode.awaitAll(toUpdate)
         }
     }
 
@@ -605,82 +577,6 @@ class NotificationReceiver : BroadcastReceiver() {
             return PendingIntent.getActivity(
                 context,
                 animeId.hashCode(),
-                newIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
-         * Returns [PendingIntent] that opens the anime info controller.
-         *
-         * @param context context of application
-         * @param anime anime of episode
-         */
-        internal fun openEpisodePendingActivity(context: Context, anime: Anime, groupId: Int): PendingIntent {
-            val newIntent = Intent(context, MainActivity::class.java).setAction(Constants.SHORTCUT_ANIME)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(Constants.ANIME_EXTRA, anime.id)
-                .putExtra("notificationId", anime.id.hashCode())
-                .putExtra("groupId", groupId)
-            return PendingIntent.getActivity(
-                context,
-                anime.id.hashCode(),
-                newIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
-         * Returns [PendingIntent] that marks episodes as seen.
-         *
-         * @param context context of application
-         * @param anime anime of episodes
-         * @param episodes episodes to mark seen
-         */
-        internal fun markAsSeenPendingBroadcast(
-            context: Context,
-            anime: Anime,
-            episodes: Array<Episode>,
-            groupId: Int,
-        ): PendingIntent {
-            val newIntent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_MARK_AS_SEEN
-                putExtra(EXTRA_EPISODE_URL, episodes.map { it.url }.toTypedArray())
-                putExtra(EXTRA_ANIME_ID, anime.id)
-                putExtra(EXTRA_NOTIFICATION_ID, anime.id.hashCode())
-                putExtra(EXTRA_GROUP_ID, groupId)
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                anime.id.hashCode(),
-                newIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
-         * Returns [PendingIntent] that downloads episodes.
-         *
-         * @param context context of application
-         * @param anime anime of episodes
-         * @param episodes episodes to download
-         */
-        internal fun downloadEpisodesPendingBroadcast(
-            context: Context,
-            anime: Anime,
-            episodes: Array<Episode>,
-            groupId: Int,
-        ): PendingIntent {
-            val newIntent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_DOWNLOAD_EPISODE
-                putExtra(EXTRA_EPISODE_URL, episodes.map { it.url }.toTypedArray())
-                putExtra(EXTRA_ANIME_ID, anime.id)
-                putExtra(EXTRA_NOTIFICATION_ID, anime.id.hashCode())
-                putExtra(EXTRA_GROUP_ID, groupId)
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                anime.id.hashCode(),
                 newIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )

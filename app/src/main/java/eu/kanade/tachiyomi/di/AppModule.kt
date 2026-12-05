@@ -17,7 +17,6 @@ import com.canopus.chimareader.ttusync.SyncSettingsRepository
 import com.canopus.chimareader.ttusync.TtuOAuthManager
 import com.canopus.chimareader.ttusync.TtuSyncManager
 import com.canopus.chimareader.ui.reader.NovelReaderActivity
-import dataanime.Animehistory
 import eu.kanade.domain.track.store.DelayedTrackingStore
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
@@ -70,21 +69,10 @@ import tachiyomi.data.Mangas
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.Reading_sessions
 import tachiyomi.data.StringListColumnAdapter
-import tachiyomi.data.handlers.anime.AndroidAnimeDatabaseHandler
-import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
-import tachiyomi.data.track.anime.AnimeTrackRepositoryImpl
-import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StorageManager
-import tachiyomi.domain.track.anime.repository.AnimeTrackRepository
-import tachiyomi.mi.data.AnimeDatabase
-import tachiyomi.source.local.entries.anime.LocalAnimeFetchTypeManager
 import tachiyomi.source.local.image.LocalCoverManager
-import tachiyomi.source.local.image.anime.LocalAnimeBackgroundManager
-import tachiyomi.source.local.image.anime.LocalAnimeCoverManager
-import tachiyomi.source.local.image.anime.LocalEpisodeThumbnailManager
 import tachiyomi.source.local.io.LocalSourceFileSystem
-import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import uy.kohesive.injekt.api.InjektModule
 import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addSingleton
@@ -147,57 +135,6 @@ class AppModule(val app: Application) : InjektModule {
             AndroidDatabaseHandler(
                 get(),
                 sqlDriverManga,
-            )
-        }
-
-        val sqlDriverAnime = AndroidSqliteDriver(
-            schema = AnimeDatabase.Schema,
-            context = app,
-            name = "tachiyomi.animedb",
-            factory = if (isDebugBuildType && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                FrameworkSQLiteOpenHelperFactory()
-            } else {
-                RequerySQLiteOpenHelperFactory()
-            },
-            callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    setPragma(db, "foreign_keys = ON")
-                    setPragma(db, "journal_mode = WAL")
-                    setPragma(db, "synchronous = NORMAL")
-                }
-                private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
-                    val cursor = db.query("PRAGMA $pragma")
-                    cursor.moveToFirst()
-                    cursor.close()
-                }
-            },
-        )
-
-        addSingletonFactory {
-            AnimeDatabase(
-                driver = sqlDriverAnime,
-                animehistoryAdapter = Animehistory.Adapter(
-                    last_seenAdapter = DateColumnAdapter,
-                ),
-                animesAdapter = dataanime.Animes.Adapter(
-                    genreAdapter = StringListColumnAdapter,
-                    update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
-                    fetch_typeAdapter = FetchTypeColumnAdapter,
-                ),
-            )
-        }
-
-        addSingletonFactory<AnimeDatabaseHandler> {
-            AndroidAnimeDatabaseHandler(
-                get(),
-                sqlDriverAnime,
-            )
-        }
-
-        addSingletonFactory<AnimeTrackRepository> {
-            AnimeTrackRepositoryImpl(
-                get(),
             )
         }
 
