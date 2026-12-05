@@ -28,7 +28,6 @@ import eu.kanade.tachiyomi.source.online.NamespaceSource
 import eu.kanade.tachiyomi.source.online.UrlImportableSource
 import eu.kanade.tachiyomi.util.asJsoup
 import exh.debug.DebugToggles
-import exh.eh.EHTags
 import exh.eh.EHentaiUpdateHelper
 import exh.eh.EHentaiUpdateWorkerConstants
 import exh.eh.GalleryEntry
@@ -1131,8 +1130,8 @@ class EHentai(
         Filter.AutoComplete(
             name = "Tags",
             hint = "Search tags here (limit of 8)",
-            values = EHTags.getNamespaces().map { "$it:" } + EHTags.getAllTags(),
-            skipAutoFillTags = EHTags.getNamespaces().map { "$it:" },
+            values = emptyList(), // Trim: tag autocomplete list removed
+            skipAutoFillTags = emptyList(),
             validPrefixes = listOf("-", "~"),
             state = emptyList(),
         )
