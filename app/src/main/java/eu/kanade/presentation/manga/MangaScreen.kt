@@ -509,8 +509,8 @@ private fun MangaScreenSmallImpl(
                 },
                 // KMK <--
                 onClickRecommend = null,
-                onClickMergedSettings = onMergedSettingsClicked.takeIf { state.manga.source == MERGED_SOURCE_ID },
-                onClickMerge = onMergeClicked.takeIf { state.showMergeInOverflow },
+                onClickMergedSettings = null,
+                onClickMerge = null,
                 // SY <--
                 actionModeCounter = selectedChapterCount,
                 onCancelActionMode = { onAllChapterSelected(false) },
@@ -665,7 +665,7 @@ private fun MangaScreenSmallImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                             // SY -->
-                            onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
+                            onMergeClicked = null,
                             // SY <--
                             // KMK -->
                             status = state.manga.status,
@@ -765,7 +765,7 @@ private fun MangaScreenSmallImpl(
                         ) {
                             MangaInfoButtons(
                                 showRecommendsButton = !state.showRecommendationsInOverflow,
-                                showMergeWithAnotherButton = state.showMergeWithAnother,
+                                showMergeWithAnotherButton = false,
                                 onRecommendClicked = onRecommendClicked,
                                 onMergeWithAnotherClicked = onMergeWithAnotherClicked,
                             )
@@ -971,8 +971,8 @@ private fun MangaScreenLargeImpl(
                 },
                 // KMK <--
                 onClickRecommend = null,
-                onClickMergedSettings = onMergedSettingsClicked.takeIf { state.manga.source == MERGED_SOURCE_ID },
-                onClickMerge = onMergeClicked.takeIf { state.showMergeInOverflow },
+                onClickMergedSettings = null,
+                onClickMerge = null,
                 // SY <--
                 actionModeCounter = selectedChapterCount,
                 onSelectAll = { onAllChapterSelected(true) },
@@ -1121,7 +1121,7 @@ private fun MangaScreenLargeImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                             // SY -->
-                            onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
+                            onMergeClicked = null,
                             // SY <--
                             // KMK -->
                             status = state.manga.status,
@@ -1155,7 +1155,7 @@ private fun MangaScreenLargeImpl(
                         if (!state.showRecommendationsInOverflow || state.showMergeWithAnother) {
                             MangaInfoButtons(
                                 showRecommendsButton = !state.showRecommendationsInOverflow,
-                                showMergeWithAnotherButton = state.showMergeWithAnother,
+                                showMergeWithAnotherButton = false,
                                 onRecommendClicked = onRecommendClicked,
                                 onMergeWithAnotherClicked = onMergeWithAnotherClicked,
                             )

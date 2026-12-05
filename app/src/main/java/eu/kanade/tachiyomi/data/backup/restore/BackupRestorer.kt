@@ -91,7 +91,9 @@ class BackupRestorer(
     }
 
     private suspend fun restoreFromFile(uri: Uri, options: RestoreOptions) {
-        val backup = BackupDecoder(context).decode(uri)
+        val decoded = BackupDecoder(context).decode(uri)
+        // Trim 4: merged manga are gone; a merged entry in an old backup is skipped (its merged references stay unread)
+        val backup = decoded.copy(backupManga = decoded.backupManga.filter { it.source != exh.source.MERGED_SOURCE_ID })
 
         // Store source mapping for error messages
         val backupMaps = backup.backupSources

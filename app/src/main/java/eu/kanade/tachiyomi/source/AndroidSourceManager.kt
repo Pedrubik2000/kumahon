@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.Excnn
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
-import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Nyaa
 import eu.kanade.tachiyomi.source.online.all.Pururin
@@ -103,7 +102,6 @@ class AndroidSourceManager(
                         ),
                     ).apply {
                         // SY -->
-                        put(MERGED_SOURCE_ID, MergedSource())
                         // SY <--
                         Excnn().let { put(it.id, it) }
                         X3dl().let { put(it.id, it) }

@@ -46,7 +46,6 @@ val migrations: List<Migration>
         SetupAppUpdateMigration(),
         SetupImmersionStatsJobsMigration(),
         CancelAnimeJobsMigration(),
-        MergedMangaDedupeModeMigration(),
         // KMK <--
         TrustExtensionRepositoryMigration(),
         CategoryPreferencesCleanupMigration(),

@@ -72,7 +72,6 @@ import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
-import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsDialog
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -88,7 +87,6 @@ import exh.source.anyIs
 import exh.source.getMainSource
 import exh.source.isEhBasedSource
 import exh.ui.metadata.MetadataViewScreen
-import exh.ui.smartsearch.SmartSearchScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -379,11 +377,9 @@ class MangaScreen(
             },
             onEditInfoClicked = screenModel::showEditMangaInfoDialog,
             onRecommendClicked = {},
-            onMergedSettingsClicked = screenModel::showEditMergedSettingsDialog,
-            onMergeClicked = { openSmartSearch(navigator, successState.manga) },
-            onMergeWithAnotherClicked = {
-                mergeWithAnother(navigator, context, successState.manga, screenModel::smartSearchMerge)
-            },
+            onMergedSettingsClicked = {},
+            onMergeClicked = {},
+            onMergeWithAnotherClicked = {},
             onOpenPagePreview = { page ->
                 openPagePreview(context, successState.chapters.minByOrNull { it.chapter.sourceOrder }?.chapter, page)
             },
@@ -614,19 +610,6 @@ class MangaScreen(
                 )
             }
 
-            is MangaScreenModel.Dialog.EditMergedSettings -> {
-                EditMergedSettingsDialog(
-                    mergedData = dialog.mergedData,
-                    onDismissRequest = screenModel::dismissDialog,
-                    onDeleteClick = screenModel::deleteMerge,
-                    onPositiveClick = screenModel::updateMergeSettings,
-                    // KMK -->
-                    onOpenEntryClick = { merge ->
-                        merge.mangaId?.let { navigator.push(MangaScreen(it)) }
-                    },
-                    // KMK <--
-                )
-            }
             // SY <--
             // KMK -->
             is MangaScreenModel.Dialog.ClearManga -> {
@@ -833,19 +816,10 @@ class MangaScreen(
     // KMK -->
     private fun browseSource(navigator: Navigator, source: Source, useNewSourceNavigation: Boolean) {
         val screen = when {
-            // Clicked on source of an entry being merged with previous entry or
-            // source of an recommending entry (to search again)
-            smartSearchConfig != null -> SmartSearchScreen(source.id, smartSearchConfig)
             useNewSourceNavigation -> SourceFeedScreen(source.id)
             else -> BrowseSourceScreen(source.id, GetRemoteManga.QUERY_POPULAR)
         }
         when (screen) {
-            // When doing a migrate/recommend => replace previous screen to perform search again.
-            is SmartSearchScreen -> {
-                navigator.popUntil { it is SmartSearchScreen }
-                if (navigator.size > 1) navigator.replace(screen) else navigator.push(screen)
-            }
-
             is SourceFeedScreen -> {
                 navigator.popUntil { it is SourceFeedScreen }
                 if (navigator.size > 1) navigator.replace(screen) else navigator.push(screen)
@@ -870,45 +844,7 @@ class MangaScreen(
     // SY <--
 
     // EXH -->
-    /**
-     * Called when click Merge on an entry to search for entries to merge.
-     */
-    private fun openSmartSearch(navigator: Navigator, manga: Manga) {
-        val smartSearchConfig = SourcesScreen.SmartSearchConfig(manga.title, manga.id)
 
-        navigator.push(SourcesScreen(smartSearchConfig))
-    }
-
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun mergeWithAnother(
-        navigator: Navigator,
-        context: Context,
-        manga: Manga,
-        smartSearchMerge: suspend (Manga, Long) -> Manga,
-    ) {
-        launchUI {
-            try {
-                val mergedManga = withNonCancellableContext {
-                    smartSearchMerge(manga, smartSearchConfig?.origMangaId!!)
-                }
-
-                navigator.popUntil { it is SourcesScreen }
-                navigator.pop()
-                // KMK -->
-                if (navigator.lastItem !is MangaScreen) {
-                    navigator push MangaScreen(mergedManga.id)
-                } else {
-                    // KMK <--
-                    navigator replace MangaScreen(mergedManga.id)
-                }
-                context.toast(SYMR.strings.entry_merged)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-
-                context.toast(context.stringResource(SYMR.strings.failed_merge, e.message.orEmpty()))
-            }
-        }
-    }
     // EXH <--
 
 }
