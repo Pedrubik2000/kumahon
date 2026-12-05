@@ -18,6 +18,8 @@ class WordCardLogicTest {
         g.map { it.indices } shouldBe listOf(listOf(1), listOf(2, 5), listOf(3, 4))
         WordCardLogic.groups(all.take(1), 0) shouldBe emptyList()
         WordCardLogic.groups(all, 2).first().indices shouldBe listOf(0, 1) // the shown one never repeats
+        // a sub-entry with the same word and reading (給食センター under 給食) is not another reading
+        WordCardLogic.groups(listOf(Cand("給食", "きゅうしょく", "給食"), Cand("給食", "きゅうしょく", "給食")), 0) shouldBe emptyList()
     }
 
     @Test

@@ -220,6 +220,8 @@ internal fun GlassLookupCard(
         }
     }
 
+    // the popup takes its text style from the reader (a serif): the card speaks the look's Inter, Japanese falls back to the system face
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = eu.kanade.presentation.glass.Glass.font))) {
     Box(Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth().then(if (quick != null) Modifier.alpha(0f) else Modifier)) {
         // ── header ──
@@ -306,6 +308,7 @@ internal fun GlassLookupCard(
         actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = ::add, rate = ::rate, undo = ::undo, unmine = ::unmine),
         modifier = Modifier.matchParentSize(),
     )
+    }
     }
 }
 

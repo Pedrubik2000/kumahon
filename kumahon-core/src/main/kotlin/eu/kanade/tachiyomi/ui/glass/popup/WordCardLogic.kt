@@ -18,7 +18,8 @@ object WordCardLogic {
      */
     fun groups(all: List<Cand>, shown: Int): List<Group> {
         val first = all.firstOrNull() ?: return emptyList()
-        val by = all.indices.filter { it != shown }.groupBy {
+        // the same word with the same reading is another entry of it (a dictionary's sub-entry, 給食センター under 給食), not an alternative
+        val by = all.indices.filter { it != shown && (it == 0 || !(all[it].expression == first.expression && all[it].reading == first.reading)) }.groupBy {
             val c = all[it]
             when {
                 c.expression == first.expression -> Kind.READINGS
