@@ -1061,7 +1061,7 @@
     <string name="glass_settings_privacy">Privacy</string>
     <string name="glass_settings_privacy_sub">Lock · incognito · secure screen</string>
     <string name="glass_settings_about">About</string>
-    <string name="glass_settings_about_sub">Version · all settings · classic view</string>
+    <string name="glass_settings_about_sub">Version · all settings · setup</string>
     <string name="glass_settings_order">Order · tried top to bottom for each volume</string>
     <string name="glass_settings_no_sources">No Real-Debrid sources installed</string>
     <string name="glass_settings_move_up">Move %1$s up</string>
@@ -1089,7 +1089,7 @@
     <string name="glass_about_licences_sub">Mihon, Komikku, chimahon and the libraries they use</string>
     <string name="glass_about_github_sub">github.com/Pedrubik2000/kumahon · releases and code</string>
     <string name="glass_about_advanced">Advanced</string>
-    <string name="glass_about_line">%1$s · all settings · classic view</string>
+    <string name="glass_about_line">%1$s · all settings · setup</string>
     <string name="glass_settings_all">All settings</string>
     <string name="glass_settings_all_sub">The classic settings, every option</string>
     <string name="glass_settings_classic_sub">The classic app: Novels, Anime, History, Updates</string>
