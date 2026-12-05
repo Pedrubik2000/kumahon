@@ -23,7 +23,7 @@ How it works:
 - Open a title, tap a volume, and it is fetched through Real-Debrid from the source that has it. Without a Real-Debrid account the same tap offers a download by hand or a torrent.
 - Volumes land in plain series folders on the tablet.
 
-The new screens are made for tablets, and phones get their own narrow version (Settings › Appearance › *New look on phones* switches it off). The classic Chimahon screens stay one tap away (Settings › About › Classic view).
+The screens are made for tablets, and phones get their own narrow version. Since 1.8 the classic Chimahon screens are gone.
 
 Since 1.4.49 the new screens have their own look: square, no outlines, the Inter typeface and Phosphor icons, in dark
 and in light (Settings › Look: follow the phone, dark or light, and one of five colours). Two pictures below
@@ -166,7 +166,7 @@ You need an Android tablet or phone (Android 8.0 or higher) and an AniList accou
 
 The manga side of the original is still here: tap a word on a page to look it up (OCR), Yomitan dictionaries with pitch accent, and Anki card mining. The two-finger tap that toggles OCR is off by default (reader settings turn it on). See the [original README](https://github.com/sohilsayed/chimahon#readme) for those.
 
-The original's novel reader, mokuro support and anime player are still in the code, but this fork does not work on them or test them. Light novels on your AniList list are hidden in the new screens. For novels or mokuro, use the original Chimahon.
+Since 1.8 kumahon is trimmed to what it is for: the anime player, the classic screens, trackers other than AniList, widgets, reading modes other than right-to-left pages, and every app language except English and Spanish are gone. The original's novel reader and mokuro support are still in the code, but this fork does not work on them or test them. Light novels on your AniList list are hidden in the new screens. For novels or mokuro, use the original Chimahon.
 
 ## 🤝 Credits
 
