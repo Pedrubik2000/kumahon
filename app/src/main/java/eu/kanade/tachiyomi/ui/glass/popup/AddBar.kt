@@ -34,13 +34,14 @@ internal fun AddBar(
     onUndo: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     arrows: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (status == null) {
             GlassRoundButton("check", onMark, description = if (marked) "Marked known" else "Mark known", tint = if (marked) Glass.green else null)
-            if (marked) { Pill("Add anyway", onAdd, small = true); Row(Modifier.weight(1f)) {} }
-            else Pill(if (target != null) "Add · $target" else "Add", onAdd, Modifier.weight(1f), primary = true, icon = "plus", centered = true)
+            if (marked) { Pill("Add anyway", onAdd, small = true, enabled = enabled); Row(Modifier.weight(1f)) {} }
+            else Pill(if (target != null) "Add · $target" else "Add", onAdd, Modifier.weight(1f), primary = true, icon = "plus", centered = true, enabled = enabled)
         } else {
             val failed = status == WordMine.S.FAILED
             Row(Modifier.weight(1f).height(Glass.button).background(Glass.soft2).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

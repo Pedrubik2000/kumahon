@@ -48,7 +48,10 @@ internal object WordMine {
     /** The queued job: when it ends without ever starting (cancelled with its scope), the press is taken back. */
     fun attach(key: String, e: Entry, job: Job) {
         e.job = job
-        job.invokeOnCompletion { if (!e.ran) { drop(key, e); if (!e.cancelled) { e.revert(); chimahon.ocr.KumapieColours.clear() } } }
+        // players end their jobs off the main thread; the state and the page's colours are Main's
+        job.invokeOnCompletion {
+            if (!e.ran) android.os.Handler(android.os.Looper.getMainLooper()).post { drop(key, e); if (!e.cancelled) { e.revert(); chimahon.ocr.KumapieColours.clear() } }
+        }
     }
 
     /** A press that was never queued, or whose job ended unstarted. */

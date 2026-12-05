@@ -64,7 +64,19 @@ internal class QuickModel(
     /** The first shown entry as a character card (null: an ordinary word), and the dictionary its face is read from. */
     val char: chimahon.chardict.CharacterEntry.Card? = null,
     val charDict: String = "",
-)
+    /** Not null = no entry to draw (word card A, E1 "No entry in your dictionaries" / E8 "Loading dictionaries…"): this dim line stands for the meanings, and + Add adds the bare word. */
+    val note: String? = null,
+    /** The lookup is still running: + Add is greyed until the real card replaces this one. */
+    val loading: Boolean = false,
+) {
+    companion object {
+        /** The tapped text as a card without an entry: the reading is the text itself when it is kana, else empty. */
+        fun bare(text: String, note: String, loading: Boolean = false) = QuickModel(
+            text, text.takeIf { t -> t.all { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヺ' || it == 'ー' } }.orEmpty(), text,
+            QuickMeaning.Card("", emptyList(), emptyList(), emptyList(), 0), null, 0, null, note = note, loading = loading,
+        )
+    }
+}
 
 /** Null = nothing to draw (no meaning text) or anything went wrong: the caller then shows today's popup. Never throws. */
 internal fun quickModel(result: LookupResult?, context: android.content.Context): QuickModel? = runCatching {
@@ -153,7 +165,7 @@ internal fun QuickLookupCard(
                     }
                 }
             }
-            if (audioEnabled) GlassRoundButton("speaker", actions.audio, Modifier.size(40.dp), description = "Play audio")
+            if (audioEnabled && model.note == null) GlassRoundButton("speaker", actions.audio, Modifier.size(40.dp), description = "Play audio")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val diagram = model.pitch != null && showPitchDiagram
@@ -176,7 +188,7 @@ internal fun QuickLookupCard(
             Text(status, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val m = model.meaning
-        Text(
+        if (model.note != null) Text(model.note, color = Glass.secondary, fontSize = Glass.body, modifier = Modifier.padding(top = 6.dp)) else Text(
             (listOf(m.dictionary) + m.tags).joinToString(" · ").uppercase(), color = Glass.secondary, fontSize = 11.sp,
             letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
         )
@@ -212,7 +224,7 @@ internal fun QuickLookupCard(
         }
         when {
             state == null -> Unit
-            bar == PopupLogic.Bar.MINE -> AddBar(marked, mine, undoable, alts?.target, actions.mark, actions.mine, actions.unmine, actions.mine) { QuickArrows(arrowsEnabled, actions.open) }
+            bar == PopupLogic.Bar.MINE -> AddBar(marked, mine, undoable, alts?.target, actions.mark, actions.mine, actions.unmine, actions.mine, enabled = !model.loading) { QuickArrows(arrowsEnabled, actions.open) }
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasCard) GlassRoundButton("check", actions.mark, Modifier.size(40.dp), description = "Marked known", tint = if (marked) Glass.green else null)

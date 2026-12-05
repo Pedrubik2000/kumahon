@@ -85,8 +85,8 @@ internal fun PlayerSubtitleLookupPopup(
             screenshotMode = screenshotMode.storageValue,
         )
     }
-    val launchMiningJob: (suspend () -> Unit) -> Boolean = remember(sceneRequest) {
-        { block -> viewModel.launchSceneMining(sceneRequest, block) }
+    val launchMiningJob: (suspend () -> Unit, (kotlinx.coroutines.Job) -> Unit) -> Boolean = remember(sceneRequest) {
+        { block, onJob -> viewModel.launchSceneMining(sceneRequest, block, onJob) }
     }
 
     OcrLookupPopup(

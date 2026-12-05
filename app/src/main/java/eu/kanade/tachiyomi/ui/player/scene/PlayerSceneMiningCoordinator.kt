@@ -90,11 +90,14 @@ internal class PlayerSceneMiningCoordinator(
     fun launch(
         request: SceneCaptureRequest,
         block: suspend () -> Unit,
-    ): Boolean = launchWithLease(request::acquireMiningLease, block)
+        onJob: (Job) -> Unit = {},
+    ): Boolean = launchWithLease(request::acquireMiningLease, block, onJob)
 
     internal fun launchWithLease(
         acquireLease: () -> Closeable?,
         block: suspend () -> Unit,
+        /** The accepted job (word card A: a pre-commit cancel ends it, and the Add button takes its press back). */
+        onJob: (Job) -> Unit = {},
     ): Boolean {
         synchronized(lock) {
             if (shuttingDown || activeJob?.isActive == true) return false
@@ -115,6 +118,7 @@ internal class PlayerSceneMiningCoordinator(
                 }
                 if (closeScope) scope.cancel()
             }
+            onJob(job)
             job.start()
             return true
         }

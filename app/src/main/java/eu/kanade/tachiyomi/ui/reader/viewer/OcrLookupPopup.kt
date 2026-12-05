@@ -82,6 +82,7 @@ import eu.kanade.tachiyomi.ui.glass.popup.AltGroup
 import eu.kanade.tachiyomi.ui.glass.popup.AltRow
 import eu.kanade.tachiyomi.ui.glass.popup.GlassLookupCard
 import eu.kanade.tachiyomi.ui.glass.popup.QuickAlts
+import eu.kanade.tachiyomi.ui.glass.popup.QuickModel
 import eu.kanade.tachiyomi.ui.glass.popup.WordCardLogic
 import eu.kanade.tachiyomi.ui.glass.popup.WordMine
 import eu.kanade.tachiyomi.ui.glass.popup.quickModel
@@ -92,6 +93,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -153,7 +155,7 @@ fun OcrLookupPopup(
     onRequestSentenceAudio: (suspend () -> ByteArray?)? = null,
     mediaRequest: AnkiMediaRequest? = null,
     miningBusy: Boolean = false,
-    launchMiningJob: ((suspend () -> Unit) -> Boolean)? = null,
+    launchMiningJob: ((suspend () -> Unit, (kotlinx.coroutines.Job) -> Unit) -> Boolean)? = null,
     onMiningBusy: () -> Unit = {},
     onAnkiMediaWarnings: (List<AnkiMediaWarning>) -> Unit = {},
     onCropTriggered: ((Long, Int?) -> Unit)? = null,
@@ -270,7 +272,34 @@ fun OcrLookupPopup(
     // word card A: the result the quick card shows (0 = the match; a folded alternative picked = its index) and whether the folded rows are all open
     var quickPick by remember(results.firstOrNull()) { mutableIntStateOf(0) }
     var altsOpen by remember(results.firstOrNull()) { mutableStateOf(false) }
-    val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.getOrNull(quickPick), context) else null }
+    // E1 / E8: no entry for the tap, or the lookup (the dictionaries) still running after 350 ms: a card with the tapped character and a dim line; + Add adds it bare
+    var slowLookup by remember(lookupString, visible) { mutableStateOf(false) }
+    LaunchedEffect(lookupString, visible) { if (visible && lookupString.isNotEmpty()) { delay(350); slowLookup = true } }
+    val lookedUp = currentFrame?.query == lookupString
+    // the headword of a card with no entry: the splitter's word at the tap (the page's own word list), the first character when there is none; null until known
+    val tapSentence = currentFrame?.sentence ?: fullText
+    val tapOffset = currentFrame?.sentenceOffset ?: charOffset
+    var splitWord by remember(lookupString, tapSentence) { mutableStateOf<String?>(null) }
+    LaunchedEffect(lookupString, tapSentence, tapOffset, visible) {
+        if (visible && glassCard && lookupString.isNotEmpty()) splitWord = withContext(Dispatchers.IO) {
+            val first = lookupString.take(Character.charCount(lookupString.codePointAt(0)))
+            runCatching { chimahon.ocr.KumapieColours.words(context, tapSentence) }.getOrNull()
+                ?.firstOrNull { (start, length, _) -> tapOffset >= start && tapOffset < start + length && start + length <= tapSentence.length }
+                ?.let { (start, length, _) -> tapSentence.substring(start, start + length).trim() }
+                ?.takeIf { it.isNotEmpty() && WordCardLogic.opensCard(it) } ?: first
+        }
+    }
+    val bareNote = when {
+        !glassCard || !quickCardPref || fullOpened || !visible || splitWord == null -> null
+        !lookedUp -> "Loading dictionaries…".takeIf { slowLookup && errorMessage == null }
+        results.isEmpty() && !isLoading && errorMessage == null && currentFrame?.entryJsons == null -> "No entry in your dictionaries"
+        else -> null
+    }
+    val bareText = splitWord?.takeIf { WordCardLogic.opensCard(it) }
+    val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref, bareNote, bareText) {
+        if (bareNote != null && bareText != null) QuickModel.bare(bareText, bareNote, loading = !lookedUp)
+        else if (glassCard && quickCardPref && lookedUp) quickModel(results.getOrNull(quickPick), context) else null
+    }
     val altGlosses = remember(results) { results.map { r -> lazy { quickModel(r, context)?.meaning?.lines?.firstOrNull().orEmpty() } } } // each row's model once
     val quickAlts = remember(results, quickPick, altsOpen, quickCard != null) {
         if (quickCard == null || results.size < 2) null else {
@@ -286,7 +315,7 @@ fun OcrLookupPopup(
     }
     var quickWrapPx by remember(results.firstOrNull(), lookupString) { mutableIntStateOf(0) } // the quick card is as tall as its content (reported by the card)
     var chromePx by remember { mutableIntStateOf(0) } // the recursive / close chrome above the card is part of the popup
-    val showQuick = quickCard != null && !fullOpened && currentFrame?.query == lookupString // never the last word's card for a frame
+    val showQuick = quickCard != null && !fullOpened && (lookedUp || quickCard.note != null) // never the last word's card for a frame
     // until the card has said how tall it is, the popup stays invisible: it appears once at its final size and place
     // (Pedro, 2026-12-04: drawn at full height for two frames, then shrinking and moving, felt weird)
     val quickMeasuring = showQuick && quickWrapPx == 0
@@ -585,7 +614,7 @@ fun OcrLookupPopup(
             onJob(miningScope.launch { WordMine.queue.withLock { block() } })
             return true
         }
-        if (miningBusy || !launcher(block)) {
+        if (miningBusy || !launcher(block, onJob)) {
             onMiningBusy()
             return false
         }
@@ -798,6 +827,38 @@ fun OcrLookupPopup(
             if (entry != null) WordMine.drop(key, entry)
             if (optimistic) { revertStatus(expr); chimahon.ocr.KumapieColours.clear() }
         }
+    }
+
+    /** + Add on a card with no entry: the tapped text goes to kumahon's own store with its sentence and an empty meaning, through WordMine like any mine. */
+    fun mineBare(m: QuickModel) {
+        val key = WordMine.key(m.expression, m.reading)
+        val entry = WordMine.begin(key) { chimahon.ocr.KumapieColours.clear() }
+        val sentence = currentFrame?.sentence ?: fullText
+        val taken = submitMining(onJob = { WordMine.attach(key, entry, it) }) {
+            entry.ran = true
+            if (entry.cancelled) { WordMine.drop(key, entry); return@submitMining }
+            var ok = false
+            var made: Long? = null
+            try {
+                if (!entry.start()) return@submitMining
+                made = withContext(Dispatchers.IO) {
+                    synchronized(chimahon.srs.Cards.store(context).mineLock) {
+                        val had = chimahon.srs.Cards.find(context, m.expression, m.reading) != null
+                        val card = chimahon.srs.Cards.addMined(context, m.expression, m.reading, sentence, "", mediaInfo?.mangaTitle, mediaInfo?.chapterName)
+                        if (!had) {
+                            runCatching { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = activeProfile.id, titleId = titleId) }
+                            card.id
+                        } else null
+                    }
+                }
+                chimahon.srs.SyncTrigger.request(context, "mined")
+                ok = true
+            } finally {
+                WordMine.finish(key, entry, ok, made)
+                if (!ok && !entry.cancelled) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { chimahon.ocr.KumapieColours.clear() }
+            }
+        }
+        if (!taken) WordMine.drop(key, entry)
     }
 
     val onAnkiLookup: ((Int, Int?, String?, String?, Boolean) -> Unit)? = { index, glossaryIndex, selectedDict, popupSelection, forceOpen ->
@@ -1341,7 +1402,7 @@ fun OcrLookupPopup(
                             when (which) {
                                 "audio" -> first?.let { entries.audio(it.term.expression, it.term.reading) }
                                 // duplicates prevented: a word already mined has no Mine (the page hid its button)
-                                "mine" -> if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(at, -1, picked, "", false)
+                                "mine" -> if (quickCard?.note != null) { if (!quickCard.loading) mineBare(quickCard) } else if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(at, -1, picked, "", false)
                                 "open" -> onAnkiLookup?.invoke(at, -1, picked, "", true)
                             }
                         },

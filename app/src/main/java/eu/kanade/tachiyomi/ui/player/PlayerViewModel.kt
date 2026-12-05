@@ -3213,13 +3213,15 @@ class PlayerViewModel @JvmOverloads internal constructor(
     internal fun launchSceneMining(
         request: SceneCaptureRequest?,
         block: suspend () -> Unit,
+        onJob: (kotlinx.coroutines.Job) -> Unit = {},
     ): Boolean {
         return if (request != null) {
-            sceneMiningCoordinator.launch(request, block)
+            sceneMiningCoordinator.launch(request, block, onJob)
         } else {
             sceneMiningCoordinator.launchWithLease(
                 acquireLease = { Closeable {} },
                 block = block,
+                onJob = onJob,
             )
         }
     }

@@ -242,8 +242,8 @@ internal fun PlayerVideoOcrOverlay(
                     ),
                     mediaRequest = mediaRequest,
                     miningBusy = miningProgress.isBusy,
-                    launchMiningJob = { block ->
-                        viewModel.launchSceneMining(capturedFrame.request, block)
+                    launchMiningJob = { block, onJob ->
+                        viewModel.launchSceneMining(capturedFrame.request, block, onJob)
                     },
                     onMiningBusy = {
                         context.toast(KMR.strings.anki_scene_busy)

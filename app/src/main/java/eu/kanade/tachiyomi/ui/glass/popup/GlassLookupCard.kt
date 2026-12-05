@@ -110,9 +110,11 @@ internal fun GlassLookupCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val expression = result?.term?.expression.orEmpty()
-    val reading = result?.term?.reading.orEmpty()
-    val matched = result?.matched.orEmpty()
+    // a card with no entry (quick.note) is about the tapped text itself
+    val bare = quick?.takeIf { it.note != null }
+    val expression = result?.term?.expression ?: bare?.expression.orEmpty()
+    val reading = result?.term?.reading ?: bare?.reading.orEmpty()
+    val matched = result?.matched ?: bare?.matched.orEmpty()
     val added = expression.isNotEmpty() && expression in existingExpressions
     // Word card A: the Add button turns to "Added · Undo" at the press and stays so while this popup is open (the card appears under it).
     val mineKey = WordMine.key(expression, reading)
