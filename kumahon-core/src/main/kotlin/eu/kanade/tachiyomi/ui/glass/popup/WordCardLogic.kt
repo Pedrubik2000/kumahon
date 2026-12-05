@@ -27,11 +27,16 @@ object WordCardLogic {
                 else -> Kind.WORDS
             }
         }
-        return Kind.entries.mapNotNull { k -> by[k]?.let { Group(k, it) } }
+        // SHORTER and OTHER WORDS: one row per word (給 comes with a dozen readings; the full popup has them all)
+        return Kind.entries.mapNotNull { k -> by[k]?.let { rows -> Group(k, if (k == Kind.READINGS) rows else rows.distinctBy { all[it].expression }) } }
     }
 
-    /** The same word whose reading is the same, empty or the first one's plus more (給食 / きゅうしょくセンター): a sub-entry, not another reading. */
-    private fun subEntry(c: Cand, first: Cand) = c.expression == first.expression && (c.reading.isEmpty() || c.reading.startsWith(first.reading))
+    /**
+     * The same word whose reading is the same, empty, the first one's plus more (給食 / きゅうしょくセンター) or in katakana (an old
+     * spelling a dictionary gives a kanji word: 給食 / キフショク): a sub-entry, not another reading.
+     */
+    private fun subEntry(c: Cand, first: Cand) = c.expression == first.expression &&
+        (c.reading.isEmpty() || c.reading.startsWith(first.reading) || c.reading.any { it in 'ァ'..'ヺ' })
 
     /** With 4 or more rows only the first 2 show (in header order) until expanded; the second is how many are hidden. */
     fun fold(groups: List<Group>, expanded: Boolean): Pair<List<Group>, Int> {
