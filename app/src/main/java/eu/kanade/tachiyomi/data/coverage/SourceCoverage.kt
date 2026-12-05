@@ -189,6 +189,21 @@ class SourceCoverage(private val app: Application) {
             }
             .toMap()
 
+    /**
+     * Media id → highest volume the FRESH cached FOUND coverage of an enabled source has (younger than [WAITING_MAX_AGE], from [sources]);
+     * older or only-disabled = not listed = unknown. For Home's "waiting for a source". Reads files: off the main thread.
+     */
+    fun freshMaxVolumes(): Map<Long, Int> {
+        val on = sources().map { it.id }.toSet()
+        val now = System.currentTimeMillis()
+        return File(app.filesDir, "coverage").listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+            .mapNotNull { f ->
+                val id = f.name.removeSuffix(".json").toLongOrNull() ?: return@mapNotNull null
+                read(id).values.filter { it.sourceId in on && now - it.fetchedAt < WAITING_MAX_AGE }.mapNotNull { maxVolume(it) }.maxOrNull()?.let { id to it }
+            }
+            .toMap()
+    }
+
     private fun read(mediaId: Long): Map<Long, Coverage> =
         runCatching { json.decodeFromString<List<Coverage>>(file(mediaId).readText()) }.getOrDefault(emptyList())
             .associateBy { it.sourceId }
@@ -212,6 +227,7 @@ class SourceCoverage(private val app: Application) {
         private const val PARALLEL = 3
         private const val MAX_POSTS = 5
         private const val TTL = 24 * 60 * 60 * 1000L
+        private const val WAITING_MAX_AGE = 7 * 24 * 60 * 60 * 1000L
         private val json = Json { ignoreUnknownKeys = true }
 
         private fun maxVolume(c: Coverage): Int? =

@@ -27,6 +27,8 @@ data class GlassTitle(
     val localNumbers: List<Double>? = null,
     /** per local chapter (same order as [localNumbers]): read here? For "caught up", chapter by chapter */
     val localReadFlags: List<Boolean>? = null,
+    /** the highest volume any cached source coverage has (any age); null = no cache for it ([SourceWaiting]) */
+    val cachedMax: Int? = null,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -232,8 +234,10 @@ object GlassTitles {
         if (sort != HomeSort.CATCH_UP) return reading.caughtUpLast({ it.lastTouched }, ::unreadHere)
         // fewest volumes left to the newest one out; unknown counts after them; caught up at the end
         val (open, done) = reading.partition { (left(it) ?: 1) > 0 }
-        return open.sortedWith(compareBy<GlassTitle> { left(it) ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched }) +
-            done.sortedByDescending { it.lastTouched }
+        // the ones whose next volume is in no source come after the readable ones
+        val (waiting, readable) = open.partition { waitingFor(it) != null }
+        val byLeft = compareBy<GlassTitle> { left(it) ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched }
+        return readable.sortedWith(byLeft) + waiting.sortedWith(byLeft) + done.sortedByDescending { it.lastTouched }
     }
 
     fun planning(list: List<GlassTitle>, sort: HomeSort = HomeSort.ADDED): List<GlassTitle> {
@@ -244,6 +248,15 @@ object GlassTitles {
             else -> sort(planning, GlassSort.LAST_READ)
         }
     }
+
+    /** The volume [t] waits for (read + 1) when it is out but in no source ([SourceWaiting]); null = readable or not known. */
+    fun waitingFor(t: GlassTitle): Int? =
+        SourceWaiting.waitingFor(
+            left(t), SourceWaiting.nextToRead(t.localNumbers, t.localReadFlags.orEmpty(), t.entry.progressVolumes, t.volumesRead),
+            // an unread volume here (past the read count) can be read now; without the file list, more here than read
+            t.localNumbers?.let { SourceWaiting.hasUnreadHere(it, t.localReadFlags.orEmpty(), t.volumesRead) } ?: (t.volumesHere > t.volumesRead),
+            t.cachedMax,
+        )
 
     /** Volumes out ([GlassTitle.total]) not read yet; null when the count is unknown. */
     fun left(t: GlassTitle): Int? = t.total?.let { (it - t.volumesRead).coerceAtLeast(0) }
@@ -309,7 +322,7 @@ object GlassTitles {
     }
 
     /** [counts] = [eu.kanade.tachiyomi.data.anilist.VolumeCounts.counts]. */
-    fun withCounts(list: List<GlassTitle>, counts: Map<Long, Int>): List<GlassTitle> =
+    fun withCounts(list: List<GlassTitle>, counts: Map<Long, Int>, cached: Map<Long, Int> = emptyMap()): List<GlassTitle> =
         list.map { t ->
             val count = counts[t.mediaId]
             val numbers = t.localNumbers
@@ -319,7 +332,7 @@ object GlassTitles {
             } else {
                 t.volumesHere
             }
-            t.copy(countSoFar = count, volumesHere = here)
+            t.copy(countSoFar = count, volumesHere = here, cachedMax = cached[t.mediaId])
         }
 
     /** Titles AniList gives no volume count for, in the order to ask: Reading, something here, Plan to read, rest. */

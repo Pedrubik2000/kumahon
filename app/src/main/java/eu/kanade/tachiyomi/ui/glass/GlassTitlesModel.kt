@@ -43,6 +43,7 @@ class GlassTitlesModel(
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
     private val volumeCounts: VolumeCounts = Injekt.get(),
+    private val sourceCoverage: eu.kanade.tachiyomi.data.coverage.SourceCoverage = Injekt.get(),
 ) : ScreenModel {
 
     // first load only: where Home's ~0.8 s goes (KumahonTiming "Home load: <step>")
@@ -59,7 +60,9 @@ class GlassTitlesModel(
         ) { entries, tracks, library -> step("AniList list + tracks + library read"); load(entries, tracks, library).also { step("titles built"); firstLoad = false } },
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
-    ) { list, counts -> GlassTitles.withCounts(list, counts) }
+        // what the cached source coverage has, read once per Home load (files: off the main thread, as the flow is)
+        flow { emit(sourceCoverage.freshMaxVolumes()) }, // once, before the first grid (the shelf must not reorder under the reader's eyes)
+    ) { list, counts, cached -> GlassTitles.withCounts(list, counts, cached) }
         .flowOn(Dispatchers.IO)
         // stops 5 s after the UI stops collecting (reader open), so page turns don't re-run this
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5_000), null)

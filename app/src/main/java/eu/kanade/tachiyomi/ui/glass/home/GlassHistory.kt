@@ -302,7 +302,8 @@ private fun sortLabel(s: eu.kanade.tachiyomi.ui.glass.HomeSort) = when (s) {
 /** Under a cover, what the order is by: "2 left" / "Caught up", "3 vols", "★ 82"; null for the time orders. */
 @Composable
 fun sortHint(t: eu.kanade.tachiyomi.ui.glass.GlassTitle, sort: eu.kanade.tachiyomi.ui.glass.HomeSort): String? = when (sort) {
-    eu.kanade.tachiyomi.ui.glass.HomeSort.CATCH_UP -> eu.kanade.tachiyomi.ui.glass.GlassTitles.left(t)?.let {
+    eu.kanade.tachiyomi.ui.glass.HomeSort.CATCH_UP -> eu.kanade.tachiyomi.ui.glass.GlassTitles.waitingFor(t)?.let { stringResource(MR.strings.glass_home_vol_not_in_sources, it) }
+        ?: eu.kanade.tachiyomi.ui.glass.GlassTitles.left(t)?.let {
         if (it == 0) stringResource(MR.strings.glass_hist_caught_up) else stringResource(MR.strings.glass_home_n_left, it)
     }
     eu.kanade.tachiyomi.ui.glass.HomeSort.SHORTEST -> t.total?.let { stringResource(MR.strings.glass_home_n_vols, it) }

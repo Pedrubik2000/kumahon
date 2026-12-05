@@ -459,8 +459,19 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val sourcePart: @Composable () -> Unit = {
             // while a volume is neither on the device nor queued; or a source needs a visit; or none is on
             val visit = sources.firstOrNull { coverage[it.id]?.state == Coverage.State.NEEDS_VISIT }
+            // the next volume is out but in no source (cached coverage, any age): Home's "waiting for a source"
+            val waitingFor = entry?.let { e ->
+                val read = maxOf(volumes.count { it.read }, e.progressVolumes) // as Home counts it
+                eu.kanade.tachiyomi.ui.glass.SourceWaiting.waitingFor(
+                    left = count - read,
+                    next = eu.kanade.tachiyomi.ui.glass.SourceWaiting.nextToRead(volumes.map { it.number.toDouble() }, volumes.map { it.read }, e.progressVolumes, read),
+                    unreadHere = eu.kanade.tachiyomi.ui.glass.SourceWaiting.hasUnreadHere(volumes.map { it.number.toDouble() }, volumes.map { it.read }, read),
+                    cachedMax = coverage.values.mapNotNull { c -> c.volumes.keys.maxOrNull()?.takeIf { c.state == Coverage.State.FOUND && it > 0 } }.maxOrNull(),
+                )
+            }
             val note = when {
                 !localReady -> null
+                waitingFor != null && visit == null -> stringResource(MR.strings.glass_title_waiting_for_source, waitingFor)
                 missing.isNotEmpty() -> if (phone) "" else stringResource(MR.strings.glass_title_missing_ranges, CoverageMatch.ranges(missing)) // the phone's card says it
                 visit != null -> "${visit.name} ${stringResource(MR.strings.glass_title_needs_visit)}"
                 sources.isEmpty() -> stringResource(MR.strings.glass_title_no_sources)

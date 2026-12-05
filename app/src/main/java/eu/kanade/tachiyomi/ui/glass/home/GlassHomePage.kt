@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -245,14 +247,27 @@ private fun Shelf(
             return@Column
         }
         SortTabs(sorts, sort, onSort, Modifier.padding(top = 0.dp))
+        // "Fewest to catch up": the titles waiting for a source follow the readable ones behind a divider and a small label
+        val firstWaiting = if (sort == HomeSort.CATCH_UP) titles.firstOrNull { GlassTitles.waitingFor(it) != null }?.mediaId else null
+        val dividerAt = firstWaiting?.takeIf { it != titles.first().mediaId } // nothing readable before it: no divider, only the label
         LazyRow(
             // a new order starts at its first cover (a kept state would follow the old first one by key)
             state = androidx.compose.runtime.key(sort) { androidx.compose.foundation.lazy.rememberLazyListState() },
             horizontalArrangement = Arrangement.spacedBy(24.dp),
-            contentPadding = PaddingValues(end = 32.dp),
+            contentPadding = PaddingValues(end = 32.dp, top = if (firstWaiting != null) 18.dp else 0.dp),
         ) {
             items(titles, key = { it.mediaId }) { t ->
                 val hint = sortHint(t, sort)
+                Row {
+                if (t.mediaId == dividerAt) {
+                    Box(Modifier.width(1.dp).height(165.dp).background(Glass.line))
+                    Spacer(Modifier.width(24.dp))
+                }
+                Box {
+                if (t.mediaId == firstWaiting) Text(
+                    stringResource(MR.strings.glass_home_waiting_label).uppercase(), color = Glass.secondary, fontSize = 11.sp, letterSpacing = 1.sp,
+                    maxLines = 1, softWrap = false, modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(y = (-18).dp),
+                )
                 CoverCard(
                     cover = t.entry.cover,
                     title = t.name,
@@ -265,6 +280,8 @@ private fun Shelf(
                         else -> null
                     },
                 )
+                }
+                }
             }
         }
     }

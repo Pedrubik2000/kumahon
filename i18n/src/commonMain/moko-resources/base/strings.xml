@@ -1441,6 +1441,9 @@
     <string name="glass_home_sort_rated">Best rated</string>
     <string name="glass_home_n_left">%1$d left</string>
     <string name="glass_home_n_vols">%1$d vols</string>
+    <string name="glass_home_vol_not_in_sources">Vol. %1$d not in sources</string>
+    <string name="glass_home_waiting_label">Waiting for a source</string>
+    <string name="glass_title_waiting_for_source">Vol. %1$d · waiting for a source</string>
     <string name="glass_phone_continue">CONTINUE READING</string>
     <string name="glass_phone_also">ALSO READING</string>
     <string name="glass_phone_start">Start</string>
