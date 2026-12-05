@@ -190,10 +190,8 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { EHentaiUpdateHelper(app) }
 
         addSingletonFactory {
-            val dictionaryPreferences = get<DictionaryPreferences>()
             DictionaryRepository(
                 externalFilesDir = app.getExternalFilesDir(null),
-                koreanParserMode = { dictionaryPreferences.koreanParserMode().get() },
             )
         }
         addSingletonFactory<WordAudioPreferences> { get<DictionaryPreferences>() }

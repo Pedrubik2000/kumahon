@@ -31,7 +31,6 @@ import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import chimahon.dictionary.ko.KoreanParserMode
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.interactor.TrustExtension
 import eu.kanade.domain.source.service.SourcePreferences
@@ -210,7 +209,6 @@ object SettingsAdvancedScreen : SearchableSettings {
             // KMK <--
             getBackgroundActivityGroup(),
             getDataGroup(),
-            getDictionaryGroup(dictionaryPreferences = dictionaryPreferences),
             getNetworkGroup(networkPreferences = networkPreferences),
             getLibraryGroup(libraryPreferences = libraryPreferences),
             // SY -->
@@ -223,26 +221,6 @@ object SettingsAdvancedScreen : SearchableSettings {
             getDataSaverGroup(),
             getDeveloperToolsGroup(),
             // SY <--
-        )
-    }
-
-    @Composable
-    private fun getDictionaryGroup(
-        dictionaryPreferences: DictionaryPreferences,
-    ): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_dictionary),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = dictionaryPreferences.koreanParserMode(),
-                    entries = persistentMapOf(
-                        KoreanParserMode.LEGACY to stringResource(MR.strings.pref_dict_korean_parser_legacy),
-                        KoreanParserMode.ANALYZER to stringResource(MR.strings.pref_dict_korean_parser_analyzer),
-                    ),
-                    title = stringResource(MR.strings.pref_dict_korean_parser),
-                    subtitle = stringResource(MR.strings.pref_dict_korean_parser_summary),
-                ),
-            ),
         )
     }
 

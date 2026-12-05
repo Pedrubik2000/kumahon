@@ -3,8 +3,6 @@ package chimahon
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
-import chimahon.dictionary.ko.KoreanAnalyzerDeinflector
-import chimahon.dictionary.ko.KoreanParserMode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -14,7 +12,6 @@ import java.util.LinkedHashMap
 
 class DictionaryRepository(
     private val externalFilesDir: File?,
-    private val koreanParserMode: () -> String = { KoreanParserMode.LEGACY },
 ) {
     private var session: Long? = null
     /** Runs [block] with the live session handle (null: none) under the repository lock, so [close] cannot free it meanwhile. */
@@ -110,45 +107,7 @@ class DictionaryRepository(
 
         val effectiveLang = languageCode.lowercase()
 
-        val genericDeinflector = if (effectiveLang == "ko" && koreanParserMode() == KoreanParserMode.ANALYZER) {
-            KoreanAnalyzerDeinflector
-        } else {
-            chimahon.dictionary.DeinflectorRegistry.get(effectiveLang)
-        }
-
-        val results = if (effectiveLang == "ja") {
-            HoshiDicts.lookup(activeSession, query, 20, 25).toList()
-        } else if (genericDeinflector != null) {
-            val finalResults = mutableListOf<chimahon.LookupResult>()
-            for (i in query.length downTo 1) {
-                val substring = query.substring(0, i)
-                val candidates = mutableMapOf<String, chimahon.dictionary.DeinflectionResult>()
-                for (preprocessed in genericDeinflector.preProcess(substring).distinct()) {
-                    for (deinflected in genericDeinflector.deinflect(preprocessed, effectiveLang)) {
-                        if (deinflected.text !in candidates) {
-                            candidates[deinflected.text] = deinflected
-                        }
-                    }
-                }
-                if (candidates.isNotEmpty()) {
-                    val substringResults = candidates.flatMap { (candidateText, deinflected) ->
-                        HoshiDicts.query(activeSession, candidateText).map { termResult ->
-                            chimahon.LookupResult(
-                                matched = substring,
-                                deinflected = candidateText,
-                                process = emptyArray(),
-                                term = termResult,
-                                preprocessorSteps = 0,
-                            )
-                        }
-                    }
-                    finalResults.addAll(substringResults)
-                }
-            }
-            finalResults.distinctBy { it.term.expression to it.term.reading }.take(20)
-        } else {
-            HoshiDicts.lookup(activeSession, query, 20, 25).toList()
-        }
+        val results = HoshiDicts.lookup(activeSession, query, 20, 25).toList()
 
         val lookupMs = SystemClock.elapsedRealtime() - tLookupStart
 
