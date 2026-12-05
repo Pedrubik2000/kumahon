@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOcrSource
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.fullText
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
@@ -1513,6 +1514,14 @@ class ReaderViewModel @JvmOverloads constructor(
     }
     // KMK <--
 
+    /** Save / share / copy give the sharp copy when Sharper pages is on and made one. Call off the main thread. */
+    private fun shownStream(page: ReaderPage): () -> java.io.InputStream {
+        val stream = page.stream!!
+        if (!readerPreferences.sharperPages().get()) return stream
+        val sharp = PageUpscaler.sharpCopy(Injekt.get<Application>(), stream().use { it.readBytes() })
+        return if (sharp != null) ({ sharp.inputStream() }) else stream
+    }
+
     fun saveImage(useExtraPage: Boolean) {
         // SY -->
         val page = if (useExtraPage) {
@@ -1542,7 +1551,7 @@ class ReaderViewModel @JvmOverloads constructor(
             try {
                 val uri = imageSaver.save(
                     image = Image.Page(
-                        inputStream = page.stream!!,
+                        inputStream = shownStream(page),
                         name = filename,
                         location = Location.Pictures.create(relativePath),
                     ),
@@ -1602,9 +1611,9 @@ class ReaderViewModel @JvmOverloads constructor(
         location: Location,
         manga: Manga,
     ): Uri {
-        val stream1 = page1.stream!!
+        val stream1 = shownStream(page1)
         ImageUtil.findImageType(stream1) ?: throw Exception("Not an image")
-        val stream2 = page2.stream!!
+        val stream2 = shownStream(page2)
         ImageUtil.findImageType(stream2) ?: throw Exception("Not an image")
         val imageBitmap = ImageDecoder.newInstance(stream1())?.decode()!!
         val imageBitmap2 = ImageDecoder.newInstance(stream2())?.decode()!!
@@ -1661,7 +1670,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 destDir.deleteRecursively()
                 val uri = imageSaver.save(
                     image = Image.Page(
-                        inputStream = page.stream!!,
+                        inputStream = shownStream(page),
                         name = filename,
                         location = Location.Cache,
                     ),

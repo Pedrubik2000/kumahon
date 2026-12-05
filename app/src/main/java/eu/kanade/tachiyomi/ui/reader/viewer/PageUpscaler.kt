@@ -69,6 +69,14 @@ object PageUpscaler {
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
+    /** The sharp copy of these page bytes in the cache (any model, newest first), or null. */
+    fun sharpCopy(context: Context, page: ByteArray): File? {
+        val hash = Buffer().write(page).sha256().hex()
+        return File(context.cacheDir, "sharper_pages")
+            .listFiles { f -> f.name.startsWith("$hash-") && f.name.endsWith(".jpg") && f.length() > 0 }
+            ?.maxByOrNull { it.lastModified() }
+    }
+
     /**
      * [onReady]: every page view that asked for this page (read and changed under [lock]).
      * [keep]: a page of "Sharpen this volume": never dropped for room or for a pause.
