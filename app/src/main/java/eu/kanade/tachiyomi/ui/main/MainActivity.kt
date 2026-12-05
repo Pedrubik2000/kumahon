@@ -72,7 +72,6 @@ import eu.kanade.presentation.glass.glassPagesOnScreen
 import eu.kanade.presentation.more.settings.screen.ConfigureExhDialog
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
 import eu.kanade.presentation.more.settings.screen.about.WhatsNewDialog
-import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
@@ -95,11 +94,9 @@ import eu.kanade.tachiyomi.extension.api.ExtensionApi
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupScreen
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
@@ -279,8 +276,8 @@ class MainActivity : BaseActivity() {
             }
 
             val tablet = isTabletUi()
-            val glassRoot = remember { Injekt.get<UiPreferences>().run { glassUi().get() to glassPhone().get() } }
-                .let { (glass, phone) -> glass && (tablet || phone) }
+            // Trim 2c: the classic home is gone; the root is always Glass (any start-screen / glass-look pref is ignored)
+            val glassRoot = true
             // chimahon: the new look's first-run setup is the root (not pushed: Home's one-per-run folder sync must
             // see the folder picked in it) when AniList or the storage folder is missing (a Real-Debrid key can
             // wait). Phones too, in the new look: the setup has a narrow layout.
@@ -288,8 +285,7 @@ class MainActivity : BaseActivity() {
             Navigator(
                 screen = when {
                     glassSetup -> GlassSetupScreen()
-                    glassRoot -> GlassHomeScreen
-                    else -> HomeScreen
+                    else -> GlassHomeScreen
                 },
                 disposeBehavior = NavigatorDisposeBehavior(disposeNestedNavigators = false, disposeSteps = true),
             ) { navigator ->
@@ -685,64 +681,38 @@ class MainActivity : BaseActivity() {
             )
         }
 
-        val tabToOpen = when (intent.action) {
-            Constants.SHORTCUT_LIBRARY -> HomeScreen.Tab.Library()
-            Constants.SHORTCUT_MANGA -> {
-                val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
-                val glass = navigator.items.firstOrNull() == GlassHomeScreen
-                if (glass && HomeScreen in navigator.items) {
-                    // "Classic view" is open over the glass shell: stay in it (the classic tabs' title page)
-                    navigator.popUntil { it == HomeScreen }
-                    HomeScreen.Tab.Library(idToOpen)
-                } else if (glass) {
-                    navigator.popUntilRoot()
-                    // the new look (the reader's title, a shortcut): the title's glass page when the series is on the
-                    // AniList list, else the classic title page over the glass shell; never the classic tabs.
-                    // A second intent before the first one's push would stack two title pages: only the last one pushes
-                    mangaShortcutJob?.cancel()
-                    mangaShortcutJob = lifecycleScope.launch {
-                        val mediaId = tachiyomi.core.common.util.lang.withIOContext {
-                            Injekt.get<tachiyomi.domain.track.interactor.GetTracks>().await(idToOpen)
-                        }.firstOrNull { it.trackerId == eu.kanade.tachiyomi.data.track.TrackerManager.ANILIST }?.remoteId
-                        val onList = mediaId != null &&
-                            Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().entries.value.any { it.mediaId == mediaId }
-                        navigator.push(
-                            if (onList) eu.kanade.tachiyomi.ui.glass.title.GlassTitleScreen(mediaId!!) else MangaScreen(idToOpen),
-                        )
-                    }
-                    null
-                } else {
-                    navigator.popUntilRoot()
-                    HomeScreen.Tab.Library(idToOpen)
-                }
+        when (intent.action) {
+            Constants.SHORTCUT_LIBRARY, Constants.SHORTCUT_UPDATES, Constants.SHORTCUT_HISTORY,
+            Constants.SHORTCUT_SOURCES, Constants.SHORTCUT_EXTENSIONS, Constants.SHORTCUT_ANIME,
+            Constants.SHORTCUT_DICTIONARY, Constants.SHORTCUT_NOVELS, Constants.SHORTCUT_STATS,
+            Constants.SHORTCUT_LIBRARY_UPDATE_ERRORS,
+            -> {
+                // Trim 2c: the classic tabs are gone; these land on the Glass home
+                navigator.popUntilRoot()
+                null
             }
-            Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
-            Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
-            Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
-            Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
             Constants.SHORTCUT_DOWNLOADS -> {
                 navigator.popUntilRoot()
-                HomeScreen.Tab.More(toDownloads = true)
+                GlassHomeScreen.show("downloads")
+                null
             }
-            Constants.SHORTCUT_STATS -> {
+            Constants.SHORTCUT_MANGA -> {
+                val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
                 navigator.popUntilRoot()
-                HomeScreen.Tab.More(toDownloads = false, toStats = true)
-            }
-            Constants.SHORTCUT_ANIME -> {
-                navigator.popUntilRoot()
-                if (Injekt.get<UiPreferences>().useConsolidatedLibrary().get()) {
-                    HomeScreen.Tab.Library()
-                } else {
-                    HomeScreen.Tab.Anime
+                // the title's glass page when the series is on the AniList list, else the classic title page over the glass shell.
+                // A second intent before the first one's push would stack two title pages: only the last one pushes
+                mangaShortcutJob?.cancel()
+                mangaShortcutJob = lifecycleScope.launch {
+                    val mediaId = tachiyomi.core.common.util.lang.withIOContext {
+                        Injekt.get<tachiyomi.domain.track.interactor.GetTracks>().await(idToOpen)
+                    }.firstOrNull { it.trackerId == eu.kanade.tachiyomi.data.track.TrackerManager.ANILIST }?.remoteId
+                    val onList = mediaId != null &&
+                        Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().entries.value.any { it.mediaId == mediaId }
+                    navigator.push(
+                        if (onList) eu.kanade.tachiyomi.ui.glass.title.GlassTitleScreen(mediaId!!) else MangaScreen(idToOpen),
+                    )
                 }
-            }
-            Constants.SHORTCUT_DICTIONARY -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.Dictionary
-            }
-            Constants.SHORTCUT_NOVELS -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.Novels
+                null
             }
             // the Releases notification: the glass shell's Releases page
             eu.kanade.tachiyomi.data.releases.ReleasesNotifier.ACTION_OPEN -> {
@@ -753,12 +723,6 @@ class MainActivity : BaseActivity() {
                     ?.let { navigator.push(eu.kanade.tachiyomi.ui.glass.title.GlassTitleScreen(it)) }
                 null
             }
-            // KMK -->
-            Constants.SHORTCUT_LIBRARY_UPDATE_ERRORS -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.More(toDownloads = false, toLibraryUpdateErrors = true)
-            }
-            // KMK <--
             Intent.ACTION_SEARCH, Intent.ACTION_SEND, "com.google.android.gms.actions.SEARCH_ACTION" -> {
                 // If the intent match the "standard" Android search intent
                 // or the Google-specific search intent (triggered by saying or typing "search *query* on *Tachiyomi*" in Google Search/Google Assistant)
@@ -780,46 +744,19 @@ class MainActivity : BaseActivity() {
                 }
                 null
             }
-            INTENT_SEARCH -> {
-                val query = intent.getStringExtra(INTENT_SEARCH_QUERY)
-                if (!query.isNullOrEmpty()) {
-                    val filter = intent.getStringExtra(INTENT_SEARCH_FILTER)
-                    navigator.popUntilRoot()
-                    navigator.push(GlobalSearchScreen(query, filter))
-                }
-                null
-            }
             Intent.ACTION_VIEW -> {
                 // Handling opening of backup files
                 if (intent.data.toString().endsWith(".tachibk")) {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 }
-                // Deep link to add extension store
-                else if (intent.isAddExtensionStoreIntent()) {
-                    intent.data?.getQueryParameter("url")?.let { repoUrl ->
-                        navigator.popUntilRoot()
-                        navigator.push(ExtensionStoresScreen(repoUrl))
-                    }
-                }
                 null
             }
             else -> return false
         }
 
-        if (tabToOpen != null) {
-            // Glass root: the classic tabs only exist inside HomeScreen
-            if (HomeScreen !in navigator.items) navigator.push(HomeScreen)
-            lifecycleScope.launch { HomeScreen.openTab(tabToOpen) }
-        }
-
         ready = true
         return true
-    }
-
-    private fun Intent.isAddExtensionStoreIntent(): Boolean {
-        return (scheme == "tachiyomi" && data?.host == "add-repo") ||
-            (scheme == "mihon" && data?.host == "extension-store")
     }
 
 

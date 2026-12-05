@@ -65,7 +65,6 @@ import eu.kanade.tachiyomi.ui.glass.stats.GlassStatsPage
 import eu.kanade.tachiyomi.ui.stats.StatsScreenModel
 import eu.kanade.tachiyomi.ui.glass.settings.glassSettingsSection
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleScreen
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -180,8 +179,6 @@ object GlassHomeScreen : Screen() {
                         fontSize = Glass.title,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    // ponytail: way back to Novels/Anime/Dictionary until the new screens exist
-                    Pill("Classic view", onClick = { navigator.push(HomeScreen) }, small = true)
                 }
             }
             if (problemsOpen) {

@@ -68,14 +68,11 @@ import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.RealDebridSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
-import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsDialog
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
@@ -460,8 +457,6 @@ class MangaScreen(
                         )
                     }
                     // KMK <--
-                } else {
-                    navigator.push(ExtensionsScreen(searchSource = successState.source.name))
                 }
             },
             onCoverLoaded = {
@@ -758,45 +753,7 @@ class MangaScreen(
         library: Boolean = false,
         // KMK <--
     ) {
-        if (global) {
-            navigator.push(GlobalSearchScreen(query))
-            return
-        }
-
-        if (navigator.size < 2) {
-            return
-        }
-
-        // KMK -->
-        navigator.popUntil { screen ->
-            screen is HomeScreen ||
-                (!library && (screen is BrowseSourceScreen || screen is SourceFeedScreen))
-        }
-        // KMK <--
-
-        when (val previousController = navigator.lastItem) {
-            is HomeScreen -> {
-                // KMK -->
-                // navigator.pop()
-                // KMK <--
-                previousController.search(query)
-            }
-            is BrowseSourceScreen -> {
-                // KMK -->
-                // navigator.pop()
-                // KMK <--
-                previousController.search(query)
-            }
-            // SY -->
-            is SourceFeedScreen -> {
-                // KMK -->
-                // navigator.pop()
-                // navigator.replace(BrowseSourceScreen(previousController.sourceId, query))
-                navigator.push(BrowseSourceScreen(previousController.sourceId, query))
-                // KMK <--
-            }
-            // SY <--
-        }
+        // Trim 2c: the browse screens are gone, so a tag / author search has nowhere to go
     }
 
     /**

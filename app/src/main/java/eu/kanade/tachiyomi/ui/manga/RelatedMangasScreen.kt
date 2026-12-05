@@ -20,7 +20,6 @@ import eu.kanade.presentation.browse.components.BrowseSourceSimpleToolbar
 import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import kotlinx.coroutines.CoroutineScope
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -105,9 +104,7 @@ fun RelatedMangasScreen(
             onKeywordClick = { query ->
                 navigator.push(BrowseSourceScreen(successState.source.id, query))
             },
-            onKeywordLongClick = { query ->
-                navigator.push(GlobalSearchScreen(query))
-            },
+            onKeywordLongClick = { },
             selection = bulkFavoriteState.selection,
         )
     }

@@ -39,7 +39,6 @@ import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScree
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
@@ -289,8 +288,6 @@ internal fun AboutPage(navigator: Navigator) {
         )
         Column(Modifier.fillMaxWidth().glassCard()) {
             AdvancedRow("gear", MR.strings.glass_settings_all, MR.strings.glass_settings_all_sub) { navigator.push(SettingsScreen()) }
-            Divider()
-            AdvancedRow("home", MR.strings.glass_classic_view, MR.strings.glass_settings_classic_sub) { navigator.push(HomeScreen) }
             Divider()
             // chimahon: the first-run setup again (it only reads until something is tapped)
             AdvancedRow("undo", MR.strings.glass_setup_run_again, MR.strings.glass_setup_run_again_sub) {
