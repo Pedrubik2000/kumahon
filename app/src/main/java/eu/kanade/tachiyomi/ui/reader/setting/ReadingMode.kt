@@ -6,10 +6,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
-import eu.kanade.tachiyomi.ui.reader.viewer.pager.L2RPagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.pager.VerticalPagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import tachiyomi.i18n.MR
 
 enum class ReadingMode(
@@ -20,13 +17,6 @@ enum class ReadingMode(
     val type: ViewerType? = null,
 ) {
     DEFAULT(MR.strings.label_default, R.drawable.ic_reader_default_24dp, 0x00000000),
-    LEFT_TO_RIGHT(
-        MR.strings.left_to_right_viewer,
-        R.drawable.ic_reader_ltr_24dp,
-        0x00000001,
-        Direction.Horizontal,
-        ViewerType.Pager,
-    ),
     RIGHT_TO_LEFT(
         MR.strings.right_to_left_viewer,
         R.drawable.ic_reader_rtl_24dp,
@@ -34,38 +24,16 @@ enum class ReadingMode(
         Direction.Horizontal,
         ViewerType.Pager,
     ),
-    VERTICAL(
-        MR.strings.vertical_viewer,
-        R.drawable.ic_reader_vertical_24dp,
-        0x00000003,
-        Direction.Vertical,
-        ViewerType.Pager,
-    ),
-    WEBTOON(
-        MR.strings.webtoon_viewer,
-        R.drawable.ic_reader_webtoon_24dp,
-        0x00000004,
-        Direction.Vertical,
-        ViewerType.Webtoon,
-    ),
-    CONTINUOUS_VERTICAL(
-        MR.strings.vertical_plus_viewer,
-        R.drawable.ic_reader_continuous_vertical_24dp,
-        0x00000005,
-        Direction.Vertical,
-        ViewerType.Webtoon,
-    ),
     ;
 
     companion object {
         const val MASK = 0x00000007
 
-        fun fromPreference(preference: Int?): ReadingMode = entries.find { it.flagValue == preference } ?: DEFAULT
+        // Trim 2: only paged right-to-left is left; any stored mode (0 = default aside) reads as R2L
+        fun fromPreference(preference: Int?): ReadingMode = if (preference == DEFAULT.flagValue) DEFAULT else RIGHT_TO_LEFT
 
-        fun isPagerType(preference: Int): Boolean {
-            val mode = fromPreference(preference)
-            return mode.type is ViewerType.Pager
-        }
+        @Suppress("UNUSED_PARAMETER")
+        fun isPagerType(preference: Int): Boolean = true
 
         fun toViewer(
             preference: Int?,
@@ -74,40 +42,12 @@ enum class ReadingMode(
             @ColorInt seedColor: Int?,
             // KMK <--
         ): Viewer {
-            return when (fromPreference(preference)) {
-                LEFT_TO_RIGHT -> L2RPagerViewer(
-                    activity,
-                    // KMK -->
-                    seedColor = seedColor,
-                    // KMK <--
-                )
-                RIGHT_TO_LEFT -> R2LPagerViewer(
-                    activity,
-                    // KMK -->
-                    seedColor = seedColor,
-                    // KMK <--
-                )
-                VERTICAL -> VerticalPagerViewer(
-                    activity,
-                    // KMK -->
-                    seedColor = seedColor,
-                    // KMK <--
-                )
-                WEBTOON -> WebtoonViewer(
-                    activity,
-                    // KMK -->
-                    seedColor = seedColor,
-                    // KMK <--
-                )
-                CONTINUOUS_VERTICAL -> WebtoonViewer(
-                    activity,
-                    isContinuous = false,
-                    // KMK -->
-                    seedColor = seedColor,
-                    // KMK <--
-                )
-                DEFAULT -> throw IllegalStateException("Preference value must be resolved: $preference")
-            }
+            return R2LPagerViewer(
+                activity,
+                // KMK -->
+                seedColor = seedColor,
+                // KMK <--
+            )
         }
     }
 

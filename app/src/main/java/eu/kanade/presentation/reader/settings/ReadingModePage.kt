@@ -13,7 +13,6 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -52,20 +51,7 @@ internal fun ReadingModePage(screenModel: ReaderSettingsScreenModel) {
         }
     }
 
-    val viewer by screenModel.viewerFlow.collectAsState()
-    if (viewer is WebtoonViewer) {
-        WebtoonViewerSettings(
-            screenModel,
-            // KMK -->
-            readingMode,
-            // KMK <--
-        )
-        // SY -->
-        WebtoonWithGapsViewerSettings(screenModel)
-        // SY <--
-    } else {
-        PagerViewerSettings(screenModel)
-    }
+    PagerViewerSettings(screenModel)
 }
 
 @Composable
@@ -205,133 +191,6 @@ private fun PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
     }
     // SY <--
 }
-
-@Composable
-private fun WebtoonViewerSettings(
-    screenModel: ReaderSettingsScreenModel,
-    // KMK -->
-    readingMode: ReadingMode,
-    // KMK <--
-) {
-    val numberFormat = remember { NumberFormat.getPercentInstance() }
-
-    HeadingItem(MR.strings.webtoon_viewer)
-
-    val navigationModeWebtoon by screenModel.preferences.navigationModeWebtoon().collectAsState()
-    val webtoonNavInverted by screenModel.preferences.webtoonNavInverted().collectAsState()
-    TapZonesItems(
-        selected = navigationModeWebtoon,
-        onSelect = screenModel.preferences.navigationModeWebtoon()::set,
-        invertMode = webtoonNavInverted,
-        onSelectInvertMode = screenModel.preferences.webtoonNavInverted()::set,
-    )
-
-    // KMK -->
-    val webtoonScaleTypePref = screenModel.preferences.webtoonScaleType()
-    val webtoonScaleType by webtoonScaleTypePref.collectAsState()
-    val webtoonSmartScaleLongStripGap = screenModel.preferences.longStripGapSmartScale().get()
-    if (readingMode != ReadingMode.CONTINUOUS_VERTICAL || webtoonSmartScaleLongStripGap) {
-        SettingsChipRow(KMR.strings.pref_webtoon_scale_type) {
-            ReaderPreferences.WebtoonScaleType.entries.forEach { scaleType ->
-                FilterChip(
-                    selected = webtoonScaleType == scaleType,
-                    onClick = { webtoonScaleTypePref.set(scaleType) },
-                    label = { Text(stringResource(scaleType.titleRes)) },
-                )
-            }
-        }
-    }
-    // KMK <--
-
-    val webtoonSidePadding by screenModel.preferences.webtoonSidePadding().collectAsState()
-    SliderItem(
-        value = webtoonSidePadding,
-        valueRange = ReaderPreferences.let { it.WEBTOON_PADDING_MIN..it.WEBTOON_PADDING_MAX },
-        label = stringResource(MR.strings.pref_webtoon_side_padding),
-        valueString = numberFormat.format(webtoonSidePadding / 100f),
-        onChange = {
-            screenModel.preferences.webtoonSidePadding().set(it)
-        },
-        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    )
-
-    // KMK -->
-    CheckboxItem(
-        label = stringResource(KMR.strings.pref_viewer_nav_smaller_tap_zone),
-        pref = screenModel.preferences.smallerTapZone(),
-    )
-    // KMK <--
-
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_crop_borders),
-        pref = screenModel.preferences.cropBordersWebtoon(),
-    )
-
-    // SY -->
-    CheckboxItem(
-        label = stringResource(SYMR.strings.pref_smooth_scroll),
-        pref = screenModel.preferences.smoothAutoScroll(),
-    )
-
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_page_transitions),
-        pref = screenModel.preferences.pageTransitionsWebtoon(),
-    )
-    // SY <--
-
-    val dualPageSplitWebtoon by screenModel.preferences.dualPageSplitWebtoon().collectAsState()
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_dual_page_split),
-        pref = screenModel.preferences.dualPageSplitWebtoon(),
-    )
-
-    if (dualPageSplitWebtoon) {
-        CheckboxItem(
-            label = stringResource(MR.strings.pref_dual_page_invert),
-            pref = screenModel.preferences.dualPageInvertWebtoon(),
-        )
-    }
-
-    val dualPageRotateToFitWebtoon by screenModel.preferences.dualPageRotateToFitWebtoon().collectAsState()
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_page_rotate),
-        pref = screenModel.preferences.dualPageRotateToFitWebtoon(),
-    )
-
-    if (dualPageRotateToFitWebtoon) {
-        CheckboxItem(
-            label = stringResource(MR.strings.pref_page_rotate_invert),
-            pref = screenModel.preferences.dualPageRotateToFitInvertWebtoon(),
-        )
-    }
-
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_double_tap_zoom),
-        pref = screenModel.preferences.webtoonDoubleTapZoomEnabled(),
-    )
-    // KMK -->
-    CheckboxItem(
-        label = stringResource(KMR.strings.pref_pinch_to_zoom),
-        pref = screenModel.preferences.webtoonPinchToZoomEnabled(),
-    )
-    // KMK <--
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
-        pref = screenModel.preferences.webtoonDisableZoomOut(),
-    )
-}
-
-// SY -->
-@Composable
-private fun WebtoonWithGapsViewerSettings(screenModel: ReaderSettingsScreenModel) {
-    HeadingItem(MR.strings.vertical_plus_viewer)
-
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_crop_borders),
-        pref = screenModel.preferences.cropBordersContinuousVertical(),
-    )
-}
-// SY <--
 
 @Composable
 private fun TapZonesItems(

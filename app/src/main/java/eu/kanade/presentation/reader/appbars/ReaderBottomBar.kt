@@ -134,11 +134,7 @@ fun ReaderBottomBar(
             }
         }
 
-        val cropBorders = when (currentReadingMode) {
-            ReadingMode.WEBTOON -> ReaderBottomButton.CropBordersWebtoon
-            ReadingMode.CONTINUOUS_VERTICAL -> ReaderBottomButton.CropBordersContinuesVertical
-            else -> ReaderBottomButton.CropBordersPager
-        }
+        val cropBorders = ReaderBottomButton.CropBordersPager
         if (cropBorders.isIn(enabledButtons)) {
             IconButton(onClick = onClickCropBorder) {
                 Icon(

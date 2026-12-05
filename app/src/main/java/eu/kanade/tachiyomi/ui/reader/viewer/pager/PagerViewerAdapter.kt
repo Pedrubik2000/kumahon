@@ -202,12 +202,7 @@ class PagerViewerAdapter(
             return
         }
 
-        val placeAtIndex = when (viewer) {
-            is L2RPagerViewer,
-            is VerticalPagerViewer,
-            -> currentIndex + 1
-            else -> currentIndex
-        }
+        val placeAtIndex = currentIndex
 
         // It will enter a endless cycle of insert pages
         if (viewer is R2LPagerViewer && placeAtIndex - 1 >= 0 && joinedItems[placeAtIndex - 1].first is InsertPage) {

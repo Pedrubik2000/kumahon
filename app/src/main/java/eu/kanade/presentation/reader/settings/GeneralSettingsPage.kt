@@ -152,12 +152,6 @@ internal fun GeneralPage(screenModel: ReaderSettingsScreenModel, showOcr: Boolea
         }
     }
 
-    // SY -->
-    CheckboxItem(
-        label = stringResource(SYMR.strings.auto_webtoon_mode),
-        pref = screenModel.preferences.useAutoWebtoon(),
-    )
-    // SY <--
 }
 
 /** kumahon's OCR outlines + two-finger gesture (a section of its own in the Glass settings panel). */

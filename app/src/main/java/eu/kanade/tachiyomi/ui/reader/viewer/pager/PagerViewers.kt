@@ -4,23 +4,6 @@ import androidx.annotation.ColorInt
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 
 /**
- * Implementation of a left to right PagerViewer.
- */
-class L2RPagerViewer(
-    activity: ReaderActivity,
-    // KMK -->
-    @ColorInt seedColor: Int? = null,
-    // KMK <--
-) : PagerViewer(activity, seedColor) {
-    /**
-     * Creates a new left to right pager.
-     */
-    override fun createPager(): Pager {
-        return Pager(activity)
-    }
-}
-
-/**
  * Implementation of a right to left PagerViewer.
  */
 class R2LPagerViewer(
@@ -48,22 +31,5 @@ class R2LPagerViewer(
      */
     override fun moveToPrevious() {
         moveRight()
-    }
-}
-
-/**
- * Implementation of a vertical (top to bottom) PagerViewer.
- */
-class VerticalPagerViewer(
-    activity: ReaderActivity,
-    // KMK -->
-    @ColorInt seedColor: Int? = null,
-    // KMK <--
-) : PagerViewer(activity, seedColor) {
-    /**
-     * Creates a new vertical pager.
-     */
-    override fun createPager(): Pager {
-        return Pager(activity, isHorizontal = false)
     }
 }

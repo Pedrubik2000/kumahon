@@ -70,7 +70,6 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,7 +118,6 @@ internal fun showBackPill(origin: Int?, landed: Int, current: Int, arrived: Bool
 private fun chapterPages(viewer: Viewer?): List<ReaderPage>? {
     val current = when (viewer) {
         is PagerViewer -> viewer.currentPage
-        is WebtoonViewer -> viewer.currentPage
         else -> null
     }
     return (current as? ReaderPage)?.chapter?.pages

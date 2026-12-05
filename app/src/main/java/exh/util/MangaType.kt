@@ -1,7 +1,6 @@
 package exh.util
 
 import android.content.Context
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
@@ -46,18 +45,6 @@ fun Manga.mangaType(sourceName: String? = Injekt.get<SourceManager>().get(source
         else -> {
             MangaType.TYPE_MANGA
         }
-    }
-}
-
-/**
- * The type the reader should use. Different from manga type as certain manga has different
- * read types
- */
-fun Manga.defaultReaderType(type: MangaType = mangaType()): Int? {
-    return if (type in setOf(MangaType.TYPE_MANHUA, MangaType.TYPE_MANHWA, MangaType.TYPE_WEBTOON)) {
-        ReadingMode.WEBTOON.flagValue
-    } else {
-        null
     }
 }
 

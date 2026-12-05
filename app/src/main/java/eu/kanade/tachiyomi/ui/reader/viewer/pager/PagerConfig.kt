@@ -213,7 +213,6 @@ class PagerConfig(
         imageZoomType = when (value) {
             // Auto
             1 -> when (viewer) {
-                is L2RPagerViewer -> ReaderPageImageView.ZoomStartPosition.LEFT
                 is R2LPagerViewer -> ReaderPageImageView.ZoomStartPosition.RIGHT
                 else -> ReaderPageImageView.ZoomStartPosition.CENTER
             }
@@ -232,10 +231,7 @@ class PagerConfig(
         }
 
     override fun defaultNavigation(): ViewerNavigation {
-        return when (viewer) {
-            is VerticalPagerViewer -> LNavigation()
-            else -> RightAndLeftNavigation()
-        }
+        return RightAndLeftNavigation()
     }
 
     override fun updateNavigation(navigationMode: Int) {

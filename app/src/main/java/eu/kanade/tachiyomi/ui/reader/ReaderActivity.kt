@@ -152,9 +152,6 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerPageHolder
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.pager.VerticalPagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonPageHolder
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.isNightMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
@@ -162,7 +159,6 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.source.isEhBasedSource
-import exh.util.defaultReaderType
 import exh.util.mangaType
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -886,17 +882,6 @@ class ReaderActivity : BaseActivity() {
             ocrPopupVisible = false
             // Also clear the visual highlight on whichever webtoon page has an active block.
             val viewer = viewModel.state.value.viewer
-            if (viewer is WebtoonViewer) {
-                for (i in 0 until viewer.recycler.childCount) {
-                    val h = viewer.recycler.getChildViewHolder(
-                        viewer.recycler.getChildAt(i),
-                    ) as? WebtoonPageHolder
-                    if (h != null && h.hasActiveOcrBlock) {
-                        h.dismissActiveOcrBlock()
-                        break
-                    }
-                }
-            }
         }
 
         BackHandler(enabled = ocrSelectionPanelState != null) {
@@ -956,17 +941,7 @@ class ReaderActivity : BaseActivity() {
                 activeProfile = popupState?.activeProfile ?: defaultProfile,
                 onTermMatched = { charCount, _ ->
                     val viewer = viewModel.state.value.viewer
-                    val anchorRect: android.graphics.RectF? = if (viewer is WebtoonViewer) {
-                        var rect: android.graphics.RectF? = null
-                        for (i in 0 until viewer.recycler.childCount) {
-                            val h = viewer.recycler.getChildViewHolder(viewer.recycler.getChildAt(i)) as? WebtoonPageHolder
-                            if (h?.hasActiveOcrBlock == true) {
-                                rect = h.refineActiveOcrBlock(charCount)
-                                break
-                            }
-                        }
-                        rect
-                    } else if (viewer is PagerViewer) {
+                    val anchorRect: android.graphics.RectF? = if (viewer is PagerViewer) {
                         var rect: android.graphics.RectF? = null
                         for (i in 0 until viewer.pager.childCount) {
                             val h = viewer.pager.getChildAt(i) as? PagerPageHolder
@@ -1016,76 +991,6 @@ class ReaderActivity : BaseActivity() {
                                     val pager = viewer.pager
                                     for (i in 0 until pager.childCount) {
                                         val h = pager.getChildAt(i) as? PagerPageHolder
-                                        if (h?.hasActiveOcrBlock == true) return@withContext h.refineActiveOcrBlock(charCount)
-                                    }
-                                }
-                                null as android.graphics.RectF?
-                            }
-
-                            withContext(Dispatchers.Main) {
-                                val state = viewModel.state.value
-                                val mediaInfo = if (state.manga != null && state.currentChapter != null) {
-                                    chimahon.MediaInfo(mangaTitle = state.manga!!.title, chapterName = state.currentChapter!!.chapter.name)
-                                } else {
-                                    null
-                                }
-                                ocrPopupState = OcrPopupState(
-                                    lookupString, fullText, charOffset, dictionaryRepository,
-                                    rect?.left ?: anchorX, rect?.top ?: anchorY,
-                                    rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
-                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
-                                )
-                                ocrSelectionPanelState = null
-                                ocrPopupVisible = true
-                            }
-                        }
-                    }
-                }
-                if (viewer.onShowOcrSelectionPanel == null) {
-                    viewer.onShowOcrSelectionPanel = { text, anchorX, anchorY, anchorWidth, anchorHeight, onPage, otherPage ->
-                        runOnUiThread {
-                            ocrPopupVisible = false
-                            // glass: one long-press panel (bubble text + page actions)
-                            if (Injekt.get<UiPreferences>().glassUi().get()) {
-                                viewModel.openPageDialog(onPage, otherPage, text)
-                                return@runOnUiThread
-                            }
-                            ocrSelectionPanelState = OcrSelectionPanelState(
-                                text = text,
-                                anchorX = anchorX,
-                                anchorY = anchorY,
-                                anchorWidth = anchorWidth,
-                                anchorHeight = anchorHeight,
-                            )
-                        }
-                    }
-                }
-                if (viewer.onDismissOcrPopup == null) {
-                    viewer.onDismissOcrPopup = {
-                        runOnUiThread { ocrPopupVisible = false }
-                    }
-                }
-            }
-            is WebtoonViewer -> {
-                if (viewer.onShowOcrPopup == null) {
-                    viewer.onShowOcrPopup = { lookupString, fullText, charOffset, anchorX, anchorY, anchorWidth, anchorHeight, isVertical, _, sourcePage ->
-                        val (activeProfile, deferredLookup) = preDeferLookup(lookupString)
-
-                        lifecycleScope.launch(Dispatchers.Default) {
-                            val result = try {
-                                deferredLookup.await()
-                            } catch (_: Exception) {
-                                null
-                            }
-                            eu.kanade.tachiyomi.util.KumahonTiming.popupStep("tap lookup result ready")
-                            val firstMatched = result?.results?.firstOrNull()?.matched
-                            val charCount = firstMatched?.codePointCount(0, firstMatched.length)
-
-                            val rect = withContext(Dispatchers.Main) {
-                                if (charCount != null) {
-                                    val recycler = viewer.recycler
-                                    for (i in 0 until recycler.childCount) {
-                                        val h = recycler.getChildViewHolder(recycler.getChildAt(i)) as? WebtoonPageHolder
                                         if (h?.hasActiveOcrBlock == true) return@withContext h.refineActiveOcrBlock(charCount)
                                     }
                                 }
@@ -1276,17 +1181,6 @@ class ReaderActivity : BaseActivity() {
                     }
                 }
             }
-            is WebtoonViewer -> {
-                for (i in 0 until viewer.recycler.childCount) {
-                    val holder = viewer.recycler.getChildViewHolder(
-                        viewer.recycler.getChildAt(i),
-                    ) as? WebtoonPageHolder
-                    if (holder?.hasActiveOcrBlock == true) {
-                        holder.dismissActiveOcrBlock()
-                        break
-                    }
-                }
-            }
         }
     }
 
@@ -1430,7 +1324,7 @@ class ReaderActivity : BaseActivity() {
             onCompare = {
                 val viewer = viewModel.state.value.viewer
                 val shown = (viewer as? PagerViewer)?.comparePages()
-                    ?: listOfNotNull((viewer as? WebtoonViewer)?.currentPage as? ReaderPage)
+                    ?: emptyList()
                 if (shown.isNotEmpty()) {
                     viewModel.closeDialog()
                     comparePages = shown
@@ -1471,7 +1365,6 @@ class ReaderActivity : BaseActivity() {
         }
         when (val viewer = viewModel.state.value.viewer) {
             is PagerViewer -> viewer.setOcrEnabled(enabled)
-            is WebtoonViewer -> viewer.setOcrEnabled(enabled)
         }
         menuToggleToast?.cancel()
         menuToggleToast = toast(
@@ -1484,10 +1377,6 @@ class ReaderActivity : BaseActivity() {
 
         when (val viewer = viewModel.state.value.viewer) {
             is PagerViewer -> {
-                viewer.setOcrEnabled(false)
-                viewer.setOcrEnabled(true)
-            }
-            is WebtoonViewer -> {
                 viewer.setOcrEnabled(false)
                 viewer.setOcrEnabled(true)
             }
@@ -1602,11 +1491,6 @@ class ReaderActivity : BaseActivity() {
                     viewer.setOcrBoxScale(ocrBoxScaleX, ocrBoxScaleY)
                     viewer.setOcrBoxOpacity(ocrBoxOpacity)
                 }
-                is WebtoonViewer -> {
-                    viewer.setOcrOutlineVisible(ocrOutlineVisible)
-                    viewer.setOcrBoxScale(ocrBoxScaleX, ocrBoxScaleY)
-                    viewer.setOcrBoxOpacity(ocrBoxOpacity)
-                }
             }
         }
 
@@ -1667,19 +1551,8 @@ class ReaderActivity : BaseActivity() {
         val isHttpSource = viewModel.getSource() is HttpSource
 
         val cropBorderPaged by readerPreferences.cropBorders().collectAsState()
-        val cropBorderWebtoon by readerPreferences.cropBordersWebtoon().collectAsState()
         // SY -->
-        val readingMode = viewModel.getMangaReadingMode()
-        val isPagerType = ReadingMode.isPagerType(readingMode)
-        val isWebtoon = ReadingMode.WEBTOON.flagValue == readingMode
-        val cropBorderContinuousVertical by readerPreferences.cropBordersContinuousVertical().collectAsState()
-        val cropEnabled = if (isPagerType) {
-            cropBorderPaged
-        } else if (isWebtoon) {
-            cropBorderWebtoon
-        } else {
-            cropBorderContinuousVertical
-        }
+        val cropEnabled = cropBorderPaged
         val readerBottomButtons by readerPreferences.readerBottomButtons().changes().map { it.toImmutableSet() }
             .collectAsState(persistentSetOf())
         val dualPageSplitPaged by readerPreferences.dualPageSplitPaged().collectAsState()
@@ -1691,7 +1564,7 @@ class ReaderActivity : BaseActivity() {
         val verticalSeekbarLandscape =
             configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && landscapeVerticalSeekbar
         val verticalSeekbarHorizontal = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        val viewerIsVertical = (state.viewer is WebtoonViewer || state.viewer is VerticalPagerViewer)
+        val viewerIsVertical = false
         val showVerticalSeekbar =
             !forceHorizontalSeekbar && (verticalSeekbarLandscape || verticalSeekbarHorizontal) && viewerIsVertical
         val navBarType = when {
@@ -1844,15 +1717,6 @@ class ReaderActivity : BaseActivity() {
                                 viewModel.state.value.viewer.let { v ->
                                     when (v) {
                                         is PagerViewer -> v.moveToNext()
-                                        is WebtoonViewer -> {
-                                            val smoothAutoScroll = readerPreferences.smoothAutoScroll().get() &&
-                                                !readerPreferences.eInkMode().get()
-                                            if (smoothAutoScroll) {
-                                                v.linearScroll(interval)
-                                            } else {
-                                                v.scrollDown()
-                                            }
-                                        }
                                     }
                                 }
                                 delay(interval)
@@ -1934,7 +1798,7 @@ class ReaderActivity : BaseActivity() {
 
     private fun exhCurrentpage(): ReaderPage? {
         val viewer = viewModel.state.value.viewer
-        val currentPage = (((viewer as? PagerViewer)?.currentPage ?: (viewer as? WebtoonViewer)?.currentPage) as? ReaderPage)?.index
+        val currentPage = ((viewer as? PagerViewer)?.currentPage as? ReaderPage)?.index
         return currentPage?.let { viewModel.state.value.viewerChapters?.currChapter?.pages?.getOrNull(it) }
     }
 
@@ -2049,19 +1913,7 @@ class ReaderActivity : BaseActivity() {
             newViewer.config.shiftDoublePage = viewModel.state.value.lastShiftDoubleState ?: savedShift
         }
 
-        val manga = viewModel.state.value.manga
-        val defaultReaderType = manga?.defaultReaderType(
-            manga.mangaType(sourceName = sourceManager.get(manga.source)?.name),
-        )
-        if (
-            readerPreferences.useAutoWebtoon().get() &&
-            (manga?.readingMode?.toInt() ?: ReadingMode.DEFAULT.flagValue) == ReadingMode.DEFAULT.flagValue &&
-            defaultReaderType != null &&
-            defaultReaderType == ReadingMode.WEBTOON.flagValue
-        ) {
-            readingModeToast?.cancel()
-            readingModeToast = toast(SYMR.strings.eh_auto_webtoon_snack)
-        } else if (readerPreferences.showReadingMode().get()) {
+        if (readerPreferences.showReadingMode().get()) {
             // SY <--
             showReadingModeToast(viewModel.getMangaReadingMode())
         }

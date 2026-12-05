@@ -666,13 +666,7 @@ class PagerPageHolder(
     }
 
     private fun splitInHalf(imageSource: BufferedSource): BufferedSource {
-        var side = when {
-            viewer is L2RPagerViewer && page is InsertPage -> ImageUtil.Side.RIGHT
-            viewer !is L2RPagerViewer && page is InsertPage -> ImageUtil.Side.LEFT
-            viewer is L2RPagerViewer && page !is InsertPage -> ImageUtil.Side.LEFT
-            viewer !is L2RPagerViewer && page !is InsertPage -> ImageUtil.Side.RIGHT
-            else -> error("We should choose a side!")
-        }
+        var side = if (page is InsertPage) ImageUtil.Side.LEFT else ImageUtil.Side.RIGHT
 
         if (viewer.config.dualPageInvert) {
             side = when (side) {
@@ -848,12 +842,8 @@ class PagerPageHolder(
                     }
                 }
                 if (isSplitPage) {
-                    val keepLeft = when {
-                        viewer is L2RPagerViewer && page is InsertPage -> false // InsertPage = right half in L2R
-                        viewer !is L2RPagerViewer && page is InsertPage -> true // InsertPage = left half in R2L
-                        viewer is L2RPagerViewer && page !is InsertPage -> true // Original = left half in L2R
-                        else -> false
-                    }.let { side -> if (viewer.config.dualPageInvert) !side else side }
+                    val keepLeft = (page is InsertPage) // InsertPage = left half in R2L
+                        .let { side -> if (viewer.config.dualPageInvert) !side else side }
 
                     blocks = OcrCoordinateMapper.mapToSplit(blocks, keepLeft)
                     logcat { "OCR split (keepLeft=$keepLeft): ${blocks.size} blocks after remap" }

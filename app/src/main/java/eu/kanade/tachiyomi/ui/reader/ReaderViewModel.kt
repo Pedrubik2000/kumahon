@@ -58,7 +58,6 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.fullText
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.chapter.withCurrent
@@ -72,7 +71,6 @@ import exh.metadata.metadata.RaisedSearchMetadata
 import exh.source.MERGED_SOURCE_ID
 import exh.source.getMainSource
 import exh.source.isEhBasedManga
-import exh.util.defaultReaderType
 import exh.util.mangaType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -1214,19 +1212,14 @@ class ReaderViewModel @JvmOverloads constructor(
      * Returns the viewer position used by this manga or the default one.
      */
     fun getMangaReadingMode(resolveDefault: Boolean = true): Int {
-        val default = readerPreferences.defaultReadingMode().get()
-        val manga = manga ?: return default
+        // Trim 2: only paged right-to-left exists; a stored webtoon / L2R / vertical value reads as R2L
+        val manga = manga ?: return ReadingMode.RIGHT_TO_LEFT.flagValue
         val readingMode = ReadingMode.fromPreference(manga.readingMode.toInt())
-        // SY -->
-        return when {
-            resolveDefault && readingMode == ReadingMode.DEFAULT && readerPreferences.useAutoWebtoon().get() -> {
-                manga.defaultReaderType(manga.mangaType(sourceName = sourceManager.get(manga.source)?.name))
-                    ?: default
-            }
-            resolveDefault && readingMode == ReadingMode.DEFAULT -> default
-            else -> manga.readingMode.toInt()
+        return if (resolveDefault || readingMode != ReadingMode.DEFAULT) {
+            ReadingMode.RIGHT_TO_LEFT.flagValue
+        } else {
+            ReadingMode.DEFAULT.flagValue
         }
-        // SY <--
     }
 
     /**
@@ -1292,16 +1285,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
     // SY -->
     fun toggleCropBorders(): Boolean {
-        val readingMode = getMangaReadingMode()
-        val isPagerType = ReadingMode.isPagerType(readingMode)
-        val isWebtoon = ReadingMode.WEBTOON.flagValue == readingMode
-        return if (isPagerType) {
-            readerPreferences.cropBorders().toggle()
-        } else if (isWebtoon) {
-            readerPreferences.cropBordersWebtoon().toggle()
-        } else {
-            readerPreferences.cropBordersContinuousVertical().toggle()
-        }
+        return readerPreferences.cropBorders().toggle()
     }
     // SY <--
 
@@ -1492,7 +1476,6 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val readerPage = sourcePage ?: when (viewer) {
             is PagerViewer -> viewer.currentPage as? ReaderPage
-            is WebtoonViewer -> viewer.currentPage as? ReaderPage
             else -> null
         }
 
