@@ -17,7 +17,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel.Dialog
-import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.kmk.KMR
@@ -135,7 +134,6 @@ private fun ChangeMangasCategoryDialog(
     ChangeCategoryDialog(
         initialSelection = dialog.initialSelection,
         onDismissRequest = onDismiss,
-        onEditCategories = { navigator?.push(CategoryScreen()) },
         onConfirm = onConfirm,
     )
 }

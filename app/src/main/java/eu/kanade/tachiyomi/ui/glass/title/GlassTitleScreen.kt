@@ -58,7 +58,6 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.components.MangaCoverDialog
-import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.manga.EditMangaDialog
 import eu.kanade.tachiyomi.ui.manga.MangaCoverScreenModel
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -718,7 +717,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             is TitleDialog.Categories -> ChangeCategoryDialog(
                 initialSelection = d.selection,
                 onDismissRequest = { dialog = null },
-                onEditCategories = { navigator.push(CategoryScreen()) },
                 onConfirm = { include, _ -> model.setCategories(include) },
             )
             is TitleDialog.Cover -> {

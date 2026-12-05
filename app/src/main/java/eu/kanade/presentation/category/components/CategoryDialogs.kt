@@ -223,7 +223,6 @@ fun CategoryDeleteDialog(
 fun ChangeCategoryDialog(
     initialSelection: ImmutableList<CheckboxState<Category>>,
     onDismissRequest: () -> Unit,
-    onEditCategories: () -> Unit,
     onConfirm: (List<Long>, List<Long>) -> Unit,
 ) {
     if (initialSelection.isEmpty()) {
@@ -231,12 +230,9 @@ fun ChangeCategoryDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = {
                 tachiyomi.presentation.core.components.material.TextButton(
-                    onClick = {
-                        onDismissRequest()
-                        onEditCategories()
-                    },
+                    onClick = onDismissRequest,
                 ) {
-                    Text(text = stringResource(MR.strings.action_edit_categories))
+                    Text(text = stringResource(MR.strings.action_ok))
                 }
             },
             title = {
@@ -253,12 +249,6 @@ fun ChangeCategoryDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             Row {
-                tachiyomi.presentation.core.components.material.TextButton(onClick = {
-                    onDismissRequest()
-                    onEditCategories()
-                }) {
-                    Text(text = stringResource(MR.strings.action_edit))
-                }
                 Spacer(modifier = Modifier.weight(1f))
                 tachiyomi.presentation.core.components.material.TextButton(onClick = onDismissRequest) {
                     Text(text = stringResource(MR.strings.action_cancel))
