@@ -46,7 +46,7 @@ screens and what they do are the same.
 - **Library** is the whole list. Filter by list, genre, tag or length, or by what is on the tablet. Each cover shows how many volumes you have.
 - Progress goes back to AniList by volume as you finish them.
 - A **Covers | History** switch on Home shows what you read last, with Resume on each row. Series you are caught up on go to the end of *Reading*.
-- Each row has its own order, and Home remembers it: *Reading* by **Most recent** or **Fewest to catch up** ("2 left" under each cover); *Plan to read* by **Recently added**, **Shortest first** or **Best rated**.
+- Each row has its own order, and Home remembers it: *Reading* by **Most recent** or **Fewest to catch up** ("2 left" under each cover; a title whose next volume is out but in no source yet waits after a *Waiting for a source* line, "Vol. 10 not in sources"); *Plan to read* by **Recently added**, **Shortest first** or **Best rated**.
 
 ## 🧭 Discover
 
@@ -144,7 +144,8 @@ Three ways to find what to read next, based on what you finished:
 
 - Tap **+** on a word you look up and it becomes a flashcard inside the app, with the sentence it came from. Anki is not needed (if Anki is set up, the card goes there too).
 - **Review** on the rail shows how many cards are due. Cards are scheduled with FSRS-6; Undo takes back the last answer.
-- The **lookup popup** has a thumb bar at the bottom: pitch accent, the rating buttons (Again, Hard, Good, Easy), *Mark known* and *Mine*.
+- The **lookup popup** has a thumb bar at the bottom: pitch accent, the rating buttons (Again, Hard, Good, Easy) for a word that has a card, else *Mark known* and **+ Add**.
+- **Two-tap mining**: tap a word, tap **+ Add**. The button says *Added · Undo* at once and the card is written behind, one at a time; a failure says *Not added · Retry*. Other readings and other kanji of the same kana show as folded rows, and the button names the word it adds. A word with no dictionary entry can still be added with its sentence; a lone particle (は, を, って) opens no card.
 - **Quick word card** (on by default; Settings › Dictionary): a tap on a word first shows a small card with the reading, pitch, frequency, your card's state, three meanings of the first dictionary and the same buttons, in about a tenth of a second. Tap the card or "N more" for the full popup with every dictionary.
 - **Audio** on the Review screen: tap the word or the sentence, or use the big *Word* and *Sentence* buttons. *Sound* is auto, tap or off. Sentences (and words without a recording) are read by the phone's Japanese voice (Android text-to-speech). Word recordings come from your Yomitan *Local Audio* android.db and a built-in JapanesePod101 source; the app tells you when it lost access to android.db. None of this needs kumapie.
 
