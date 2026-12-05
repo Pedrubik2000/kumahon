@@ -104,6 +104,8 @@ internal fun GlassLookupCard(
     /** The tallest the quick card may be (the popup's limit less its chrome): taller meanings scroll. */
     quickMaxHeight: androidx.compose.ui.unit.Dp = 480.dp,
     onOpenFull: () -> Unit = {},
+    /** The folded alternatives of the quick card and the one picked (its expression names the Add button). */
+    alts: QuickAlts? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -112,6 +114,10 @@ internal fun GlassLookupCard(
     val reading = result?.term?.reading.orEmpty()
     val matched = result?.matched.orEmpty()
     val added = expression.isNotEmpty() && expression in existingExpressions
+    // Word card A: the Add button turns to "Added · Undo" at the press and stays so while this popup is open (the card appears under it).
+    val mineKey = WordMine.key(expression, reading)
+    val mineStatus = WordMine.state[mineKey]
+    var addedHere by remember(expression, reading) { mutableStateOf(false) }
 
     var tick by remember { mutableIntStateOf(0) }
     var word by remember(expression, reading) { mutableStateOf<PopupWordState?>(null) }
@@ -136,11 +142,24 @@ internal fun GlassLookupCard(
     val hasCard = word?.preview != null
     val makesCard = !hasCard && word?.newLabels != null
     val state = word?.state
-    val bar = if (state == null || !(hasCard || makesCard)) PopupLogic.Bar.MINE else PopupLogic.bar(state, hasCard)
+    val bar = if (state == null || !(hasCard || makesCard) || (addedHere && (mineStatus == WordMine.S.PENDING || mineStatus == WordMine.S.DONE))) PopupLogic.Bar.MINE else PopupLogic.bar(state, hasCard)
     var dictionary by remember(expression) { mutableIntStateOf(0) }
 
     fun press(which: String) = onPress(which)
     fun step(delta: Int) = onStep(delta)
+    fun add() {
+        val live = WordMine.state[mineKey] // not the composed one: a second fast tap comes before the recomposition
+        if (live == WordMine.S.PENDING || live == WordMine.S.DONE) return // a second tap on + is ignored
+        addedHere = true
+        press("mine")
+    }
+    fun unmine() {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val removed = withContext(kotlinx.coroutines.NonCancellable) { WordMine.undo(context, mineKey) }
+            if (removed != null) android.widget.Toast.makeText(context, if (removed) "Card removed" else "Could not undo", android.widget.Toast.LENGTH_SHORT).show()
+            tick++
+        }
+    }
     fun mark() {
         val known = word?.marked != true
         scope.launch {
@@ -259,13 +278,7 @@ internal fun GlassLookupCard(
         Column(Modifier.fillMaxWidth().background(Glass.panel).padding(horizontal = 14.dp, vertical = 12.dp)) {
             when {
                 result == null || state == null -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Arrows(arrowsEnabled, ::step) }
-                bar == PopupLogic.Bar.MINE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val marked = word?.marked == true
-                    Pill(if (marked) "Known" else "Mark known", ::mark, Modifier.weight(1f), primary = !marked, icon = "check", centered = true)
-                    if (phone) GlassRoundButton("plus", { press("mine") }, outlined = true, description = "Mine")
-                    else Pill(if (added) "Mined" else "Mine", { press("mine") }, icon = if (added) "check" else "plus")
-                    Arrows(arrowsEnabled, ::step)
-                }
+                bar == PopupLogic.Bar.MINE -> AddBar(word?.marked == true, mineStatus, WordMine.canUndo(mineKey), alts?.target, ::mark, ::add, ::unmine, ::add) { Arrows(arrowsEnabled, ::step) }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassIcon("cards", size = 16.dp, tint = if (bar == PopupLogic.Bar.RATE_DUE) Glass.green else Glass.blue)
@@ -283,12 +296,12 @@ internal fun GlassLookupCard(
     }
     if (quick != null) QuickLookupCard(
         model = quick, media = quickMedia, onHeight = onQuickHeight, state = state, status = note ?: if (state == null) "" else word?.preview?.card.let { PopupLogic.statusLine(state, it?.created, it?.due, System.currentTimeMillis()) },
-        bar = bar, marked = word?.marked == true, added = added, answered = answered?.first, undoing = undoing,
+        bar = bar, marked = word?.marked == true, mine = mineStatus, undoable = WordMine.canUndo(mineKey), alts = alts, answered = answered?.first, undoing = undoing,
         labels = word?.preview?.labels ?: word?.newLabels, canOpenCard = ankiEnabled && added, hasCard = hasCard || makesCard, audioEnabled = audioEnabled, arrowsEnabled = arrowsEnabled,
         showPitchText = showPitchText,
         showPitchDiagram = showPitchDiagram,
         maxHeight = quickMaxHeight,
-        actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = { press("mine") }, rate = ::rate, undo = ::undo),
+        actions = QuickActions(open = onOpenFull, audio = { press("audio") }, mark = ::mark, openCard = { press("open") }, mine = ::add, rate = ::rate, undo = ::undo, unmine = ::unmine),
         modifier = Modifier.matchParentSize(),
     )
     }

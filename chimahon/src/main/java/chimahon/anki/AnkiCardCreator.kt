@@ -204,7 +204,7 @@ object Marker {
 // =============================================================================
 
 sealed class AnkiResult {
-    data class Success(val noteId: Long, val warnings: List<AnkiMediaWarning> = emptyList(), val own: Boolean = false) : AnkiResult() // own: only kumahon's store has the card (noteId is not an Anki note)
+    data class Success(val noteId: Long, val warnings: List<AnkiMediaWarning> = emptyList(), val own: Boolean = false, val ownCard: Long? = null) : AnkiResult() // own: only kumahon's store has the card (noteId is not an Anki note); ownCard: the id of the NEW own card this mine made, so Undo may delete it
     data class CardExists(val noteId: Long) : AnkiResult()
     data class OpenCard(val noteId: Long) : AnkiResult()
     data class Error(val message: String) : AnkiResult()
@@ -317,20 +317,34 @@ object AnkiCardCreator {
         val reading = result.term.reading
         // Anki off: falls through to the own store (mined cards never go to kumapie, Pedro 2026-11-26).
         if (kumapie && (ankiEnabled || answer is AnkiResult.Success || answer is AnkiResult.CardExists)) {
+            // The own card is made here, under the store's lock (the UI is not waiting: the mine runs behind the Add button), so the
+            // answer knows its id and Undo can delete it; only the sync with kumapie stays in the background.
+            var made: Long? = null
             if (answer is AnkiResult.Success || answer is AnkiResult.CardExists) {
-                Cards.later {
-                    Cards.addMined(
-                        context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
-                        page = null, image = screenshotBytes,
-                    )
-                    Cards.sync(context)
+                try {
+                    withContext(Dispatchers.IO) {
+                        synchronized(Cards.store(context).mineLock) {
+                            val had = Cards.find(context, word, reading) != null
+                            val card = Cards.addMined(
+                                context, word, reading, sentence, plainMeaning(result), media?.mangaTitle, media?.chapterName,
+                                page = null, image = screenshotBytes,
+                            )
+                            if (!had) made = card.id
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("kumahon", "own card for $word failed: $e")
                 }
+                Cards.later { Cards.sync(context) }
             }
             // Anki off: there is no Anki note to add a screenshot to (the crop flow calls Anki unless own).
-            return if (!ankiEnabled && answer is AnkiResult.Success) answer.copy(own = true) else answer
+            val base = if (!ankiEnabled && answer is AnkiResult.Success) answer.copy(own = true) else answer
+            return if (base is AnkiResult.Success && base.own && made != null) base.copy(ownCard = made) else base // an Anki note was made too: no Undo (it would leave the note)
         }
         return try {
-            val card = withContext(Dispatchers.IO) {
+            val (card, fresh) = withContext(Dispatchers.IO) {
                 // kumahon: a NEW own card counts in Stats ("cards from reading") as an AnkiDroid note does in addToAnkiOnly;
                 // a word that already has a card only gets a context. Stats reads this counter (LegacyStatsImporter).
                 // One lock for "is it new" and the insert (addMined's own, re-entrant): two quick taps are one card, one count.
@@ -342,7 +356,7 @@ object AnkiCardCreator {
                 }
                 // not when the Anki step made (and counted) a note, or found one: without kumapie this branch runs for those too
                 val ankiLeftIt = answer is AnkiResult.NotConfigured || answer is AnkiResult.PermissionDenied || answer is AnkiResult.Error
-                mined.also {
+                (mined to isNew).also {
                     if (isNew && ankiLeftIt) {
                         runCatching { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = profileId, titleId = titleId) }
                             .onFailure { android.util.Log.w("kumahon", "own card not counted in Stats: $it") }
@@ -350,7 +364,7 @@ object AnkiCardCreator {
                 }
             }
             chimahon.srs.SyncTrigger.request(context, "mined")
-            if (answer is AnkiResult.NotConfigured || answer is AnkiResult.PermissionDenied) AnkiResult.Success(card.id, own = true) else answer
+            if (answer is AnkiResult.NotConfigured || answer is AnkiResult.PermissionDenied) AnkiResult.Success(card.id, own = true, ownCard = card.id.takeIf { fresh }) else answer // an Anki note was made: no Undo (it would leave the note)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

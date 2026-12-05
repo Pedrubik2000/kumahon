@@ -78,7 +78,12 @@ import eu.kanade.tachiyomi.ui.dictionary.getDictionaryColorScheme
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
 import eu.kanade.tachiyomi.ui.dictionary.orderLookupResultsForDisplay
 import eu.kanade.tachiyomi.ui.glass.popup.GlassAnchorOutline
+import eu.kanade.tachiyomi.ui.glass.popup.AltGroup
+import eu.kanade.tachiyomi.ui.glass.popup.AltRow
 import eu.kanade.tachiyomi.ui.glass.popup.GlassLookupCard
+import eu.kanade.tachiyomi.ui.glass.popup.QuickAlts
+import eu.kanade.tachiyomi.ui.glass.popup.WordCardLogic
+import eu.kanade.tachiyomi.ui.glass.popup.WordMine
 import eu.kanade.tachiyomi.ui.glass.popup.quickModel
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -88,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -98,7 +104,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 /** Fire-and-forget scope for Anki mining jobs — survives popup dismissals */
-private val miningScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+private val miningScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("OcrLookupPopup", "mining job failed: $e") })
 
 /** One entry in the recursive-lookup history stack. */
 private data class LookupFrame(
@@ -162,6 +168,8 @@ fun OcrLookupPopup(
     titleId: String? = null,
     // Chimahon glass (pref glassUi): always beside the word, on the side with more room; glass frame.
     glass: Boolean = false,
+    /** Word card A (E10): a lookup whose match is a lone particle (は が を ...) opens no card. The reader's OCR tap only. */
+    skipParticles: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -259,8 +267,24 @@ fun OcrLookupPopup(
     // Quick word card (settings: "Quick word card"): the native card first; null = today's popup (setting off, no result, no meaning text, an error building it)
     val quickCardPref by dictionaryPreferences.quickWordCard().collectAsState()
     var fullOpened by remember(lookupString, visible) { mutableStateOf(false) }
-    val quickCard = remember(results.firstOrNull(), glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.firstOrNull(), context) else null }
-    var quickWrapPx by remember(quickCard, lookupString) { mutableIntStateOf(0) } // the quick card is as tall as its content (reported by the card)
+    // word card A: the result the quick card shows (0 = the match; a folded alternative picked = its index) and whether the folded rows are all open
+    var quickPick by remember(results.firstOrNull()) { mutableIntStateOf(0) }
+    var altsOpen by remember(results.firstOrNull()) { mutableStateOf(false) }
+    val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref) { if (glassCard && quickCardPref && currentFrame?.query == lookupString) quickModel(results.getOrNull(quickPick), context) else null }
+    val altGlosses = remember(results) { results.map { r -> lazy { quickModel(r, context)?.meaning?.lines?.firstOrNull().orEmpty() } } } // each row's model once
+    val quickAlts = remember(results, quickPick, altsOpen, quickCard != null) {
+        if (quickCard == null || results.size < 2) null else {
+            val (shown, more) = WordCardLogic.fold(WordCardLogic.groups(results.map { WordCardLogic.Cand(it.term.expression, it.term.reading, it.matched) }, quickPick), altsOpen)
+            QuickAlts(
+                shown.map { g -> AltGroup(g.kind.title, g.indices.map { i -> AltRow(i, results[i].term.expression, altGlosses[i].value) }) },
+                more, results.getOrNull(quickPick)?.term?.expression.takeIf { quickPick != 0 }, { quickPick = it }, { altsOpen = true },
+            )
+        }
+    }
+    if (skipParticles && !isRecursiveChild) LaunchedEffect(results.firstOrNull()) {
+        if (currentFrame?.query == lookupString && results.firstOrNull()?.let { !WordCardLogic.opensCard(it.matched) } == true) dismissPopup()
+    }
+    var quickWrapPx by remember(results.firstOrNull(), lookupString) { mutableIntStateOf(0) } // the quick card is as tall as its content (reported by the card)
     var chromePx by remember { mutableIntStateOf(0) } // the recursive / close chrome above the card is part of the popup
     val showQuick = quickCard != null && !fullOpened && currentFrame?.query == lookupString // never the last word's card for a frame
     // until the card has said how tall it is, the popup stays invisible: it appears once at its final size and place
@@ -554,17 +578,18 @@ fun OcrLookupPopup(
         }
     }
 
-    fun submitMining(block: suspend () -> Unit) {
-        if (miningBusy) {
-            onMiningBusy()
-            return
-        }
+    /** The reader queues its mines (one at a time, in tap order); a player's own launcher keeps its busy check. True = taken; [onJob] gets the queued job. */
+    fun submitMining(onJob: (kotlinx.coroutines.Job) -> Unit = {}, block: suspend () -> Unit): Boolean {
         val launcher = launchMiningJob
         if (launcher == null) {
-            miningScope.launch { block() }
-        } else if (!launcher(block)) {
-            onMiningBusy()
+            onJob(miningScope.launch { WordMine.queue.withLock { block() } })
+            return true
         }
+        if (miningBusy || !launcher(block)) {
+            onMiningBusy()
+            return false
+        }
+        return true
     }
 
     fun performAnkiLookup(
@@ -583,177 +608,195 @@ fun OcrLookupPopup(
             ?.takeIf { it >= 0 }
             ?: (miningFrame?.sentenceOffset ?: charOffset)
 
-        // Local helper to update the state, which triggers the optimized JS call via DictionaryEntryWebView
-        fun updateStatus(expression: String) {
-            val frame = currentFrame ?: return
+        // the mined frame's "already mined" set, from the stack as it is NOW (the frame captured here may be older)
+        fun setExisting(expression: String, add: Boolean) {
+            val id = miningFrame?.id ?: return
             val stack = lookupStackState.stack.toMutableList()
-            val frameIndex = stack.indexOfFirst { it.id == frame.id }
+            val frameIndex = stack.indexOfFirst { it.id == id }
             if (frameIndex >= 0) {
-                val newExisting = frame.existingExpressions + expression
-                stack[frameIndex] = stack[frameIndex].copy(existingExpressions = newExisting)
+                val now = stack[frameIndex].existingExpressions
+                stack[frameIndex] = stack[frameIndex].copy(existingExpressions = if (add) now + expression else now - expression)
                 lookupStackState = lookupStackState.copy(stack = stack)
             }
         }
-
-        fun revertStatus(expression: String) {
-            val frame = currentFrame ?: return
-            val stack = lookupStackState.stack.toMutableList()
-            val frameIndex = stack.indexOfFirst { it.id == frame.id }
-            if (frameIndex >= 0) {
-                stack[frameIndex] = stack[frameIndex].copy(existingExpressions = frame.existingExpressions - expression)
-                lookupStackState = lookupStackState.copy(stack = stack)
-            }
-        }
+        fun updateStatus(expression: String) = setExisting(expression, true)
+        fun revertStatus(expression: String) = setExisting(expression, false)
 
         val shouldUseCropMode = screenshotFieldMapped && cropMode == "crop" && onCropTriggered != null
 
-        if (shouldUseCropMode) {
-            submitMining {
-                val sentenceAudioBytes = if (mediaRequest == null && sentenceAudioFieldMapped) {
-                    onRequestSentenceAudio?.invoke()
-                } else {
-                    null
+        // Word card A: the press shows "Added" and the blue word at once (not in crop mode: that one ends in the crop screen); the card is
+        // made behind, in tap order; a failure or an exception takes the blue back. Opening a card (forceOpen) is not a mine.
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val expr = result.term.expression
+        val optimistic = !forceOpen && !shouldUseCropMode && expr !in (miningFrame?.existingExpressions ?: emptySet())
+        val key = WordMine.key(expr, result.term.reading)
+        val entry = if (forceOpen) null else WordMine.begin(key) { if (optimistic) revertStatus(expr) }
+        if (optimistic) {
+            updateStatus(expr)
+            chimahon.ocr.KumapieColours.paintNow(expr, result.matched, "b")
+            android.util.Log.i("KumahonTiming", "repaint timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (optimistic blue)")
+        }
+        suspend fun guarded(body: suspend () -> AnkiResult?) {
+            if (entry != null) entry.ran = true
+            if (entry?.cancelled == true) { WordMine.drop(key, entry); return } // Undo came while it waited: nothing is written
+            var answer: AnkiResult? = null
+            try {
+                answer = body()
+            } finally {
+                val ok = answer is AnkiResult.Success || answer is AnkiResult.CardExists || answer is AnkiResult.OpenCard
+                if (entry != null) {
+                    WordMine.finish(key, entry, ok, (answer as? AnkiResult.Success)?.ownCard)
+                    if (!ok && optimistic && !entry.cancelled) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                        revertStatus(expr)
+                        chimahon.ocr.KumapieColours.clear() // the real colours, from the store
+                    }
                 }
-                val ankiResult = AnkiCardCreator.addToAnki(
-                    context = context,
-                    result = result,
-                    deck = ankiDeck,
-                    model = ankiModel,
-                    fieldMapJson = ankiFieldMap,
-                    tags = ankiTags,
-                    dupCheck = ankiDupCheck,
-                    dupScope = ankiDupScope,
-                    dupAction = ankiDupAction,
-                    sentence = miningSentence,
-                    offset = miningOffset,
-                    media = mediaInfo,
-                    sentenceAudioBytes = sentenceAudioBytes,
-                    glossaryIndex = glossaryIndex,
-                    selection = result.matched,
-                    selectedDict = selectedDict,
-                    popupSelection = popupSelection,
-                    styles = styles,
-                    forceOpen = forceOpen,
-                    type = type,
-                    syncOnCreate = ankiSyncOnCreate,
-                    profileId = activeProfile.id,
-                    titleId = titleId,
-                    mediaRequest = mediaRequest,
-                    ankiEnabled = ankiEnabled,
-                )
-                if (ankiResult is AnkiResult.Success || ankiResult is AnkiResult.CardExists || ankiResult is AnkiResult.OpenCard) {
+            }
+        }
+        val onJob: (kotlinx.coroutines.Job) -> Unit = { job -> if (entry != null) WordMine.attach(key, entry, job) }
+
+        val taken = if (shouldUseCropMode) {
+            submitMining(onJob) {
+                guarded {
+                    val sentenceAudioBytes = if (mediaRequest == null && sentenceAudioFieldMapped) {
+                        onRequestSentenceAudio?.invoke()
+                    } else {
+                        null
+                    }
+                    if (entry != null && !entry.start()) return@guarded null
+                    val ankiResult = AnkiCardCreator.addToAnki(
+                        context = context,
+                        result = result,
+                        deck = ankiDeck,
+                        model = ankiModel,
+                        fieldMapJson = ankiFieldMap,
+                        tags = ankiTags,
+                        dupCheck = ankiDupCheck,
+                        dupScope = ankiDupScope,
+                        dupAction = ankiDupAction,
+                        sentence = miningSentence,
+                        offset = miningOffset,
+                        media = mediaInfo,
+                        sentenceAudioBytes = sentenceAudioBytes,
+                        glossaryIndex = glossaryIndex,
+                        selection = result.matched,
+                        selectedDict = selectedDict,
+                        popupSelection = popupSelection,
+                        styles = styles,
+                        forceOpen = forceOpen,
+                        type = type,
+                        syncOnCreate = ankiSyncOnCreate,
+                        profileId = activeProfile.id,
+                        titleId = titleId,
+                        mediaRequest = mediaRequest,
+                        ankiEnabled = ankiEnabled,
+                    )
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
                         when (ankiResult) {
                             is AnkiResult.Success -> {
                                 onAnkiMediaWarnings(ankiResult.warnings)
-                                updateStatus(result.term.expression)
-                                dismissPopup()
-                                if (!ankiResult.own) onCropTriggered.invoke(ankiResult.noteId, glossaryIndex)
+                                updateStatus(expr)
+                                // only the popup of the word that was mined closes (the reader may have moved on to another lookup)
+                                if (miningFrame?.id == lookupStackState.currentFrame?.id) dismissPopup()
+                                if (!ankiResult.own) onCropTriggered!!.invoke(ankiResult.noteId, glossaryIndex)
                             }
                             is AnkiResult.CardExists -> {
-                                updateStatus(result.term.expression)
+                                updateStatus(expr)
                                 context.toast(MR.strings.anki_card_exists)
                             }
                             is AnkiResult.OpenCard -> {
-                                updateStatus(result.term.expression)
+                                updateStatus(expr)
                                 chimahon.anki.AnkiDroidBridge(context).guiEditNote(ankiResult.noteId)
                             }
-                            else -> {}
-                        }
-                    }
-                } else {
-                    withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        when (ankiResult) {
-                            is AnkiResult.PermissionDenied -> context.toast(MR.strings.pref_anki_permission_denied)
-                            is AnkiResult.Error -> context.toast(
+                            is AnkiResult.PermissionDenied -> if (!glassCard) context.toast(MR.strings.pref_anki_permission_denied)
+                            is AnkiResult.Error -> if (!glassCard) context.toast(
                                 context.stringResource(MR.strings.anki_card_error, ankiResult.message),
                             )
-                            is AnkiResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
-                            else -> {}
+                            is AnkiResult.NotConfigured -> if (!glassCard) context.toast(MR.strings.anki_not_configured)
                         }
+                        Unit
                     }
+                    ankiResult
                 }
             }
         } else {
-            submitMining {
-                // Instant: "Mined" and the blue word show at the press; the card is made below, and a failure takes them back
-                val t0 = android.os.SystemClock.elapsedRealtime()
-                val optimistic = !forceOpen && result.term.expression !in (currentFrame?.existingExpressions ?: emptyList())
-                if (optimistic) withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    updateStatus(result.term.expression)
-                    chimahon.ocr.KumapieColours.paintNow(result.term.expression, result.matched, "b")
-                    android.util.Log.i("KumahonTiming", "repaint timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (optimistic blue)")
-                }
-                val encoding = if (
-                    mediaRequest == null &&
-                    screenshotFieldMapped &&
-                    cropMode != "no_screenshot"
-                ) {
-                    onRequestScreenshot?.invoke()?.let { ImageEncoder.encode(it) }
-                } else {
-                    null
-                }
-                val sentenceAudioBytes = if (mediaRequest == null && sentenceAudioFieldMapped) {
-                    onRequestSentenceAudio?.invoke()
-                } else {
-                    null
-                }
-                val ankiResult = AnkiCardCreator.addToAnki(
-                    context = context,
-                    result = result,
-                    deck = ankiDeck,
-                    model = ankiModel,
-                    fieldMapJson = ankiFieldMap,
-                    tags = ankiTags,
-                    dupCheck = ankiDupCheck,
-                    dupScope = ankiDupScope,
-                    dupAction = ankiDupAction,
-                    sentence = miningSentence,
-                    offset = miningOffset,
-                    media = mediaInfo,
-                    glossaryIndex = glossaryIndex,
-                    screenshotBytes = encoding?.bytes,
-                    sentenceAudioBytes = sentenceAudioBytes,
-                    selection = result.matched,
-                    selectedDict = selectedDict,
-                    popupSelection = popupSelection,
-                    styles = styles,
-                    forceOpen = forceOpen,
-                    type = type,
-                    syncOnCreate = ankiSyncOnCreate,
-                    profileId = activeProfile.id,
-                    titleId = titleId,
-                    mediaRequest = mediaRequest,
-                    ankiEnabled = ankiEnabled,
-                )
-                android.util.Log.i("KumahonTiming", "mine timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (${ankiResult::class.simpleName})")
-                if (optimistic && ankiResult !is AnkiResult.Success && ankiResult !is AnkiResult.CardExists && ankiResult !is AnkiResult.OpenCard) {
-                    withContext(kotlinx.coroutines.Dispatchers.Main) { revertStatus(result.term.expression) }
-                    chimahon.ocr.KumapieColours.clear() // the real colours, from the store
-                }
-                withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    when (ankiResult) {
-                        is AnkiResult.Success -> {
-                            onAnkiMediaWarnings(ankiResult.warnings)
-                            updateStatus(result.term.expression)
-                            context.toast(MR.strings.anki_card_added)
-                        }
-                        is AnkiResult.CardExists -> {
-                            updateStatus(result.term.expression)
-                            context.toast(MR.strings.anki_card_exists)
-                        }
-                        is AnkiResult.OpenCard -> {
-                            updateStatus(result.term.expression)
-                            chimahon.anki.AnkiDroidBridge(context).guiEditNote(ankiResult.noteId)
-                        }
-                        is AnkiResult.PermissionDenied -> context.toast(MR.strings.pref_anki_permission_denied)
-                        is AnkiResult.Error -> context.toast(
-                            context.stringResource(MR.strings.anki_card_error, ankiResult.message),
-                        )
-                        is AnkiResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
+            submitMining(onJob) {
+                guarded {
+                    val encoding = if (
+                        mediaRequest == null &&
+                        screenshotFieldMapped &&
+                        cropMode != "no_screenshot"
+                    ) {
+                        onRequestScreenshot?.invoke()?.let { ImageEncoder.encode(it) }
+                    } else {
+                        null
                     }
+                    val sentenceAudioBytes = if (mediaRequest == null && sentenceAudioFieldMapped) {
+                        onRequestSentenceAudio?.invoke()
+                    } else {
+                        null
+                    }
+                    if (entry != null && !entry.start()) return@guarded null
+                    val ankiResult = AnkiCardCreator.addToAnki(
+                        context = context,
+                        result = result,
+                        deck = ankiDeck,
+                        model = ankiModel,
+                        fieldMapJson = ankiFieldMap,
+                        tags = ankiTags,
+                        dupCheck = ankiDupCheck,
+                        dupScope = ankiDupScope,
+                        dupAction = ankiDupAction,
+                        sentence = miningSentence,
+                        offset = miningOffset,
+                        media = mediaInfo,
+                        glossaryIndex = glossaryIndex,
+                        screenshotBytes = encoding?.bytes,
+                        sentenceAudioBytes = sentenceAudioBytes,
+                        selection = result.matched,
+                        selectedDict = selectedDict,
+                        popupSelection = popupSelection,
+                        styles = styles,
+                        forceOpen = forceOpen,
+                        type = type,
+                        syncOnCreate = ankiSyncOnCreate,
+                        profileId = activeProfile.id,
+                        titleId = titleId,
+                        mediaRequest = mediaRequest,
+                        ankiEnabled = ankiEnabled,
+                    )
+                    android.util.Log.i("KumahonTiming", "mine timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (${ankiResult::class.simpleName})")
+                    withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        when (ankiResult) {
+                            is AnkiResult.Success -> {
+                                onAnkiMediaWarnings(ankiResult.warnings)
+                                updateStatus(expr)
+                                if (!ankiResult.own) context.toast(MR.strings.anki_card_added) // the own store: the card's button says it
+                            }
+                            is AnkiResult.CardExists -> {
+                                updateStatus(expr)
+                                context.toast(MR.strings.anki_card_exists)
+                            }
+                            is AnkiResult.OpenCard -> {
+                                updateStatus(expr)
+                                chimahon.anki.AnkiDroidBridge(context).guiEditNote(ankiResult.noteId)
+                            }
+                            // a card on screen says "Not added · Retry": toasts only where there is none
+                            is AnkiResult.PermissionDenied -> if (!glassCard) context.toast(MR.strings.pref_anki_permission_denied)
+                            is AnkiResult.Error -> if (!glassCard) context.toast(
+                                context.stringResource(MR.strings.anki_card_error, ankiResult.message),
+                            )
+                            is AnkiResult.NotConfigured -> if (!glassCard) context.toast(MR.strings.anki_not_configured)
+                        }
+                        Unit
+                    }
+                    ankiResult
                 }
             }
+        }
+        if (!taken) { // a player's mine is already running: nothing was queued, take the press back
+            if (entry != null) WordMine.drop(key, entry)
+            if (optimistic) { revertStatus(expr); chimahon.ocr.KumapieColours.clear() }
         }
     }
 
@@ -1288,17 +1331,18 @@ fun OcrLookupPopup(
                 }
                 if (glassCard) {
                     GlassLookupCard(
-                        result = results.firstOrNull(),
+                        result = results.getOrNull(if (showQuick) quickPick else 0),
                         fallbackTitle = currentFrame?.query ?: lookupString,
                         existingExpressions = existingExpressions,
                         onPress = { which ->
-                            val first = results.firstOrNull()
-                            val picked = entries.selectedDict[0].orEmpty()
+                            val at = if (showQuick) quickPick else 0
+                            val first = results.getOrNull(at)
+                            val picked = if (at == 0) entries.selectedDict[0].orEmpty() else ""
                             when (which) {
                                 "audio" -> first?.let { entries.audio(it.term.expression, it.term.reading) }
                                 // duplicates prevented: a word already mined has no Mine (the page hid its button)
-                                "mine" -> if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(0, -1, picked, "", false)
-                                "open" -> onAnkiLookup?.invoke(0, -1, picked, "", true)
+                                "mine" -> if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(at, -1, picked, "", false)
+                                "open" -> onAnkiLookup?.invoke(at, -1, picked, "", true)
                             }
                         },
                         onStep = { entries.step(it) },
@@ -1315,6 +1359,7 @@ fun OcrLookupPopup(
                         onQuickHeight = { quickWrapPx = it },
                         quickMaxHeight = quickCapDp - with(density) { chromePx.toDp() },
                         onOpenFull = { fullOpened = true },
+                        alts = quickAlts.takeIf { showQuick },
                         content = entriesBody,
                     )
                 } else {

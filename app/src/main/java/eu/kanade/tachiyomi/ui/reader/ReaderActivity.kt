@@ -910,6 +910,7 @@ class ReaderActivity : BaseActivity() {
 
             OcrLookupPopup(
                 visible = ocrPopupVisible,
+                skipParticles = true,
                 lookupString = if (ocrPopupVisible && popupState != null) popupState.lookupString else "",
                 fullText = popupState?.fullText ?: "",
                 charOffset = popupState?.charOffset ?: 0,

@@ -90,7 +90,14 @@ internal class QuickActions(
     val mine: () -> Unit,
     val rate: (Int) -> Unit,
     val undo: () -> Unit,
+    /** Undo of "Added" (the Add button's own). */
+    val unmine: () -> Unit = {},
 )
+
+/** The other lookup results folded under the quick card (word card A, E2): one row = headword + first meaning; [index] is the result's place. */
+internal class AltRow(val index: Int, val head: String, val gloss: String)
+internal class AltGroup(val title: String, val rows: List<AltRow>)
+internal class QuickAlts(val groups: List<AltGroup>, val more: Int, val target: String?, val onPick: (Int) -> Unit, val onMore: () -> Unit)
 
 /**
  * Mockup A "Compact card": drawn natively over the (still rendering) dictionary page, so the first frame needs no WebView.
@@ -105,7 +112,9 @@ internal fun QuickLookupCard(
     status: String,
     bar: PopupLogic.Bar,
     marked: Boolean,
-    added: Boolean,
+    mine: WordMine.S?,
+    undoable: Boolean,
+    alts: QuickAlts?,
     answered: String?,
     undoing: Boolean,
     labels: List<String>?,
@@ -176,6 +185,16 @@ internal fun QuickLookupCard(
         m.lines.forEachIndexed { i, line ->
             Text("${i + 1}. $line", color = Glass.ink, fontSize = Glass.body, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
+        alts?.let { a ->
+            for (g in a.groups) {
+                Text(g.title, color = Glass.secondary, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                for (r in g.rows) Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).clickable { a.onPick(r.index) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(r.head, color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(r.gloss, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+            }
+            if (a.more > 0) Text("+${a.more} more", color = Glass.ice, fontSize = Glass.body, modifier = Modifier.clickable(onClick = a.onMore).padding(vertical = 8.dp))
+        }
         if (m.others.isNotEmpty() || m.hidden > 0) {
             Text(
                 buildAnnotatedString {
@@ -193,11 +212,7 @@ internal fun QuickLookupCard(
         }
         when {
             state == null -> Unit
-            bar == PopupLogic.Bar.MINE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(if (marked) "Known" else "Mark known", actions.mark, Modifier.weight(1f), primary = !marked, icon = "check", centered = true)
-                Pill(if (added) "Mined" else "Mine", actions.mine, icon = if (added) "check" else "plus")
-                QuickArrows(arrowsEnabled, actions.open)
-            }
+            bar == PopupLogic.Bar.MINE -> AddBar(marked, mine, undoable, alts?.target, actions.mark, actions.mine, actions.unmine, actions.mine) { QuickArrows(arrowsEnabled, actions.open) }
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasCard) GlassRoundButton("check", actions.mark, Modifier.size(40.dp), description = "Marked known", tint = if (marked) Glass.green else null)
