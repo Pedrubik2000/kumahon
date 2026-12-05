@@ -160,7 +160,7 @@ fun DuplicateMangaDialog(
                     DuplicateMangaListItem(
                         duplicate = it,
                         getSource = { sourceManager.getOrStub(it.manga.source) },
-                        onMigrate = { onMigrate(it.manga) },
+                        onMigrate = { onOpenManga(it.manga) }, // Trim 3: no migration: a tap opens the title
                         onOpenManga = { onOpenManga(it.manga) },
                     )
 
