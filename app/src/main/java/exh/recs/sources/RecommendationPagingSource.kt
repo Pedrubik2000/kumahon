@@ -57,9 +57,6 @@ abstract class RecommendationPagingSource(
         ): List<RecommendationPagingSource> {
             return buildList {
                 add(AniListPagingSource(manga))
-                add(MangaUpdatesCommunityPagingSource(manga))
-                add(MangaUpdatesSimilarPagingSource(manga))
-                add(MyAnimeListPagingSource(manga))
 
                 // Only include MangaDex if the delegate sources are enabled and the source is MD-based
                 if (

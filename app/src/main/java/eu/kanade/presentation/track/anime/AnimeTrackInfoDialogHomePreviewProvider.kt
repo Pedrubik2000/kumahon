@@ -3,7 +3,6 @@ package eu.kanade.presentation.track.anime
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import tachiyomi.domain.track.anime.model.AnimeTrack
 import java.time.format.DateTimeFormatter
@@ -31,7 +30,7 @@ internal class AnimeTrackInfoDialogHomePreviewProvider :
     private val privateTrack = aTrack.copy(private = true)
     private val trackItemWithoutTrack = AnimeTrackItem(
         track = null,
-        tracker = MyAnimeList(1L),
+        tracker = Anilist(1L),
     )
     private val trackItemWithTrack = AnimeTrackItem(
         track = aTrack,

@@ -330,9 +330,6 @@ data class TrackInfoDialogHomeScreen(
                 }?.let { metadata ->
                     when (trackerId) {
                         trackerManager.aniList.id -> metadata.anilistId
-                        trackerManager.kitsu.id -> metadata.kitsuId
-                        trackerManager.myAnimeList.id -> metadata.myAnimeListId
-                        trackerManager.mangaUpdates.id -> metadata.mangaUpdatesId
                         else -> null
                     }
                 }
