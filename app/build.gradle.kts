@@ -343,7 +343,6 @@ dependencies {
     implementation(libs.palette.ktx)
     implementation(libs.haze)
     implementation(androidxCompose.colorpicker)
-    implementation(projects.flagkit)
     // KMK <--
 
     // Logging

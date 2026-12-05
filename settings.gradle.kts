@@ -59,7 +59,6 @@ include(":i18n-ank")
 // ANK <--
 // KMK -->
 include(":i18n-kmk")
-include(":flagkit")
 // KMK <--
 // SY -->
 include(":i18n-sy")
