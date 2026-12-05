@@ -166,7 +166,7 @@ You need an Android tablet or phone (Android 8.0 or higher) and an AniList accou
 
 The manga side of the original is still here: tap a word on a page to look it up (OCR), Yomitan dictionaries with pitch accent, and Anki card mining. The two-finger tap that toggles OCR is off by default (reader settings turn it on). See the [original README](https://github.com/sohilsayed/chimahon#readme) for those.
 
-Since 1.8 kumahon is trimmed to what it is for: the anime player, the classic screens, trackers other than AniList, widgets, reading modes other than right-to-left pages, and every app language except English and Spanish are gone. The original's novel reader and mokuro support are still in the code, but this fork does not work on them or test them. Light novels on your AniList list are hidden in the new screens. For novels or mokuro, use the original Chimahon.
+Since 1.8 kumahon is trimmed to what it is for: the anime player, the classic screens, trackers other than AniList, widgets, reading modes other than right-to-left pages, and every app language except English and Spanish are gone; since 1.8.6 also the novel reader, the E-Hentai and MangaDex sources, source migration, SyncYomi sync, Discord status and recommendations. For novels, use the original Chimahon. Light novels on your AniList list are hidden in the new screens. For novels or mokuro, use the original Chimahon.
 
 ## 🤝 Credits
 
