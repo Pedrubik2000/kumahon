@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.track
 
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.mdlist.MdList
 import kotlinx.coroutines.flow.combine
 
 // Trim: only AniList (+ MangaDex's MDList login) are left; other trackers were removed
@@ -15,11 +14,10 @@ class TrackerManager {
         // SY <--
     }
 
-    val mdList = MdList(MDLIST)
 
     val aniList = Anilist(ANILIST)
 
-    private val mangaTrackers: List<BaseTracker> = listOf(mdList, aniList)
+    private val mangaTrackers: List<BaseTracker> = listOf(aniList)
 
     private val animeTrackers: List<BaseTracker> = listOf(aniList)
 

@@ -105,14 +105,6 @@ fun SourceFilterDialog(
                 HorizontalDivider()
             }
 
-            if (openMangaDexRandom != null && openMangaDexFollows != null) {
-                item {
-                    MangaDexFilterHeader(
-                        openMangaDexRandom = openMangaDexRandom,
-                        openMangaDexFollows = openMangaDexFollows,
-                    )
-                }
-            }
 
             item {
                 SavedSearchItem(

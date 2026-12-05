@@ -56,7 +56,6 @@ import eu.kanade.presentation.manga.components.DeleteChaptersDialog
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
-import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
 import eu.kanade.presentation.reader.stats.MangaStatsSheet
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.presentation.util.AssistContentScreen
@@ -410,8 +409,6 @@ class MangaScreen(
             getMangaState = { screenModel.getManga(initialManga = it) },
             onClickSourceSettingsClicked = {
                 when {
-                    successState.source.isEhBasedSource() && isHentaiEnabled ->
-                        navigator.push(SettingsEhScreen)
                     successState.source.anyIs<ConfigurableSource>() ->
                         navigator.push(SourcePreferencesScreen(successState.source.id))
                     else -> {}

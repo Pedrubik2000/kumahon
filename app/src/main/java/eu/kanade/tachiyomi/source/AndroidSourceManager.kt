@@ -7,10 +7,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.online.all.EHentai
 import eu.kanade.tachiyomi.source.online.all.Excnn
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
-import eu.kanade.tachiyomi.source.online.all.MangaDex
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Nyaa
@@ -104,18 +102,6 @@ class AndroidSourceManager(
                             ),
                         ),
                     ).apply {
-                        // KMK -->
-                        if (isHentaiEnabled) {
-                            EHENTAI_EXT_SOURCES.forEach { (id, lang) ->
-                                put(id, EHentai(id, false, context, lang))
-                            }
-                            if (enableExhentai) {
-                                EXHENTAI_EXT_SOURCES.forEach { (id, lang) ->
-                                    put(id, EHentai(id, true, context, lang))
-                                }
-                            }
-                        }
-                        // KMK <--
                         // SY -->
                         put(MERGED_SOURCE_ID, MergedSource())
                         // SY <--
@@ -284,12 +270,6 @@ class AndroidSourceManager(
                 fillInSourceId,
                 "eu.kanade.tachiyomi.extension.all.pururin.Pururin",
                 Pururin::class,
-            ),
-            DelegatedSource(
-                "MangaDex",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.mangadex.MangaDex",
-                MangaDex::class,
             ),
             DelegatedSource(
                 "8Muses",

@@ -350,7 +350,6 @@ private val settingScreens = listOf(
     SettingsDataScreen,
     SettingsSecurityScreen,
     // SY -->
-    SettingsMangadexScreen,
     // SY <--
     SettingsAdvancedScreen,
 )

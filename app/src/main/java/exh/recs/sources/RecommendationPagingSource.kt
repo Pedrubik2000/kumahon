@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
-import exh.md.similar.MangaDexSimilarPagingSource
 import exh.source.COMICK_IDS
 import exh.source.MANGADEX_IDS
 import kotlinx.serialization.json.Json
@@ -57,22 +56,6 @@ abstract class RecommendationPagingSource(
         ): List<RecommendationPagingSource> {
             return buildList {
                 add(AniListPagingSource(manga))
-
-                // Only include MangaDex if the delegate sources are enabled and the source is MD-based
-                if (
-                    // KMK -->
-                    recommendationSource.isMangaDexSource()
-                    // KMK <--
-                ) {
-                    add(
-                        MangaDexSimilarPagingSource(
-                            manga,
-                            // KMK -->
-                            recommendationSource,
-                            // KMK <--
-                        ),
-                    )
-                }
 
                 // Only include Comick if the source manga is from there
                 if (

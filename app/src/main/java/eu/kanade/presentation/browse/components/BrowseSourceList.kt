@@ -15,7 +15,6 @@ import androidx.paging.compose.LazyPagingItems
 import eu.kanade.presentation.library.components.CommonMangaItemDefaults
 import eu.kanade.presentation.library.components.MangaListItem
 import eu.kanade.tachiyomi.R
-import exh.metadata.metadata.MangaDexSearchMetadata
 import exh.metadata.metadata.RaisedSearchMetadata
 import exh.metadata.metadata.RankedSearchMetadata
 import kotlinx.coroutines.flow.StateFlow
@@ -100,38 +99,6 @@ internal fun BrowseSourceListItem(
         badge = {
             InLibraryBadge(enabled = manga.favorite)
             // SY -->
-            if (metadata is MangaDexSearchMetadata) {
-                metadata.followStatus?.let { followStatus ->
-                    val text = LocalResources.current
-                        .let { resources ->
-                            remember(resources, followStatus) {
-                                resources.getStringArray(R.array.md_follows_options)
-                                    .getOrNull(followStatus)
-                            }
-                        }
-                        ?: return@let
-                    Badge(
-                        text = text,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        textColor = MaterialTheme.colorScheme.onTertiary,
-                    )
-                }
-                metadata.relation?.let {
-                    Badge(
-                        text = stringResource(it.res),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        textColor = MaterialTheme.colorScheme.onTertiary,
-                    )
-                }
-            } else if (metadata is RankedSearchMetadata) {
-                metadata.rank?.let {
-                    Badge(
-                        text = "+$it",
-                        color = MaterialTheme.colorScheme.tertiary,
-                        textColor = MaterialTheme.colorScheme.onTertiary,
-                    )
-                }
-            }
             // SY <--
         },
         onLongClick = onLongClick,

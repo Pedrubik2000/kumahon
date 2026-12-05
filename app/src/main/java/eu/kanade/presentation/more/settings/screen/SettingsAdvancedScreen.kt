@@ -72,7 +72,6 @@ import eu.kanade.tachiyomi.util.system.isShizukuInstalled
 import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.toast
-import exh.debug.SettingsDebugScreen
 import exh.log.EHLogLevel
 import exh.pref.DelegateSourcePreferences
 import exh.source.ExhPreferences
@@ -882,16 +881,6 @@ object SettingsAdvancedScreen : SearchableSettings {
                         },
                     )
                 },
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(SYMR.strings.open_debug_menu),
-                    subtitle = remember {
-                        HtmlCompat.fromHtml(
-                            context.stringResource(SYMR.strings.open_debug_menu_summary),
-                            HtmlCompat.FROM_HTML_MODE_COMPACT,
-                        ).toAnnotatedString()
-                    },
-                    onClick = { navigator.push(SettingsDebugScreen()) },
-                ),
             ),
         )
     }

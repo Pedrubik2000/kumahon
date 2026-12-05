@@ -2,7 +2,6 @@ package exh.source
 
 import eu.kanade.tachiyomi.source.AndroidSourceManager
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
-import eu.kanade.tachiyomi.source.online.all.MangaDex
 import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.english.EightMuses
@@ -35,12 +34,7 @@ fun handleSourceLibrary() {
         .map { it.value.sourceId }
         .sorted()
 
-    mangaDexSourceIds = AndroidSourceManager.currentDelegatedSources
-        .filter {
-            it.value.newSourceClass == MangaDex::class
-        }
-        .map { it.value.sourceId }
-        .sorted()
+    mangaDexSourceIds = emptyList() // Trim 3: the MangaDex source is gone
 
     lanraragiSourceIds = AndroidSourceManager.currentDelegatedSources
         .filter {

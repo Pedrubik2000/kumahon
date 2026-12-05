@@ -11,7 +11,7 @@ class CancelAnimeJobsMigration : Migration {
 
     override suspend fun invoke(migrationContext: MigrationContext): Boolean {
         val wm = (migrationContext.get<Application>() ?: return false).workManager
-        listOf("AnimeLibraryUpdate", "AnimeLibraryUpdate-auto", "AnimeLibraryUpdate-manual", "DelayedAnimeTrackingUpdate", "AnimeDownloader", "AnimeMetadataUpdate")
+        listOf("AnimeLibraryUpdate", "AnimeLibraryUpdate-auto", "AnimeLibraryUpdate-manual", "DelayedAnimeTrackingUpdate", "AnimeDownloader", "AnimeMetadataUpdate", "EHBackgroundUpdater")
             .forEach { wm.cancelAllWorkByTag(it); wm.cancelUniqueWork(it) }
         return true
     }

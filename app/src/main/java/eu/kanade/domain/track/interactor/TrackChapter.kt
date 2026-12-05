@@ -8,9 +8,7 @@ import eu.kanade.domain.track.store.DelayedTrackingStore
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary // chimahon
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.mdlist.MdList
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState // chimahon
-import exh.md.utils.FollowStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import logcat.LogPriority
@@ -50,8 +48,7 @@ class TrackChapter(
                 if (
                     service == null ||
                     !service.isLoggedIn ||
-                    (!volumes && chapterNumber <= track.lastChapterRead) /* SY --> */ ||
-                    (service is MdList && track.status == FollowStatus.UNFOLLOWED.long)/* SY <-- */
+                    (!volumes && chapterNumber <= track.lastChapterRead)
                 ) {
                     return@mapNotNull null
                 }

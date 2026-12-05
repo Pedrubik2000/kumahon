@@ -78,31 +78,16 @@ class SourceRepositoryImpl(
         filterList: FilterList,
     ): SourcePagingSource {
         val source = sourceManager.getOrStub(sourceId)
-        // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiSearchPagingSource(source, query, filterList)
-        }
-        // SY <--
         return SourceSearchPagingSource(source, query, filterList)
     }
 
     override fun getPopular(sourceId: Long): SourcePagingSource {
         val source = sourceManager.getOrStub(sourceId)
-        // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiPopularPagingSource(source)
-        }
-        // SY <--
         return SourcePopularPagingSource(source)
     }
 
     override fun getLatest(sourceId: Long): SourcePagingSource {
         val source = sourceManager.getOrStub(sourceId)
-        // SY -->
-        if (source.isEhBasedSource()) {
-            return EHentaiLatestPagingSource(source)
-        }
-        // SY <--
         return SourceLatestPagingSource(source)
     }
 

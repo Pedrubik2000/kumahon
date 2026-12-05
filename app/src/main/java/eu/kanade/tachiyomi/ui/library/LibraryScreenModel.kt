@@ -35,10 +35,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
-import exh.favorites.FavoritesSyncHelper
 import exh.log.xLogE
-import exh.md.utils.FollowStatus
-import exh.md.utils.MdUtil
 import exh.metadata.sql.models.SearchTag
 import exh.metadata.sql.models.SearchTitle
 import exh.recs.batch.RecommendationSearchHelper
@@ -165,7 +162,6 @@ class LibraryScreenModel(
 ) : StateScreenModel<LibraryScreenModel.State>(State()) {
 
     // SY -->
-    val favoritesSync = FavoritesSyncHelper(preferences.context)
     val recommendationSearch = RecommendationSearchHelper(preferences.context)
 
     private var recommendationSearchJob: Job? = null
@@ -415,11 +411,6 @@ class LibraryScreenModel(
             }
             .launchIn(screenModelScope)
 
-        screenModelScope.launchIO {
-            if (mangaDexDmcaUuids.isEmpty()) {
-                mangaDexDmcaUuids = loadMangaDexDmcaUuids(context = Injekt.get<Application>())
-            }
-        }
         // KMK <--
     }
 
@@ -1041,18 +1032,6 @@ class LibraryScreenModel(
         clearSelection()
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    fun syncMangaToDex() {
-        launchIO {
-            MdUtil.getEnabledMangaDex(sourcePreferences, sourceManager)?.let { mdex ->
-                state.value.selectedManga.fastFilter { it.source in mangaDexSourceIds }.fastForEach { manga ->
-                    mdex.updateFollowStatus(MdUtil.getMangaId(manga.url), FollowStatus.READING)
-                }
-            }
-            clearSelection()
-        }
-    }
-
     fun resetInfo() {
         state.value.selection.forEach { id ->
             val mangaInfo = CustomMangaInfo(
@@ -1194,15 +1173,6 @@ class LibraryScreenModel(
 
     private suspend fun filterLibrary(unfiltered: List<LibraryItem>, query: String?, loggedInTrackServices: Map<Long, TriState>): List<LibraryItem> {
         return if (unfiltered.isNotEmpty() && !query.isNullOrBlank()) {
-            // AZ -->
-            if (query.trim().lowercase() == "mangadex-dmca") {
-                // Special easter egg query
-                return unfiltered.fastFilter {
-                    it.libraryManga.manga.source in MANGADEX_IDS &&
-                        it.libraryManga.manga.url.removePrefix("/manga/").lowercase() in mangaDexDmcaUuids
-                }
-            }
-            // AZ <--
             // Prepare filter object
             val parsedQuery = searchEngine.parseQuery(query)
             val mangaWithMetaIds = getIdsOfFavoriteMangaWithMetadata.await()
@@ -1620,10 +1590,6 @@ class LibraryScreenModel(
         recommendationSearchJob?.cancel()
     }
 
-    fun runSync() {
-        favoritesSync.runSync(screenModelScope)
-    }
-
     fun onAcceptSyncWarning() {
         exhPreferences.exhShowSyncIntro().set(false)
     }
@@ -1757,9 +1723,6 @@ class LibraryScreenModel(
             }
         }
 
-        val showAddToMangadex: Boolean by lazy {
-            selectedManga.fastAny { it.source in mangaDexSourceIds }
-        }
 
         val showResetInfo: Boolean by lazy {
             selectedManga.fastAny { manga ->
@@ -1808,32 +1771,5 @@ class LibraryScreenModel(
         }
     }
 
-    // KMK -->
-    companion object {
-        /** List of MangaDex UUIDs subject to DMCA takedowns */
-        @Volatile
-        private var mangaDexDmcaUuids = hashSetOf<String>()
-
-        /**
-         * Loads the list of MangaDex UUIDs subject to DMCA takedowns from an external file.
-         * The file should be placed at res/raw/mangadex_dmca_uuids.txt, one UUID per line.
-         */
-        private suspend fun loadMangaDexDmcaUuids(context: Context): HashSet<String> = withIOContext {
-            try {
-                val inputStream = context.resources.openRawResource(
-                    eu.kanade.tachiyomi.R.raw.mangadex_dmca_uuids,
-                )
-                inputStream.bufferedReader().useLines { lines ->
-                    lines.map { it.trim().lowercase() }
-                        .filter { it.isNotEmpty() && !it.startsWith("#") }
-                        .toHashSet()
-                }
-            } catch (e: Exception) {
-                // Log the error and return an empty set if the file cannot be read.
-                xLogE("Error loading MangaDex DMCA UUIDs", e)
-                hashSetOf()
-            }
-        }
-    }
     // KMK <--
 }

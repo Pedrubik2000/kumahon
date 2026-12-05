@@ -48,8 +48,6 @@ import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
-import exh.assets.EhAssets
-import exh.assets.ehassets.MangadexLogo
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -336,16 +334,6 @@ object SettingsMainScreen : Screen() {
                 screen = SettingsDataScreen,
             ),
         ),
-        // SY -->
-        MainEntry.Item(
-            Item(
-                titleRes = SYMR.strings.pref_category_mangadex,
-                subtitleRes = SYMR.strings.pref_mangadex_summary,
-                icon = EhAssets.MangadexLogo,
-                screen = SettingsMangadexScreen,
-            ),
-        ),
-        // SY <--
         MainEntry.Item(
             Item(
                 titleRes = MR.strings.pref_category_about,

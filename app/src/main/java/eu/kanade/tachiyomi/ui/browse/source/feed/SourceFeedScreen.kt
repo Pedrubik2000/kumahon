@@ -23,7 +23,6 @@ import eu.kanade.presentation.browse.components.BulkFavoriteDialogs
 import eu.kanade.presentation.browse.components.FeedActionsDialog
 import eu.kanade.presentation.browse.components.SourceFeedAddDialog
 import eu.kanade.presentation.browse.components.SourceFeedDeleteDialog
-import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
@@ -35,7 +34,6 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.toast
-import exh.md.follows.MangaDexFollowsScreen
 import exh.source.ExhPreferences
 import exh.source.anyIs
 import exh.source.isEhBasedSource
@@ -150,8 +148,6 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                     onToggleIncognito = screenModel::toggleIncognitoMode,
                     onSourceSettingClick = {
                         when {
-                            screenModel.source.isEhBasedSource() && isHentaiEnabled ->
-                                navigator.push(SettingsEhScreen)
                             screenModel.source.anyIs<ConfigurableSource>() ->
                                 navigator.push(SourcePreferencesScreen(screenModel.source.id))
                             else -> {}
@@ -253,33 +249,8 @@ class SourceFeedScreen(val sourceId: Long) : Screen() {
                     onSavedSearchPressDesc = stringResource(KMR.strings.saved_searches_add_feed),
                     shouldShowSavingButton = false,
                     // KMK <--
-                    openMangaDexRandom = if (screenModel.sourceIsMangaDex) {
-                        {
-                            screenModel.onMangaDexRandom {
-                                // KMK -->
-                                // navigator.replace(
-                                navigator.push(
-                                    // KMK <--
-                                    BrowseSourceScreen(
-                                        sourceId,
-                                        "id:$it",
-                                    ),
-                                )
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    openMangaDexFollows = if (screenModel.sourceIsMangaDex) {
-                        {
-                            // KMK -->
-                            // navigator.replace(MangaDexFollowsScreen(sourceId))
-                            navigator.push(MangaDexFollowsScreen(sourceId))
-                            // KMK <--
-                        }
-                    } else {
-                        null
-                    },
+                    openMangaDexRandom = null,
+                    openMangaDexFollows = null,
                 )
             }
             null -> Unit

@@ -69,7 +69,6 @@ import eu.kanade.presentation.components.SyncingBannerBackgroundColor
 import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
 import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.glassPagesOnScreen
-import eu.kanade.presentation.more.settings.screen.ConfigureExhDialog
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
 import eu.kanade.presentation.more.settings.screen.about.WhatsNewDialog
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
@@ -110,8 +109,6 @@ import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import eu.kanade.tachiyomi.util.system.updaterEnabled
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.debug.DebugToggles
-import exh.eh.EHentaiUpdateWorker
-import exh.log.DebugModeOverlay
 import exh.source.ExhPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -150,7 +147,6 @@ class MainActivity : BaseActivity() {
     private val preferences: BasePreferences by injectLazy()
 
     // SY -->
-    private val exhPreferences: ExhPreferences by injectLazy()
     // SY <--
 
     // KMK -->
@@ -197,7 +193,6 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private var runExhConfigureDialog by mutableStateOf(false)
     // SY <--
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -303,17 +298,6 @@ class MainActivity : BaseActivity() {
                         preferences.incognitoMode().set(false)
 
                         // SY -->
-                        initWhenIdle {
-                            // Upload settings
-                            if (exhPreferences.enableExhentai().get() &&
-                                exhPreferences.exhShowSettingsUploadWarning().get()
-                            ) {
-                                runExhConfigureDialog = true
-                            }
-                            // Scheduler uploader job if required
-
-                            EHentaiUpdateWorker.scheduleBackground(this@MainActivity)
-                        }
                         // SY <--
                     }
                 }
@@ -427,7 +411,6 @@ class MainActivity : BaseActivity() {
                     DebugToggles.ENABLE_DEBUG_OVERLAY.asPref(lifecycleScope)
                 }
                 if (isDebugOverlayEnabled) {
-                    DebugModeOverlay()
                 }
             }
             // SY <--
@@ -489,7 +472,6 @@ class MainActivity : BaseActivity() {
             // KMK <--
 
             // SY -->
-            ConfigureExhDialog(run = runExhConfigureDialog, onRunning = { runExhConfigureDialog = false })
             // SY <--
         }
 
