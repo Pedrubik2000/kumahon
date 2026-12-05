@@ -45,7 +45,11 @@ class DeepLinkScreen(
                     LoadingScreen(Modifier.padding(contentPadding))
                 }
                 is DeepLinkScreenModel.State.NoResults -> {
-                    navigator.pop() // Trim 2c: global search is gone
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        android.widget.Toast.makeText(ctx, "Nothing found for this link", android.widget.Toast.LENGTH_SHORT).show()
+                        navigator.pop() // Trim 2c: global search is gone
+                    }
                 }
                 is DeepLinkScreenModel.State.Result -> {
                     val resultState = state as DeepLinkScreenModel.State.Result
