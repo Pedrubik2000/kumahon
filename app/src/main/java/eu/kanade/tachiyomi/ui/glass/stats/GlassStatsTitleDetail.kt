@@ -75,7 +75,6 @@ import eu.kanade.presentation.more.stats.titleStateLabel
 import eu.kanade.presentation.more.stats.titleUnitCount
 import eu.kanade.presentation.more.stats.trendValue
 import eu.kanade.tachiyomi.ui.dictionary.ProcessTextLookupActivity
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.stats.StatsMaintenanceInitialAction
 import eu.kanade.tachiyomi.ui.stats.StatsMaintenanceScreen
@@ -312,7 +311,7 @@ private fun openLocalTitle(context: Context, navigator: Navigator, title: Analyt
     when (title.mediaKind) {
         MediaKind.MANGA -> (title.libraryId ?: title.mediaId?.toLongOrNull())?.let { navigator.push(MangaScreen(it)) }
         MediaKind.NOVEL -> navigationPath?.let(::File)?.takeIf(File::isDirectory)?.let { NovelReaderActivity.launch(context, it) }
-        MediaKind.VIDEO -> (title.libraryId ?: title.mediaId?.toLongOrNull())?.let { navigator.push(AnimeScreen(it)) }
+        MediaKind.VIDEO -> Unit // Trim: no anime screen any more
     }
 }
 

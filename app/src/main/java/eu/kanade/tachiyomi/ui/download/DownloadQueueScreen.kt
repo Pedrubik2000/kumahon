@@ -99,7 +99,6 @@ object DownloadQueueScreen : Screen() {
         val downloadCount = downloadList.sumOf { item ->
             when (item) {
                 is DownloadHeaderItem -> item.subItems.size
-                is AnimeDownloadHeaderItem -> item.subItems.size
                 else -> 1
             }
         }
@@ -376,14 +375,6 @@ object DownloadQueueScreen : Screen() {
                         scope.launchUI {
                             screenModel.getDownloadProgressFlow()
                                 .collect(screenModel::onUpdateDownloadedPages)
-                        }
-                        scope.launchUI {
-                            screenModel.getAnimeStatusFlow()
-                                .collect(screenModel::onAnimeStatusChange)
-                        }
-                        scope.launchUI {
-                            screenModel.getAnimeProgressFlow()
-                                .collect(screenModel::onAnimeProgressChange)
                         }
 
                         screenModel.controllerBinding.root

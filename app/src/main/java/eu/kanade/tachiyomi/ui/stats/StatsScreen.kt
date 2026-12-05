@@ -31,7 +31,6 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.stats.StatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -268,8 +267,7 @@ internal fun StatsScreenHost(
                                     ?.let { NovelReaderActivity.launch(context, it) }
                             }
                             tachiyomi.domain.immersion.model.MediaKind.VIDEO -> {
-                                (title.libraryId ?: title.mediaId?.toLongOrNull())
-                                    ?.let { navigator.push(AnimeScreen(it)) }
+                                // Trim: no anime screen any more
                             }
                         }
                     }

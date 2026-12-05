@@ -60,7 +60,6 @@ class CategoryScreen(
     enum class Tab(val displayName: String) {
         MANGA("Manga"),
         NOVELS("Novels"),
-        ANIME("Anime"),
     }
 
     @Composable
@@ -70,14 +69,12 @@ class CategoryScreen(
         val scope = rememberCoroutineScope()
 
         val mangaScreenModel = rememberScreenModel { CategoryScreenModel() }
-        val animeScreenModel = rememberScreenModel { AnimeCategoryScreenModel() }
         val novelScreenModel = rememberScreenModel { NovelCategoryScreenModel() }
 
         val mangaState by mangaScreenModel.state.collectAsState()
-        val animeState by animeScreenModel.state.collectAsState()
         val novelState by novelScreenModel.state.collectAsState()
 
-        val pagerState = rememberPagerState(initialPage = initialTab.ordinal, pageCount = { 3 })
+        val pagerState = rememberPagerState(initialPage = initialTab.ordinal, pageCount = { 2 })
         val fabLazyListState = rememberLazyListState()
 
         Scaffold(
@@ -109,10 +106,6 @@ class CategoryScreen(
                         lazyListState = fabLazyListState,
                         onCreate = { novelScreenModel.showDialog(NovelCategoryDialog.Create) },
                     )
-                    2 -> CategoryFloatingActionButton(
-                        lazyListState = fabLazyListState,
-                        onCreate = { animeScreenModel.showDialog(AnimeCategoryDialog.Create) },
-                    )
                 }
             },
         ) { paddingValues ->
@@ -131,11 +124,6 @@ class CategoryScreen(
                         screenModel = novelScreenModel,
                         contentPadding = paddingValues,
                     )
-                    2 -> AnimeTab(
-                        state = animeState,
-                        screenModel = animeScreenModel,
-                        contentPadding = paddingValues,
-                    )
                 }
             }
         }
@@ -148,76 +136,11 @@ class CategoryScreen(
             }
         }
         LaunchedEffect(Unit) {
-            animeScreenModel.events.collectLatest { event ->
-                if (event is AnimeCategoryEvent.LocalizedMessage) {
-                    context.toast(event.stringRes)
-                }
-            }
-        }
-        LaunchedEffect(Unit) {
             novelScreenModel.events.collectLatest { event ->
                 if (event is NovelCategoryEvent.LocalizedMessage) {
                     context.toast(event.stringRes)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AnimeTab(
-    state: AnimeCategoryScreenState,
-    screenModel: AnimeCategoryScreenModel,
-    contentPadding: PaddingValues,
-) {
-    if (state is AnimeCategoryScreenState.Loading) {
-        LoadingScreen()
-        return
-    }
-
-    val successState = state as AnimeCategoryScreenState.Success
-
-    if (successState.isEmpty) {
-        EmptyScreen(
-            stringRes = MR.strings.information_empty_category,
-            modifier = Modifier.padding(contentPadding),
-        )
-    } else {
-        val lazyListState = rememberLazyListState()
-        CategoryContent(
-            categories = successState.categories,
-            lazyListState = lazyListState,
-            paddingValues = contentPadding,
-            onClickRename = { screenModel.showDialog(AnimeCategoryDialog.Rename(it)) },
-            onClickDelete = { screenModel.showDialog(AnimeCategoryDialog.Delete(it)) },
-            onChangeOrder = screenModel::changeOrder,
-            onClickHide = screenModel::hideCategory,
-        )
-    }
-
-    when (val dialog = successState.dialog) {
-        null -> {}
-        AnimeCategoryDialog.Create -> {
-            CategoryCreateDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onCreate = screenModel::createCategory,
-                categories = successState.categories.fastMap { it.name }.toImmutableList(),
-            )
-        }
-        is AnimeCategoryDialog.Rename -> {
-            CategoryRenameDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onRename = { screenModel.renameCategory(dialog.category, it) },
-                categories = successState.categories.fastMap { it.name }.toImmutableList(),
-                category = dialog.category.name,
-            )
-        }
-        is AnimeCategoryDialog.Delete -> {
-            CategoryDeleteDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onDelete = { screenModel.deleteCategory(dialog.category.id) },
-                category = dialog.category.name,
-            )
         }
     }
 }

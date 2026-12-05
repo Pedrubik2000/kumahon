@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.source
 
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.animeextension.AnimeExtensionManager
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import exh.source.EH_PACKAGE
@@ -110,11 +109,3 @@ fun Source.isIncognitoModeEnabled(incognitoExtensions: Set<String>? = null): Boo
 }
 // KMK <--
 
-// (TORRENT) -->
-fun AnimeSource?.isSourceForTorrents(): Boolean {
-    if (this == null || this is StubAnimeSource) return false
-    val sourceUsed = Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value
-        .find { ext -> ext.sources.any { it.id == this.id } }
-    return sourceUsed?.isTorrent == true
-}
-// <-- (TORRENT)

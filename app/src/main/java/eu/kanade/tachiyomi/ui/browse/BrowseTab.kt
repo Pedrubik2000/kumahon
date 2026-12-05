@@ -57,10 +57,6 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
-import eu.kanade.tachiyomi.ui.browse.animeextension.AnimeExtensionsScreenModel
-import eu.kanade.tachiyomi.ui.browse.animeextension.animeExtensionsTab
-import eu.kanade.tachiyomi.ui.browse.animemigration.sources.migrateAnimeSourceTab
-import eu.kanade.tachiyomi.ui.browse.animesource.animeSourcesTab
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.feed.FeedScreenModel
@@ -88,7 +84,6 @@ import androidx.compose.material3.Tab as M3Tab
 
 enum class BrowseViewMode(val labelRes: StringResource) {
     Sources(MR.strings.manga_singular),
-    Anime(MR.strings.label_anime),
 }
 
 data object BrowseTab : Tab {
@@ -133,8 +128,6 @@ data object BrowseTab : Tab {
         val extensionsScreenModel = rememberScreenModel { ExtensionsScreenModel() }
         val extensionsState by extensionsScreenModel.state.collectAsState()
 
-        val animeExtensionsScreenModel = rememberScreenModel { AnimeExtensionsScreenModel() }
-        val animeExtensionsState by animeExtensionsScreenModel.state.collectAsState()
 
         val feedScreenModel = rememberScreenModel { FeedScreenModel() }
         val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteScreenModel() }
@@ -175,11 +168,6 @@ data object BrowseTab : Tab {
                         )
                 }
             }
-            BrowseViewMode.Anime -> persistentListOf(
-                animeSourcesTab(),
-                animeExtensionsTab(animeExtensionsScreenModel),
-                migrateAnimeSourceTab(),
-            )
         }
         val pagerState = rememberPagerState { currentTabs.size }
 
@@ -188,12 +176,10 @@ data object BrowseTab : Tab {
         val searchEnabled = currentTab?.searchEnabled ?: false
 
         val searchQuery: String? = when {
-            browseMode == BrowseViewMode.Anime && currentTab?.titleRes == MR.strings.label_extensions -> animeExtensionsState.searchQuery
             browseMode == BrowseViewMode.Sources && currentTab?.titleRes == MR.strings.label_extensions -> extensionsState.searchQuery
             else -> null
         }
         val onChangeSearchQuery: (String?) -> Unit = when {
-            browseMode == BrowseViewMode.Anime && currentTab?.titleRes == MR.strings.label_extensions -> animeExtensionsScreenModel::search
             browseMode == BrowseViewMode.Sources && currentTab?.titleRes == MR.strings.label_extensions -> extensionsScreenModel::search
             else -> { _ -> }
         }

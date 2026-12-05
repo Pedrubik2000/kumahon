@@ -6,8 +6,6 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.davidea.flexibleadapter.items.AbstractFlexibleItem
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.animedownload.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.ocr.OcrManager
@@ -15,7 +13,6 @@ import eu.kanade.tachiyomi.data.ocr.OcrQueueItem
 import eu.kanade.tachiyomi.data.ocr.isActionable
 import eu.kanade.tachiyomi.databinding.DownloadListBinding
 import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,7 +33,6 @@ import uy.kohesive.injekt.api.get
 
 class DownloadQueueScreenModel(
     private val downloadManager: DownloadManager = Injekt.get(),
-    private val animeDownloadManager: AnimeDownloadManager = Injekt.get(),
     // KMK -->
     private val navigator: Navigator? = null,
     // KMK <--
@@ -60,7 +56,6 @@ class DownloadQueueScreenModel(
         override fun onItemReleased(position: Int) {
             val adapter = adapter ?: return
             val mangaDownloads = mutableListOf<Download>()
-            val animeDownloads = mutableListOf<AnimeDownload>()
             adapter.headerItems.forEach { header ->
                 when (header) {
                     is DownloadHeaderItem -> {
@@ -68,15 +63,9 @@ class DownloadQueueScreenModel(
                             .filterIsInstance<DownloadItem>()
                             .map { it.download }
                     }
-                    is AnimeDownloadHeaderItem -> {
-                        animeDownloads += adapter.getSectionItems(header)
-                            .filterIsInstance<AnimeDownloadItem>()
-                            .map { it.download }
-                    }
                 }
             }
             if (mangaDownloads.isNotEmpty()) reorder(mangaDownloads)
-            if (animeDownloads.isNotEmpty()) reorderAnime(animeDownloads)
         }
 
         override fun onMenuItemClick(position: Int, menuItem: MenuItem) {
@@ -130,65 +119,14 @@ class DownloadQueueScreenModel(
                         showManga(mangaId = mangaId)
                     }
                 }
-            } else if (item is AnimeDownloadItem) {
-                when (menuItem.itemId) {
-                    R.id.move_to_top, R.id.move_to_bottom -> {
-                        val headerItems = adapter?.headerItems ?: return
-                        val newDownloads = mutableListOf<AnimeDownload>()
-                        headerItems.forEach { headerItem ->
-                            if (headerItem is AnimeDownloadHeaderItem) {
-                                if (headerItem == item.header) {
-                                    headerItem.removeSubItem(item)
-                                    if (menuItem.itemId == R.id.move_to_top) {
-                                        headerItem.addSubItem(0, item)
-                                    } else {
-                                        headerItem.addSubItem(item)
-                                    }
-                                }
-                                newDownloads.addAll(headerItem.subItems.map { it.download })
-                            }
-                        }
-                        reorderAnime(newDownloads)
-                    }
-                    R.id.move_to_top_series, R.id.move_to_bottom_series -> {
-                        val (selectedSeries, otherSeries) = adapter?.currentItems
-                            ?.filterIsInstance<AnimeDownloadItem>()
-                            ?.map(AnimeDownloadItem::download)
-                            ?.partition { item.download.anime.id == it.anime.id }
-                            ?: Pair(emptyList(), emptyList())
-                        if (menuItem.itemId == R.id.move_to_top_series) {
-                            reorderAnime(selectedSeries + otherSeries)
-                        } else {
-                            reorderAnime(otherSeries + selectedSeries)
-                        }
-                    }
-                    R.id.cancel_download -> {
-                        cancelAnimeDownload(item.download)
-                    }
-                    R.id.cancel_series -> {
-                        val allDownloadsForSeries = adapter?.currentItems
-                            ?.filterIsInstance<AnimeDownloadItem>()
-                            ?.filter { item.download.anime.id == it.download.anime.id }
-                            ?.map(AnimeDownloadItem::download)
-                        if (!allDownloadsForSeries.isNullOrEmpty()) {
-                            animeDownloadManager.cancelQueuedDownloads(allDownloadsForSeries)
-                        }
-                    }
-                    R.id.show_anime -> {
-                        showAnime(item.download.anime.id)
-                    }
-                }
             }
         }
     }
 
     init {
         screenModelScope.launch {
-            combine(
-                downloadManager.queueState,
-                animeDownloadManager.queueState,
-            ) { mangaDownloads, animeDownloads ->
-                buildList<AbstractFlexibleItem<*>> {
+            downloadManager.queueState.collect { mangaDownloads ->
+                val newList = buildList<AbstractFlexibleItem<*>> {
                     mangaDownloads
                         .groupBy { it.source }
                         .forEach { entry ->
@@ -196,15 +134,9 @@ class DownloadQueueScreenModel(
                             header.addSubItems(0, entry.value.map { DownloadItem(it, header) })
                             add(header)
                         }
-                    animeDownloads
-                        .groupBy { it.source }
-                        .forEach { entry ->
-                            val header = AnimeDownloadHeaderItem(entry.key.id, entry.key.name, entry.value.size)
-                            header.addSubItems(0, entry.value.map { AnimeDownloadItem(it, header) })
-                            add(header)
-                        }
                 }
-            }.collect { newList -> _state.update { newList } }
+                _state.update { newList }
+            }
         }
     }
 
@@ -216,10 +148,7 @@ class DownloadQueueScreenModel(
         adapter = null
     }
 
-    val isDownloaderRunning = combine(
-        downloadManager.isDownloaderRunning,
-        animeDownloadManager.isDownloaderRunning,
-    ) { manga, anime -> manga || anime }
+    val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val isOcrRunning: StateFlow<Boolean> = ocrManager.queueState
@@ -228,30 +157,21 @@ class DownloadQueueScreenModel(
 
     fun getDownloadStatusFlow() = downloadManager.statusFlow()
     fun getDownloadProgressFlow() = downloadManager.progressFlow()
-    fun getAnimeStatusFlow() = animeDownloadManager.statusFlow()
-    fun getAnimeProgressFlow() = animeDownloadManager.progressFlow()
 
     fun startDownloads() {
         downloadManager.startDownloads()
-        animeDownloadManager.startDownloads()
     }
 
     fun pauseDownloads() {
         downloadManager.pauseDownloads()
-        animeDownloadManager.pauseDownloads()
     }
 
     fun clearQueue() {
         downloadManager.clearQueue()
-        animeDownloadManager.clearQueue()
     }
 
     fun reorder(downloads: List<Download>) {
         downloadManager.reorderQueue(downloads)
-    }
-
-    fun reorderAnime(downloads: List<AnimeDownload>) {
-        animeDownloadManager.reorderQueue(downloads)
     }
 
     fun cancel(downloads: List<Download>) {
@@ -263,14 +183,7 @@ class DownloadQueueScreenModel(
         navigator?.push(MangaScreen(mangaId))
     }
 
-    fun showAnime(animeId: Long) {
-        navigator?.push(AnimeScreen(animeId))
-    }
     // KMK <--
-
-    fun cancelAnimeDownload(download: AnimeDownload) {
-        animeDownloadManager.cancelQueuedDownloads(listOf(download))
-    }
 
     // Chimahon: OCR methods
     fun cancelOcr(chapterId: Long) {
@@ -345,15 +258,4 @@ class DownloadQueueScreenModel(
         return controllerBinding.root.findViewHolderForItemId(download.chapter.id) as? DownloadHolder
     }
 
-    fun getAnimeHolder(episodeId: Long): AnimeDownloadHolder? {
-        return controllerBinding.root.findViewHolderForItemId(episodeId) as? AnimeDownloadHolder
-    }
-
-    fun onAnimeStatusChange(download: AnimeDownload) {
-        getAnimeHolder(download.episode.id)?.updateProgress(download)
-    }
-
-    fun onAnimeProgressChange(download: AnimeDownload) {
-        getAnimeHolder(download.episode.id)?.updateProgress(download)
-    }
 }

@@ -112,16 +112,11 @@ class SyncManager(
 
         logcat(LogPriority.DEBUG) { "Begin create backup" }
         val backupManga = backupCreator.backupMangas(databaseManga, backupOptions)
-        val backupAnime = backupCreator.backupAnimes(backupOptions)
         val backup = Backup(
             backupManga = backupManga,
             backupCategories = backupCreator.backupCategories(backupOptions),
             backupSources = backupCreator.backupSources(backupManga),
-            backupAnime = backupAnime,
-            backupAnimeCategories = backupCreator.backupAnimeCategories(backupOptions),
-            backupAnimeSources = backupCreator.backupAnimeSources(backupAnime),
             backupPreferences = backupCreator.backupAppPreferences(backupOptions),
-            backupAnimeExtensionRepo = backupCreator.backupAnimeExtensionRepos(backupOptions),
             backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
             backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
 
@@ -207,10 +202,6 @@ class SyncManager(
             backupPreferences = remoteBackup.backupPreferences,
             backupSourcePreferences = remoteBackup.backupSourcePreferences,
             backupExtensionStores = remoteBackup.backupExtensionStores,
-            backupAnime = remoteBackup.backupAnime,
-            backupAnimeCategories = remoteBackup.backupAnimeCategories,
-            backupAnimeSources = remoteBackup.backupAnimeSources,
-            backupAnimeExtensionRepo = remoteBackup.backupAnimeExtensionRepo,
 
             // SY -->
             backupSavedSearches = remoteBackup.backupSavedSearches,

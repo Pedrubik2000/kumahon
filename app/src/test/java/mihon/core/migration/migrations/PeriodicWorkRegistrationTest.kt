@@ -100,7 +100,7 @@ class PeriodicWorkRegistrationTest {
     }
 
     private companion object {
-        /** Current count under `app/src/main/java`; raise it, never lower it. */
-        const val EXPECTED_SETUP_TASK_DECLARATIONS = 11
+        /** Current count under `app/src/main/java` (the two anime jobs went with the Trim). */
+        const val EXPECTED_SETUP_TASK_DECLARATIONS = 9
     }
 }

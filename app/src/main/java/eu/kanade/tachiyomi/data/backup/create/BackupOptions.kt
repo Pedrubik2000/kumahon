@@ -73,11 +73,6 @@ data class BackupOptions(
                 setter = { options, enabled -> options.copy(libraryEntries = enabled) },
             ),
             Entry(
-                label = MR.strings.label_anime,
-                getter = BackupOptions::animeEntries,
-                setter = { options, enabled -> options.copy(animeEntries = enabled) },
-            ),
-            Entry(
                 label = MR.strings.chapters,
                 getter = BackupOptions::chapters,
                 setter = { options, enabled -> options.copy(chapters = enabled) },

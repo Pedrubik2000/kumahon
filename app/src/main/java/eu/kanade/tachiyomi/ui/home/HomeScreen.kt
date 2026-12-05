@@ -53,7 +53,6 @@ import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.BrowseViewMode
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryTab
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.library.LibraryViewMode
@@ -93,7 +92,6 @@ object HomeScreen : Screen() {
     private val ALL_TABS_MAP = mapOf(
         NavTabLayout.KEY_LIBRARY to LibraryTab,
         NavTabLayout.KEY_NOVELS to NovelsTab,
-        NavTabLayout.KEY_ANIME to AnimeTab,
         NavTabLayout.KEY_UPDATES to UpdatesTab,
         NavTabLayout.KEY_HISTORY to HistoryTab,
         NavTabLayout.KEY_BROWSE to BrowseTab,
@@ -214,7 +212,7 @@ object HomeScreen : Screen() {
                             Tab.Updates -> UpdatesTab
                             Tab.History -> HistoryTab
                             Tab.Novels -> NovelsTab
-                            Tab.Anime -> AnimeTab
+                            Tab.Anime -> LibraryTab
                             is Tab.Browse -> {
                                 if (it.toExtensions) {
                                     BrowseTab.showExtension()

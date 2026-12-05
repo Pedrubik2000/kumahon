@@ -5,7 +5,6 @@ import android.net.Uri
 import android.text.format.Formatter
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
-import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
@@ -14,9 +13,6 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
-import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeCategoriesRestorer
-import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionRepoRestorer
-import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.FeedRestorer
@@ -52,12 +48,9 @@ class BackupRestorer(
     private val isSync: Boolean,
 
     private val categoriesRestorer: CategoriesRestorer = CategoriesRestorer(),
-    private val animeCategoriesRestorer: AnimeCategoriesRestorer = AnimeCategoriesRestorer(),
     private val preferenceRestorer: PreferenceRestorer = PreferenceRestorer(context),
     private val extensionStoreRestorer: ExtensionStoreRestorer = ExtensionStoreRestorer(),
-    private val animeExtensionRepoRestorer: AnimeExtensionRepoRestorer = AnimeExtensionRepoRestorer(),
     private val mangaRestorer: MangaRestorer = MangaRestorer(isSync),
-    private val animeRestorer: AnimeRestorer = AnimeRestorer(),
     // SY -->
     private val savedSearchRestorer: SavedSearchRestorer = SavedSearchRestorer(),
     // SY <--
@@ -79,7 +72,6 @@ class BackupRestorer(
      * Mapping of source ID to source name from backup data
      */
     private var sourceMapping: Map<Long, String> = emptyMap()
-    private var animeSourceMapping: Map<Long, String> = emptyMap()
 
     suspend fun restore(uri: Uri, options: RestoreOptions) {
         val startTime = System.currentTimeMillis()
@@ -105,19 +97,12 @@ class BackupRestorer(
         // Store source mapping for error messages
         val backupMaps = backup.backupSources
         sourceMapping = backupMaps.associate { it.sourceId to it.name }
-        animeSourceMapping = backup.backupAnimeSources.associate { it.sourceId to it.name }
 
         if (options.libraryEntries) {
             restoreAmount += backup.backupManga.size
         }
-        if (options.animeEntries) {
-            restoreAmount += backup.backupAnime.count { it.parentId == null }
-        }
         if (options.categories) {
             restoreAmount += 1
-            if (backup.backupAnimeCategories.isNotEmpty()) {
-                restoreAmount += 1
-            }
         }
         // SY -->
         if (options.savedSearchesFeeds) {
@@ -129,7 +114,6 @@ class BackupRestorer(
         }
         if (options.extensionStores) {
             restoreAmount += backup.backupExtensionStores.size
-            restoreAmount += backup.backupAnimeExtensionRepo.size
         }
         if (options.sourceSettings) {
             restoreAmount += 1
@@ -156,7 +140,6 @@ class BackupRestorer(
         coroutineScope {
             if (options.categories) {
                 restoreCategories(backup.backupCategories)
-                restoreAnimeCategories(backup.backupAnimeCategories)
             }
             // SY -->
             if (options.savedSearchesFeeds) {
@@ -180,10 +163,6 @@ class BackupRestorer(
             }
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupExtensionStores)
-                restoreAnimeExtensionRepos(backup.backupAnimeExtensionRepo)
-            }
-            if (options.animeEntries) {
-                restoreAnime(backup.backupAnime, if (options.categories) backup.backupAnimeCategories else emptyList())
             }
             // Chimahon -->
             if (options.novels) {
@@ -220,24 +199,6 @@ class BackupRestorer(
         }
     }
 
-    context(scope: CoroutineScope)
-    private suspend fun restoreAnimeCategories(backupCategories: List<BackupCategory>) {
-        if (backupCategories.isEmpty()) return
-
-        scope.ensureActive()
-        animeCategoriesRestorer(backupCategories)
-
-        restoreProgress += 1
-        with(notifier) {
-            showRestoreProgress(
-                context.stringResource(MR.strings.categories),
-                restoreProgress,
-                restoreAmount,
-                isSync,
-            )
-                .show(Notifications.ID_RESTORE_PROGRESS)
-        }
-    }
 
     // SY -->
     private fun CoroutineScope.restoreSavedSearches(
@@ -292,32 +253,6 @@ class BackupRestorer(
             }
     }
 
-    private fun CoroutineScope.restoreAnime(
-        backupAnimes: List<BackupAnime>,
-        backupCategories: List<BackupCategory>,
-    ) = launch {
-        val seasonsByParentBackupId = backupAnimes
-            .filter { it.parentId != null }
-            .groupBy { it.parentId }
-
-        animeRestorer.sortByNew(backupAnimes.filter { it.parentId == null })
-            .forEach {
-                ensureActive()
-
-                try {
-                    animeRestorer.restore(it, backupCategories, seasonsByParentBackupId[it.id].orEmpty())
-                } catch (e: Exception) {
-                    val sourceName = animeSourceMapping[it.source] ?: it.source.toString()
-                    errors.add(Date() to "${it.title} [$sourceName]: ${e.message}")
-                }
-
-                restoreProgress += 1
-                with(notifier) {
-                    showRestoreProgress(it.title, restoreProgress, restoreAmount, isSync)
-                        .show(Notifications.ID_RESTORE_PROGRESS)
-                }
-            }
-    }
 
     private fun CoroutineScope.restoreAppPreferences(
         preferences: List<BackupPreference>,
@@ -391,31 +326,6 @@ class BackupRestorer(
             }
     }
 
-    private fun CoroutineScope.restoreAnimeExtensionRepos(
-        backupExtensionRepo: List<BackupExtensionRepos>,
-    ) = launch {
-        backupExtensionRepo
-            .forEach {
-                ensureActive()
-
-                try {
-                    animeExtensionRepoRestorer(it)
-                } catch (e: Exception) {
-                    errors.add(Date() to "Error Adding Anime Repo: ${it.name} : ${e.message}")
-                }
-
-                restoreProgress += 1
-                with(notifier) {
-                    showRestoreProgress(
-                        context.stringResource(MR.strings.extensionRepo_settings),
-                        restoreProgress,
-                        restoreAmount,
-                        isSync,
-                    )
-                        .show(Notifications.ID_RESTORE_PROGRESS)
-                }
-            }
-    }
 
     // Chimahon -->
     private fun CoroutineScope.restoreNovels(

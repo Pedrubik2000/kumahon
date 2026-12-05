@@ -52,12 +52,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.SearchHistoryRow
 import eu.kanade.presentation.components.UpIcon
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAudioScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsDecoderScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsPlayerScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsSubtitleScreen
 import eu.kanade.presentation.util.Screen
 import kotlinx.coroutines.launch
 import tachiyomi.domain.history.interactor.DeleteSearchHistory
@@ -344,12 +338,6 @@ private val settingScreens = listOf(
     SettingsAppearanceScreen,
     SettingsLibraryScreen,
     SettingsReaderScreen,
-    PlayerSettingsPlayerScreen,
-    PlayerSettingsAudioScreen,
-    PlayerSettingsSubtitleScreen,
-    PlayerSettingsDecoderScreen,
-    PlayerSettingsGesturesScreen,
-    PlayerSettingsAdvancedScreen,
     SettingsDownloadScreen,
     SettingsTrackingScreen,
     // AM (CONNECTIONS) -->

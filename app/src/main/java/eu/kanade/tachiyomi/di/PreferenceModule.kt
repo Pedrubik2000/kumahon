@@ -13,12 +13,6 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.torrentServer.TorrentServerPreferences
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
-import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
-import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
-import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
-import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
-import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import tachiyomi.core.common.preference.AndroidPreferenceStore
@@ -72,24 +66,6 @@ class PreferenceModule(val app: Application) : InjektModule {
         // KMK <--
         addSingletonFactory {
             ReaderPreferences(get())
-        }
-        addSingletonFactory {
-            PlayerPreferences(get())
-        }
-        addSingletonFactory {
-            GesturePreferences(get())
-        }
-        addSingletonFactory {
-            SubtitlePreferences(get())
-        }
-        addSingletonFactory {
-            AudioPreferences(get())
-        }
-        addSingletonFactory {
-            DecoderPreferences(get())
-        }
-        addSingletonFactory {
-            AdvancedPlayerPreferences(get())
         }
         addSingletonFactory {
             TorrentServerPreferences(get())

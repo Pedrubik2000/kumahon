@@ -45,8 +45,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.SearchToolbar
-import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
-import eu.kanade.presentation.history.AnimeHistoryScreen
 import eu.kanade.presentation.history.HistoryScreen
 import eu.kanade.presentation.history.HistoryScreenContent
 import eu.kanade.presentation.history.HistorySelectionToolbar
@@ -59,12 +57,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.player.ExternalIntents
-import eu.kanade.tachiyomi.ui.player.PlayerActivity
-import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -75,7 +69,6 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.model.Chapter
-import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.history.model.SearchHistory
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -96,7 +89,6 @@ data object HistoryTab : Tab {
     private val snackbarHostState = SnackbarHostState()
 
     private val resumeLastChapterReadEvent = Channel<Unit>()
-    private val resumeLastEpisodeSeenEvent = Channel<Unit>()
 
     override val options: TabOptions
         @Composable
@@ -120,8 +112,6 @@ data object HistoryTab : Tab {
         val context = LocalContext.current
         val screenModel = rememberScreenModel { HistoryScreenModel() }
         val state by screenModel.state.collectAsState()
-        val animeScreenModel = rememberScreenModel { AnimeHistoryScreenModel() }
-        val animeState by animeScreenModel.state.collectAsState()
         val scope = rememberCoroutineScope()
         val pagerState = rememberPagerState(initialPage = TAB_MANGA) { TAB_COUNT }
         val selectedTab = pagerState.currentPage
@@ -143,27 +133,12 @@ data object HistoryTab : Tab {
                 } else {
                     SearchToolbar(
                         titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
-                        searchQuery = when (selectedTab) {
-                            TAB_ANIME -> animeState.searchQuery
-                            else -> state.searchQuery
-                        },
-                        onChangeSearchQuery = {
-                            when (selectedTab) {
-                                TAB_ANIME -> animeScreenModel.updateSearchQuery(it)
-                                else -> screenModel.updateSearchQuery(it)
-                            }
-                        },
+                        searchQuery = state.searchQuery,
+                        onChangeSearchQuery = screenModel::updateSearchQuery,
                         searchHistoryScope = SearchHistory.SCOPE_ANIME_MANGA,
                         actions = {
-                            val actions = when (selectedTab) {
-                                TAB_ANIME -> listOf(
-                                    AppBar.Action(
-                                        title = stringResource(MR.strings.pref_clear_history),
-                                        icon = Icons.Outlined.DeleteSweep,
-                                        onClick = { animeScreenModel.setDialog(AnimeHistoryScreenModel.Dialog.DeleteAll) },
-                                    ),
-                                )
-                                else -> listOf(
+                            val actions = run {
+                                listOf(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.action_filter),
                                         icon = Icons.Outlined.FilterList,
@@ -199,23 +174,6 @@ data object HistoryTab : Tab {
                         end = contentPadding.calculateEndPadding(layoutDirection),
                     ),
             ) {
-                PrimaryTabRow(
-                    selectedTabIndex = selectedTab,
-                    modifier = Modifier.zIndex(1f),
-                ) {
-                    Tab(
-                        selected = selectedTab == TAB_MANGA,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(TAB_MANGA) } },
-                        text = { TabText(text = stringResource(MR.strings.manga_singular)) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Tab(
-                        selected = selectedTab == TAB_ANIME,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(TAB_ANIME) } },
-                        text = { TabText(text = stringResource(MR.strings.label_anime)) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
 
                 HorizontalPager(
                     modifier = Modifier.fillMaxSize(),
@@ -224,14 +182,6 @@ data object HistoryTab : Tab {
                 ) { page ->
                     val pagePadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())
                     when (page) {
-                        TAB_ANIME -> AnimeHistoryScreen(
-                            state = animeState,
-                            contentPadding = pagePadding,
-                            onClickCover = { navigator.push(AnimeScreen(it)) },
-                            onClickResume = animeScreenModel::getNextEpisodeForAnime,
-                            onDialogChange = animeScreenModel::setDialog,
-                            onClickFavorite = animeScreenModel::addFavorite,
-                        )
                         else -> {
                             when {
                                 state.isLoading -> LoadingScreen(Modifier.padding(pagePadding))
@@ -334,47 +284,6 @@ data object HistoryTab : Tab {
             null -> {}
         }
 
-        val onAnimeDismissRequest = { animeScreenModel.setDialog(null) }
-        when (val dialog = animeState.dialog) {
-            is AnimeHistoryScreenModel.Dialog.Delete -> {
-                HistoryDeleteDialog(
-                    onDismissRequest = onAnimeDismissRequest,
-                    onDelete = { all ->
-                        if (all) {
-                            animeScreenModel.removeAllFromHistory(dialog.history.animeId)
-                        } else {
-                            animeScreenModel.removeFromHistory(dialog.history)
-                        }
-                    },
-                )
-            }
-            is AnimeHistoryScreenModel.Dialog.DeleteAll -> {
-                HistoryDeleteAllDialog(
-                    onDismissRequest = onAnimeDismissRequest,
-                    onDelete = animeScreenModel::removeAllHistory,
-                )
-            }
-            is AnimeHistoryScreenModel.Dialog.DuplicateAnime -> {
-                DuplicateAnimeDialog(
-                    onDismissRequest = onAnimeDismissRequest,
-                    onConfirm = { animeScreenModel.addFavorite(dialog.anime) },
-                    onOpenAnime = { navigator.push(AnimeScreen(dialog.duplicate.id)) },
-                    onMigrate = { navigator.push(AnimeScreen(dialog.duplicate.id)) },
-                )
-            }
-            is AnimeHistoryScreenModel.Dialog.ChangeCategory -> {
-                ChangeCategoryDialog(
-                    initialSelection = dialog.initialSelection,
-                    onDismissRequest = onAnimeDismissRequest,
-                    onEditCategories = { navigator.push(CategoryScreen()) },
-                    onConfirm = { include, _ ->
-                        animeScreenModel.moveAnimeToCategoriesAndAddToLibrary(dialog.anime, include)
-                    },
-                )
-            }
-            null -> {}
-        }
-
         // KMK -->
         LaunchedEffect(state.isLoading) {
             if (!state.isLoading) {
@@ -402,26 +311,8 @@ data object HistoryTab : Tab {
         }
 
         LaunchedEffect(Unit) {
-            animeScreenModel.events.collectLatest { e ->
-                when (e) {
-                    AnimeHistoryScreenModel.Event.InternalError ->
-                        snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
-                    AnimeHistoryScreenModel.Event.HistoryCleared ->
-                        snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
-                    is AnimeHistoryScreenModel.Event.OpenEpisode -> openEpisode(context, e.episode)
-                }
-            }
-        }
-
-        LaunchedEffect(Unit) {
             resumeLastChapterReadEvent.receiveAsFlow().collectLatest {
                 openChapter(context, screenModel.getNextChapter())
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            resumeLastEpisodeSeenEvent.receiveAsFlow().collectLatest {
-                openEpisode(context, animeScreenModel.getNextEpisode())
             }
         }
     }
@@ -434,31 +325,7 @@ data object HistoryTab : Tab {
             snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
         }
     }
-
-    private suspend fun openEpisode(context: Context, episode: Episode?) {
-        if (episode == null) {
-            snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_episode))
-            return
-        }
-
-        val playerPreferences: PlayerPreferences by injectLazy()
-        withIOContext {
-            if (playerPreferences.alwaysUseExternalPlayer().get()) {
-                try {
-                    val intent = ExternalIntents().getExternalIntent(context, episode.animeId, episode.id, null)
-                    if (intent != null) {
-                        context.startActivity(intent)
-                        return@withIOContext
-                    }
-                } catch (e: Throwable) {
-                    snackbarHostState.showSnackbar(e.message ?: context.stringResource(MR.strings.internal_error))
-                }
-            }
-            context.startActivity(PlayerActivity.newIntent(context, episode.animeId, episode.id))
-        }
-    }
 }
 
 private const val TAB_MANGA = 0
-private const val TAB_ANIME = 1
-private const val TAB_COUNT = 2
+private const val TAB_COUNT = 1

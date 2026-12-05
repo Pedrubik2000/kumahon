@@ -18,20 +18,12 @@ import com.canopus.chimareader.ttusync.TtuOAuthManager
 import com.canopus.chimareader.ttusync.TtuSyncManager
 import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import dataanime.Animehistory
-import eu.kanade.domain.track.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.store.DelayedTrackingStore
-import eu.kanade.tachiyomi.animeextension.AnimeExtensionManager
-import eu.kanade.tachiyomi.animesource.AndroidAnimeSourceManager
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.anilist.VolumeCounts
-import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadCache
-import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadProvider
-import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
-import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.cache.PagePreviewCache
@@ -56,8 +48,6 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.AndroidSourceManager
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.ui.library.novels.ChimaReaderActivity
-import eu.kanade.tachiyomi.ui.player.ExternalIntents
-import eu.kanade.tachiyomi.util.LocalHttpServerHolder
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import exh.eh.EHentaiUpdateHelper
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
@@ -235,26 +225,19 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { ChapterCache(app, get(), get()) }
 
         addSingletonFactory { CoverCache(app) }
-        addSingletonFactory { AnimeCoverCache(app) }
-        addSingletonFactory { AnimeBackgroundCache(app) }
         addSingletonFactory { PagePreviewCache(app) }
 
         addSingletonFactory { NetworkHelper(app, get(), get()) }
         addSingletonFactory { JavaScriptEngine(app) }
 
         addSingletonFactory<SourceManager> { AndroidSourceManager(app, get(), get()) }
-        addSingletonFactory<AnimeSourceManager> { AndroidAnimeSourceManager(app, get(), get()) }
 
         addSingletonFactory { ExtensionManager(app) }
-        addSingletonFactory { AnimeExtensionManager(app) }
 
         addSingletonFactory { DownloadProvider(app) }
         addSingletonFactory { DownloadManager(app) }
         addSingletonFactory { DownloadCache(app) }
         addSingletonFactory { MokuroSidecarCopier(get<NetworkHelper>().client) }
-        addSingletonFactory { AnimeDownloadProvider(app) }
-        addSingletonFactory { AnimeDownloadManager(app) }
-        addSingletonFactory { AnimeDownloadCache(app) }
 
         addSingletonFactory { TrackerManager() }
         addSingletonFactory { AniListLibrary(app) }
@@ -263,7 +246,6 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { SourceCoverage(app) }
         addSingletonFactory { RealDebridQueue(app) }
         addSingletonFactory { DelayedTrackingStore(app) }
-        addSingletonFactory { DelayedAnimeTrackingStore(app) }
 
         addSingletonFactory { ImageSaver(app) }
 
@@ -271,17 +253,10 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { LocalSourceFileSystem(get()) }
         addSingletonFactory { LocalCoverManager(app, get()) }
-        addSingletonFactory { LocalAnimeSourceFileSystem(get()) }
-        addSingletonFactory { LocalAnimeCoverManager(app, get()) }
-        addSingletonFactory { LocalAnimeBackgroundManager(app, get()) }
-        addSingletonFactory { LocalEpisodeThumbnailManager(app, get()) }
-        addSingletonFactory { LocalAnimeFetchTypeManager(get()) }
         addSingletonFactory { UniFileTempFileManager(app) }
 
         addSingletonFactory { StorageManager(app, get()) }
-        addSingletonFactory { LocalHttpServerHolder(get()) }
 
-        addSingletonFactory { ExternalIntents() }
         addSingletonFactory { EHentaiUpdateHelper(app) }
 
         addSingletonFactory { NovelCategoryStorage(app) }
@@ -318,12 +293,10 @@ class AppModule(val app: Application) : InjektModule {
             get<NetworkHelper>()
 
             get<SourceManager>()
-            get<AnimeSourceManager>()
 
             get<Database>()
 
             get<DownloadManager>()
-            get<AnimeDownloadManager>()
         }
 
         addSingletonFactory { GoogleDriveService(app) }

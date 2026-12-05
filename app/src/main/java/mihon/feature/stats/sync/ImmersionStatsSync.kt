@@ -11,7 +11,6 @@ import tachiyomi.domain.immersion.model.ImmersionPortableTable
 
 internal fun Backup.hasSyncEntriesOrImmersionStats(): Boolean =
     backupManga.isNotEmpty() ||
-        backupAnime.isNotEmpty() ||
         backupNovels.isNotEmpty() ||
         backupImmersionStats != null
 
@@ -20,7 +19,6 @@ internal fun hasRestorableRemoteSyncData(
     remoteBackup: Backup,
 ): Boolean =
     filteredFavorites.isNotEmpty() ||
-        remoteBackup.backupAnime.isNotEmpty() ||
         remoteBackup.backupNovels.isNotEmpty() ||
         remoteBackup.backupImmersionStats != null
 

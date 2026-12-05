@@ -44,7 +44,6 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsMainScreen
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
@@ -257,14 +256,6 @@ object SettingsMainScreen : Screen() {
                 subtitleRes = MR.strings.pref_reader_summary,
                 icon = Icons.AutoMirrored.Outlined.ChromeReaderMode,
                 screen = SettingsReaderScreen,
-            ),
-        ),
-        MainEntry.Item(
-            Item(
-                titleRes = MR.strings.pref_category_player,
-                subtitleRes = MR.strings.pref_player_summary,
-                icon = Icons.Outlined.OndemandVideo,
-                screen = PlayerSettingsMainScreen,
             ),
         ),
         MainEntry.Item(

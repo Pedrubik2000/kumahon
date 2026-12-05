@@ -61,11 +61,6 @@ data class RestoreOptions(
                 setter = { options, enabled -> options.copy(libraryEntries = enabled) },
             ),
             Entry(
-                label = MR.strings.label_anime,
-                getter = RestoreOptions::animeEntries,
-                setter = { options, enabled -> options.copy(animeEntries = enabled) },
-            ),
-            Entry(
                 label = MR.strings.categories,
                 getter = RestoreOptions::categories,
                 setter = { options, enabled -> options.copy(categories = enabled) },

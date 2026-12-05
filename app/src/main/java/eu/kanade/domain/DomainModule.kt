@@ -1,14 +1,9 @@
 package eu.kanade.domain
 
-import eu.kanade.domain.animedownload.interactor.DeleteAnimeDownload
-import eu.kanade.domain.animeextension.interactor.GetAnimeExtensionLanguages
-import eu.kanade.domain.animeextension.interactor.GetAnimeExtensionSources
-import eu.kanade.domain.animeextension.interactor.GetAnimeExtensionsByType
 import eu.kanade.domain.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.download.interactor.DeleteDownload
-import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.extension.interactor.GetExtensionLanguages
 import eu.kanade.domain.extension.interactor.GetExtensionSources
 import eu.kanade.domain.extension.interactor.GetExtensionsByType
@@ -17,8 +12,6 @@ import eu.kanade.domain.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
 import eu.kanade.domain.manga.interactor.UpdateManga
-import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
-import eu.kanade.domain.source.anime.interactor.GetAnimeSourcesWithFavoriteCount
 import eu.kanade.domain.source.interactor.GetEnabledSources
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.interactor.GetLanguagesWithSources
@@ -32,7 +25,6 @@ import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.interactor.RefreshTracks
 import eu.kanade.domain.track.interactor.SyncChapterProgressWithTrack
 import eu.kanade.domain.track.interactor.TrackChapter
-import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import mihon.data.extension.repository.ExtensionStoreRepositoryImpl
 import mihon.data.extension.service.ExtensionStoreService
 import mihon.data.repository.AnimeExtensionRepoRepositoryImpl
@@ -235,7 +227,6 @@ class DomainModule : InjektModule {
         addFactory { ClearSearchHistory(get()) }
 
         addFactory { DeleteDownload(get(), get()) }
-        addFactory { DeleteAnimeDownload(get(), get()) }
 
         addSingletonFactory<CustomButtonRepository> { CustomButtonRepositoryImpl(get()) }
         addFactory { CreateCustomButton(get()) }
@@ -245,9 +236,7 @@ class DomainModule : InjektModule {
         addFactory { ReorderCustomButton(get()) }
         addFactory { ToggleFavoriteCustomButton(get()) }
 
-        addFactory { SetAnimeViewerFlags(get()) }
 
-        addFactory { TrackSelect(get(), get()) }
 
         addFactory { GetExtensionsByType(get(), get()) }
         addFactory { GetExtensionSources(get()) }
@@ -283,7 +272,6 @@ class DomainModule : InjektModule {
         addSingletonFactory<AnimeExtensionRepoRepository> { AnimeExtensionRepoRepositoryImpl(get()) }
         addSingletonFactory<StubAnimeSourceRepository> { StubAnimeSourceRepositoryImpl(get()) }
         addSingletonFactory<AnimeSourceRepository> { AnimeSourceRepositoryImpl(get(), get()) }
-        addFactory { GetAnimeSourcesWithFavoriteCount(get(), get()) }
         addFactory { GetRemoteAnime(get()) }
         addFactory { GetAnimeExtensionRepo(get()) }
         addFactory { GetAnimeExtensionRepoCount(get()) }
@@ -291,13 +279,9 @@ class DomainModule : InjektModule {
         addFactory { DeleteAnimeExtensionRepo(get()) }
         addFactory { ReplaceAnimeExtensionRepo(get()) }
         addFactory { UpdateAnimeExtensionRepo(get(), get()) }
-        addFactory { GetAnimeExtensionsByType(get(), get()) }
-        addFactory { GetAnimeExtensionLanguages(get(), get()) }
-        addFactory { GetAnimeExtensionSources(get()) }
 
         addFactory { ToggleIncognito(get()) }
         addFactory { GetIncognitoState(get(), get(), get()) }
-        addFactory { GetAnimeIncognitoState(get(), get(), get()) }
 
         addFactory { UpdateMangaFromRemote(get(), get(), get(), get(), get(), get(), get()) }
     }

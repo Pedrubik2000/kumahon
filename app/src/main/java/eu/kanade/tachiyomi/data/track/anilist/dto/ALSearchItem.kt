@@ -30,18 +30,6 @@ data class ALSearchItem(
         staff = staff!!,
     )
 
-    fun toALAnime(): ALAnime = ALAnime(
-        remoteId = id,
-        title = title.userPreferred,
-        imageUrl = coverImage.large,
-        description = description,
-        format = format?.replace("_", "-") ?: "",
-        publishingStatus = status ?: "",
-        startDateFuzzy = startDate.toEpochMilli(),
-        totalEpisodes = episodes ?: 0,
-        averageScore = averageScore ?: -1,
-        studios = studios ?: ALStudios(emptyList()),
-    )
 }
 
 @Serializable

@@ -82,7 +82,6 @@ import eu.kanade.presentation.reader.glass.GlassReaderTheme
 import eu.kanade.presentation.util.glassDevice
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
-import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
@@ -130,14 +129,12 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
     val aniList = remember { Injekt.get<AniListLibrary>() }
     val ocr = remember { Injekt.get<OcrManager>() }
     val downloadManager = remember { Injekt.get<DownloadManager>() }
-    val animeDownloadManager = remember { Injekt.get<AnimeDownloadManager>() }
     val rowsFlow = remember { queue.rows }
 
     val rows by rowsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val titles by model.titles.collectAsStateWithLifecycle()
     val ocrQueue by ocr.queueState.collectAsStateWithLifecycle()
     val mangaQueue by downloadManager.queueState.collectAsStateWithLifecycle()
-    val animeQueue by animeDownloadManager.queueState.collectAsStateWithLifecycle()
 
     val byId = remember(titles) { titles.orEmpty().associateBy { it.mediaId } }
     // the volumes on the tablet of each title (the bars and the failed rule), read again when a job finishes
@@ -302,15 +299,6 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
                                 append(" · ").append(current.currentPage).append('/').append(current.totalPages)
                             }
                         },
-                    )
-                }
-            }
-            if (animeQueue.isNotEmpty()) {
-                item {
-                    QueueSection(
-                        title = stringResource(MR.strings.glass_dl_sources_queue),
-                        count = animeQueue.size,
-                        current = animeQueue.first().let { "${it.anime.title} · ${it.episode.name}" },
                     )
                 }
             }

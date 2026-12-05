@@ -5,7 +5,6 @@ import com.canopus.chimareader.data.BookStorage
 import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import com.canopus.chimareader.ui.reader.NovelSourceNavigationTarget
 import com.canopus.chimareader.ui.reader.resolveNovelSourceNavigationTarget
-import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.interactor.GetChapter
@@ -36,14 +35,7 @@ object StatsSourceNavigator {
                 bookDir = destination.bookDirectory,
                 sourceTarget = destination.sourceTarget,
             )
-            is Destination.Video -> context.startActivity(
-                PlayerActivity.newIntent(
-                    context = context,
-                    animeId = destination.animeId,
-                    episodeId = destination.episodeId,
-                    startPositionMillis = destination.positionMillis,
-                ),
-            )
+            is Destination.Video -> return false // Trim: no video player any more
         }
         return true
     }

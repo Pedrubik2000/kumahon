@@ -74,7 +74,6 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeLibraryPanel
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.novels.NovelLibraryScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -119,7 +118,6 @@ import kotlin.jvm.Volatile
 
 enum class LibraryViewMode(val labelRes: StringResource) {
     Manga(MR.strings.manga_singular),
-    Anime(MR.strings.label_anime),
     Novels(MR.strings.label_novels),
 }
 
@@ -154,7 +152,6 @@ data object LibraryTab : Tab {
         }
         when (currentReselectMode) {
             LibraryViewMode.Manga -> mangaSettingsEvent.send(Unit)
-            LibraryViewMode.Anime -> animeSettingsEvent.send(Unit)
             LibraryViewMode.Novels -> novelSortEvent.send(Unit)
         }
     }
@@ -213,17 +210,6 @@ data object LibraryTab : Tab {
                 onToggleDropdown = { showModeDropdown = true },
                 onDismissDropdown = { showModeDropdown = false },
                 onModeSelected = { mode -> selectMode(mode) },
-                entryTarget = entryTarget,
-                onEntryTargetConsumed = { entryTarget = null },
-                onBoundarySwipe = onBoundarySwipe,
-            )
-            LibraryViewMode.Anime -> AnimeLibraryPanel(
-                libraryMode = libraryMode,
-                showModeDropdown = showModeDropdown,
-                onToggleDropdown = { showModeDropdown = true },
-                onDismissDropdown = { showModeDropdown = false },
-                onModeSelected = { mode -> selectMode(mode) },
-                settingsEvent = animeSettingsEvent,
                 entryTarget = entryTarget,
                 onEntryTargetConsumed = { entryTarget = null },
                 onBoundarySwipe = onBoundarySwipe,
@@ -684,7 +670,6 @@ data object LibraryTab : Tab {
     suspend fun search(query: String) = queryEvent.send(query)
 
     private val mangaSettingsEvent = Channel<Unit>(Channel.BUFFERED)
-    private val animeSettingsEvent = Channel<Unit>(Channel.BUFFERED)
     private val novelSortEvent = Channel<Unit>(Channel.BUFFERED)
     private val modeSelectionEvent = Channel<LibraryViewMode>(Channel.BUFFERED)
 
