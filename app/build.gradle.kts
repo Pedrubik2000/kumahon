@@ -243,7 +243,6 @@ dependencies {
     implementation(projects.data)
     implementation(projects.domain)
     implementation(projects.presentationCore)
-    implementation(projects.presentationWidget)
     // Compose
     implementation(androidxCompose.activity)
     implementation(androidxCompose.foundation)
@@ -251,7 +250,6 @@ dependencies {
     implementation(androidxCompose.material.icons)
     implementation(androidxCompose.animation)
     implementation(androidxCompose.animation.graphics)
-    implementation(androidxCompose.glance)
     debugImplementation(androidxCompose.ui.tooling)
     implementation(androidxCompose.ui.tooling.preview)
     implementation(androidxCompose.ui.util)

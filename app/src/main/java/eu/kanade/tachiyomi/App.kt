@@ -92,7 +92,6 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.immersion.service.ImmersionStatsPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.widget.WidgetManager
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -224,8 +223,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // KMK <--
 
         eu.kanade.tachiyomi.util.KumahonTiming.since("app start: cover metadata", android.os.Process.getStartElapsedRealtime())
-        WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
-        eu.kanade.tachiyomi.glance.ChimahonWidgetManager.start(this)
 
         eu.kanade.tachiyomi.util.KumahonTiming.since("app start: widgets", android.os.Process.getStartElapsedRealtime())
         if (!WorkManager.isInitialized()) {
@@ -353,7 +350,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         DiscordRPCService.stop(applicationContext)
         // <-- AM (DISCORD)
 
-        eu.kanade.tachiyomi.glance.ChimahonWidgetManager.updateAllWidgets(this)
     }
 
     override fun getPackageName(): String {
