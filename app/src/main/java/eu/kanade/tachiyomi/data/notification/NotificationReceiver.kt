@@ -9,7 +9,6 @@ import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
-import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -80,7 +79,6 @@ class NotificationReceiver : BroadcastReceiver() {
                 )
             ACTION_CANCEL_RESTORE -> cancelRestore(context)
 
-            ACTION_CANCEL_SYNC -> cancelSync(context)
             // Cancel library update and dismiss notification
             ACTION_CANCEL_LIBRARY_UPDATE -> cancelLibraryUpdate(context)
             ACTION_CANCEL_ANIME_LIBRARY_UPDATE -> cancelAnimeLibraryUpdate(context)
@@ -91,7 +89,6 @@ class NotificationReceiver : BroadcastReceiver() {
 
             // KMK -->
             // Stop Discord RPC service
-            ACTION_STOP_DISCORD_RPC -> stopDiscordRPC(context)
             // <-- KMK
 
             // Open reader activity
@@ -211,15 +208,6 @@ class NotificationReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Method called when user wants to stop a backup restore job.
-     *
-     * @param context context of application
-     */
-    private fun cancelSync(context: Context) {
-        SyncDataJob.stop(context)
-    }
-
-    /**
      * Method called when user wants to mark manga chapters as read
      *
      * @param chapterUrls URLs of chapter to mark as read
@@ -263,18 +251,6 @@ class NotificationReceiver : BroadcastReceiver() {
     }
 
 
-    // KMK -->
-    /**
-     * Stop the Discord RPC service
-     *
-     * @param context context of application
-     */
-    private fun stopDiscordRPC(context: Context) {
-        val serviceIntent = Intent(context, eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService::class.java)
-        context.stopService(serviceIntent)
-        context.cancelNotification(Notifications.ID_DISCORD_RPC)
-    }
-    // <-- KMK
 
     companion object {
         private const val NAME = "NotificationReceiver"

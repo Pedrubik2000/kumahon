@@ -64,7 +64,6 @@ import eu.kanade.tachiyomi.ui.manga.MangaCoverScreenModel
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
-import mihon.feature.migration.config.MigrationConfigScreen
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.manga.model.Manga
@@ -395,7 +394,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                             Unit
                         }
                     },
-                    manga?.takeIf { it.favorite }?.let { MR.strings.action_migrate to { navigator.push(MigrationConfigScreen(it.id)) } },
                     MR.strings.action_share to {
                         runCatching { context.startActivity(aniListUrl.toUri().toShareIntent(context, type = "text/plain")) }
                         Unit

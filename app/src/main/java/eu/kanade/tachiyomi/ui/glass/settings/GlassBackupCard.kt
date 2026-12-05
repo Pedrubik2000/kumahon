@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
@@ -37,7 +36,6 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
-import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.domain.backup.service.BackupPreferences
@@ -66,11 +64,8 @@ internal fun GlassBackupCard() {
     val navigator = LocalNavigator.currentOrThrow
     val backupPrefs = remember { Injekt.get<BackupPreferences>() }
     val storagePrefs = remember { Injekt.get<StoragePreferences>() }
-    val syncPrefs = remember { Injekt.get<SyncPreferences>() }
     val last by backupPrefs.lastAutoBackupTimestamp().collectAsState()
     val interval by backupPrefs.backupInterval().collectAsState()
-    val syncService by syncPrefs.syncService().collectAsState()
-    val lastSync by syncPrefs.lastSyncTimestamp().collectAsState()
     val storagePref = storagePrefs.baseStorageDirectory()
     val pickLocation = SettingsDataScreen.storageLocationPicker(storagePref)
     val location = SettingsDataScreen.storageLocationText(storagePref)
@@ -155,24 +150,6 @@ internal fun GlassBackupCard() {
                     context.toast(MR.strings.file_picker_error)
                 }
             }, small = true)
-        }
-        // only when the app has sync set up
-        if (syncService != 0) {
-            BackupRow(narrow, "refresh", stringResource(MR.strings.glass_backup_sync)) {
-                if (lastSync > 0L) {
-                    Text(
-                        stringResource(SYMR.strings.last_synchronization, relativeTimeSpanString(lastSync)),
-                        Modifier.weight(1f, fill = false),
-                        color = Glass.secondary,
-                        fontSize = Glass.caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Pill(stringResource(SYMR.strings.pref_sync_now), {
-                    if (!SyncDataJob.isRunning(context)) SyncDataJob.startNow(context, manual = true) else context.toast(SYMR.strings.sync_in_progress)
-                }, small = true)
-            }
         }
     }
     }

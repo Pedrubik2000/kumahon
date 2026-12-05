@@ -6,8 +6,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.BrowseTabWrapper
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
-import exh.recs.BrowseRecommendsScreen
-import exh.recs.RecommendsScreen
 import java.io.Serializable
 
 /**

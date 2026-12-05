@@ -19,7 +19,6 @@ import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.SmartSearchMerge
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
@@ -38,7 +37,6 @@ import eu.kanade.tachiyomi.util.removeCovers
 import exh.log.xLogE
 import exh.metadata.sql.models.SearchTag
 import exh.metadata.sql.models.SearchTitle
-import exh.recs.batch.RecommendationSearchHelper
 import exh.search.Namespace
 import exh.search.QueryComponent
 import exh.search.SearchEngine
@@ -154,7 +152,6 @@ class LibraryScreenModel(
     private val searchEngine: SearchEngine = Injekt.get(),
     private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId = Injekt.get(),
-    syncPreferences: SyncPreferences = Injekt.get(),
     // SY <--
     // KMK -->
     private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
@@ -162,7 +159,6 @@ class LibraryScreenModel(
 ) : StateScreenModel<LibraryScreenModel.State>(State()) {
 
     // SY -->
-    val recommendationSearch = RecommendationSearchHelper(preferences.context)
 
     private var recommendationSearchJob: Job? = null
     // SY <--
@@ -376,13 +372,6 @@ class LibraryScreenModel(
                 mutableState.update { state ->
                     state.copy(groupType = it)
                 }
-            }
-            .launchIn(screenModelScope)
-        syncPreferences.syncService()
-            .changes()
-            .distinctUntilChanged()
-            .onEach { syncService ->
-                mutableState.update { it.copy(isSyncEnabled = syncService != 0) }
             }
             .launchIn(screenModelScope)
         // SY <--
@@ -1579,12 +1568,6 @@ class LibraryScreenModel(
         SManga.CANCELLED.toLong() to (MR.strings.cancelled to 6L),
     )
     // KMK <--
-
-    fun runRecommendationSearch(selection: List<Manga>) {
-        recommendationSearch.runSearch(screenModelScope, selection)?.let {
-            recommendationSearchJob = it
-        }
-    }
 
     fun cancelRecommendationSearch() {
         recommendationSearchJob?.cancel()

@@ -10,8 +10,6 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import eu.kanade.presentation.webview.WebViewScreenContent
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
-import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
@@ -82,21 +80,8 @@ class WebViewActivity : BaseActivity() {
                 onClearCookies = this::clearCookies,
             )
         }
-        // AM (DISCORD) -->
-        with(DiscordRPCService) {
-            discordScope.launchIO { setScreen(this@WebViewActivity, DiscordScreen.WEBVIEW) }
-        }
-        // <-- AM (DISCORD)
     }
 
-    // AM (DISCORD) -->
-    override fun onDestroy() {
-        with(DiscordRPCService) {
-            discordScope.launchIO { setScreen(this@WebViewActivity) }
-        }
-        super.onDestroy()
-    }
-    // <-- AM (DISCORD)
 
     override fun onProvideAssistContent(outContent: AssistContent) {
         super.onProvideAssistContent(outContent)

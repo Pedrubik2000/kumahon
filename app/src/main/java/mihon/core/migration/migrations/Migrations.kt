@@ -6,7 +6,6 @@ val migrations: List<Migration>
     get() = listOf(
         SetupBackupCreateMigration(),
         SetupLibraryUpdateMigration(),
-        SetupSyncDataMigration(),
         // DelegateNHentaiMigration(),
         // MergedMangaRewriteMigration(),
         // LogoutFromMALMigration(),
@@ -54,7 +53,6 @@ val migrations: List<Migration>
         RemoveDuplicateReaderPreferenceMigration(),
         // KMK -->
         DisabledRepoMigration(),
-        SyncPrefKeyMigration(),
         ChapterUrlHashMigration(),
         // KMK <--
     )

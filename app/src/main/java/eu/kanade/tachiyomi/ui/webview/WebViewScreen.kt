@@ -9,8 +9,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.webview.WebViewScreenContent
-import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
-import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
 import tachiyomi.core.common.util.lang.launchIO
 
 class WebViewScreen(
@@ -40,12 +38,5 @@ class WebViewScreen(
             onClearCookies = screenModel::clearCookies,
         )
 
-        // KMK -->
-        LaunchedEffect(Unit) {
-            with(DiscordRPCService) {
-                discordScope.launchIO { setScreen(context, DiscordScreen.WEBVIEW) }
-            }
-        }
-        // <-- KMK
     }
 }

@@ -316,16 +316,6 @@ object SettingsMainScreen : Screen() {
                 screen = SettingsTrackingScreen,
             ),
         ),
-        // AM (CONNECTIONS) -->
-        MainEntry.Item(
-            Item(
-                titleRes = KMR.strings.pref_category_connections,
-                subtitleRes = KMR.strings.pref_connections_summary,
-                icon = Icons.Outlined.Link,
-                screen = SettingsConnectionScreen,
-            ),
-        ),
-        // <-- AM (CONNECTIONS)
         MainEntry.Item(
             Item(
                 titleRes = MR.strings.label_data_storage,

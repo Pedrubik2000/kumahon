@@ -237,32 +237,11 @@
                 <data android:host="simkl-auth" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".ui.setting.track.GoogleDriveLoginActivity"
-            android:label="GoogleDrive"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:scheme="app.chimahon.google.oauth" />
-            </intent-filter>
-        </activity>
 
         <activity
             android:name="exh.ui.login.EhLoginActivity"
             android:label="EHentaiLogin"
             android:exported="false"/>
-
-        <service
-            android:name=".data.connections.discord.DiscordRPCService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="dataSync">
-        </service>
 
         <receiver
             android:name=".data.releases.ReleaseFetchReceiver"

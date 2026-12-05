@@ -508,7 +508,7 @@ private fun MangaScreenSmallImpl(
                         state.manga.source != MERGED_SOURCE_ID
                 },
                 // KMK <--
-                onClickRecommend = onRecommendClicked.takeIf { state.showRecommendationsInOverflow },
+                onClickRecommend = null,
                 onClickMergedSettings = onMergedSettingsClicked.takeIf { state.manga.source == MERGED_SOURCE_ID },
                 onClickMerge = onMergeClicked.takeIf { state.showMergeInOverflow },
                 // SY <--
@@ -970,7 +970,7 @@ private fun MangaScreenLargeImpl(
                         state.manga.source != MERGED_SOURCE_ID
                 },
                 // KMK <--
-                onClickRecommend = onRecommendClicked.takeIf { state.showRecommendationsInOverflow },
+                onClickRecommend = null,
                 onClickMergedSettings = onMergedSettingsClicked.takeIf { state.manga.source == MERGED_SOURCE_ID },
                 onClickMerge = onMergeClicked.takeIf { state.showMergeInOverflow },
                 // SY <--

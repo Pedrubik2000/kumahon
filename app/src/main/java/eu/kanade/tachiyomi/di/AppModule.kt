@@ -21,7 +21,6 @@ import eu.kanade.tachiyomi.data.anilist.VolumeCounts
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.cache.PagePreviewCache
-import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -34,7 +33,6 @@ import eu.kanade.tachiyomi.data.ocr.ModelDownloader
 import eu.kanade.tachiyomi.data.ocr.OcrManager
 import eu.kanade.tachiyomi.data.ocr.OcrStore
 import eu.kanade.tachiyomi.data.saver.ImageSaver
-import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.JavaScriptEngine
@@ -207,7 +205,6 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory<LibraryUpdateStatus> { LibraryUpdateStatus() }
 
         // AM (CONNECTIONS) -->
-        addSingletonFactory { ConnectionsManager() }
         // <-- AM (CONNECTIONS)
 
         // Asynchronously init expensive components for a faster cold start
@@ -221,6 +218,5 @@ class AppModule(val app: Application) : InjektModule {
             get<DownloadManager>()
         }
 
-        addSingletonFactory { GoogleDriveService(app) }
     }
 }
