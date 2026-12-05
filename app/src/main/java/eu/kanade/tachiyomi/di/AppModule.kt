@@ -12,11 +12,6 @@ import chimahon.audio.WordAudioPreferences
 import chimahon.audio.WordAudioService
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrCacheManager
-import com.canopus.chimareader.data.NovelCategoryStorage
-import com.canopus.chimareader.ttusync.SyncSettingsRepository
-import com.canopus.chimareader.ttusync.TtuOAuthManager
-import com.canopus.chimareader.ttusync.TtuSyncManager
-import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import eu.kanade.domain.track.store.DelayedTrackingStore
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
@@ -46,7 +41,6 @@ import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.AndroidSourceManager
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
-import eu.kanade.tachiyomi.ui.library.novels.ChimaReaderActivity
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import exh.eh.EHentaiUpdateHelper
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
@@ -84,7 +78,6 @@ class AppModule(val app: Application) : InjektModule {
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
         addSingleton<Context>(app)
-        NovelReaderActivity.activityClass = ChimaReaderActivity::class.java
 
         val sqlDriverManga = AndroidSqliteDriver(
             schema = Database.Schema,
@@ -196,7 +189,6 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { EHentaiUpdateHelper(app) }
 
-        addSingletonFactory { NovelCategoryStorage(app) }
         addSingletonFactory {
             val dictionaryPreferences = get<DictionaryPreferences>()
             DictionaryRepository(
@@ -204,9 +196,6 @@ class AppModule(val app: Application) : InjektModule {
                 koreanParserMode = { dictionaryPreferences.koreanParserMode().get() },
             )
         }
-        addSingletonFactory { TtuOAuthManager(app) }
-        addSingletonFactory { SyncSettingsRepository(app) }
-        addSingletonFactory { TtuSyncManager(app, get(), get()) }
         addSingletonFactory<WordAudioPreferences> { get<DictionaryPreferences>() }
         addSingletonFactory { WordAudioService(app) }
 

@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.stats.StatsScreenContent
@@ -260,12 +259,7 @@ internal fun StatsScreenHost(
                                 (title.libraryId ?: title.mediaId?.toLongOrNull())
                                     ?.let { navigator.push(MangaScreen(it)) }
                             }
-                            tachiyomi.domain.immersion.model.MediaKind.NOVEL -> {
-                                metadata.navigationPath
-                                    ?.let(::File)
-                                    ?.takeIf(File::isDirectory)
-                                    ?.let { NovelReaderActivity.launch(context, it) }
-                            }
+                            tachiyomi.domain.immersion.model.MediaKind.NOVEL -> Unit // Trim 3: no novel reader
                             tachiyomi.domain.immersion.model.MediaKind.VIDEO -> {
                                 // Trim: no anime screen any more
                             }

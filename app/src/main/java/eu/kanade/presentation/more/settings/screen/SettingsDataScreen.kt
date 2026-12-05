@@ -580,26 +580,7 @@ object SettingsDataScreen : SearchableSettings {
                     ),
                 ),
             ),
-        ) + getSyncServicePreferences(syncPreferences, syncService) + getTtuSyncPref()
-    }
-
-    @Composable
-    private fun getTtuSyncPref(): List<Preference> {
-        val navigator = LocalNavigator.currentOrThrow
-        return listOf(
-            Preference.PreferenceGroup(
-                title = stringResource(MR.strings.label_novels),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Novel TTU Sync",
-                        subtitle = "Sync progress with Hoshi Reader via Google Drive",
-                        onClick = {
-                            navigator.push(TtuSyncScreen())
-                        },
-                    ),
-                ),
-            ),
-        )
+        ) + getSyncServicePreferences(syncPreferences, syncService)
     }
 
     @Composable

@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.stats
 
 import android.app.Application
 import androidx.compose.runtime.Immutable
-import com.canopus.chimareader.data.BookStorage
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.immersion.model.AnalyticsTitleRow
 import tachiyomi.domain.immersion.model.MediaKind
@@ -103,26 +102,7 @@ class StatsTitleMetadataResolver internal constructor(
                         )
                     }
             },
-            novelLookup = { documentIds ->
-                BookStorage.loadAllBooks(application)
-                    .asSequence()
-                    .filter { BookStorage.bookIdentityKey(it) in documentIds }
-                    .associate { metadata ->
-                        val documentId = BookStorage.bookIdentityKey(metadata)
-                        val directory = BookStorage.getBookDirectory(application, metadata.id)
-                        val cover = metadata.cover
-                            ?.let(::File)
-                            ?.takeIf(File::isFile)
-                            ?.absolutePath
-                        documentId to StatsTitleLocalRecord(
-                            displayTitle = metadata.title,
-                            author = metadata.author,
-                            coverLocation = cover,
-                            navigationPath = directory.takeIf(File::isDirectory)?.absolutePath,
-                            favorite = true,
-                        )
-                    }
-            },
+            novelLookup = { emptyMap() }, // Trim 3: novels are gone
             videoLookup = { emptyMap() }, // Trim: anime library removed; video titles keep their stored stats
         )
     }

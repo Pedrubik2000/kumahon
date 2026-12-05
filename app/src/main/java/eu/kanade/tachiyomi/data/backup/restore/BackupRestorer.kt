@@ -58,7 +58,6 @@ class BackupRestorer(
     private val feedRestorer: FeedRestorer = FeedRestorer(),
     // KMK <--
     // Chimahon -->
-    private val novelRestorer: eu.kanade.tachiyomi.data.backup.restore.restorers.NovelRestorer = eu.kanade.tachiyomi.data.backup.restore.restorers.NovelRestorer(context),
     private val upsertSearchHistory: UpsertSearchHistory = Injekt.get(),
     private val immersionMaintenanceRepository: ImmersionMaintenanceRepository = Injekt.get(),
     // Chimahon <--
@@ -119,12 +118,6 @@ class BackupRestorer(
             restoreAmount += 1
         }
         // Chimahon -->
-        if (options.novels) {
-            restoreAmount += backup.backupNovels.size
-            if (backup.backupNovelCategories.isNotEmpty()) {
-                restoreAmount += 1
-            }
-        }
         if (options.appSettings) {
             if (backup.backupMangaStats.isNotEmpty()) restoreAmount += 1
             if (backup.backupAnkiStats.isNotEmpty()) restoreAmount += 1
@@ -165,9 +158,6 @@ class BackupRestorer(
                 restoreExtensionStores(backup.backupExtensionStores)
             }
             // Chimahon -->
-            if (options.novels) {
-                restoreNovels(backup.backupNovels, backup.backupNovelCategories)
-            }
             if (options.history && backup.backupSearchHistory.isNotEmpty()) {
                 restoreSearchHistory(backup.backupSearchHistory)
             }
@@ -328,43 +318,6 @@ class BackupRestorer(
 
 
     // Chimahon -->
-    private fun CoroutineScope.restoreNovels(
-        backupNovels: List<eu.kanade.tachiyomi.data.backup.models.BackupNovel>,
-        backupNovelCategories: List<eu.kanade.tachiyomi.data.backup.models.BackupNovelCategory>,
-    ) = launch {
-        ensureActive()
-
-        val categoryIdMap = try {
-            novelRestorer.restoreCategories(backupNovelCategories)
-        } catch (e: Exception) {
-            errors.add(Date() to "Error Restoring Novel Categories: ${e.message}")
-            emptyMap()
-        }
-
-        if (backupNovelCategories.isNotEmpty()) {
-            restoreProgress += 1
-        }
-
-        backupNovels.forEach { backupNovel ->
-            ensureActive()
-
-            try {
-                novelRestorer.restoreNovel(backupNovel, categoryIdMap)
-            } catch (e: Exception) {
-                errors.add(Date() to "${backupNovel.title}: ${e.message}")
-            }
-
-            restoreProgress += 1
-            with(notifier) {
-                showRestoreProgress(
-                    backupNovel.title,
-                    restoreProgress,
-                    restoreAmount,
-                    isSync,
-                ).show(Notifications.ID_RESTORE_PROGRESS)
-            }
-        }
-    }
 
     private fun CoroutineScope.restoreGlobalStats(
         mangaStats: List<com.canopus.chimareader.data.MangaStats>,

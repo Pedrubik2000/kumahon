@@ -117,11 +117,6 @@ data class BackupOptions(
             ),
             // SY <--
             // Chimahon -->
-            Entry(
-                label = MR.strings.backup_option_novels,
-                getter = BackupOptions::novels,
-                setter = { options, enabled -> options.copy(novels = enabled) },
-            ),
             // Chimahon <--
         )
 

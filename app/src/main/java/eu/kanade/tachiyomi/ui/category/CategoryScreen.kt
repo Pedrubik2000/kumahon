@@ -27,7 +27,6 @@ import androidx.compose.ui.util.fastMap
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.canopus.chimareader.data.NovelCategory
 import eu.kanade.presentation.category.CategoryContent
 import eu.kanade.presentation.category.components.CategoryCreateDialog
 import eu.kanade.presentation.category.components.CategoryDeleteDialog
@@ -59,7 +58,6 @@ class CategoryScreen(
 
     enum class Tab(val displayName: String) {
         MANGA("Manga"),
-        NOVELS("Novels"),
     }
 
     @Composable
@@ -69,12 +67,10 @@ class CategoryScreen(
         val scope = rememberCoroutineScope()
 
         val mangaScreenModel = rememberScreenModel { CategoryScreenModel() }
-        val novelScreenModel = rememberScreenModel { NovelCategoryScreenModel() }
 
         val mangaState by mangaScreenModel.state.collectAsState()
-        val novelState by novelScreenModel.state.collectAsState()
 
-        val pagerState = rememberPagerState(initialPage = initialTab.ordinal, pageCount = { 2 })
+        val pagerState = rememberPagerState(initialPage = initialTab.ordinal, pageCount = { 1 })
         val fabLazyListState = rememberLazyListState()
 
         Scaffold(
@@ -84,16 +80,6 @@ class CategoryScreen(
                         title = stringResource(MR.strings.categories),
                         navigateUp = navigator::pop,
                     )
-                    PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
-                        Tab.entries.forEachIndexed { index, tab ->
-                            Tab(
-                                selected = pagerState.currentPage == index,
-                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                                text = { TabText(text = tab.displayName) },
-                                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
                 }
             },
             floatingActionButton = {
@@ -101,10 +87,6 @@ class CategoryScreen(
                     0 -> CategoryFloatingActionButton(
                         lazyListState = fabLazyListState,
                         onCreate = { mangaScreenModel.showDialog(CategoryDialog.Create) },
-                    )
-                    1 -> CategoryFloatingActionButton(
-                        lazyListState = fabLazyListState,
-                        onCreate = { novelScreenModel.showDialog(NovelCategoryDialog.Create) },
                     )
                 }
             },
@@ -119,11 +101,6 @@ class CategoryScreen(
                         screenModel = mangaScreenModel,
                         contentPadding = paddingValues,
                     )
-                    1 -> NovelTab(
-                        state = novelState,
-                        screenModel = novelScreenModel,
-                        contentPadding = paddingValues,
-                    )
                 }
             }
         }
@@ -131,13 +108,6 @@ class CategoryScreen(
         LaunchedEffect(Unit) {
             mangaScreenModel.events.collectLatest { event ->
                 if (event is CategoryEvent.LocalizedMessage) {
-                    context.toast(event.stringRes)
-                }
-            }
-        }
-        LaunchedEffect(Unit) {
-            novelScreenModel.events.collectLatest { event ->
-                if (event is NovelCategoryEvent.LocalizedMessage) {
                     context.toast(event.stringRes)
                 }
             }
@@ -197,105 +167,6 @@ private fun MangaTab(
             CategoryDeleteDialog(
                 onDismissRequest = screenModel::dismissDialog,
                 onDelete = { screenModel.deleteCategory(dialog.category.id) },
-                category = dialog.category.name,
-            )
-        }
-    }
-}
-
-@Composable
-private fun NovelTab(
-    state: NovelCategoryScreenState,
-    screenModel: NovelCategoryScreenModel,
-    contentPadding: PaddingValues,
-) {
-    if (state is NovelCategoryScreenState.Loading) {
-        LoadingScreen()
-        return
-    }
-
-    val successState = state as NovelCategoryScreenState.Success
-    val lazyListState = rememberLazyListState()
-
-    if (successState.isEmpty) {
-        EmptyScreen(
-            stringRes = MR.strings.information_empty_category,
-            modifier = Modifier.padding(contentPadding),
-        )
-    } else {
-        val categoriesState = remember { successState.categories.toMutableStateList() }
-        val reorderableState = rememberReorderableLazyListState(lazyListState, contentPadding) { from, to ->
-            val item = categoriesState.removeAt(from.index)
-            categoriesState.add(to.index, item)
-            screenModel.reorderCategory(item, to.index)
-        }
-
-        LaunchedEffect(successState.categories) {
-            if (!reorderableState.isAnyItemDragging) {
-                categoriesState.clear()
-                categoriesState.addAll(successState.categories)
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = lazyListState,
-            contentPadding = contentPadding +
-                topSmallPaddingValues +
-                PaddingValues(horizontal = MaterialTheme.padding.medium),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-        ) {
-            items(
-                items = categoriesState,
-                key = { category -> "novel-category-${category.id}" },
-            ) { category ->
-                ReorderableItem(reorderableState, "novel-category-${category.id}") {
-                    val categoryName = if (category.isSystemCategory) {
-                        stringResource(MR.strings.label_default)
-                    } else {
-                        category.name
-                    }
-
-                    val mappedCategory = Category(
-                        id = if (category.isSystemCategory) 0L else category.id.hashCode().toLong(),
-                        name = categoryName,
-                        order = category.order.toLong(),
-                        flags = category.flags,
-                        hidden = false,
-                    )
-                    CategoryListItem(
-                        modifier = Modifier.animateItem(),
-                        category = mappedCategory,
-                        onRename = { screenModel.showDialog(NovelCategoryDialog.Rename(category)) },
-                        onDelete = { screenModel.showDialog(NovelCategoryDialog.Delete(category)) },
-                        onHide = { /* Not supported for novels yet */ },
-                    )
-                }
-            }
-        }
-    }
-
-    when (val dialog = successState.dialog) {
-        null -> {}
-        NovelCategoryDialog.Create -> {
-            CategoryCreateDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onCreate = screenModel::createCategory,
-                categories = successState.categories.fastMap { it.name }.toImmutableList(),
-            )
-        }
-        is NovelCategoryDialog.Rename -> {
-            CategoryRenameDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onRename = { screenModel.renameCategory(dialog.category, it) },
-                categories = successState.categories.fastMap { it.name }.toImmutableList(),
-                category = dialog.category.name,
-            )
-        }
-        is NovelCategoryDialog.Delete -> {
-            CategoryDeleteDialog(
-                onDismissRequest = screenModel::dismissDialog,
-                onDelete = { screenModel.deleteCategory(dialog.category) },
                 category = dialog.category.name,
             )
         }

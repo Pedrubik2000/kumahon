@@ -67,7 +67,6 @@ class BackupCreator(
     private val feedBackupCreator: FeedBackupCreator = FeedBackupCreator(),
     // KMK <--
     // Chimahon -->
-    private val novelBackupCreator: eu.kanade.tachiyomi.data.backup.create.creators.NovelBackupCreator = eu.kanade.tachiyomi.data.backup.create.creators.NovelBackupCreator(context),
     private val getSearchHistory: GetSearchHistory = Injekt.get(),
     // Chimahon <--
     // SY -->
@@ -124,8 +123,6 @@ class BackupCreator(
                 // KMK <--
 
                 // Chimahon -->
-                backupNovels = backupNovels(options),
-                backupNovelCategories = backupNovelCategories(options),
                 backupMangaStats = backupMangaStats(options),
                 backupAnkiStats = backupAnkiStats(options),
                 backupSearchHistory = backupSearchHistory(options),
@@ -227,17 +224,6 @@ class BackupCreator(
     // KMK <--
 
     // Chimahon -->
-    fun backupNovels(options: BackupOptions): List<eu.kanade.tachiyomi.data.backup.models.BackupNovel> {
-        if (!options.novels) return emptyList()
-
-        return novelBackupCreator.backupNovels()
-    }
-
-    fun backupNovelCategories(options: BackupOptions): List<eu.kanade.tachiyomi.data.backup.models.BackupNovelCategory> {
-        if (!options.novels) return emptyList()
-
-        return novelBackupCreator.backupCategories()
-    }
 
     fun backupMangaStats(options: BackupOptions): List<com.canopus.chimareader.data.MangaStats> {
         if (!options.appSettings) return emptyList()

@@ -128,8 +128,6 @@ class SyncManager(
             backupFeeds = backupCreator.backupFeeds(backupOptions),
             // KMK <--
             // Chimahon -->
-            backupNovels = backupCreator.backupNovels(backupOptions),
-            backupNovelCategories = backupCreator.backupNovelCategories(backupOptions),
             backupImmersionStats = backupCreator.backupImmersionStats(backupOptions),
             // Chimahon <--
         )

@@ -2,7 +2,6 @@ package mihon.feature.stats.legacy
 
 import android.app.Application
 import com.canopus.chimareader.data.AnkiStats
-import com.canopus.chimareader.data.BookMetadata
 import com.canopus.chimareader.data.BookStorage
 import com.canopus.chimareader.data.FileNames
 import com.canopus.chimareader.data.MangaStats
@@ -59,12 +58,6 @@ class LegacyStatsImporter(
         val expected = mutableListOf<LegacyDailyAggregate>()
         val results = mutableListOf<LegacyImportResult>()
 
-        loadNovelDocuments().forEach { document ->
-            val plan = planNovel(document)
-            issues += plan.issues
-            expected += plan.aggregates
-            results += repository.importLegacyBatch(plan.batch)
-        }
 
         loadGlobalDocument(FileNames.MANGA_STATS, LegacyImportSourceKind.MANGA_JSON)?.let { document ->
             val plans = planManga(document)
@@ -202,34 +195,6 @@ class LegacyStatsImporter(
             .toMutableList()
         addParseIssuePlan(document, parsed.issues, plans)
         return plans.ifEmpty { listOf(planForSingleLogicalSource(document, emptyList(), parsed.issues)) }
-    }
-
-    private fun loadNovelDocuments(): List<LegacySourceDocument> {
-        val booksDirectory = BookStorage.getBooksDirectory(application)
-        return booksDirectory.listFiles()
-            ?.asSequence()
-            ?.filter(File::isDirectory)
-            ?.sortedBy(File::getName)
-            ?.mapNotNull { bookDirectory ->
-                val file = File(bookDirectory, FileNames.STATISTICS)
-                if (!file.isFile) return@mapNotNull null
-                val metadata = BookStorage.loadMetadata(bookDirectory)
-                val novelId = metadata?.id?.takeIf(String::isNotBlank) ?: bookDirectory.name
-                val profile = dictionaryPreferences.profileResolver.resolve(novelId = novelId)
-                LegacySourceDocument(
-                    sourceKey = "novels/${bookDirectory.name}/${FileNames.STATISTICS}",
-                    kind = LegacyImportSourceKind.NOVEL_JSON,
-                    bytes = file.readBytes(),
-                    novel = LegacyTitleDescriptor(
-                        sourceKey = legacyTitleSourceKey(MediaKind.NOVEL, novelId),
-                        displayTitle = metadata?.title?.takeIf(String::isNotBlank) ?: bookDirectory.name,
-                        profileId = profile.id,
-                        languageTag = metadata?.canonicalLanguageTag(),
-                    ),
-                )
-            }
-            ?.toList()
-            .orEmpty()
     }
 
     private fun loadGlobalDocument(
@@ -488,8 +453,6 @@ class LegacyStatsImporter(
         put("maximumReadingSpeed", values.maxOfOrNull { it.maxReadingSpeed })
         put("lastStatisticModified", values.maxOfOrNull { it.lastStatisticModified })
     }
-
-    private fun BookMetadata.canonicalLanguageTag(): LanguageTag? = lang?.canonicalLanguageTag()
 
     private fun String.canonicalLanguageTag(): LanguageTag? =
         takeIf { it.isNotBlank() && it != "all" }?.let { runCatching { LanguageTag.from(it) }.getOrNull() }

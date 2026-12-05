@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
 import coil3.compose.AsyncImage
-import com.canopus.chimareader.ui.reader.NovelReaderActivity
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
@@ -310,8 +309,7 @@ internal fun lookUp(context: Context, text: String) {
 private fun openLocalTitle(context: Context, navigator: Navigator, title: AnalyticsTitleRow, navigationPath: String?) {
     when (title.mediaKind) {
         MediaKind.MANGA -> (title.libraryId ?: title.mediaId?.toLongOrNull())?.let { navigator.push(MangaScreen(it)) }
-        MediaKind.NOVEL -> navigationPath?.let(::File)?.takeIf(File::isDirectory)?.let { NovelReaderActivity.launch(context, it) }
-        MediaKind.VIDEO -> Unit // Trim: no anime screen any more
+        MediaKind.NOVEL, MediaKind.VIDEO -> Unit // Trim: no novel reader, no anime screen
     }
 }
 

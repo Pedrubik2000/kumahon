@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import android.content.Context
-import com.canopus.chimareader.data.NovelCategory
 import com.canopus.chimareader.data.md5Hex
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
@@ -721,3 +720,6 @@ abstract class SyncService(
     }
     // Chimahon <--
 }
+
+// Trim 3: kept only until the sync service itself goes
+private object NovelCategory { const val UNCATEGORIZED_ID = "default" }

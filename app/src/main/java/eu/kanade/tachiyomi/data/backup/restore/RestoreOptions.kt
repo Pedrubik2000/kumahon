@@ -91,11 +91,6 @@ data class RestoreOptions(
             // SY <--
             // Chimahon -->
             Entry(
-                label = MR.strings.backup_option_novels,
-                getter = RestoreOptions::novels,
-                setter = { options, enabled -> options.copy(novels = enabled) },
-            ),
-            Entry(
                 label = KMR.strings.backup_option_immersion_stats,
                 getter = RestoreOptions::immersionStats,
                 setter = { options, enabled -> options.copy(immersionStats = enabled) },

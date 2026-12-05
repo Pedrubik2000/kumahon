@@ -79,14 +79,6 @@ fun Screen.sourcesTab(
         },
     )
 
-    val novelPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-        onResult = { uris ->
-            if (uris.isNotEmpty()) {
-                scope.launch { ImportHandler.importNovels(context, uris) }
-            }
-        },
-    )
 
     if (showImportDialog) {
         AlertDialog(
@@ -120,14 +112,6 @@ fun Screen.sourcesTab(
                         },
                     ) {
                         Text("Manga Files")
-                    }
-                    TextButton(
-                        onClick = {
-                            showImportDialog = false
-                            novelPicker.launch(arrayOf("application/epub+zip"))
-                        },
-                    ) {
-                        Text(stringResource(MR.strings.novel_singular))
                     }
                 }
             },

@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.stats
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.canopus.chimareader.stats.capture.NovelCaptureReconciliationReporter
 import eu.kanade.domain.sync.SyncPreferences
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

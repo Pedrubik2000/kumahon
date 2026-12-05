@@ -239,7 +239,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // Chimahon -->
         eu.kanade.tachiyomi.util.KumahonTiming.since("app start: migrator", android.os.Process.getStartElapsedRealtime())
-        com.canopus.chimareader.data.NovelMigration.migrateOldBooks(this)
         chimahon.DictionaryRepository.migrateFlatDictionaries(File(getExternalFilesDir(null), "dictionaries"))
         if (Injekt.get<ImmersionStatsPreferences>().uiEnabled().get()) {
             LegacyStatsImportJob.start(this)

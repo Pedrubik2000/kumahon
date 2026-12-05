@@ -1,6 +1,5 @@
 package chimahon.srs
 
-import com.canopus.chimareader.data.BookStorage
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
@@ -64,13 +63,8 @@ object Cards {
         return read to books
     }
 
-    /** Novels: each book folder's bookmark (`characterCount` = absolute explored characters, `lastModified` ms) and its BookInfo length. */
-    private fun bookRows(context: Context): List<Places.BookRow> =
-        BookStorage.getBooksDirectory(context).listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { dir ->
-            val title = BookStorage.loadMetadata(dir)?.title ?: return@mapNotNull null
-            val mark = BookStorage.loadBookmark(dir) ?: return@mapNotNull null
-            Places.BookRow(title, mark.characterCount.toLong(), BookStorage.loadBookInfo(dir)?.characterCount?.toLong(), mark.lastModified ?: 0L)
-        }
+    /** Novels are gone (Trim 3): no book places. */
+    private fun bookRows(@Suppress("UNUSED_PARAMETER") context: Context): List<Places.BookRow> = emptyList()
 
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
     fun sync(context: Context): Boolean {

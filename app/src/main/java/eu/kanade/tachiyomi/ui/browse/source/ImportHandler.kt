@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.ui.browse.source
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.canopus.chimareader.data.BookImporter
-import com.canopus.chimareader.data.BookStorage
-import com.canopus.chimareader.data.NovelCategory
-import com.canopus.chimareader.data.NovelCategoryStorage
 import com.hippo.unifile.UniFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,36 +96,6 @@ object ImportHandler {
             val defaultCategoryId = libraryPreferences.defaultCategory().get()
             if (defaultCategoryId != -1) {
                 mangaRepository.setMangaCategories(manga.id, listOf(defaultCategoryId.toLong()))
-            }
-        }
-    }
-
-    suspend fun importNovels(context: Context, uris: List<Uri>) = withContext(Dispatchers.IO) {
-        val novelCategoryStorage: NovelCategoryStorage = Injekt.get()
-
-        uris.forEach { uri ->
-            val result = BookImporter.importEpub(context, uri)
-            val bookMetadata = result.metadata ?: return@forEach
-
-            // Add to default novel category
-            val categories = novelCategoryStorage.loadAllCategories()
-            val defaultCategory = categories.find { it.isSystemCategory }
-                ?: categories.firstOrNull() // Should always have a system category now
-
-            if (defaultCategory != null) {
-                val existingCategoryIds = bookMetadata.categoryIds
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                val updatedCategoryIds = if (existingCategoryIds.any { it != NovelCategory.UNCATEGORIZED_ID }) {
-                    existingCategoryIds.filterNot { it == NovelCategory.UNCATEGORIZED_ID }
-                } else {
-                    (existingCategoryIds + defaultCategory.id).distinct()
-                }
-                val updatedMetadata = bookMetadata.copy(
-                    categoryIds = updatedCategoryIds,
-                )
-                val bookDir = java.io.File(BookStorage.getBooksDirectory(context), updatedMetadata.id)
-                BookStorage.saveMetadata(updatedMetadata, bookDir)
             }
         }
     }
