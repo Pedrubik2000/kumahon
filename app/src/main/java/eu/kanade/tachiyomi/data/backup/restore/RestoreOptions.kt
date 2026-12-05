@@ -9,7 +9,6 @@ data class RestoreOptions(
     val libraryEntries: Boolean = true,
     val categories: Boolean = true,
     val appSettings: Boolean = true,
-    val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
     // SY -->
     val savedSearchesFeeds: Boolean = true,
@@ -26,7 +25,6 @@ data class RestoreOptions(
         libraryEntries,
         categories,
         appSettings,
-        extensionStores,
         sourceSettings,
         // SY -->
         savedSearchesFeeds,
@@ -45,7 +43,6 @@ data class RestoreOptions(
         libraryEntries ||
             categories ||
             appSettings ||
-            extensionStores ||
             sourceSettings /* SY --> */ ||
             savedSearchesFeeds /* SY <-- */ ||
             novels ||
@@ -69,11 +66,6 @@ data class RestoreOptions(
                 label = MR.strings.app_settings,
                 getter = RestoreOptions::appSettings,
                 setter = { options, enabled -> options.copy(appSettings = enabled) },
-            ),
-            Entry(
-                label = MR.strings.extensionStores,
-                getter = RestoreOptions::extensionStores,
-                setter = { options, enabled -> options.copy(extensionStores = enabled) },
             ),
             Entry(
                 label = MR.strings.source_settings,
@@ -102,17 +94,16 @@ data class RestoreOptions(
             libraryEntries = array[0],
             categories = array[1],
             appSettings = array[2],
-            extensionStores = array[3],
-            sourceSettings = array[4],
+            sourceSettings = array[3],
             // SY -->
-            savedSearchesFeeds = array[5],
+            savedSearchesFeeds = array[4],
             // SY <--
             // Chimahon -->
-            novels = array.getOrElse(6) { true },
-            immersionStats = array.getOrElse(8) { true },
-            history = array.getOrElse(9) { true },
+            novels = array.getOrElse(5) { true },
+            immersionStats = array.getOrElse(7) { true },
+            history = array.getOrElse(8) { true },
             // Chimahon <--
-            animeEntries = array.getOrElse(7) { true },
+            animeEntries = array.getOrElse(6) { true },
         )
     }
 

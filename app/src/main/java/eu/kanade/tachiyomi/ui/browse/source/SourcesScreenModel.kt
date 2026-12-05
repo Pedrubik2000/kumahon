@@ -12,7 +12,6 @@ import eu.kanade.domain.source.interactor.SetSourceCategories
 import eu.kanade.domain.source.interactor.ToggleExcludeFromDataSaver
 import eu.kanade.domain.source.interactor.ToggleSource
 import eu.kanade.domain.source.interactor.ToggleSourcePin
-import eu.kanade.domain.source.model.installedExtension
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.source.service.SourcePreferences.DataSaver
 import eu.kanade.domain.ui.UiPreferences
@@ -113,14 +112,12 @@ class SourcesScreenModel(
                 query.split(",").any {
                     val input = it.trim()
                     if (input.isEmpty()) return@any false
-                    source.installedExtension?.name?.contains(input, ignoreCase = true) == true ||
-                        source.name.contains(input, ignoreCase = true) ||
+                    source.name.contains(input, ignoreCase = true) ||
                         source.id == input.toLongOrNull()
                 }
             }
         }
         val sources = unfilteredSources
-            .filter { !nsfwOnly || it.installedExtension?.isNsfw != false }
             .filter(queryFilter(searchQuery))
         // KMK <--
         mutableState.update { state ->

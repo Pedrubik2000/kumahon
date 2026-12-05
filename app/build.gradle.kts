@@ -347,9 +347,6 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.logcat)
 
-    // Shizuku
-    implementation(libs.bundles.shizuku)
-
     // String similarity
     implementation(libs.stringSimilarity)
 

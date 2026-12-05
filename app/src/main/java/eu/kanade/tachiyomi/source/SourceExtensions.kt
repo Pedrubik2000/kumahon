@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.source
 
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.extension.ExtensionManager
 import exh.source.EH_PACKAGE
 import exh.source.LOCAL_SOURCE_PACKAGE
 import exh.source.isEhBasedSource
@@ -88,7 +87,7 @@ fun Source.isIncognitoModeEnabled(incognitoExtensions: Set<String>? = null): Boo
     val extensionPackage = when {
         isLocal() -> LOCAL_SOURCE_PACKAGE
         isEhBasedSource() -> EH_PACKAGE
-        else -> Injekt.get<ExtensionManager>().getExtensionPackage(id)
+        else -> null
     }
     return extensionPackage in (incognitoExtensions ?: Injekt.get<SourcePreferences>().incognitoExtensions().get())
 }

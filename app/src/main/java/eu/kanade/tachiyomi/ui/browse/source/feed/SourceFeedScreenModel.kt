@@ -16,7 +16,6 @@ import eu.kanade.domain.source.interactor.ToggleIncognito
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.SourceFeedUI
-import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.ui.browse.feed.MaxFeedItems
@@ -83,7 +82,6 @@ open class SourceFeedScreenModel(
     private val reorderFeed: ReorderFeed = Injekt.get(),
     getIncognitoState: GetIncognitoState = Injekt.get(),
     private val toggleIncognito: ToggleIncognito = Injekt.get(),
-    private val extensionManager: ExtensionManager = Injekt.get(),
     sourcePreferences: SourcePreferences = Injekt.get(),
     // KMK <--
 ) : StateScreenModel<SourceFeedState>(SourceFeedState()) {
@@ -133,7 +131,7 @@ open class SourceFeedScreenModel(
             source is StubSource -> null
             source.isLocal() -> LOCAL_SOURCE_PACKAGE
             source.isEhBasedSource() -> EH_PACKAGE
-            else -> extensionManager.getExtensionPackage(sourceId)
+            else -> null
         }
         packageName?.let {
             toggleIncognito.await(it, !incognitoMode.value)

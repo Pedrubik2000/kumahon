@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import eu.kanade.domain.source.model.installedExtension
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.source.model.Source
 import tachiyomi.i18n.MR
@@ -61,14 +60,7 @@ private val defaultContent: @Composable RowScope.(
             .weight(1f),
     ) {
         Text(
-            text = source.name +
-                // KMK -->
-                (
-                    source.installedExtension?.let { extension ->
-                        " (${extension.name})".takeIf { extension.name != source.name }
-                    } ?: ""
-                    ),
-            // KMK <--
+            text = source.name,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium,
@@ -89,16 +81,6 @@ private val defaultContent: @Composable RowScope.(
                 )
             }
 
-            // KMK -->
-            if (source.installedExtension?.isNsfw == true) {
-                Text(
-                    text = stringResource(MR.strings.ext_nsfw_short).uppercase(),
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
         }
         // KMK <--
     }

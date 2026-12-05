@@ -67,7 +67,6 @@ import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.RealDebridSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
-import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
@@ -398,8 +397,6 @@ class MangaScreen(
             getMangaState = { screenModel.getManga(initialManga = it) },
             onClickSourceSettingsClicked = {
                 when {
-                    successState.source.anyIs<ConfigurableSource>() ->
-                        navigator.push(SourcePreferencesScreen(successState.source.id))
                     else -> {}
                 }
             }.takeIf { isConfigurableSource },

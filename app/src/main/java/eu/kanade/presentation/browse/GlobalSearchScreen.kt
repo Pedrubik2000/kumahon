@@ -7,7 +7,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import eu.kanade.domain.source.model.installedExtension
 import eu.kanade.presentation.browse.components.GlobalSearchCardRow
 import eu.kanade.presentation.browse.components.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.components.GlobalSearchLoadingResultItem
@@ -139,14 +138,7 @@ internal fun GlobalSearchContent(
                         fromSourceId?.let {
                             "▶ ${source.name}".takeIf { source.id == fromSourceId }
                         } ?: source.name
-                        ) +
-                        // KMK -->
-                        (
-                            domainSource.installedExtension?.let { extension ->
-                                " (${extension.name})".takeIf { extension.name != source.name }
-                            } ?: ""
-                            ),
-                    // KMK <--
+                        ),
                     subtitle = LocaleHelper.getLocalizedDisplayName(source.lang),
                     onClick = { onClickSource(source) },
                     modifier = Modifier.animateItem(),

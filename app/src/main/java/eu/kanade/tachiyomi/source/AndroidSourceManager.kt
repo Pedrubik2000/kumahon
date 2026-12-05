@@ -4,8 +4,6 @@ package eu.kanade.tachiyomi.source
 
 import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.data.download.DownloadManager
-import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.Excnn
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
@@ -15,14 +13,12 @@ import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.all.WpRaw
 import eu.kanade.tachiyomi.source.online.all.X3dl
 import eu.kanade.tachiyomi.source.online.english.EightMuses
-import exh.log.xLogD
 import exh.source.BlacklistedSources
 import exh.source.DelegatedHttpSource
 import exh.source.EHENTAI_EXT_SOURCES
 import exh.source.EIGHTMUSES_SOURCE_ID
 import exh.source.EXHENTAI_EXT_SOURCES
 import exh.source.EnhancedHttpSource
-import exh.source.ExhPreferences
 import exh.source.MERGED_SOURCE_ID
 import exh.source.handleSourceLibrary
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +29,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -50,14 +45,11 @@ import kotlin.reflect.KClass
 
 class AndroidSourceManager(
     private val context: Context,
-    private val extensionManager: ExtensionManager,
     private val sourceRepository: StubSourceRepository,
 ) : SourceManager {
 
     private val _isInitialized = MutableStateFlow(false)
     override val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
-
-    private val downloadManager: DownloadManager by injectLazy()
 
     private val scope = CoroutineScope(Job() + Dispatchers.IO)
 
@@ -68,7 +60,6 @@ class AndroidSourceManager(
     override val sources: Flow<List<Source>> = sourcesMapFlow.map { it.values.toList() }
 
     // SY -->
-    private val exhPreferences: ExhPreferences by injectLazy()
     private val sourcePreferences: SourcePreferences by injectLazy()
     // SY <--
     // KMK -->
@@ -77,46 +68,22 @@ class AndroidSourceManager(
 
     init {
         scope.launch {
-            extensionManager.installedExtensionsFlow
-                // SY -->
-                .combine(exhPreferences.enableExhentai().changes()) { extensions, enableExhentai ->
-                    extensions to enableExhentai
-                }
-                // KMK -->
-                .combine(
-                    exhPreferences.isHentaiEnabled().changes(),
-                ) { (a, b), c -> Triple(a, b, c) }
-                // KMK <--
-                // SY <--
-                .collectLatest { (extensions, enableExhentai/* KMK --> */, isHentaiEnabled/* KMK <-- */) ->
-                    val mutableMap = ConcurrentHashMap<Long, Source>(
-                        mapOf(
-                            LocalSource.ID to LocalSource(
-                                context,
-                                Injekt.get(),
-                                Injekt.get(),
-                                // SY -->
-                                sourcePreferences.allowLocalSourceHiddenFolders()::get,
-                                // SY <--
-                            ),
-                        ),
-                    ).apply {
-                        // SY -->
-                        // SY <--
-                        Excnn().let { put(it.id, it) }
-                        X3dl().let { put(it.id, it) }
-                        WpRaw.all().forEach { put(it.id, it) }
-                        Nyaa().let { put(it.id, it) }
-                    }
-                    extensions.forEach { extension ->
-                        extension.sources.mapNotNull { it.toInternalSource(/* KMK --> */isHentaiEnabled/* KMK <-- */) }.forEach {
-                            mutableMap[it.id] = it
-                            registerStubSource(StubSource.from(it))
-                        }
-                    }
-                    sourcesMapFlow.value = mutableMap
-                    _isInitialized.value = true
-                }
+            sourcesMapFlow.value = ConcurrentHashMap<Long, Source>(
+                mapOf(
+                    LocalSource.ID to LocalSource(
+                        context,
+                        Injekt.get(),
+                        Injekt.get(),
+                        sourcePreferences.allowLocalSourceHiddenFolders()::get,
+                    ),
+                ),
+            ).apply {
+                Excnn().let { put(it.id, it) }
+                X3dl().let { put(it.id, it) }
+                WpRaw.all().forEach { put(it.id, it) }
+                Nyaa().let { put(it.id, it) }
+            }
+            _isInitialized.value = true
         }
 
         scope.launch {
@@ -128,61 +95,6 @@ class AndroidSourceManager(
                     }
                 }
         }
-    }
-
-    private fun Source.toInternalSource(
-        // KMK -->
-        isHentaiEnabled: Boolean,
-        // KMK <--
-    ): Source? {
-        // EXH -->
-        val sourceQName = this::class.qualifiedName
-        val delegate = if (sourceQName != null) {
-            // KMK -->
-            DELEGATED_SOURCES.firstOrNull { delegated ->
-                sourceQName == delegated.originalSourceQualifiedClassName ||
-                    (delegated.factory && sourceQName.startsWith(delegated.originalSourceQualifiedClassName))
-            }
-            // KMK <--
-        } else {
-            null
-        }
-        val newSource = if (this is HttpSource && delegate != null) {
-            xLogD("Delegating source: %s -> %s!", sourceQName, delegate.newSourceClass.qualifiedName)
-            val enhancedSource = EnhancedHttpSource(
-                this,
-                delegate.newSourceClass.constructors.find { it.parameters.size == 2 }!!.call(this, context),
-            )
-
-            currentDelegatedSources[enhancedSource.originalSource.id] = DelegatedSource(
-                enhancedSource.originalSource.name,
-                enhancedSource.originalSource.id,
-                enhancedSource.originalSource::class.qualifiedName ?: delegate.originalSourceQualifiedClassName,
-                (enhancedSource.enhancedSource as DelegatedHttpSource)::class,
-                delegate.factory,
-            )
-            enhancedSource
-        } else {
-            this
-        }
-
-        return if (
-            // KMK -->
-            isHentaiEnabled &&
-            // KMK <--
-            id in BlacklistedSources.BLACKLISTED_EXT_SOURCES
-        ) {
-            xLogD(
-                "Removing blacklisted source: (id: %s, name: %s, lang: %s)!",
-                id,
-                name,
-                lang,
-            )
-            null
-        } else {
-            newSource
-        }
-        // EXH <--
     }
 
     override fun get(sourceKey: Long): Source? {
@@ -231,23 +143,8 @@ class AndroidSourceManager(
     }
     // KMK <--
 
-    private fun registerStubSource(source: StubSource) {
-        scope.launch {
-            val dbSource = sourceRepository.getStubSource(source.id)
-            if (dbSource == source) return@launch
-            sourceRepository.upsertStubSource(source.id, source.lang, source.name)
-            if (dbSource != null) {
-                downloadManager.renameSource(dbSource, source)
-            }
-        }
-    }
-
     private suspend fun createStubSource(id: Long): StubSource {
         sourceRepository.getStubSource(id)?.let {
-            return it
-        }
-        extensionManager.getSourceData(id)?.let {
-            registerStubSource(it)
             return it
         }
         return StubSource(id = id, lang = "", name = "")

@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import eu.kanade.domain.source.model.installedExtension
 import eu.kanade.presentation.browse.components.BaseSourceItem
 import eu.kanade.presentation.components.AnimatedFloatingSearchBox
 import eu.kanade.presentation.components.SOURCE_SEARCH_BOX_HEIGHT
@@ -263,7 +262,6 @@ fun SourceOptionsDialog(
     // SY <--
     onDismiss: () -> Unit,
     // KMK -->
-    onClickSettings: (() -> Unit)? = null,
     // KMK <--
 ) {
     AlertDialog(
@@ -313,20 +311,6 @@ fun SourceOptionsDialog(
                     )
                 }
                 // SY <--
-                // KMK -->
-                if (onClickSettings != null &&
-                    source.installedExtension !== null &&
-                    source.id !in listOf(LocalSource.ID, EH_SOURCE_ID, EXH_SOURCE_ID)
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.label_extension_info),
-                        modifier = Modifier
-                            .clickable(onClick = onClickSettings)
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                    )
-                }
-                // KMK <--
             }
         },
         onDismissRequest = onDismiss,

@@ -20,7 +20,6 @@ val migrations: List<Migration>
         // MoveLibraryNonCompleteSettingMigration(),
         // DeleteOldEhFavoritesDatabaseMigration(),
         // MoveSecureScreenSettingMigration(),
-        // ChangeMiuiExtensionInstallerMigration(),
         // MoveCoverOnlyGridSettingMigration(),
         // MoveCatalogueCoverOnlyGridSettingMigration(),
         // MoveLatestToFeedMigration(),
@@ -38,7 +37,6 @@ val migrations: List<Migration>
         // MoveRelativeTimeSettingMigration(),
         // ClearBrokenPagePreviewCacheMigration(),
         // MoveSettingsToPrivateOrAppStateMigration(),
-        // MoveExtensionRepoSettingsMigration(),
         // MoveCacheToDiskSettingMigration(),
         // MoveEncryptionSettingsToAppStateMigration(),
         // KMK -->
@@ -47,7 +45,6 @@ val migrations: List<Migration>
         SetupImmersionStatsJobsMigration(),
         CancelAnimeJobsMigration(),
         // KMK <--
-        TrustExtensionRepositoryMigration(),
         CategoryPreferencesCleanupMigration(),
         RemoveDuplicateReaderPreferenceMigration(),
         // KMK -->

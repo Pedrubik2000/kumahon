@@ -12,7 +12,6 @@ data class LegacyBackup(
     // @ProtoNumber(102) var backupBrokenAnimeSources, legacy source model with non-compliant proto number,
     @ProtoNumber(104) var backupPreferences: List<BackupPreference> = emptyList(),
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
-    @ProtoNumber(108) var backupExtensionRepo: List<BackupExtensionRepos> = emptyList(),
 ) {
     fun toBackup(): Backup {
         return Backup(
@@ -33,7 +32,6 @@ data class Backup(
     @ProtoNumber(101) var backupSources: List<BackupSource> = emptyList(),
     @ProtoNumber(104) var backupPreferences: List<BackupPreference> = emptyList(),
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
-    @ProtoNumber(106) var backupExtensionStores: List<BackupExtensionStore> = emptyList(),
     // SY specific values
     @ProtoNumber(600) var backupSavedSearches: List<BackupSavedSearch> = emptyList(),
     // KMK -->

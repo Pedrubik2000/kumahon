@@ -14,7 +14,6 @@ data class BackupOptions(
     val history: Boolean = true,
     val readEntries: Boolean = true,
     val appSettings: Boolean = true,
-    val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
     val privateSettings: Boolean = false,
     // SY -->
@@ -37,7 +36,6 @@ data class BackupOptions(
         history,
         readEntries,
         appSettings,
-        extensionStores,
         sourceSettings,
         privateSettings,
         // SY -->
@@ -59,7 +57,6 @@ data class BackupOptions(
             animeEntries ||
             categories ||
             appSettings ||
-            extensionStores ||
             sourceSettings ||
             savedSearchesFeeds ||
             novels ||
@@ -127,11 +124,6 @@ data class BackupOptions(
                 setter = { options, enabled -> options.copy(appSettings = enabled) },
             ),
             Entry(
-                label = MR.strings.extensionStores,
-                getter = BackupOptions::extensionStores,
-                setter = { options, enabled -> options.copy(extensionStores = enabled) },
-            ),
-            Entry(
                 label = MR.strings.source_settings,
                 getter = BackupOptions::sourceSettings,
                 setter = { options, enabled -> options.copy(sourceSettings = enabled) },
@@ -165,19 +157,18 @@ data class BackupOptions(
             history = array[4],
             readEntries = array[5],
             appSettings = array[6],
-            extensionStores = array[7],
-            sourceSettings = array[8],
-            privateSettings = array[9],
+            sourceSettings = array[7],
+            privateSettings = array[8],
             // SY -->
-            customInfo = array[10],
-            savedSearchesFeeds = array[11],
+            customInfo = array[9],
+            savedSearchesFeeds = array[10],
             // SY <--
             // Chimahon -->
-            novels = array.getOrElse(12) { true },
-            immersionStats = array.getOrElse(14) { true },
-            immersionRawText = array.getOrElse(15) { false },
+            novels = array.getOrElse(11) { true },
+            immersionStats = array.getOrElse(13) { true },
+            immersionRawText = array.getOrElse(14) { false },
             // Chimahon <--
-            animeEntries = array.getOrElse(13) { true },
+            animeEntries = array.getOrElse(12) { true },
         )
     }
 
