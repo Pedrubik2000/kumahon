@@ -19,7 +19,7 @@ object WordCardLogic {
     fun groups(all: List<Cand>, shown: Int): List<Group> {
         val first = all.firstOrNull() ?: return emptyList()
         // the same word with the same reading is another entry of it (a dictionary's sub-entry, 給食センター under 給食), not an alternative
-        val by = all.indices.filter { it != shown && (it == 0 || !(all[it].expression == first.expression && all[it].reading == first.reading)) }.groupBy {
+        val by = all.indices.filter { it != shown && (it == 0 || !subEntry(all[it], first)) }.groupBy {
             val c = all[it]
             when {
                 c.expression == first.expression -> Kind.READINGS
@@ -29,6 +29,9 @@ object WordCardLogic {
         }
         return Kind.entries.mapNotNull { k -> by[k]?.let { Group(k, it) } }
     }
+
+    /** The same word whose reading is the same, empty or the first one's plus more (給食 / きゅうしょくセンター): a sub-entry, not another reading. */
+    private fun subEntry(c: Cand, first: Cand) = c.expression == first.expression && (c.reading.isEmpty() || c.reading.startsWith(first.reading))
 
     /** With 4 or more rows only the first 2 show (in header order) until expanded; the second is how many are hidden. */
     fun fold(groups: List<Group>, expanded: Boolean): Pair<List<Group>, Int> {

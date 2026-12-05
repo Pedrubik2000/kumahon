@@ -303,6 +303,7 @@ fun OcrLookupPopup(
     val altGlosses = remember(results) { results.map { r -> lazy { quickModel(r, context)?.meaning?.lines?.firstOrNull().orEmpty() } } } // each row's model once
     val quickAlts = remember(results, quickPick, altsOpen, quickCard != null) {
         if (quickCard == null || results.size < 2) null else {
+            android.util.Log.d("WordCardAlts", results.joinToString(" | ") { "${it.term.expression}/${it.term.reading}" })
             val (shown, more) = WordCardLogic.fold(WordCardLogic.groups(results.map { WordCardLogic.Cand(it.term.expression, it.term.reading, it.matched) }, quickPick), altsOpen)
             QuickAlts(
                 shown.map { g -> AltGroup(g.kind.title, g.indices.map { i -> AltRow(i, results[i].term.expression, altGlosses[i].value) }) },
