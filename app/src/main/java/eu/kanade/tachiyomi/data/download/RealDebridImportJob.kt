@@ -73,31 +73,11 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     private val client = Injekt.get<NetworkHelper>().client
     private val token = Injekt.get<DownloadPreferences>().realDebridToken().get().trim()
 
-    /** Original names of the volumes saved, for the AniList fallback. */
-    private val originals = mutableListOf<String>()
-
     /** "<source id>|<reason>" per dead link tried, for the output data. */
     private val failures = mutableListOf<String>()
     private var servedBy = NO_SOURCE
 
-    // chimahon --> the series folder as this job found it (see doWork)
-    /** The series folder's name: the title [MangaImportUtil.volumeNumber] removes, as the local source does. */
-    private var seriesTitle = ""
-
-    /** New volume names: "第NN巻" (true) or "Vol. NN", the folder's majority style. */
-    private var japanese = true
-
-    /** Volume numbers the folder held before this job (empty on a rerun). */
-    private val present = mutableSetOf<Int>()
-
-    /** Volume number -> the chapter name this job wrote it under. */
-    private val written = mutableMapOf<Int, String>()
-
-    /** Numbered volumes met so far (stored or skipped): did a pack hold any ([unpack]'s junk rule). */
-    private var numberedSeen = 0
-
-    /** Volumes not stored because they were already here, for the output note. */
-    private val skipped = sortedSetOf<Int>()
+    private var shelf = Shelf()
 
     /** (folder, "<name>.part") of every download this job starts: deleted when it fails or is cancelled. */
     private val partFiles = mutableListOf<Pair<UniFile, String>>()
@@ -110,9 +90,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
     /** The series folder, when this run created it: removed when it ends up empty. */
     private var createdSeries: UniFile? = null
-
-    /** Numbered volumes the link being fetched held (stored or skipped): what a pack really holds. */
-    private val held = mutableSetOf<Int>()
 
     /** The source whose link is being fetched now, for the row while it runs (progress [KEY_SERVED_BY]). */
     private var fetching = NO_SOURCE
@@ -142,9 +119,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
     /** Local mode, one wanted volume and one picked file: the volume a name without a number is. */
     private var lone: Int? = null
-
-    /** The first name without a number that took [lone]: other unnumbered names (another folder) keep theirs. */
-    private var loneSource: String? = null
 
     /** Notification title: neutral in local mode. */
     private fun heading() = when {
@@ -322,20 +296,20 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 mangaDir = existing ?: newSeriesFolder(localDir, title)
             }
             val folder = mangaDir.name ?: title
-            // chimahon --> what the folder holds before this job: volumes already here are skipped, new names follow
-            // the folder's style. A rerun (killed run) skips nothing: what it finds may be its own half-written volume.
-            seriesTitle = folder
             dropEmptyVolumes(mangaDir)
             val names = chapterNames(mangaDir)
-            japanese = MangaImportUtil.japaneseStyle(names)
-            if (!isRerun) present += MangaImportUtil.volumeNumbers(folder, names)
-            // chimahon <--
+            shelf = Shelf(
+                seriesTitle = folder,
+                japanese = MangaImportUtil.japaneseStyle(names),
+                present = if (isRerun) emptySet() else MangaImportUtil.volumeNumbers(folder, names),
+                lone = lone,
+            )
             fetch(files, mangaDir, title)
             // chimahon --> a job for given volumes knows what it delivered: a pack can hold less than its label
             val (missing, tried) = fallback.fill(
                 first,
-                fetch = { held.clear(); fetch(it.second, mangaDir, title) },
-                missingNow = { missingVolumes(wanted, written.keys, skipped, volumesIn(mangaDir)) },
+                fetch = { shelf.held.clear(); fetch(it.second, mangaDir, title) },
+                missingNow = { missingVolumes(wanted, shelf.written.keys, shelf.skipped, volumesIn(mangaDir)) },
             )
             checkCancelled() // chimahon: a cancel during the fetch ends as cancelled, not as "Vol. n missing"
             val reason = if (missing.isEmpty()) null else missingReason(missing, tried.distinct().map(::sourceName), deadSources(), local)
@@ -350,7 +324,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             progress(STEP_ADDING)
             // The link's name can be a romanization AniList doesn't know; the volumes inside usually carry the
             // original title ("[檜原フキ] タダでは抱かれません 第01巻.rar")
-            val found = media ?: originals.map { MangaImportUtil.seriesTitle(it) }.distinct().take(2)
+            val found = media ?: shelf.originals.map { MangaImportUtil.seriesTitle(it) }.distinct().take(2)
                 .firstNotNullOfOrNull { runCatching { aniList(it) }.getOrNull() }
             found?.let { runCatching { writeMetadata(mangaDir, it, exactId = mediaId) } }
             checkCancelled()
@@ -359,7 +333,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             found?.let { bindAniList(folder, it) }
             syncSeries(folder) // chimahon: the title page shows the new volumes without a classic refresh
             // chimahon: volumes skipped because they were already here are named in the notification
-            val note = if (skipped.isEmpty()) null else "$NOTE_ALREADY_HERE: vol. ${skipped.joinToString()}"
+            val note = if (shelf.skipped.isEmpty()) null else "$NOTE_ALREADY_HERE: vol. ${shelf.skipped.joinToString()}"
             if (reason != null) {
                 // ends as failed for those volumes (the queue reads the error); what came is in the library
                 done("$folder: $reason" + note?.let { "; $it" }.orEmpty(), error = true)
@@ -367,7 +341,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             done("Added $folder (${files.size} files)" + note?.let { "; $it" }.orEmpty())
             // local mode: a volume skipped as already here was not delivered by this job
-            Result.success(output(note = note, delivered = if (local) wanted - skipped else wanted))
+            Result.success(output(note = note, delivered = if (local) wanted - shelf.skipped else wanted))
         } catch (e: CancelledException) {
             logcat(LogPriority.INFO) { "Real-Debrid import cancelled: ${inputData.getString(KEY_NAME) ?: id}" }
             // chimahon: cancelled from the queue = leave nothing; stopped by WorkManager alone (system) = keep the volumes
@@ -485,6 +459,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
      * it holds only those ([SourceCoverage.recordHeld]), so the pages stop offering the link for the others.
      */
     private suspend fun learn(mediaId: Long, c: Candidate, promised: Set<Int>) {
+        val held = shelf.held
         if (mediaId <= 0 || c.source == NO_SOURCE || held.isEmpty() || held.containsAll(promised)) return
         logcat(LogPriority.WARN) { "Real-Debrid: link of source ${c.source} held vol. ${held.sorted().joinToString()} only" }
         Injekt.get<SourceCoverage>().recordHeld(mediaId, c.source, c.url, held.toSet())
@@ -639,73 +614,20 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    /**
-     * Series folder for chapter files (cbz, rar, epub...), a chapter folder (the image's parent folder, else
-     * [defaultChapter]) for loose images, null for anything else (nfo, txt...).
-     */
     private fun target(
         mangaDir: UniFile,
         path: String,
         defaultChapter: String,
         inBundle: Boolean = false,
-    ): Pair<UniFile, String>? {
-        val parts = path.trim('/').split('/')
-        val name = MangaImportUtil.getSafeFolderName(parts.last())
-        val ext = name.substringAfterLast('.').lowercase()
-        // a rar/zip inside a bundle is one volume, not another bundle
-        val isVolume = ext in CHAPTERS || (inBundle && ext in BUNDLES)
-        return when {
-            isVolume -> {
-                originals += name
-                val styled = MangaImportUtil.restyle(MangaImportUtil.volumeName(name), japanese)
-                // a picked chapter file only: a file inside a bundle is one of a pack
-                val volume = if (inBundle) styled else loneName(styled, name)
-                if (alreadyHere(volume)) null else mangaDir to "$volume.$ext"
-            }
-            ext in BUNDLES -> mangaDir to name
-            ext in IMAGES -> {
-                val (original, prefix) = imageHome(listOf(defaultChapter) + parts.dropLast(1), seriesTitle)
-                if (originals.lastOrNull() != original) originals += original
-                val chapter = MangaImportUtil.getSafeFolderName(
-                    loneName(MangaImportUtil.restyle(MangaImportUtil.volumeName(original), japanese), original),
-                )
-                if (alreadyHere(chapter)) return null // before createDirectory: no empty chapter folder
-                val existed = mangaDir.findFile(chapter) != null
-                val dir = mangaDir.createDirectory(chapter) ?: error("Can't create $chapter")
-                if (!existed) createdDirs += dir
-                dir to prefix + name
-            }
-            else -> null
+    ): Pair<UniFile, String>? = when (val spot = shelf.place(path, defaultChapter, inBundle)) {
+        null -> null
+        is Shelf.Spot.InFolder -> mangaDir to spot.name
+        is Shelf.Spot.InChapter -> {
+            val existed = mangaDir.findFile(spot.chapter) != null
+            val dir = mangaDir.createDirectory(spot.chapter) ?: error("Can't create ${spot.chapter}")
+            if (!existed) createdDirs += dir
+            dir to spot.name
         }
-    }
-
-    /** [styled] (a name as the series folder writes it), or the wanted volume's name when this is the one lone picked file's. */
-    private fun loneName(styled: String, source: String): String {
-        val vol = lone ?: return styled
-        // ponytail: a bundle of several unnumbered folders keeps its names; ask which one is the volume if it ever matters
-        if (loneSource != null && loneSource != source) return styled
-        val named = loneVolumeName(styled, seriesTitle, vol, japanese)
-        if (named != styled) loneSource = source
-        return named
-    }
-
-    // chimahon --> never store a volume twice
-    /**
-     * True when [chapter] (a volume file name without extension, or a chapter folder name) is a volume the folder
-     * held before this job, or one this job already wrote under another name ("第04巻" then "第04巻 w" in one pack).
-     */
-    private fun alreadyHere(chapter: String): Boolean {
-        val n = MangaImportUtil.volumeNumber(seriesTitle, chapter) ?: return false
-        numberedSeen++
-        held += n
-        val skip = n in present || written[n].let { it != null && it != chapter }
-        if (skip) {
-            logcat(LogPriority.INFO) { "Real-Debrid: vol. $n already in $seriesTitle, $chapter skipped" }
-            skipped += n
-        } else {
-            written[n] = chapter
-        }
-        return skip
     }
 
     /** Names of what the local source reads as chapters in [dir]: folders and archives, no .part or cover. */
@@ -877,7 +799,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
         }
         // kumahon <--
-        val seenBefore = numberedSeen // chimahon: numbered volumes in this pack = seen since here (kept or skipped)
+        val seenBefore = shelf.numberedSeen
         val unnumbered = mutableListOf<String>() // chimahon: volume files without one this unpack wrote
         bundle.archiveReader(applicationContext).use { reader ->
             ArchiveInputStream(reader.address, reader.size, reader.encrypted).use { stream ->
@@ -886,7 +808,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                     // target skips volumes already in the folder (chimahon)
                     val (dir, name) = target(mangaDir, entry.name, stem, inBundle = true) ?: return@forEach
                     val volumeFile = dir === mangaDir
-                    val hasNumber = MangaImportUtil.volumeNumber(seriesTitle, name) != null
+                    val hasNumber = shelf.hasNumber(name)
                     if (dir.findFile(name) != null) return@forEach
                     // via .part: a run killed mid-entry must not leave a half volume that looks done
                     dir.findFile("$name.part")?.delete()
@@ -901,7 +823,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
         }
         // chimahon --> a small archive with no volume number next to numbered volumes is no volume (a group's ad)
-        val numbered = numberedSeen > seenBefore
+        val numbered = shelf.numberedSeen > seenBefore
         unnumbered.forEach { name ->
             val file = mangaDir.findFile(name) ?: return@forEach
             if (MangaImportUtil.isJunk(hasNumber = false, packHasNumbered = numbered, bytes = file.length())) {
@@ -1211,9 +1133,9 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 daysLeft = ((user["premium"]?.jsonPrimitive?.longOrNull ?: 0L) / 86_400).toInt(),
             )
         }
-        private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "avif", "gif", "jxl", "heif")
-        private val CHAPTERS = setOf("cbz", "cbr", "cb7", "epub", "pdf")
-        private val BUNDLES = setOf("zip", "rar", "7z")
+        internal val IMAGES = setOf("jpg", "jpeg", "png", "webp", "avif", "gif", "jxl", "heif")
+        internal val CHAPTERS = setOf("cbz", "cbr", "cb7", "epub", "pdf")
+        internal val BUNDLES = setOf("zip", "rar", "7z")
 
         private var hosts: Set<String>? = null
 
