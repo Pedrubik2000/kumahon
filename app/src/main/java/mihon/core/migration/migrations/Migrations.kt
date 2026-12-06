@@ -35,7 +35,6 @@ val migrations: List<Migration>
         // RemoveUpdateCheckerJobsMigration(),
         // RemoveBatteryNotLowRestrictionMigration(),
         // MoveRelativeTimeSettingMigration(),
-        // ClearBrokenPagePreviewCacheMigration(),
         // MoveSettingsToPrivateOrAppStateMigration(),
         // MoveCacheToDiskSettingMigration(),
         // MoveEncryptionSettingsToAppStateMigration(),

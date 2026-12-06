@@ -78,7 +78,6 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
-import exh.pagepreview.PagePreviewScreen
 import exh.source.ExhPreferences
 import exh.source.MERGED_SOURCE_ID
 import exh.source.anyIs
@@ -362,16 +361,11 @@ class MangaScreen(
             },
             onMigrateClicked = null,
             // SY -->
-            previewsRowCount = successState.previewsRowCount,
             onEditInfoClicked = screenModel::showEditMangaInfoDialog,
             onRecommendClicked = {},
             onMergedSettingsClicked = {},
             onMergeClicked = {},
             onMergeWithAnotherClicked = {},
-            onOpenPagePreview = { page ->
-                openPagePreview(context, successState.chapters.minByOrNull { it.chapter.sourceOrder }?.chapter, page)
-            },
-            onMorePreviewsClicked = { openMorePagePreviews(navigator, successState.manga) },
             // SY <--
             onEditNotesClicked = { navigator.push(MangaNotesScreen(manga = successState.manga)) },
             onMultiBookmarkClicked = screenModel::bookmarkChapters,
@@ -808,14 +802,6 @@ class MangaScreen(
     }
     // KMK <--
 
-    private fun openMorePagePreviews(navigator: Navigator, manga: Manga) {
-        navigator.push(PagePreviewScreen(manga.id))
-    }
-
-    private fun openPagePreview(context: Context, chapter: Chapter?, page: Int) {
-        chapter ?: return
-        context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id, page))
-    }
     // SY <--
 
     // EXH -->
