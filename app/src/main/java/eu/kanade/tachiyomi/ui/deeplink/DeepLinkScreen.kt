@@ -11,7 +11,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.glass.openMangaTitleAsync
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -54,12 +54,8 @@ class DeepLinkScreen(
                 is DeepLinkScreenModel.State.Result -> {
                     val resultState = state as DeepLinkScreenModel.State.Result
                     if (resultState.chapterId == null) {
-                        navigator.replace(
-                            MangaScreen(
-                                resultState.manga.id,
-                                true,
-                            ),
-                        )
+                        navigator.pop()
+                        openMangaTitleAsync(context, navigator, resultState.manga.id)
                     } else {
                         navigator.pop()
                         ReaderActivity.newIntent(

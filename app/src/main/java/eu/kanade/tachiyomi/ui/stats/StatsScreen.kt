@@ -30,7 +30,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.stats.StatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.glass.openMangaTitleAsync
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.collections.immutable.persistentListOf
@@ -257,7 +257,7 @@ internal fun StatsScreenHost(
                         when (title.mediaKind) {
                             tachiyomi.domain.immersion.model.MediaKind.MANGA -> {
                                 (title.libraryId ?: title.mediaId?.toLongOrNull())
-                                    ?.let { navigator.push(MangaScreen(it)) }
+                                    ?.let { openMangaTitleAsync(context, navigator, it) }
                             }
                             tachiyomi.domain.immersion.model.MediaKind.NOVEL -> Unit // Trim 3: no novel reader
                             tachiyomi.domain.immersion.model.MediaKind.VIDEO -> {

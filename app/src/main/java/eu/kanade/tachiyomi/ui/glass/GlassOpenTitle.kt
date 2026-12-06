@@ -8,6 +8,16 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import android.content.Context
+import tachiyomi.core.common.i18n.stringResource as contextString
+import android.widget.Toast
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tachiyomi.domain.track.interactor.GetTracks
 
 /** Every glass screen opens a title through here: the glass title page, local series or not. */
 fun openTitle(navigator: Navigator, title: GlassTitle) {
@@ -15,6 +25,20 @@ fun openTitle(navigator: Navigator, title: GlassTitle) {
     val library = Injekt.get<AniListLibrary>()
     if (library.entries.value.none { it.mediaId == title.mediaId }) library.remember(title.entry)
     navigator.push(GlassTitleScreen(title.mediaId))
+}
+
+/** A local manga id (history, stats, links, notifications) -> its glass title page via the manga's AniList track; a toast when it has none. */
+suspend fun openMangaTitle(context: Context, navigator: Navigator, mangaId: Long) {
+    val mediaId = withContext(Dispatchers.IO) { Injekt.get<GetTracks>().await(mangaId) }
+        .firstOrNull { it.trackerId == TrackerManager.ANILIST }?.remoteId
+    if (mediaId != null) navigator.push(GlassTitleScreen(mediaId)) else Toast.makeText(context, context.contextString(MR.strings.glass_not_on_anilist), Toast.LENGTH_SHORT).show()
+}
+
+private val openScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+/** [openMangaTitle] for callers that are not suspending. */
+fun openMangaTitleAsync(context: Context, navigator: Navigator, mangaId: Long) {
+    openScope.launch { openMangaTitle(context, navigator, mangaId) }
 }
 
 /** AniList list status → its label. */

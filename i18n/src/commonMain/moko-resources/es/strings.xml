@@ -687,4 +687,5 @@
     <string name="pref_download_concurrent_pages_summary">Cantidad de páginas a descargar simultáneamente desde cada fuente remota</string>
     <string name="action_webview_close_tab">Cerrar pestaña</string>
     <string name="download_bookmarked">Favoritos</string>
+    <string name="glass_not_on_anilist">No está en AniList</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +49,7 @@ import eu.kanade.presentation.history.components.HistoryDeleteDialog
 import eu.kanade.tachiyomi.ui.glass.GlassTitle
 import eu.kanade.tachiyomi.ui.glass.openTitle
 import eu.kanade.tachiyomi.ui.history.HistoryScreenModel
-import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.glass.openMangaTitleAsync
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.domain.history.model.HistoryWithRelations
@@ -115,7 +116,7 @@ fun GlassHistoryList(model: HistoryScreenModel, titles: List<GlassTitle>, naviga
                     context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
                 } else {
                     context.toast(MR.strings.no_next_chapter)
-                    resumed?.let { openHistoryTitle(it, currentTitles, navigator) }
+                    resumed?.let { openHistoryTitle(context, it, currentTitles, navigator) }
                 }
             }
         }
@@ -214,6 +215,7 @@ private fun HistoryRow(
     onResume: (Long) -> Unit,
 ) {
     val shape = RectangleShape
+    val context = LocalContext.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -224,7 +226,7 @@ private fun HistoryRow(
                     if (selectionMode) {
                         model.toggleSelection(item, HistoryScreenModel.HistorySelectionOptions(!selected))
                     } else {
-                        openHistoryTitle(item.mangaId, titles, navigator)
+                        openHistoryTitle(context, item.mangaId, titles, navigator)
                     }
                 },
                 onLongClick = { model.toggleSelection(item, HistoryScreenModel.HistorySelectionOptions(!selected, fromLongPress = true)) },
@@ -266,9 +268,9 @@ private fun HistoryRow(
     }
 }
 
-/** The title's Glass page when it is on the device, else the classic title page. */
-private fun openHistoryTitle(mangaId: Long, titles: List<GlassTitle>, navigator: Navigator) {
-    titles.firstOrNull { it.localMangaId == mangaId }?.let { openTitle(navigator, it) } ?: navigator.push(MangaScreen(mangaId))
+/** The title's Glass page when it is on the device, else through its AniList track. */
+private fun openHistoryTitle(context: Context, mangaId: Long, titles: List<GlassTitle>, navigator: Navigator) {
+    titles.firstOrNull { it.localMangaId == mangaId }?.let { openTitle(navigator, it) } ?: openMangaTitleAsync(context, navigator, mangaId)
 }
 
 /** Home row sort (canvas kumahon-home-sort B): every order as plain words, the chosen one bold; one tap changes it. */

@@ -87,12 +87,9 @@ import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
-import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
-import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupScreen
-import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.more.WhatsNewScreen
@@ -295,15 +292,8 @@ class MainActivity : BaseActivity() {
                         // SY <--
                     }
                 }
-                LaunchedEffect(navigator.lastItem) {
-                    (
-                        (navigator.lastItem as? BrowseSourceScreen)?.sourceId
-                            // KMK -->
-                            ?: (navigator.lastItem as? SourceFeedScreen)?.sourceId
-                        // KMK <--
-                        )
-                        .let(getIncognitoState::subscribe)
-                        .collectLatest { incognito = it }
+                LaunchedEffect(Unit) {
+                    getIncognitoState.subscribe(null).collectLatest { incognito = it }
                 }
 
                 val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
@@ -351,23 +341,6 @@ class MainActivity : BaseActivity() {
                 }
 
                 HubPairDialog()
-
-                // Pop source-related screens when incognito mode is turned off
-                LaunchedEffect(Unit) {
-                    preferences.incognitoMode().changes()
-                        .drop(1)
-                        .filter { !it }
-                        .onEach {
-                            val currentScreen = navigator.lastItem
-                            if (currentScreen is BrowseSourceScreen ||
-                                (currentScreen is MangaScreen && currentScreen.fromSource)
-                            ) {
-                                navigator.popUntilRoot()
-                            }
-                        }
-                        .launchIn(this)
-
-                }
 
                 HandleOnNewIntent(context = context, navigator = navigator)
 
@@ -646,18 +619,11 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_MANGA -> {
                 val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
                 navigator.popUntilRoot()
-                // the title's glass page when the series is on the AniList list, else the classic title page over the glass shell.
+                // the title's glass page through its AniList track (a toast when it has none).
                 // A second intent before the first one's push would stack two title pages: only the last one pushes
                 mangaShortcutJob?.cancel()
                 mangaShortcutJob = lifecycleScope.launch {
-                    val mediaId = tachiyomi.core.common.util.lang.withIOContext {
-                        Injekt.get<tachiyomi.domain.track.interactor.GetTracks>().await(idToOpen)
-                    }.firstOrNull { it.trackerId == eu.kanade.tachiyomi.data.track.TrackerManager.ANILIST }?.remoteId
-                    val onList = mediaId != null &&
-                        Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().entries.value.any { it.mediaId == mediaId }
-                    navigator.push(
-                        if (onList) eu.kanade.tachiyomi.ui.glass.title.GlassTitleScreen(mediaId!!) else MangaScreen(idToOpen),
-                    )
+                    eu.kanade.tachiyomi.ui.glass.openMangaTitle(this@MainActivity, navigator, idToOpen)
                 }
                 null
             }

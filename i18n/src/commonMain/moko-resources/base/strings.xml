@@ -1775,6 +1775,7 @@
     <string name="glass_hist_covers">Covers</string>
     <string name="glass_hist_history">History</string>
     <string name="glass_hist_search">Search what you read</string>
+    <string name="glass_not_on_anilist">Not on AniList</string>
     <string name="glass_hist_resume">Resume</string>
     <string name="glass_hist_select">Select</string>
     <string name="glass_hist_clear">Clear all</string>
