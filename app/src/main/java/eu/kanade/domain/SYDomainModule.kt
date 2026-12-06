@@ -5,13 +5,8 @@ import eu.kanade.domain.manga.interactor.CreateSortTag
 import eu.kanade.domain.manga.interactor.DeleteSortTag
 import eu.kanade.domain.manga.interactor.GetSortTag
 import eu.kanade.domain.manga.interactor.ReorderSortTag
-import eu.kanade.domain.source.interactor.CreateSourceCategory
-import eu.kanade.domain.source.interactor.DeleteSourceCategory
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetShowLatest
-import eu.kanade.domain.source.interactor.GetSourceCategories
-import eu.kanade.domain.source.interactor.RenameSourceCategory
-import eu.kanade.domain.source.interactor.SetSourceCategories
 import eu.kanade.domain.source.interactor.ToggleExcludeFromDataSaver
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import exh.search.SearchEngine
@@ -76,17 +71,12 @@ class SYDomainModule : InjektModule {
     override fun InjektRegistrar.registerInjectables() {
         addFactory { GetShowLatest(get()) }
         addFactory { ToggleExcludeFromDataSaver(get()) }
-        addFactory { SetSourceCategories(get()) }
         addFactory { GetAllManga(get()) }
         addFactory { GetMangaBySource(get()) }
         addFactory { DeleteChapters(get()) }
         addFactory { DeleteMangaById(get()) }
         addFactory { FilterSerializer() }
         addFactory { GetChapterByUrl(get()) }
-        addFactory { GetSourceCategories(get()) }
-        addFactory { CreateSourceCategory(get()) }
-        addFactory { RenameSourceCategory(get(), get()) }
-        addFactory { DeleteSourceCategory(get()) }
         addFactory { GetSortTag(get()) }
         addFactory { CreateSortTag(get(), get()) }
         addFactory { DeleteSortTag(get(), get()) }
