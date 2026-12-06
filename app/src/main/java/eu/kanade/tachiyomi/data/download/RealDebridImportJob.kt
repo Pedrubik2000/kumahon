@@ -77,16 +77,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     private val failures = mutableListOf<String>()
     private var servedBy = NO_SOURCE
 
-    private var shelf = Shelf()
-
-    /** (folder, "<name>.part") of every download this job starts: deleted when it fails or is cancelled. */
-    private val partFiles = mutableListOf<Pair<UniFile, String>>()
-
-    /** Files this run created (volumes, images, the bundle, metadata): deleted when it is cancelled. */
-    private val created = mutableListOf<UniFile>()
-
-    /** Chapter folders this run created: deleted on cancel when empty. */
-    private val createdDirs = mutableListOf<UniFile>()
+    private val writer = PackWriter(::checkCancelled)
+    private val shelf get() = writer.shelf
 
     /** The series folder, when this run created it: removed when it ends up empty. */
     private var createdSeries: UniFile? = null
@@ -298,7 +290,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val folder = mangaDir.name ?: title
             dropEmptyVolumes(mangaDir)
             val names = chapterNames(mangaDir)
-            shelf = Shelf(
+            writer.shelf = Shelf(
                 seriesTitle = folder,
                 japanese = MangaImportUtil.japaneseStyle(names),
                 present = if (isRerun) emptySet() else MangaImportUtil.volumeNumbers(folder, names),
@@ -345,7 +337,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         } catch (e: CancelledException) {
             logcat(LogPriority.INFO) { "Real-Debrid import cancelled: ${inputData.getString(KEY_NAME) ?: id}" }
             // chimahon: cancelled from the queue = leave nothing; stopped by WorkManager alone (system) = keep the volumes
-            if (Injekt.get<RealDebridQueue>().isCancelled(id)) undo() else deleteParts()
+            if (Injekt.get<RealDebridQueue>().isCancelled(id)) undo() else writer.deleteParts()
             Result.success(output(RealDebridQueue.CANCELLED))
         } catch (e: CancellationException) {
             // WorkManager stopped the worker ("Cancel all", system): no failed notification
@@ -354,7 +346,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         } catch (e: ChaptersException) {
             // kumahon: the link holds none of the volumes it was read as: the coverage stops offering it
             logcat(LogPriority.WARN) { "Real-Debrid import: chapters, not volumes: ${inputData.getString(KEY_NAME) ?: id}" }
-            deleteParts()
+            writer.deleteParts()
             val mediaId = inputData.getLong(KEY_MEDIA_ID, 0)
             val source = inputData.getLong(KEY_SOURCE, NO_SOURCE)
             if (mediaId > 0 && source != NO_SOURCE && !local) {
@@ -365,7 +357,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             Result.success(output(e.message, missing = wanted))
         } catch (e: DeadLinkException) {
             logcat(LogPriority.WARN, e) { "Real-Debrid: every link dead: $link" }
-            deleteParts()
+            writer.deleteParts()
             // chimahon: the pack's volumes less those already in the title's folder (a pack of 1-4 for 1-2: "Vol. 1, 2")
             val pack = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
             val here = titleDir?.let { runCatching { volumesIn(it) }.getOrNull() }.orEmpty()
@@ -387,7 +379,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 Result.success(output(RealDebridQueue.CANCELLED))
             } else {
                 logcat(LogPriority.ERROR, e) { "Real-Debrid import failed: $link" }
-                deleteParts() // chimahon: a failed job leaves no .part, as a cancelled one
+                writer.deleteParts() // chimahon: a failed job leaves no .part, as a cancelled one
                 done("Failed: ${e.message}", error = true)
                 Result.success(output(e.message ?: e.javaClass.simpleName))
             }
@@ -436,9 +428,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val label = "${i + 1}/${files.size} ${path.substringAfterLast('/')}"
             status(label)
             progress(STEP_DOWNLOADING)
-            val (dir, fileName) = target(mangaDir, path, title) ?: return@forEachIndexed
+            val (dir, fileName) = writer.target(mangaDir, path, title) ?: return@forEachIndexed
             val bundle = fileName.substringAfterLast('.').lowercase() in BUNDLES
-            partFiles += dir to "$fileName.part"
             val file = download(url, dir, fileName, report = true)
                 // a bundle still there: a run killed while unpacking it (unpacking deletes it when done)
                 // (never in local mode: the file there may be the person's own, picked from this very folder)
@@ -447,7 +438,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             if (bundle) {
                 status("$label: unpacking")
                 progress(STEP_UNPACKING)
-                unpack(file, mangaDir)
+                writer.unpack(file, mangaDir, archiveOf(file), inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true)
                 checkCancelled()
             }
         }
@@ -493,11 +484,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
      * chapter folders and series folder when empty, and the torrents it added on Real-Debrid.
      */
     private fun undo() {
-        deleteParts()
-        created.asReversed().forEach { runCatching { if (it.exists()) it.delete() } }
-        (createdDirs.asReversed() + listOfNotNull(createdSeries)).forEach { dir ->
-            runCatching { if (dir.exists() && dir.listFiles().isNullOrEmpty()) dir.delete() }
-        }
+        writer.undo(createdSeries)
         torrents.forEach { id ->
             runCatching {
                 val req = Request.Builder().url("$API/torrents/delete/$id").header("Authorization", "Bearer $token").delete()
@@ -614,22 +601,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    private fun target(
-        mangaDir: UniFile,
-        path: String,
-        defaultChapter: String,
-        inBundle: Boolean = false,
-    ): Pair<UniFile, String>? = when (val spot = shelf.place(path, defaultChapter, inBundle)) {
-        null -> null
-        is Shelf.Spot.InFolder -> mangaDir to spot.name
-        is Shelf.Spot.InChapter -> {
-            val existed = mangaDir.findFile(spot.chapter) != null
-            val dir = mangaDir.createDirectory(spot.chapter) ?: error("Can't create ${spot.chapter}")
-            if (!existed) createdDirs += dir
-            dir to spot.name
-        }
-    }
-
     /** Names of what the local source reads as chapters in [dir]: folders and archives, no .part or cover. */
     private fun chapterNames(dir: UniFile): List<String> = dir.listFiles().orEmpty()
         .filter { f ->
@@ -682,38 +653,37 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             .getOrNull()?.let { LocalSeriesSync.sync(it.id) }
     }
 
-    /** A failed or cancelled job's own .part files (also one a killed earlier run left under the same name). */
-    private fun deleteParts() {
-        partFiles.forEach { (dir, name) -> runCatching { dir.findFile(name)?.delete() } }
-    }
-    // chimahon <--
-
-    /** The new file, or null when it's already there from an earlier run. [report]: bytes go to the job's progress. */
-    private fun download(url: String, dir: UniFile, name: String, report: Boolean = false): UniFile? {
-        if (dir.findFile(name) != null) return null
-        dir.findFile("$name.part")?.delete() // left by a killed run
-        val part = dir.createFile("$name.part") ?: error("Can't create $name")
-        try {
-            if (url.startsWith("content://")) { // a file the person picked: copied, never touched
+    private fun download(url: String, dir: UniFile, name: String, report: Boolean = false): UniFile? = try {
+        writer.save(dir, name) { out ->
+            if (url.startsWith("content://")) {
                 val size = openable(url).second
-                openLocal(url).use { part.openOutputStream().use { out -> if (report) copyReporting(it, out, size) else it.copyTo(out) } }
+                openLocal(url).use { if (report) copyReporting(it, out, size) else it.copyTo(out) }
             } else (if (onDevice) patient else client).newCall(Request.Builder().url(url).build()).execute().use { r ->
                 if (!r.isSuccessful) error("Download $name: HTTP ${r.code}")
-                part.openOutputStream().use { out ->
-                    if (report) copyReporting(r.body.byteStream(), out, r.body.contentLength()) else r.body.byteStream().copyTo(out)
+                if (report) copyReporting(r.body.byteStream(), out, r.body.contentLength()) else r.body.byteStream().copyTo(out)
+            }
+        }
+    } catch (e: java.net.SocketTimeoutException) {
+        if (onDevice) {
+            error("The torrent stopped: the people sharing it sent nothing for $STALL_MINUTES minutes. Try one more people share.")
+        }
+        throw e
+    }
+
+    private fun archiveOf(bundle: UniFile) = object : PackArchive {
+        override fun names() = bundle.archiveReader(applicationContext).use { reader ->
+            ArchiveInputStream(reader.address, reader.size, reader.encrypted).use { stream ->
+                generateSequence { stream.getNextEntry() }.filter { it.isFile }.map { it.name }.toList()
+            }
+        }
+
+        override fun entries(block: (name: String, data: java.io.InputStream) -> Unit) =
+            bundle.archiveReader(applicationContext).use { reader ->
+                ArchiveInputStream(reader.address, reader.size, reader.encrypted).use { stream ->
+                    generateSequence { stream.getNextEntry() }.filter { it.isFile }.forEach { block(it.name, stream) }
+                    stream.truncated
                 }
             }
-        } catch (e: Exception) {
-            part.delete()
-            // kumahon: the engine sends nothing while no one sends it the next piece
-            if (onDevice && e is java.net.SocketTimeoutException) {
-                error("The torrent stopped: the people sharing it sent nothing for $STALL_MINUTES minutes. Try one more people share.")
-            }
-            throw e
-        }
-        if (!part.renameTo(name)) error("Can't rename $name")
-        created += part
-        return part
     }
 
     /** The picked file's stream; a grant lost, a file moved or deleted ends the job with a text that says so. */
@@ -759,80 +729,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
         }
         progress(STEP_DOWNLOADING, done, total)
-    }
-
-    /** copyTo that checks for a cancel every MiB. */
-    private fun copyCancellable(input: java.io.InputStream, out: java.io.OutputStream) {
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var sinceCheck = 0L
-        while (true) {
-            val n = input.read(buffer)
-            if (n < 0) break
-            out.write(buffer, 0, n)
-            sinceCheck += n
-            if (sinceCheck >= 1L shl 20) {
-                sinceCheck = 0
-                checkCancelled()
-            }
-        }
-    }
-
-    /** A rar/7z/zip of volumes (or of one volume's images) -> its volumes / chapter folders in the series folder. */
-    // ponytail: multi-part RARs (.part1.rar...) aren't joined; libarchive reads one file
-    private fun unpack(bundle: UniFile, mangaDir: UniFile) {
-        val stem = bundle.name.orEmpty().substringBeforeLast('.')
-        // kumahon --> a job for given volumes: a pack of chapters is not taken for volumes ("Chapter 019" would
-        // land as vol. 19). The names are read first; nothing of it is written.
-        if (inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true) {
-            val names = bundle.archiveReader(applicationContext).use { reader ->
-                ArchiveInputStream(reader.address, reader.size, reader.encrypted).use { stream ->
-                    generateSequence { stream.getNextEntry() }.filter { it.isFile }.map { it.name }.toList()
-                }
-            }
-            if (VolumeLabels.areChapters(names)) {
-                // the folders (or loose files) that decided it: the file is deleted next, so this line is all that
-                // is left to check. Folders, not entries: the first 12 entries can all be one cover folder's pages.
-                val folders = names.map { it.substringBeforeLast('/') }.distinct().take(12)
-                logcat(LogPriority.WARN) { "Real-Debrid import: ${bundle.name} read as chapters: $folders" }
-                bundle.delete()
-                throw ChaptersException()
-            }
-        }
-        // kumahon <--
-        val seenBefore = shelf.numberedSeen
-        val unnumbered = mutableListOf<String>() // chimahon: volume files without one this unpack wrote
-        bundle.archiveReader(applicationContext).use { reader ->
-            ArchiveInputStream(reader.address, reader.size, reader.encrypted).use { stream ->
-                generateSequence { stream.getNextEntry() }.filter { it.isFile }.forEach { entry ->
-                    checkCancelled() // chimahon: between entries, and every MiB inside one (copyCancellable)
-                    // target skips volumes already in the folder (chimahon)
-                    val (dir, name) = target(mangaDir, entry.name, stem, inBundle = true) ?: return@forEach
-                    val volumeFile = dir === mangaDir
-                    val hasNumber = shelf.hasNumber(name)
-                    if (dir.findFile(name) != null) return@forEach
-                    // via .part: a run killed mid-entry must not leave a half volume that looks done
-                    dir.findFile("$name.part")?.delete()
-                    partFiles += dir to "$name.part"
-                    val file = dir.createFile("$name.part") ?: error("Can't create $name")
-                    file.openOutputStream().use { copyCancellable(stream, it) }
-                    if (!file.renameTo(name)) error("Can't rename $name")
-                    created += file
-                    if (volumeFile && !hasNumber) unnumbered += name
-                }
-                if (stream.truncated) logcat(LogPriority.WARN) { "Real-Debrid import: ${bundle.name} is cut short; kept what it has" }
-            }
-        }
-        // chimahon --> a small archive with no volume number next to numbered volumes is no volume (a group's ad)
-        val numbered = shelf.numberedSeen > seenBefore
-        unnumbered.forEach { name ->
-            val file = mangaDir.findFile(name) ?: return@forEach
-            if (MangaImportUtil.isJunk(hasNumber = false, packHasNumbered = numbered, bytes = file.length())) {
-                logcat(LogPriority.INFO) { "Real-Debrid: $name (${file.length()} B) is no volume, not kept" }
-                file.delete()
-            }
-        }
-        // chimahon <--
-        bundle.delete()
     }
 
     /** AniList track row for the series (also puts it on Pedro's AniList list), unless it has one or he is logged out. */
@@ -901,7 +797,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             val web = media.optLong("id").takeIf { it > 0 }?.let { ComicInfo.Web(AnilistApi.mangaUrl(it)) }
             val xml = Injekt.get<XML>().encodeToString(ComicInfo.serializer(), manga.getComicInfo().copy(web = web))
-            mangaDir.createFile(COMIC_INFO_FILE)?.also { created += it }?.openOutputStream()?.use { it.write(xml.toByteArray()) }
+            mangaDir.createFile(COMIC_INFO_FILE)?.also { writer.created += it }?.openOutputStream()?.use { it.write(xml.toByteArray()) }
         }
         val cover = media.optJSONObject("coverImage")?.str("extraLarge").orEmpty()
         if (cover.isNotBlank() && mangaDir.findFile("cover.jpg") == null) {
@@ -916,9 +812,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
     /** The job was cancelled from RealDebridQueue: it ends as success with the error "Cancelled". */
     private class CancelledException : Exception("Cancelled")
-
-    /** kumahon: the file a job for volumes fetched holds chapters. */
-    private class ChaptersException : Exception("It holds chapters, not volumes: nothing was added")
 
     /** Real-Debrid account state for Settings: premium and days left, or a token it refused. */
     data class Account(val premium: Boolean, val daysLeft: Int, val tokenRejected: Boolean = false)
