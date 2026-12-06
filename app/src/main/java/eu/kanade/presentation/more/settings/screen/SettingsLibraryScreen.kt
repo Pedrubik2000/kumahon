@@ -12,14 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.fastMap
 import androidx.core.content.ContextCompat
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
-import eu.kanade.tachiyomi.ui.category.genre.SortTagScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -41,7 +37,6 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MARK_DUPLIC
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
-import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -65,9 +60,6 @@ object SettingsLibraryScreen : SearchableSettings {
             getGlobalUpdateGroup(allCategories, libraryPreferences),
             getSeasonBehaviorGroup(libraryPreferences),
             getBehaviorGroup(libraryPreferences),
-            // SY -->
-            getSortingCategory(LocalNavigator.currentOrThrow, libraryPreferences),
-            // SY <--
         )
     }
 
@@ -251,15 +243,7 @@ object SettingsLibraryScreen : SearchableSettings {
                     ),
                     title = stringResource(MR.strings.pref_mark_duplicate_read_chapter_read),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = libraryPreferences.hideMissingChapters(),
-                    title = stringResource(MR.strings.pref_hide_missing_chapter_indicators),
-                ),
                 // KMK -->
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = libraryPreferences.showEmptyCategoriesSearch(),
-                    title = stringResource(KMR.strings.pref_show_empty_categories_search),
-                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.fetchMetadataOnAdd(),
                     title = stringResource(KMR.strings.pref_fetch_manga_metadata_on_add),
@@ -275,22 +259,4 @@ object SettingsLibraryScreen : SearchableSettings {
         )
     }
 
-    // SY -->
-    @Composable
-    fun getSortingCategory(navigator: Navigator, libraryPreferences: LibraryPreferences): Preference.PreferenceGroup {
-        val tagCount by libraryPreferences.sortTagsForLibrary().collectAsState()
-        return Preference.PreferenceGroup(
-            stringResource(SYMR.strings.pref_sorting_settings),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(SYMR.strings.pref_tag_sorting),
-                    subtitle = pluralStringResource(SYMR.plurals.pref_tag_sorting_desc, tagCount.size, tagCount.size),
-                    onClick = {
-                        navigator.push(SortTagScreen())
-                    },
-                ),
-            ),
-        )
-    }
-    // SY <--
 }

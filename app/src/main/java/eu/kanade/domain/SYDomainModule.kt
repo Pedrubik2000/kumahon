@@ -1,10 +1,6 @@
 package eu.kanade.domain
 
 import android.app.Application
-import eu.kanade.domain.manga.interactor.CreateSortTag
-import eu.kanade.domain.manga.interactor.DeleteSortTag
-import eu.kanade.domain.manga.interactor.GetSortTag
-import eu.kanade.domain.manga.interactor.ReorderSortTag
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetShowLatest
 import eu.kanade.domain.source.interactor.ToggleExcludeFromDataSaver
@@ -77,10 +73,6 @@ class SYDomainModule : InjektModule {
         addFactory { DeleteMangaById(get()) }
         addFactory { FilterSerializer() }
         addFactory { GetChapterByUrl(get()) }
-        addFactory { GetSortTag(get()) }
-        addFactory { CreateSortTag(get(), get()) }
-        addFactory { DeleteSortTag(get(), get()) }
-        addFactory { ReorderSortTag(get(), get()) }
         addFactory { SearchEngine() }
         addFactory { IsTrackUnfollowed() }
         addFactory { GetReadMangaNotInLibraryView(get()) }
