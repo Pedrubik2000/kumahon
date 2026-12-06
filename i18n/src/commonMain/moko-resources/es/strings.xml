@@ -398,14 +398,8 @@
     <string name="pref_reader_actions">Acciones</string>
     <string name="pref_grayscale">Escala de grises</string>
     <string name="restore_miui_warning">Es posible que las funciones de copia de respaldo y restauración no funcionen correctamente si la opción «Optimización de MIUI» está desactivada.</string>
-    <string name="theme_midnightdusk">Crepúsculo de medianoche</string>
-    <string name="theme_strawberrydaiquiri">Daiquiri de fresa</string>
     <string name="pref_dark_theme_pure_black">Modo oscuro negro puro</string>
-    <string name="theme_tako">Tako</string>
     <string name="restrictions">Restricciones: %s</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_yinyang">Yin y yang</string>
-    <string name="theme_greenapple">Manzana verde</string>
     <string name="theme_monet">Dinámico</string>
     <string name="pref_app_theme">Esquema de colores</string>
     <string name="action_start_downloading_now">Empezar la descarga</string>
@@ -435,7 +429,6 @@
     <string name="pref_tablet_ui_mode">Interfaz de tableta</string>
     <string name="pref_inverted_colors">Invertir colores</string>
     <string name="relative_time_today">Hoy</string>
-    <string name="theme_tealturquoise">Azul marino y turquesa</string>
     <string name="pref_category_appearance">Apariencia</string>
     <string name="confirm_lock_change">Identifícate para confirmar el cambio</string>
     <string name="label_default">Original</string>
@@ -485,7 +478,6 @@
     <string name="network_not_metered">Solo en conexiones no medidas</string>
     <string name="custom_cover">Portada personalizada</string>
     <string name="pref_app_language">Idioma de la aplicación</string>
-    <string name="theme_lavender">Lavanda</string>
     <string name="description_placeholder">Sin descripción</string>
     <string name="delete_category">Borrar categoría</string>
     <string name="delete_category_confirmation">¿Quieres borrar la categoría «%s»?</string>
@@ -494,7 +486,6 @@
     <string name="pref_reset_user_agent_string">Volver a la identificación de navegador («user agent») original</string>
     <string name="action_remove_everything">Quitar todo</string>
     <string name="update_already_running">Ya se está actualizando</string>
-    <string name="theme_tidalwave">Marea</string>
     <string name="download_ahead_info">Solo funciona si el capítulo actual y el que va después ya están descargados.</string>
     <string name="download_ahead">Descargar por adelantado</string>
     <string name="auto_download_while_reading">Descargar los siguientes capítulos mientras lees</string>
@@ -619,7 +610,6 @@
     <string name="pref_library_update_smart_update">Actualizaciones inteligentes</string>
     <string name="onboarding_storage_help_info">¿Acabas de actualizar desde una versión más antigua y no sabes qué hacer? Échale un vistazo a la guía de almacenamiento.</string>
     <string name="onboarding_storage_help_action">Guía de almacenamiento</string>
-    <string name="theme_nord">Norteño</string>
     <string name="manga_interval_expected_update_soon">Pronto</string>
     <string name="pref_display_profile">Perfil de visualización personalizado</string>
     <string name="action_add_anyway">Añadir de todos modos</string>
@@ -651,7 +641,6 @@
     <string name="pref_hardware_bitmap_threshold_summary">Si el visor carga una página en blanco te recomendamos ir reduciéndolo poco a poco hasta que funcione.\nLímite actual: %s</string>
     <string name="pref_always_decode_long_strip_with_ssiv_summary">Empeora el rendimiento, te recomendamos activarlo solo si la imagen sigue sin verse al reducir el tamaño máximo</string>
     <string name="tracked_privately">Seguimiento privado</string>
-    <string name="theme_monochrome">Monocromo</string>
     <string name="export">Exportar</string>
     <string name="library_exported">La biblioteca se ha exportado</string>
     <string name="library_list">Elementos en la biblioteca</string>
@@ -677,7 +666,6 @@
     <string name="storage_failed_to_create_directory">No se pudo crear la carpeta: %s</string>
     <string name="storage_failed_to_create_download_directory">No se pudo crear la carpeta de descarga</string>
     <string name="clear_database_text">Estás a punto de borrar elementos de tu base de datos</string>
-    <string name="theme_catppuccin">Miaupuchino</string>
     <string name="pref_hide_missing_chapter_indicators">Ocultar los indicadores de capítulos que falten</string>
     <string name="pref_display_images_description">Ver imágenes en las descripciones de manga</string>
     <string name="pref_disallow_non_ascii_filenames">Prohibir los nombres de archivo que no sean ASCII</string>

@@ -24,7 +24,6 @@
 
     <!-- Mihon -->
     <string name="pref_security">Security</string>
-    <string name="theme_monochrome">Monochrome</string>
     <string name="tracked_privately">Tracked privately</string>
     <string name="action_toggle_private_on">Track privately</string>
     <string name="action_toggle_private_off">Track publicly</string>
