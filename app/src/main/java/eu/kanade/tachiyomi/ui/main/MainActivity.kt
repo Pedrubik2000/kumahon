@@ -91,7 +91,6 @@ import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
-import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.more.WhatsNewScreen
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
@@ -348,7 +347,6 @@ class MainActivity : BaseActivity() {
                 RearmJobs()
                 // KMK <--
                 CheckForUpdates()
-                if (!glassRoot) ShowOnboarding() // chimahon: the new look has its own setup
             }
 
             // SY -->
@@ -532,17 +530,6 @@ class MainActivity : BaseActivity() {
             }
         }
 
-    }
-
-    @Composable
-    private fun ShowOnboarding() {
-        val navigator = LocalNavigator.currentOrThrow
-
-        LaunchedEffect(Unit) {
-            if (!preferences.shownOnboardingFlow().get() && navigator.lastItem !is OnboardingScreen) {
-                navigator.push(OnboardingScreen())
-            }
-        }
     }
 
     /**
