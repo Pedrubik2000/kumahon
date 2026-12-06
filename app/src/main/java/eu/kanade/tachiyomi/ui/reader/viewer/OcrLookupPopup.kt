@@ -72,7 +72,6 @@ import eu.kanade.presentation.theme.colorscheme.CustomColorScheme
 import eu.kanade.tachiyomi.ui.dictionary.NativeDictionaryEntries
 import eu.kanade.tachiyomi.ui.dictionary.NativeEntriesController
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
-import eu.kanade.tachiyomi.ui.dictionary.TabInfo
 import eu.kanade.tachiyomi.ui.dictionary.buildKanjiEntryJson
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryColorScheme
 import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
@@ -107,19 +106,6 @@ import kotlin.math.roundToInt
 
 /** Fire-and-forget scope for Anki mining jobs — survives popup dismissals */
 private val miningScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("OcrLookupPopup", "mining job failed: $e") })
-
-/** One entry in the recursive-lookup history stack. */
-private data class LookupFrame(
-    val id: String = UUID.randomUUID().toString(),
-    val query: String,
-    val sentence: String,
-    val sentenceOffset: Int,
-    val results: List<LookupResult>,
-    val styles: List<chimahon.DictionaryStyle>,
-    val mediaDataUris: Map<String, String>,
-    val existingExpressions: Set<String>,
-    val entryJsons: List<String>? = null,
-)
 
 private data class RecursivePopupRequest(
     val id: String = UUID.randomUUID().toString(),
@@ -180,17 +166,7 @@ fun OcrLookupPopup(
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // ── Lookup history stack (single state to batch updates) ──────────────
-    data class LookupStackState(
-        val stack: List<LookupFrame> = emptyList(),
-        val activeIndex: Int = 0,
-    ) {
-        val currentFrame: LookupFrame? get() = stack.getOrNull(activeIndex)
-        fun buildTabs(): List<TabInfo> = stack.mapIndexed { i, frame ->
-            TabInfo(label = frame.query.take(16), active = i == activeIndex)
-        }
-    }
-    var lookupStackState by remember { mutableStateOf(LookupStackState()) }
+    var lookupStackState by remember { mutableStateOf(LookupStack()) }
     val currentFrame = lookupStackState.currentFrame
     val results = currentFrame?.results ?: emptyList()
     val styles = currentFrame?.styles ?: emptyList()
@@ -364,15 +340,14 @@ fun OcrLookupPopup(
                 existingExpressions = emptySet(),
                 entryJsons = entryJsons,
             )
-            val truncated = lookupStackState.stack.take(lookupStackState.activeIndex + 1) + frame
-            lookupStackState = LookupStackState(stack = truncated, activeIndex = truncated.size - 1)
+            lookupStackState = lookupStackState.push(frame)
             errorMessage = null
             isLoading = false
             return
         }
 
         val cleanQuery = if (isRecursive) {
-            query.replace(Regex("[\\s\\p{Punct}「」『』【】（）〔〕［］｛｝〈〉《》…、。！？!?]+"), "").trim()
+            LookupStack.cleanQuery(query)
         } else {
             query.trim()
         }
@@ -408,9 +383,7 @@ fun OcrLookupPopup(
                 existingExpressions = emptySet(),
             )
 
-            // Truncate any forward history past the current index, then push
-            val truncated = lookupStackState.stack.take(lookupStackState.activeIndex + 1) + frame
-            lookupStackState = LookupStackState(stack = truncated, activeIndex = truncated.size - 1)
+            lookupStackState = lookupStackState.push(frame)
             errorMessage = result.error
 
             isLoading = false
@@ -437,12 +410,7 @@ fun OcrLookupPopup(
                         dupScope = ankiDupScope,
                     )
                     withContext(Dispatchers.Main) {
-                        val stack = lookupStackState.stack.toMutableList()
-                        val frameIndex = stack.indexOfFirst { it.id == frame.id }
-                        if (frameIndex >= 0) {
-                            stack[frameIndex] = stack[frameIndex].copy(existingExpressions = existing)
-                            lookupStackState = lookupStackState.copy(stack = stack)
-                        }
+                        lookupStackState = lookupStackState.patch(frame.id) { it.copy(existingExpressions = existing) }
                         Log.i(
                             "DictionaryPopup",
                             "anki_check_ms=${android.os.SystemClock.elapsedRealtime() - phaseStart} expressions=${uniqueExpressions.size}",
@@ -456,12 +424,7 @@ fun OcrLookupPopup(
                 val media = repository.loadMediaAsync(finalQuery, orderedResults)
                 if (media.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
-                        val stack = lookupStackState.stack.toMutableList()
-                        val frameIndex = stack.indexOfFirst { it.id == frame.id }
-                        if (frameIndex >= 0) {
-                            stack[frameIndex] = stack[frameIndex].copy(mediaDataUris = media)
-                            lookupStackState = lookupStackState.copy(stack = stack)
-                        }
+                        lookupStackState = lookupStackState.patch(frame.id) { it.copy(mediaDataUris = media) }
                     }
                 }
             }
@@ -640,12 +603,8 @@ fun OcrLookupPopup(
         // the mined frame's "already mined" set, from the stack as it is NOW (the frame captured here may be older)
         fun setExisting(expression: String, add: Boolean) {
             val id = miningFrame?.id ?: return
-            val stack = lookupStackState.stack.toMutableList()
-            val frameIndex = stack.indexOfFirst { it.id == id }
-            if (frameIndex >= 0) {
-                val now = stack[frameIndex].existingExpressions
-                stack[frameIndex] = stack[frameIndex].copy(existingExpressions = if (add) now + expression else now - expression)
-                lookupStackState = lookupStackState.copy(stack = stack)
+            lookupStackState = lookupStackState.patch(id) {
+                it.copy(existingExpressions = if (add) it.existingExpressions + expression else it.existingExpressions - expression)
             }
         }
         fun updateStatus(expression: String) = setExisting(expression, true)
@@ -1002,7 +961,7 @@ fun OcrLookupPopup(
         if (!visible) return@LaunchedEffect
         if (lookupString.isBlank()) {
             lookupGeneration++
-            lookupStackState = LookupStackState()
+            lookupStackState = LookupStack()
             isLoading = false
             contentReady = false
             lastRenderedLookupGeneration = -1
@@ -1013,21 +972,15 @@ fun OcrLookupPopup(
         // the popup visible between lookups so the WebView never goes blank.
         // The renderer's onContentInvalidated callback will hide stale content
         // when a genuinely new lookup generation begins (see onContentReadyChange).
-        lookupStackState = LookupStackState()
+        lookupStackState = LookupStack()
         isLoading = false
         pushLookup(lookupString, deferredResult = initialLookupDeferred, entryJsons = initialEntryJsons)
     }
 
-    fun recursiveSentence(sentence: String?): String {
-        return sentence?.takeIf { it.isNotBlank() } ?: currentFrame?.sentence ?: fullText
-    }
+    fun recursiveSentence(sentence: String?) = LookupStack.sentence(sentence, currentFrame, fullText)
 
-    fun recursiveOffset(sentence: String?, offset: Int?): Int {
-        val targetSentence = recursiveSentence(sentence)
-        return offset?.coerceIn(0, targetSentence.length)
-            ?: currentFrame?.sentenceOffset?.coerceIn(0, targetSentence.length)
-            ?: charOffset.coerceIn(0, targetSentence.length)
-    }
+    fun recursiveOffset(sentence: String?, offset: Int?) =
+        LookupStack.offset(sentence, offset, currentFrame, fullText, charOffset)
 
     // Callbacks forwarded from the WebView bridge
     val onRecursiveLookup: (String, String?, Int?, Float?, Float?, String?) -> Unit = { word, sentence, offset, x, y, type ->
@@ -1069,7 +1022,7 @@ fun OcrLookupPopup(
         } else if (recursiveNavMode == "popup") {
             // Sync lookup (same warm path as pushLookup's recursive branch),
             // then create a child popup with the results — no parent WebView update.
-            val cleanQuery = word.replace(Regex("[\\s\\p{Punct}「」『』【】（）〔〕［］｛｝〈〉《》…、。！？!?]+"), "").trim()
+            val cleanQuery = LookupStack.cleanQuery(word)
             if (cleanQuery.isNotBlank() && cleanQuery.any { it.code > 127 }) {
                 val termPaths = getDictionaryPaths(context, activeProfile)
                 val result = runCatching {
@@ -1117,12 +1070,10 @@ fun OcrLookupPopup(
         }
     }
     val onTabSelect: (Int) -> Unit = { idx ->
-        if (idx in lookupStackState.stack.indices) {
-            lookupStackState = lookupStackState.copy(activeIndex = idx)
-        }
+        lookupStackState = lookupStackState.select(idx)
     }
     val onBack: () -> Unit = {
-        if (lookupStackState.activeIndex > 0) lookupStackState = lookupStackState.copy(activeIndex = lookupStackState.activeIndex - 1)
+        lookupStackState = lookupStackState.back()
     }
 
     val outsideTapInteraction = remember { MutableInteractionSource() }
