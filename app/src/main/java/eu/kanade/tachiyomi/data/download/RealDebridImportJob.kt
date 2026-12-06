@@ -40,7 +40,6 @@ import logcat.LogPriority
 import mihon.core.archive.ArchiveInputStream
 import mihon.core.archive.archiveReader
 import okhttp3.FormBody
-import eu.kanade.tachiyomi.source.model.SManga
 import nl.adaptivity.xmlutil.serialization.XML
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -217,7 +216,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val mediaId = inputData.getLong(KEY_MEDIA_ID, 0)
             // chimahon --> a title page job (AniList media id): its folder before anything is downloaded
             val hint = inputData.getString(KEY_NAME)
-            var media: JSONObject? = null
+            var media: AniListEntry? = null
             if (mediaId > 0) {
                 status("AniList: ${hint ?: mediaId}")
                 media = runCatching { aniList(hint.orEmpty(), mediaId) }
@@ -271,7 +270,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             if (mediaId > 0) {
                 // chimahon: linked series' folder > a folder named like any of the title's names > a new one (romaji)
                 title = MangaImportUtil.getSafeFolderName(
-                    media?.getJSONObject("title")?.str("romaji") ?: Injekt.get<AniListLibrary>().get(mediaId)?.romaji ?: guess,
+                    media?.romaji ?: Injekt.get<AniListLibrary>().get(mediaId)?.romaji ?: guess,
                 )
                 mangaDir = titleDir
                     ?: titleFolder(localDir, mediaId, titleNames(media, mediaId) + listOfNotNull(hint, guess, title))
@@ -280,7 +279,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 status("AniList: $guess")
                 media = runCatching { aniList(guess) }
                     .onFailure { logcat(LogPriority.WARN, it) { "AniList lookup failed: $guess" } }.getOrNull()
-                title = MangaImportUtil.getSafeFolderName(media?.getJSONObject("title")?.str("romaji") ?: guess)
+                title = MangaImportUtil.getSafeFolderName(media?.romaji ?: guess)
                 val keys = setOf(MangaImportUtil.seriesKey(title), MangaImportUtil.seriesKey(guess))
                 val existing = localDir.listFiles()?.firstOrNull {
                     it.isDirectory && MangaImportUtil.seriesKey(MangaImportUtil.seriesTitle(it.name.orEmpty())) in keys
@@ -620,11 +619,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     private fun volumesIn(dir: UniFile) = MangaImportUtil.volumeNumbers(dir.name.orEmpty(), chapterNames(dir))
 
     /** native, romaji, english of [media] (this job's AniList answer) and of the cached list entry. */
-    private fun titleNames(media: JSONObject?, mediaId: Long): List<String> {
-        val t = media?.optJSONObject("title")
-        return listOfNotNull(t?.str("native"), t?.str("romaji"), t?.str("english")) +
-            Injekt.get<AniListLibrary>().get(mediaId)?.titles.orEmpty()
-    }
+    private fun titleNames(media: AniListEntry?, mediaId: Long): List<String> =
+        media?.names.orEmpty() + Injekt.get<AniListLibrary>().get(mediaId)?.titles.orEmpty()
 
     /**
      * The folder of AniList title [mediaId]: the one of a local series with its AniList track (the one with most
@@ -732,25 +728,22 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     }
 
     /** AniList track row for the series (also puts it on Pedro's AniList list), unless it has one or he is logged out. */
-    private suspend fun bindAniList(folder: String, media: JSONObject) {
-        val mediaId = media.optLong("id").takeIf { it > 0 } ?: return
+    private suspend fun bindAniList(folder: String, media: AniListEntry) {
+        val mediaId = media.id.takeIf { it > 0 } ?: return
         runCatching {
             val manga = Injekt.get<GetManga>().await(folder, LocalSource.ID) ?: return
-            val title = media.getJSONObject("title").let { it.str("romaji") ?: it.str("native") } ?: folder
-            Injekt.get<AniListLibrary>().link(manga.id, mediaId, title, media.optLong("chapters"))
+            Injekt.get<AniListLibrary>().link(manga.id, mediaId, media.romaji ?: media.native ?: folder, media.chapters)
         }.onFailure { logcat(LogPriority.WARN, it) { "AniList track row failed: $folder" } }
     }
 
     /** AniList's best match for a manga title, or null; the media itself when [id] (input [KEY_MEDIA_ID]) is known. */
-    private fun aniList(title: String, id: Long = 0): JSONObject? {
+    private fun aniList(title: String, id: Long = 0): AniListEntry? {
         val media = if (id > 0) {
             "query(${'$'}q: Int) { Media(id: ${'$'}q, type: MANGA) {"
         } else {
             "query(${'$'}q: String) { Media(search: ${'$'}q, type: MANGA) {"
         }
-        val query = media + """
-            id chapters title { romaji native english } description(asHtml: false) status genres
-            staff(perPage: 6) { edges { role node { name { full } } } } coverImage { extraLarge } } }"""
+        val query = "$media ${AniListEntry.FIELDS} } }"
         val q: Any = if (id > 0) id else title
         val body = JSONObject().put("query", query).put("variables", JSONObject().put("q", q)).toString()
         val req = Request.Builder().url("https://graphql.anilist.co")
@@ -760,7 +753,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         client.newCall(req).execute().use { r ->
             if (r.code == 404) return null // no match
             if (!r.isSuccessful) error("AniList: HTTP ${r.code}")
-            return JSONObject(r.body.string()).getJSONObject("data").optJSONObject("Media")
+            return JSONObject(r.body.string()).getJSONObject("data").optJSONObject("Media")?.let(AniListEntry::parse)
         }
     }
 
@@ -769,46 +762,21 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
      * folder has them. chimahon: an older ComicInfo gets the `<Web>` of [exactId] (the title page's media id, not a
      * search hit), so adoption on a fresh install links the folder by id ([LocalSeriesSync]).
      */
-    private fun writeMetadata(mangaDir: UniFile, media: JSONObject, exactId: Long) {
+    private fun writeMetadata(mangaDir: UniFile, media: AniListEntry, exactId: Long) {
         if (mangaDir.findFile(COMIC_INFO_FILE) != null) {
             if (exactId > 0) LocalSeriesSync.writeAniListId(mangaDir, exactId)
         } else {
-            val titles = media.getJSONObject("title")
-            val staff = media.getJSONObject("staff").getJSONArray("edges").objects()
-            fun people(role: String) = staff.filter { it.getString("role").contains(role, ignoreCase = true) }
-                .joinToString { it.getJSONObject("node").getJSONObject("name").getString("full") }.ifBlank { null }
-            val manga = SManga.create().apply {
-                title = titles.str("romaji").orEmpty()
-                author = people("Story")
-                artist = people("Art")
-                description = listOfNotNull(
-                    titles.str("native"),
-                    titles.str("english"),
-                    media.str("description")?.replace(Regex("<[^>]+>"), "")?.trim(),
-                ).joinToString("\n\n")
-                genre = media.getJSONArray("genres").let { a -> List(a.length()) { a.getString(it) } }.joinToString()
-                status = when (media.str("status")) {
-                    "RELEASING" -> SManga.ONGOING
-                    "FINISHED" -> SManga.COMPLETED
-                    "CANCELLED" -> SManga.CANCELLED
-                    "HIATUS" -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
-                }
-            }
-            val web = media.optLong("id").takeIf { it > 0 }?.let { ComicInfo.Web(AnilistApi.mangaUrl(it)) }
-            val xml = Injekt.get<XML>().encodeToString(ComicInfo.serializer(), manga.getComicInfo().copy(web = web))
+            val web = media.id.takeIf { it > 0 }?.let { ComicInfo.Web(AnilistApi.mangaUrl(it)) }
+            val xml = Injekt.get<XML>().encodeToString(ComicInfo.serializer(), media.toManga().getComicInfo().copy(web = web))
             mangaDir.createFile(COMIC_INFO_FILE)?.also { writer.created += it }?.openOutputStream()?.use { it.write(xml.toByteArray()) }
         }
-        val cover = media.optJSONObject("coverImage")?.str("extraLarge").orEmpty()
+        val cover = media.cover.orEmpty()
         if (cover.isNotBlank() && mangaDir.findFile("cover.jpg") == null) {
             download(cover, mangaDir, "cover.jpg")
         }
     }
 
     private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
-
-    /** null for missing, JSON null or blank (optString gives "null" for JSON null). */
-    private fun JSONObject.str(key: String) = if (isNull(key)) null else optString(key).ifBlank { null }
 
     /** The job was cancelled from RealDebridQueue: it ends as success with the error "Cancelled". */
     private class CancelledException : Exception("Cancelled")
