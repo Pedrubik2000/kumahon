@@ -678,4 +678,5 @@
     <string name="glass_not_on_anilist">No está en AniList</string>
     <string name="pref_dict_sort_by_frequency">La palabra más común primero</string>
     <string name="pref_dict_sort_by_frequency_summary">Si una búsqueda encuentra varias palabras del mismo largo, primero va la de mejor rango de frecuencia</string>
+    <string name="backup_restore_content_full">Los títulos de una fuente que kumahon ya no tiene se restauran, pero no pueden buscar tomos nuevos. Después inicia sesión en AniList si todavía no lo hiciste.</string>
 </resources>
