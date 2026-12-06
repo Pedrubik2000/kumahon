@@ -2,7 +2,6 @@ package eu.kanade.domain.chapter.interactor
 
 import eu.kanade.domain.download.interactor.DeleteDownload
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
-import eu.kanade.tachiyomi.ui.library.LibraryScreenModel
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel
 import exh.source.MERGED_SOURCE_ID
@@ -39,7 +38,6 @@ class SetReadStatus(
      * Mark chapters as read/unread, also delete downloaded chapters if 'After manually marked as read' is set.
      *
      * Called from:
-     *  - [LibraryScreenModel]: Manually select mangas & mark as read
      *  - [MangaScreenModel.markChaptersRead]: Manually select chapters & mark as read or swipe chapter as read
      *  - [UpdatesScreenModel.markUpdatesRead]: Manually select chapters & mark as read
      *  - [LibraryUpdateJob.updateChapterList]: when a manga is updated and has new chapter but already read,
