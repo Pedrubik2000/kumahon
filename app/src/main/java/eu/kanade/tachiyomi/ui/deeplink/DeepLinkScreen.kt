@@ -53,7 +53,7 @@ class DeepLinkScreen(
                 }
                 is DeepLinkScreenModel.State.Result -> {
                     val resultState = state as DeepLinkScreenModel.State.Result
-                    if (resultState.chapterId == null) {
+                    androidx.compose.runtime.LaunchedEffect(resultState) { if (resultState.chapterId == null) {
                         navigator.pop()
                         openMangaTitleAsync(context, navigator, resultState.manga.id)
                     } else {
@@ -63,7 +63,7 @@ class DeepLinkScreen(
                             resultState.manga.id,
                             resultState.chapterId,
                         ).also(context::startActivity)
-                    }
+                    } }
                 }
             }
         }

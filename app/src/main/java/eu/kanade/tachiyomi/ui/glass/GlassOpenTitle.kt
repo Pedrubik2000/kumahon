@@ -38,7 +38,7 @@ private val openScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
 /** [openMangaTitle] for callers that are not suspending. */
 fun openMangaTitleAsync(context: Context, navigator: Navigator, mangaId: Long) {
-    openScope.launch { openMangaTitle(context, navigator, mangaId) }
+    openScope.launch { runCatching { openMangaTitle(context, navigator, mangaId) } } // ponytail: process scope; a DB error opens nothing instead of crashing
 }
 
 /** AniList list status → its label. */
