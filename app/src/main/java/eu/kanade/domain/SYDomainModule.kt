@@ -5,7 +5,6 @@ import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetShowLatest
 import eu.kanade.domain.source.interactor.ToggleExcludeFromDataSaver
 import eu.kanade.tachiyomi.source.online.MetadataSource
-import exh.search.SearchEngine
 import tachiyomi.data.manga.CustomMangaRepositoryImpl
 import tachiyomi.data.manga.MangaMergeRepositoryImpl
 import tachiyomi.data.manga.MangaMetadataRepositoryImpl
@@ -73,7 +72,6 @@ class SYDomainModule : InjektModule {
         addFactory { DeleteMangaById(get()) }
         addFactory { FilterSerializer() }
         addFactory { GetChapterByUrl(get()) }
-        addFactory { SearchEngine() }
         addFactory { IsTrackUnfollowed() }
         addFactory { GetReadMangaNotInLibraryView(get()) }
 
