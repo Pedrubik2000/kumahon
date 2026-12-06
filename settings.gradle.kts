@@ -63,7 +63,6 @@ include(":i18n-kmk")
 // SY -->
 include(":i18n-sy")
 // SY <--
-include(":macrobenchmark")
 include(":presentation-core")
 include(":source-api")
 include(":source-local")

@@ -98,25 +98,10 @@ android {
             buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = false)}\"")
             buildConfigField("boolean", "UPDATER_ENABLED", enableUpdater.toString())
         }
-        create("benchmark") {
-            initWith(release)
-
-            isDebuggable = false
-            isProfileable = true
-            versionNameSuffix = "${debug.versionNameSuffix}-benchmark"
-            applicationIdSuffix = ".benchmark"
-
-            signingConfig = debug.signingConfig
-
-            matchingFallbacks.addAll(commonMatchingFallbacks)
-
-            buildConfigField("boolean", "UPDATER_ENABLED", enableUpdater.toString())
-        }
     }
 
     sourceSets {
         getByName("preview").res.srcDirs("src/beta/res")
-        getByName("benchmark").res.srcDirs("src/debug/res")
     }
 
     splits {
