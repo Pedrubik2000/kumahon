@@ -270,13 +270,13 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             // chimahon <--
             val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
-            val candidates: List<Candidate>
+            val candidates = if (uris != null) emptyList() else candidates(link)
+            val fallback = Fallback(candidates, wanted, links(mediaId))
             val first: Int
             val name: String
             val files: List<Pair<String, String>>
             if (uris != null) {
                 status("Reading the files")
-                candidates = emptyList()
                 first = 0
                 files = uris.map { u ->
                     val n = localName(openable(u).first, u)
@@ -291,8 +291,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 if (files.size == 1 && wanted.size == 1) lone = wanted.first()
             } else {
                 status("Adding link")
-                candidates = candidates(link)
-                val (i, resolved) = resolve(candidates, mediaId, wanted)
+                val (i, resolved) = fallback.first()
+                servedBy = candidates[i].source
                 first = i
                 name = resolved.first
                 files = resolved.second
@@ -332,40 +332,11 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             // chimahon <--
             fetch(files, mangaDir, title)
             // chimahon --> a job for given volumes knows what it delivered: a pack can hold less than its label
-            var missing = emptySet<Int>()
-            // local mode: no candidates, so nothing is learned and no fallback loop runs
-            val tried = listOfNotNull(candidates.getOrNull(first)?.source).toMutableList()
-            if (wanted.isNotEmpty()) {
-                candidates.getOrNull(first)?.let { learn(mediaId, it, it.volumes ?: wanted) }
-                missing = missingVolumes(wanted, written.keys, skipped, volumesIn(mangaDir))
-                // other sources' links that add nothing but missing volumes (a bigger pack or a torrent waits for the
-                // dialog: the corrected coverage offers it on the next tap); "already here" stops doubles
-                for (c in candidates.drop(first + 1)) {
-                    if (missing.isEmpty()) break
-                    if (!autoFallback(c.url, c.volumes, missing)) {
-                        if (canHold(c.volumes, missing)) {
-                            logcat(LogPriority.INFO) { "Real-Debrid: source ${c.source} holds more than vol. ${missing.joinToString()}, not fetched without asking" }
-                        }
-                        continue
-                    }
-                    checkCancelled()
-                    logcat(LogPriority.WARN) { "Real-Debrid: vol. ${missing.joinToString()} not in the link, trying source ${c.source}" }
-                    status("Vol. ${missing.joinToString()} missing, trying the next source")
-                    fetching = c.source
-                    progress(STEP_WAITING)
-                    val more = try {
-                        filesOf(c.url)
-                    } catch (e: DeadLinkException) {
-                        dead(mediaId, c, e)
-                        continue
-                    }
-                    tried += c.source
-                    held.clear()
-                    fetch(more.second, mangaDir, title)
-                    learn(mediaId, c, c.volumes ?: missing)
-                    missing = missingVolumes(wanted, written.keys, skipped, volumesIn(mangaDir))
-                }
-            }
+            val (missing, tried) = fallback.fill(
+                first,
+                fetch = { held.clear(); fetch(it.second, mangaDir, title) },
+                missingNow = { missingVolumes(wanted, written.keys, skipped, volumesIn(mangaDir)) },
+            )
             checkCancelled() // chimahon: a cancel during the fetch ends as cancelled, not as "Vol. n missing"
             val reason = if (missing.isEmpty()) null else missingReason(missing, tried.distinct().map(::sourceName), deadSources(), local)
             // a series folder this job made and nothing landed in: gone, and not added to the library
@@ -419,7 +390,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             done(listOfNotNull(inputData.getString(KEY_NAME), e.message).joinToString(": "), error = true)
             Result.success(output(e.message, missing = wanted))
         } catch (e: DeadLinkException) {
-            // chimahon: every link dead (only resolve lets one out): one summary, the volumes and the sources tried
             logcat(LogPriority.WARN, e) { "Real-Debrid: every link dead: $link" }
             deleteParts()
             // chimahon: the pack's volumes less those already in the title's folder (a pack of 1-4 for 1-2: "Vol. 1, 2")
@@ -452,9 +422,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    /** A link to try: the job's own, then other sources' (input [KEY_FALLBACKS]); [volumes] null = not known. */
-    private class Candidate(val source: Long, val url: String, val volumes: Set<Int>?)
-
     private fun candidates(link: String): List<Candidate> {
         val urls = inputData.getStringArray(KEY_FALLBACKS) ?: emptyArray()
         val sources = inputData.getLongArray(KEY_FALLBACK_SOURCES) ?: LongArray(0)
@@ -465,34 +432,21 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             sources.zip(urls).mapIndexed { i, (s, u) -> Candidate(s, u, vols?.get(i)?.let { decodeVolumes(it) }) }
     }
 
-    /**
-     * Index and files of the first of [candidates] Real-Debrid can serve. A dead link (file gone, hoster unsupported
-     * or down) is noted and the next one tried; anything else, or the last dead link, fails as before. For a job of
-     * given volumes ([wanted]) only fallbacks that add nothing else are tried ([autoFallback]).
-     */
-    private suspend fun resolve(
-        candidates: List<Candidate>,
-        mediaId: Long,
-        wanted: Set<Int>,
-    ): Pair<Int, Pair<String, List<Pair<String, String>>>> {
-        val usable = candidates.indices.filter { i ->
-            i == 0 || wanted.isEmpty() || candidates[i].let { autoFallback(it.url, it.volumes, wanted) }
+    private fun links(mediaId: Long) = object : PackLinks {
+        override suspend fun open(c: Candidate): PackFiles {
+            checkCancelled()
+            fetching = c.source
+            progress(STEP_WAITING)
+            return filesOf(c.url)
         }
-        usable.forEach { i ->
-            val c = candidates[i]
-            try {
-                fetching = c.source
-                val files = filesOf(c.url)
-                servedBy = c.source
-                return i to files
-            } catch (e: DeadLinkException) {
-                dead(mediaId, c, e)
-                if (i == usable.last()) throw e
-                logcat(LogPriority.WARN) { "Real-Debrid: dead link from source ${c.source}, trying the next" }
-                status("Dead link, trying the next source")
-            }
+
+        override suspend fun dead(c: Candidate, e: DeadLinkException) = this@RealDebridImportJob.dead(mediaId, c, e)
+
+        override suspend fun learn(c: Candidate, promised: Set<Int>) = this@RealDebridImportJob.learn(mediaId, c, promised)
+
+        override suspend fun status(text: String) {
+            this@RealDebridImportJob.status(text)
         }
-        error("No link") // not reached: the last candidate returns or throws
     }
 
     private suspend fun filesOf(url: String) = when {
@@ -1037,10 +991,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
     /** null for missing, JSON null or blank (optString gives "null" for JSON null). */
     private fun JSONObject.str(key: String) = if (isNull(key)) null else optString(key).ifBlank { null }
-
-    /** Real-Debrid can't serve this link (file gone, hoster unsupported or down): the next source's may work. */
-    private class DeadLinkException(message: String, val gone: Boolean = false, val stalled: Boolean = false) :
-        IllegalStateException(message)
 
     /** The job was cancelled from RealDebridQueue: it ends as success with the error "Cancelled". */
     private class CancelledException : Exception("Cancelled")
