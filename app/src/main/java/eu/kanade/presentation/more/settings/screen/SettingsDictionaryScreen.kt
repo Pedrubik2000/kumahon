@@ -956,6 +956,11 @@ object SettingsDictionaryScreen : SearchableSettings {
                             true
                         },
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = dictionaryPreferences.sortByFrequency(),
+                        title = stringResource(MR.strings.pref_dict_sort_by_frequency),
+                        subtitle = stringResource(MR.strings.pref_dict_sort_by_frequency_summary),
+                    ),
                     Preference.PreferenceItem.MultiSelectListPreference(
                         preference = pitchModesPref,
                         entries = persistentListOf(

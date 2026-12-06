@@ -24,19 +24,27 @@ internal fun orderLookupResultsForDisplay(
     context: Context,
 ): List<LookupResult> {
     val priorityMap = dictionaryPriorityMap(profile, context)
-    if (priorityMap.isEmpty()) return results
+    val byFrequency = Injekt.get<DictionaryPreferences>().sortByFrequency().get()
+    if (priorityMap.isEmpty() && !byFrequency) return results
     if (results.size <= 1) return results.map { it.withOrderedDictionaries(priorityMap) }
+    return sortLookupResults(results.map { it.withOrderedDictionaries(priorityMap) }, byFrequency) {
+        dictionaryPriority(priorityMap, it.term.glossaries.firstOrNull()?.dictName)
+    }
+}
 
-    return results
-        .map { it.withOrderedDictionaries(priorityMap) }
-        .withIndex()
+/** Longest match first; then (if [byFrequency]) the best frequency rank, words with none last; then dictionary order, then the engine's order. */
+internal fun sortLookupResults(results: List<LookupResult>, byFrequency: Boolean, dictOrder: (LookupResult) -> Int): List<LookupResult> =
+    results.withIndex()
         .sortedWith(
             compareByDescending<IndexedValue<LookupResult>> { it.value.matched.length }
-                .thenBy { dictionaryPriority(priorityMap, it.value.term.glossaries.firstOrNull()?.dictName) }
+                .thenBy { if (byFrequency) bestFrequencyRank(it.value) else 0 }
+                .thenBy { dictOrder(it.value) }
                 .thenBy { it.index },
         )
         .map { it.value }
-}
+
+internal fun bestFrequencyRank(r: LookupResult): Int =
+    r.term.frequencies.mapNotNull { e -> e.frequencies.firstOrNull()?.value?.takeIf { it > 0 } }.minOrNull() ?: Int.MAX_VALUE
 
 private val dictionaryTitleCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 

@@ -35,6 +35,7 @@ class DictionaryPreferences(
 
     fun showFrequencyHarmonic() = preferenceStore.getBoolean("pref_dict_show_frequency_harmonic", false)
     fun showFrequencyAverage() = preferenceStore.getBoolean("pref_dict_show_frequency_average", false)
+    fun sortByFrequency() = preferenceStore.getBoolean("pref_dict_sort_by_frequency", true)
 
     /**
      * Multi-select keys for frequency display modes (settings UI).

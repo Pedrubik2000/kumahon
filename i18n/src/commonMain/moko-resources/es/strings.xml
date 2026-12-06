@@ -688,4 +688,6 @@
     <string name="action_webview_close_tab">Cerrar pestaña</string>
     <string name="download_bookmarked">Favoritos</string>
     <string name="glass_not_on_anilist">No está en AniList</string>
+    <string name="pref_dict_sort_by_frequency">La palabra más común primero</string>
+    <string name="pref_dict_sort_by_frequency_summary">Si una búsqueda encuentra varias palabras del mismo largo, primero va la de mejor rango de frecuencia</string>
 </resources>
