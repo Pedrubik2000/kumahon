@@ -31,7 +31,17 @@ fun openTitle(navigator: Navigator, title: GlassTitle) {
 suspend fun openMangaTitle(context: Context, navigator: Navigator, mangaId: Long) {
     val mediaId = withContext(Dispatchers.IO) { Injekt.get<GetTracks>().await(mangaId) }
         .firstOrNull { it.trackerId == TrackerManager.ANILIST }?.remoteId
-    if (mediaId != null) navigator.push(GlassTitleScreen(mediaId)) else Toast.makeText(context, context.contextString(MR.strings.glass_not_on_anilist), Toast.LENGTH_SHORT).show()
+    if (mediaId != null) {
+        // a title off his list has no entry yet: fetch it once so the page has its cover and AniList panel
+        val library = Injekt.get<AniListLibrary>()
+        if (library.get(mediaId) == null) {
+            runCatching {
+                val body = Injekt.get<TrackerManager>().aniList.discoverApi.mangaById(mediaId)
+                eu.kanade.tachiyomi.ui.glass.discover.GlassDiscoverModel.parseBrowse(body).entries.firstOrNull()
+            }.getOrNull()?.let(library::remember)
+        }
+        navigator.push(GlassTitleScreen(mediaId))
+    } else Toast.makeText(context, context.contextString(MR.strings.glass_not_on_anilist), Toast.LENGTH_SHORT).show()
 }
 
 private val openScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

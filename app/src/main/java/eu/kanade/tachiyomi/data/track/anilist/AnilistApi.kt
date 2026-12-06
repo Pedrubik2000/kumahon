@@ -239,6 +239,18 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         },
     )
 
+    /** One manga by id, in the Browse response shape (parse with GlassDiscoverModel.parseBrowse). Raw response. */
+    suspend fun mangaById(mediaId: Long): String = rawQuery(
+        $$"""
+        |query ($ids: [Int]) {
+            |Page(perPage: 1) { pageInfo { hasNextPage } media(id_in: $ids, type: MANGA) { $$DISCOVER_MEDIA } }
+            |Viewer { options { displayAdultContent } }
+        |}
+        |
+        """.trimMargin(),
+        buildJsonObject { putJsonArray("ids") { add(mediaId) } },
+    )
+
     /** "+ Home": puts [mediaId] on the signed-in user's list as Plan to read (adds it, or changes its status). */
     suspend fun savePlanning(mediaId: Long) {
         rawQuery(
