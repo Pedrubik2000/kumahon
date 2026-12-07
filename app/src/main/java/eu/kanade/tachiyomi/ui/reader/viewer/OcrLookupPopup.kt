@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.reader.viewer
 
 import android.graphics.Bitmap
 import android.os.Build
-import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,10 +108,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.util.collectAsState
@@ -178,12 +175,8 @@ fun OcrLookupPopup(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var isLoading by remember {
-        mutableStateOf(initialLookupDeferred?.isCompleted != true)
-    }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    var lookupStackState by remember { mutableStateOf(LookupStack()) }
+    val session = remember { LookupSession(scope, initialLookupDeferred?.isCompleted != true) }
+    val lookupStackState = session.stack
     val currentFrame = lookupStackState.currentFrame
     val results = currentFrame?.results ?: emptyList()
     val styles = currentFrame?.styles ?: emptyList()
@@ -199,11 +192,6 @@ fun OcrLookupPopup(
     var childPopupRequest by remember { mutableStateOf<RecursivePopupRequest?>(null) }
     val entries = remember(context) { NativeEntriesController(context) }
     var contentReady by remember(visible) { mutableStateOf(false) }
-    // Tracks the lookupGeneration value at the time content was last painted.
-    // Used to distinguish a fresh lookup (hide stale content) from a same-lookup
-    // invalidation like an Anki-status patch (keep content visible).
-    var lastRenderedLookupGeneration by remember { mutableIntStateOf(-1) }
-    var lookupGeneration by remember { mutableIntStateOf(0) }
 
     fun dismissPopup() {
         if (!isRecursiveChild) {
@@ -271,9 +259,9 @@ fun OcrLookupPopup(
     val rootDone = lookupStackState.stack.firstOrNull()?.query == lookupString
     val status = when {
         !glass || !visible -> null
-        errorMessage != null -> LookupStatus.Error
-        slowLookup && (isLoading || !rootDone) -> LookupStatus.Loading
-        rootDone && !isLoading && results.isEmpty() && currentFrame?.entryJsons == null -> LookupStatus.Empty
+        session.errorMessage != null -> LookupStatus.Error
+        slowLookup && (session.isLoading || !rootDone) -> LookupStatus.Loading
+        rootDone && !session.isLoading && results.isEmpty() && currentFrame?.entryJsons == null -> LookupStatus.Empty
         else -> null
     }
     val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref, status) {
@@ -322,7 +310,6 @@ fun OcrLookupPopup(
         if (isAmoled && isDark) Color.Black else colorScheme.surface
     }
 
-    /** Perform a dictionary lookup and push a new frame onto the stack. */
     fun pushLookup(
         query: String,
         isRecursive: Boolean = false,
@@ -331,172 +318,23 @@ fun OcrLookupPopup(
         deferredResult: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>? = null,
         entryJsons: List<String>? = null,
     ) {
-        if (entryJsons != null) {
-            val frame = LookupFrame(
-                id = UUID.randomUUID().toString(),
-                query = query,
-                sentence = sentenceContext,
-                sentenceOffset = sentenceOffsetContext,
-                results = emptyList(),
-                styles = emptyList(),
-                mediaDataUris = emptyMap(),
-                existingExpressions = emptySet(),
-                entryJsons = entryJsons,
-            )
-            lookupStackState = lookupStackState.push(frame)
-            errorMessage = null
-            isLoading = false
-            return
+        val source = object : LookupSource {
+            override fun lookup(query: String) = repository.lookup(query, getDictionaryPaths(context, activeProfile), activeProfile.languageCode)
+            override fun loadMedia(query: String, results: List<LookupResult>) = repository.loadMediaAsync(query, results)
+            override suspend fun checkExisting(expressions: List<String>) =
+                AnkiCardCreator.checkExistingCards(context = context, expressions = expressions, deckName = ankiDeck, dupScope = ankiDupScope)
         }
-
-        val cleanQuery = if (isRecursive) {
-            LookupStack.cleanQuery(query)
-        } else {
-            query.trim()
-        }
-
-        if (isRecursive) {
-            if (cleanQuery.isBlank()) return
-            // Ignore if entirely ascii/english letters and numbers
-            if (cleanQuery.all { it.code <= 127 }) return
-        }
-
-        val finalQuery = if (isRecursive) cleanQuery else query
-        val generation = ++lookupGeneration
-        if (!isRecursive) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("lookup starts")
-        contentReady = false
-        val shouldShowLoading = !isRecursive && lastRenderedLookupGeneration < 0
-
-        fun handleResult(result: chimahon.DictionaryRepository.LookupResult2, orderedResults: List<LookupResult>, phaseStart: Long) {
-            if (generation != lookupGeneration) return
-            if (isRecursive && result.results.isEmpty()) {
-                if (shouldShowLoading) isLoading = false
-                return
-            }
-
-            // Create frame and push immediately — popup shows NOW
-            val frame = LookupFrame(
-                id = UUID.randomUUID().toString(),
-                query = finalQuery,
-                sentence = sentenceContext,
-                sentenceOffset = sentenceOffsetContext,
-                results = orderedResults,
-                styles = result.styles,
-                mediaDataUris = result.mediaDataUris,
-                existingExpressions = emptySet(),
-            )
-
-            lookupStackState = lookupStackState.push(frame)
-            errorMessage = result.error
-
-            isLoading = false
-
-            if (!isRecursive && orderedResults.isNotEmpty()) {
-                val firstMatched = orderedResults.firstOrNull()?.matched
-                if (firstMatched != null) {
-                    val charCount = firstMatched.codePointCount(0, firstMatched.length)
-                    val matchOffset = finalQuery.indexOf(firstMatched).coerceAtLeast(0)
-                    scope.launch(Dispatchers.Main) {
-                        onTermMatched?.invoke(charCount, matchOffset)
-                    }
-                }
-            }
-
-            // Anki duplicate check runs in background, doesn't block UI
-            if (ankiEnabled && orderedResults.isNotEmpty()) {
-                val uniqueExpressions = orderedResults.map { it.term.expression }.distinct()
-                scope.launch(Dispatchers.IO) {
-                    val existing = AnkiCardCreator.checkExistingCards(
-                        context = context,
-                        expressions = uniqueExpressions,
-                        deckName = ankiDeck,
-                        dupScope = ankiDupScope,
-                    )
-                    withContext(Dispatchers.Main) {
-                        lookupStackState = lookupStackState.patch(frame.id) { it.copy(existingExpressions = existing) }
-                        Log.i(
-                            "DictionaryPopup",
-                            "anki_check_ms=${android.os.SystemClock.elapsedRealtime() - phaseStart} expressions=${uniqueExpressions.size}",
-                        )
-                    }
-                }
-            }
-
-            // Load media in background
-            scope.launch(Dispatchers.IO) {
-                val media = repository.loadMediaAsync(finalQuery, orderedResults)
-                if (media.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        lookupStackState = lookupStackState.patch(frame.id) { it.copy(mediaDataUris = media) }
-                    }
-                }
-            }
-        }
-
-        val deferred = deferredResult ?: if (isRecursive) {
-            // Recursive lookups: session is warm (~5-20ms), run synchronously
-            // to avoid coroutine dispatch overhead. getDictionaryPaths has
-            // internal caching so the stat call is fast.
-            val termPaths = getDictionaryPaths(context, activeProfile)
-            val result = runCatching {
-                repository.lookup(finalQuery, termPaths, activeProfile.languageCode)
-            }.getOrElse {
-                chimahon.DictionaryRepository.LookupResult2(
-                    results = emptyList(),
-                    styles = emptyList(),
-                    mediaDataUris = emptyMap(),
-                    error = it.message,
-                )
-            }
-            val orderedResults = orderLookupResultsForDisplay(result.results, activeProfile, context)
-            handleResult(result, orderedResults, android.os.SystemClock.elapsedRealtime())
-            return
-        } else {
-            scope.async(Dispatchers.IO) {
-                val t0 = android.os.SystemClock.elapsedRealtime()
-                val termPaths = getDictionaryPaths(context, activeProfile)
-                repository.lookup(finalQuery, termPaths, activeProfile.languageCode)
-                    .also { android.util.Log.i("KumahonTiming", "lookup timing ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
-            }
-        }
-
-        if (!deferred.isCompleted) {
-            // Must await in a coroutine
-            scope.launch {
-                if (shouldShowLoading) {
-                    isLoading = true
-                }
-                errorMessage = null
-                val phaseStart = android.os.SystemClock.elapsedRealtime()
-                try {
-                    val result = deferred.await()
-                    val orderedResults = withContext(Dispatchers.Default) {
-                        orderLookupResultsForDisplay(result.results, activeProfile, context)
-                    }
-                    handleResult(result, orderedResults, phaseStart)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    if (generation != lookupGeneration) return@launch
-                    errorMessage = e.message ?: "Lookup failed"
-                    isLoading = false
-                }
-            }
-        } else {
-            // Synchronous lookup (no nested coroutine)
-            // Session is warm, lookup is fast (~10-20ms) — no need for Dispatchers.IO hop
-            errorMessage = null
-            val phaseStart = android.os.SystemClock.elapsedRealtime()
-            try {
-                @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-                val result = deferred.getCompleted()
-                val orderedResults = orderLookupResultsForDisplay(result.results, activeProfile, context)
-                handleResult(result, orderedResults, phaseStart)
-            } catch (e: Exception) {
-                if (generation != lookupGeneration) return
-                errorMessage = e.message ?: "Lookup failed"
-                isLoading = false
-            }
-        }
+        val env = LookupEnv(
+            source = source,
+            ankiEnabled = ankiEnabled,
+            order = { orderLookupResultsForDisplay(it, activeProfile, context) },
+            onTermMatched = onTermMatched,
+            onStart = {
+                if (!isRecursive) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("lookup starts")
+                contentReady = false
+            },
+        )
+        session.push(query, env, isRecursive, sentenceContext, sentenceOffsetContext, deferredResult, entryJsons)
     }
     val recursiveNavMode by dictionaryPreferences.recursiveLookupMode().collectAsState()
 
@@ -599,7 +437,7 @@ fun OcrLookupPopup(
         val host = object : MineHost {
             override fun setExisting(expression: String, add: Boolean) {
                 val id = miningFrame?.id ?: return
-                lookupStackState = lookupStackState.patch(id) {
+                session.patch(id) {
                     it.copy(existingExpressions = if (add) it.existingExpressions + expression else it.existingExpressions - expression)
                 }
             }
@@ -608,7 +446,7 @@ fun OcrLookupPopup(
                 android.util.Log.i("KumahonTiming", "repaint timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (optimistic blue)")
             }
             override fun clearColours() = chimahon.ocr.KumapieColours.clear()
-            override fun isCurrent() = miningFrame?.id == lookupStackState.currentFrame?.id
+            override fun isCurrent() = miningFrame?.id == session.stack.currentFrame?.id
             override fun dismiss() = dismissPopup()
             override fun cropTriggered(noteId: Long) { onCropTriggered!!.invoke(noteId, glossaryIndex) }
             override fun warnings(list: List<AnkiMediaWarning>) = onAnkiMediaWarnings(list)
@@ -818,11 +656,8 @@ fun OcrLookupPopup(
     LaunchedEffect(lookupString, ankiEnabled, ankiModel, visible) {
         if (!visible) return@LaunchedEffect
         if (lookupString.isBlank()) {
-            lookupGeneration++
-            lookupStackState = LookupStack()
-            isLoading = false
+            session.clear()
             contentReady = false
-            lastRenderedLookupGeneration = -1
             return@LaunchedEffect
         }
         // Reset the stack and load the initial term.
@@ -830,8 +665,7 @@ fun OcrLookupPopup(
         // the popup visible between lookups so the WebView never goes blank.
         // The renderer's onContentInvalidated callback will hide stale content
         // when a genuinely new lookup generation begins (see onContentReadyChange).
-        lookupStackState = LookupStack()
-        isLoading = false
+        session.reset()
         pushLookup(lookupString, deferredResult = initialLookupDeferred, entryJsons = initialEntryJsons)
     }
 
@@ -928,12 +762,10 @@ fun OcrLookupPopup(
         }
     }
     val onTabSelect: (Int) -> Unit = { idx ->
-        lookupStackState = lookupStackState.select(idx)
-        errorMessage = null
+        session.select(idx)
     }
     val onBack: () -> Unit = {
-        lookupStackState = lookupStackState.back()
-        errorMessage = null
+        session.back()
     }
 
     val outsideTapInteraction = remember { MutableInteractionSource() }
@@ -1115,7 +947,7 @@ fun OcrLookupPopup(
             modifier = modifier
                 .width(actualWidthDp)
                 .height(actualHeightDp)
-                .alpha(if (!quickMeasuring && (showQuick || status != null || contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (!quickMeasuring && (showQuick || status != null || contentReady || session.isLoading || session.errorMessage != null)) 1f else 0f)
                 .pointerInput(Unit) {
                     if (!popupSwipeToDismissPref) return@pointerInput
                     awaitPointerEventScope {
@@ -1172,7 +1004,7 @@ fun OcrLookupPopup(
                         controller = entries,
                         profile = activeProfile,
                         existingExpressions = existingExpressions,
-                        placeholder = if (isLoading || currentFrame == null) "" else "No results found",
+                        placeholder = if (session.isLoading || currentFrame == null) "" else "No results found",
                         cardOwnsFirst = glassCard,
                         wordAudioEnabled = wordAudioEnabled,
                         // Suppress autoplay when the popup is hidden (warm popup still in composition).
@@ -1182,23 +1014,23 @@ fun OcrLookupPopup(
                         showPitchNumber = showPitchNumber,
                         showPitchText = showPitchText,
                         aiSense = !glass,
-                        readyKey = lookupGeneration to isLoading,
+                        readyKey = session.lookupGeneration to session.isLoading,
                         onAnki = onAnkiLookup ?: { _, _, _, _, _ -> },
                         onLookup = { word, x, y, sentence, offset, type -> onRecursiveLookup(word, sentence, offset, x, y, type) },
                         onReady = {
-                            if (!isLoading && currentFrame != null) {
+                            if (!session.isLoading && currentFrame != null) {
                                 if (!isRecursiveChild) eu.kanade.tachiyomi.util.KumahonTiming.popupStep("content ready, popup shown")
                                 contentReady = true
-                                lastRenderedLookupGeneration = lookupGeneration
+                                session.lastRenderedLookupGeneration = session.lookupGeneration
                                 onContentReadyChange?.invoke(true)
                             }
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    if (errorMessage != null) {
+                    if (session.errorMessage != null) {
                         Text(
-                            text = errorMessage!!,
+                            text = session.errorMessage!!,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(16.dp).align(Alignment.Center),
                         )
@@ -1210,7 +1042,7 @@ fun OcrLookupPopup(
                         LookupStatusBody(
                             status = status,
                             query = currentFrame?.query ?: lookupString,
-                            onRetry = { lookupStackState = LookupStack(); pushLookup(lookupString) },
+                            onRetry = { session.reset(); pushLookup(lookupString) },
                             onHeight = { quickWrapPx = it },
                         )
                     }
@@ -1294,7 +1126,7 @@ fun OcrLookupPopup(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (visible && !quickMeasuring && (showQuick || status != null || contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (visible && !quickMeasuring && (showQuick || status != null || contentReady || session.isLoading || session.errorMessage != null)) 1f else 0f)
                 .offset(
                     x = with(LocalDensity.current) { if (visible) layoutResult.x.toDp() else hideOffset },
                     y = with(LocalDensity.current) { if (visible) layoutResult.y.toDp() else hideOffset },
