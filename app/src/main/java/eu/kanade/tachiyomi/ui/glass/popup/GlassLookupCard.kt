@@ -58,7 +58,7 @@ internal class PopupWordState(val state: String, val marked: Boolean, val previe
 
 private fun readWordState(context: android.content.Context, word: String, reading: String, matched: String): PopupWordState {
     val body = JSONObject().put("action", "state").put("word", word).put("reading", reading).put("text", matched)
-    val answer = runCatching { JSONObject(KumapieColours.callOwn(context, body.toString())) }.getOrNull()
+    val answer = runCatching { JSONObject(chimahon.ocr.KumapieLink.callOwn(context, body.toString())) }.getOrNull()
     val state = PopupLogic.stateName(answer?.optString("state"))
     val preview = if (state == "u") null else runCatching { Cards.preview(context, word, reading, text = matched) }.getOrNull()
     // blue without a card here = mined on another device (this word, this reading: not a homograph's card): the first rating makes
@@ -166,7 +166,7 @@ internal fun GlassLookupCard(
         val known = word?.marked != true
         scope.launch {
             val answer = withContext(Dispatchers.IO) {
-                KumapieColours.callOwn(context, JSONObject().put("action", "mark").put("word", expression).put("reading", reading).put("text", matched).put("known", known).toString())
+                chimahon.ocr.KumapieLink.callOwn(context, JSONObject().put("action", "mark").put("word", expression).put("reading", reading).put("text", matched).put("known", known).toString())
             }
             val marked = runCatching { JSONObject(answer).getBoolean("marked") }.getOrNull()
             if (marked != null) word = word?.let { PopupWordState(it.state, marked, it.preview, it.newLabels) } ?: PopupWordState("u", marked, null)

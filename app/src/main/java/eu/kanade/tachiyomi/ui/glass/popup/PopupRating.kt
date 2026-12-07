@@ -22,8 +22,8 @@ object PopupRating {
      * a rating that is not written leaves no card.
      */
     fun ratePopupCard(context: Context, word: String, reading: String, ease: Int, answerMs: Long, text: String = "", newCardMeaning: String? = null): String? {
-        val sentence = chimahon.ocr.KumapieColours.sentence
-        val place = chimahon.ocr.KumapieColours.place
+        val sentence = chimahon.ocr.KumapieLink.sentence
+        val place = chimahon.ocr.KumapieLink.place
         val had = Cards.shownCard(context, word, reading, text)
         val srs = Cards.store(context)
         val synced = { SyncTrigger.request(context, "popup rating") }

@@ -302,7 +302,7 @@ object AnkiCardCreator {
     ): AnkiResult {
         // Anki switched off: opening a card is Anki's; AnkiDroid is never touched (no permission, no addNote).
         if (!ankiEnabled && forceOpen) return AnkiResult.NotConfigured
-        val kumapie = chimahon.ocr.KumapieColours.present(context)
+        val kumapie = chimahon.ocr.KumapieLink.present(context)
         val answer = if (!ankiEnabled && !kumapie) {
             AnkiResult.NotConfigured
         } else {

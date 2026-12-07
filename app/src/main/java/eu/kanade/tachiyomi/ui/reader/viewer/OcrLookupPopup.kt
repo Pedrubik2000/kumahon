@@ -183,11 +183,11 @@ fun OcrLookupPopup(
     val mediaDataUris = currentFrame?.mediaDataUris ?: emptyMap()
     val existingExpressions = currentFrame?.existingExpressions ?: emptySet()
     val entryJsons = currentFrame?.entryJsons
-    chimahon.ocr.KumapieColours.sentence = currentFrame?.sentence ?: fullText
+    chimahon.ocr.KumapieLink.sentence = currentFrame?.sentence ?: fullText
     // where a rating in this popup's rating row happened (a context of the card); none once the popup is closed
     androidx.compose.runtime.DisposableEffect(visible, mediaInfo) {
-        chimahon.ocr.KumapieColours.place = mediaInfo?.takeIf { visible }?.let { it.mangaTitle to it.chapterName }
-        onDispose { chimahon.ocr.KumapieColours.place = null }
+        chimahon.ocr.KumapieLink.place = mediaInfo?.takeIf { visible }?.let { it.mangaTitle to it.chapterName }
+        onDispose { chimahon.ocr.KumapieLink.place = null }
     }
     var childPopupRequest by remember { mutableStateOf<RecursivePopupRequest?>(null) }
     val entries = remember(context) { NativeEntriesController(context) }

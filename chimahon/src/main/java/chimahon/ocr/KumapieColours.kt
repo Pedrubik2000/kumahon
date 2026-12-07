@@ -2,17 +2,12 @@ package chimahon.ocr
 
 import android.content.Context
 import android.net.Uri
-import android.os.Bundle
 import android.util.Log
 import android.util.LruCache
 import chimahon.chardict.CharacterDictionary
 import chimahon.lang.JapaneseModel
 import chimahon.lang.WordColourer
 import chimahon.srs.Cards
-import kumahub.srs.PeerSync
-import kumahub.srs.Srs
-import chimahon.srs.SyncTrigger
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -23,9 +18,6 @@ import java.util.concurrent.Executors
  * the known list and marks kumapie's sync brought), on every device; kumapie's provider answers only faces, sense, marks and mining.
  */
 object KumapieColours {
-    /** kumapie's phone app, release then debug build. */
-    val PACKAGES = listOf("io.github.pedrubik2000.kumapie.mobile", "io.github.pedrubik2000.kumapie.mobile.debug")
-
     // Darker than kumapie's subtitle colours: these draw on the OCR boxes' white background.
     val COLOURS = mapOf("u" to 0xFFD32F2F.toInt(), "d" to 0xFF2E7D32.toInt(), "b" to 0xFF1565C0.toInt())
 
@@ -56,7 +48,7 @@ object KumapieColours {
     private var colourer: WordColourer? = null
 
     @Synchronized
-    private fun colourer(context: Context): WordColourer {
+    internal fun colourer(context: Context): WordColourer {
         val app = context.applicationContext
         val model = japanese ?: JapaneseModel(java.io.File(app.filesDir, "sudachi"), server = { server(app) }).also { japanese = it }
         return colourer ?: WordColourer({ Cards.store(app) }, model::words, model::autoKnown, model::spellings).also { colourer = it }
@@ -252,7 +244,7 @@ object KumapieColours {
     }
 
     private fun askFaces(context: Context, text: String, work: String?): List<Face> {
-        val authority = authority(context) ?: return emptyList()
+        val authority = KumapieLink.authority(context) ?: return emptyList()
         val out = ArrayList<Face>()
         val args = if (work == null) arrayOf(text) else arrayOf(text, work)
         context.contentResolver.query(Uri.parse("content://$authority/faces"), null, null, args, null)?.use { c ->
@@ -303,167 +295,6 @@ object KumapieColours {
     fun clear() { cache.evictAll(); faceCache.evictAll(); faceFailures.clear(); missLogged.clear(); notReadyUntil = 0; colourer?.reload(); redraws.forEach { it() } }
 
     /**
-     * kumapie's rating row (as Hoshi's popup): [bodyJson] `{action, word, reading, ease?, ms?, rated?, known?, text?}` goes to
-     * its provider's `call` ("state", "mark", "rate", "undo", "reload"); answers
-     * `{state?, marked?, rated?: {notes, cards, undo}, undone?}`,
-     * or "null" when kumapie can't (not installed, no permission). Rating and Undo need kuma3's permission, which
-     * chimahon holds for mining. Blocking: call it off the UI thread.
-     */
-    /** The sentence (OCR text block) of the popup's current lookup, set by the popup; sent along with "sense". */
-    @Volatile var sentence: String = ""
-
-    /** The manga title and chapter of the reader's open OCR popup (null: none is open, so a rating saves no context). Set by the popup. */
-    @Volatile var place: Pair<String, String>? = null
-
-    /** Where a rating happened, saved as a context of the card. */
-    private class Where(val title: String, val volume: String?, val page: Int?, val sentence: String)
-
-    /**
-     * The context of a rating: the body's optional `sentence`, `title`, `volume`, `page` (kumapie's Bundle reads only the
-     * named extras, so these never reach it), else the open popup's sentence and [place]. Null without a sentence or a title.
-     */
-    private fun whereOf(body: JSONObject): Where? {
-        val said = body.optString("sentence").ifBlank { sentence }.trim()
-        val title = body.optString("title").ifBlank { place?.first.orEmpty() }
-        if (said.isEmpty() || title.isEmpty()) return null
-        val volume = body.optString("volume").ifBlank { place?.second.orEmpty() }.ifEmpty { null }
-        return Where(title, volume, body.optInt("page", -1).takeIf { it >= 0 }, said)
-    }
-
-    private val OWN_ACTIONS = setOf("state", "rate", "undo", "mark")
-
-    /** [rate] / [undo] on kumahon's own store only (never kumapie), in [own]'s JSON; the rating's context is the open popup's sentence and place. Blocking. */
-    fun callOwn(context: Context, bodyJson: String): String = runCatching { own(context, JSONObject(bodyJson), withMarked = true) }
-        .onFailure { Log.w("KumapieColours", "own call failed: $it") }.getOrDefault("null")
-
-    private fun pageState(context: Context, body: JSONObject): String? = runCatching {
-        body.optString("word").takeIf { it.isNotBlank() }?.let { colourer(context).state(it, body.optString("text").ifBlank { it }) }
-    }.getOrNull()
-
-    /** The own card that colours [word] (or [text], the form on the page) there, by any key the page colours with; null = none. Blocking. */
-    fun cardOf(context: Context, word: String, text: String = ""): kumahub.srs.Srs.Card? = runCatching {
-        if (word.isBlank()) null else colourer(context).cardId(word, text.ifBlank { word })?.let { Cards.store(context).card(it) }
-    }.getOrNull()
-
-    /** kumapie's provider can be reached (its app is installed); false = kumahon's own store answers ratings. */
-    fun present(context: Context): Boolean = authority(context) != null
-
-    /** [call] without kumapie: the word's card in kumahon's own store answers "state", "rate" and "undo" in kumapie's JSON shape. */
-    private fun own(context: Context, body: JSONObject, withMarked: Boolean = false): String {
-        val action = body.getString("action")
-        if (action != "state" && action != "rate" && action != "undo" && action != "mark") return "null" // reload, sense: kumapie only, as before
-        val srs = Cards.store(context)
-        if (action == "mark") {
-            // No kumapie here: the mark lives in kumahon's store and goes to the hub in the next sync (progress.<device>.marked)
-            val word = body.optString("word").takeIf { it.isNotBlank() } ?: return "null"
-            val known = body.optBoolean("known")
-            srs.mark(word, known)
-            // the page's form too (となり for 隣), as kumapie marks both: the colours of the page follow
-            if (withMarked) body.optString("text").takeIf { it.isNotBlank() && it != word }?.let { srs.mark(it, known) }
-            clear()
-            if (withMarked) SyncTrigger.request(context, "mark") else Cards.later { Cards.sync(context) } // Glass: coalesced with the ratings; classic as ever
-            return JSONObject().put("marked", known).toString()
-        }
-        val card = Cards.shownCard(context, body.optString("word"), body.optString("reading"), body.optString("text"))
-            // no card: nothing rated, as before; but a word on kumapie's known list (synced) answers "k"
-            ?: return if (action == "state" && srs.isKnown(body.optString("word"), body.optString("reading"))) (if (withMarked) """{"state":"k","marked":true}""" else """{"state":"k"}""")
-            // mined on another device (no card here): the page draws it blue or green, and the popup says the same
-            else if (action == "state" && withMarked && pageState(context, body) in setOf("b", "d")) JSONObject().put("state", pageState(context, body)).put("marked", false).toString()
-            else if (action == "state" && withMarked) """{"marked":false}""" // the provider's shape for a new word: the Mark known button shows
-            else "null"
-        val out = JSONObject()
-        when (action) {
-            "state" -> { out.put("state", Srs.state(card.due)); if (withMarked) out.put("marked", srs.isKnown(body.optString("word"), body.optString("reading"))) }
-            "rate" -> {
-                srs.rate(card.id, body.optInt("ease"), answerMs = body.optLong("ms").takeIf { it > 0 })
-                out.put("state", Srs.state(srs.card(card.id)?.due))
-                out.put("rated", JSONObject().put("notes", JSONArray().put(card.id)).put("cards", 1).put("undo", card.id.toString()))
-                whereOf(body)?.let { Cards.addContext(context, card.id, it.title, it.volume, it.page, it.sentence) }
-            }
-            "undo" -> {
-                val id = body.optJSONObject("rated")?.optString("undo")?.toLongOrNull()
-                if (id == card.id && card.lastReview != null) { srs.undo(card.id); out.put("undone", true) }
-            }
-        }
-        if (action != "state") clear()
-        return out.toString()
-    }
-
-    /**
-     * kumahon is paired with a kumapie on ANOTHER device (hub not 127.0.0.1/localhost): word state (popup) comes from kumahon's own
-     * cards and the known list that sync brought, even when a kumapie is installed here. The tablet (hub 127.0.0.1) keeps its provider.
-     */
-    fun remoteHub(context: Context): Boolean = runCatching {
-        Cards.peer(context).let { it.paired() && !PeerSync.isLocalHub(it.hub()) }
-    }.getOrDefault(false)
-
-    fun call(context: Context, bodyJson: String): String = runCatching {
-        val body = JSONObject(bodyJson)
-        val action = body.getString("action")
-        val authority = authority(context)?.takeIf { !(remoteHub(context) && action in OWN_ACTIONS) }
-            ?: return@runCatching own(context, body)
-        if (action == "sense") {
-            // The AI sense box: kumapie's "sense" (check = does this word get a box, else the vote); its JSON as is.
-            val ask = Bundle().apply {
-                putString("word", body.optString("word"))
-                putString("reading", body.optString("reading"))
-                putString("sentence", sentence)
-                putBoolean("check", body.optBoolean("check"))
-            }
-            return@runCatching context.contentResolver.call(Uri.parse("content://$authority"), "sense", null, ask)
-                ?.getString("json") ?: "null"
-        }
-        val extras = Bundle().apply {
-            putString("word", body.optString("word"))
-            putString("reading", body.optString("reading"))
-            putInt("ease", body.optInt("ease"))
-            putLong("ms", body.optLong("ms"))
-            putBoolean("known", body.optBoolean("known"))
-            putString("text", body.optString("text"))
-            body.optJSONObject("rated")?.let { r ->
-                val notes = r.getJSONArray("notes")
-                putLongArray("notes", LongArray(notes.length()) { notes.getLong(it) })
-                putInt("cards", r.getInt("cards"))
-                putString("undo", r.getString("undo"))
-            }
-        }
-        val out = context.contentResolver.call(Uri.parse("content://$authority"), action, null, extras)
-            ?: return@runCatching "null"
-        if (action != "state") clear()
-        // kumapie wrote the mark; the own colours read kumahon's store: the same mark there at once (the next sync brings it anyway)
-        if (action == "mark" && out.containsKey("marked") && body.optString("word").isNotBlank()) {
-            Cards.store(context).setMarked(body.optString("word"), out.getBoolean("marked"))
-            clear()
-            Cards.later { Cards.sync(context) }
-        }
-        val answer = JSONObject().apply {
-            out.getString("state")?.let { put("state", it) }
-            if (out.containsKey("marked")) put("marked", out.getBoolean("marked"))
-            out.getLongArray("notes")?.let { notes ->
-                put("rated", JSONObject().put("notes", JSONArray(notes.toList())).put("cards", out.getInt("cards")).put("undo", out.getString("undo")))
-            }
-            if (out.containsKey("undone")) put("undone", out.getBoolean("undone"))
-        }
-        // kumapie wrote the rating (or took it back); kumahon writes no row for it: it makes sure it has its own card of the word
-        // (no meaning at hand here: empty) with this context, then one sync brings kumapie's event onto that card.
-        if (action == "rate" && (answer.optJSONObject("rated")?.optJSONArray("notes")?.length() ?: 0) > 0) {
-            val word = body.optString("word")
-            val reading = body.optString("reading")
-            val where = whereOf(body)
-            Cards.later {
-                if (word.isNotBlank()) Cards.addMined(context, word, reading, where?.sentence.orEmpty(), "", where?.title, where?.volume, where?.page)
-                Cards.sync(context)
-            }
-        } else if (action == "undo" && answer.optBoolean("undone")) {
-            Cards.later { Cards.sync(context) }
-        }
-        answer.toString()
-    }.onFailure { Log.w("KumapieColours", "kumapie call failed: $it") }.getOrDefault("null")
-
-    private fun authority(context: Context): String? =
-        PACKAGES.firstOrNull { context.packageManager.resolveContentProvider("$it.words", 0) != null }?.let { "$it.words" }
-
-    /**
      * Colours [text] with [WordColourer] and caches the answer. Until the dictionary is here (its download starts) kumapie's own
      * answer when its provider is present ([askKumapie]), else null. Null (nothing cached) when colouring is off. Blocking.
      */
@@ -493,7 +324,7 @@ object KumapieColours {
     /** kumapie's provider colours for [text] (rows start, length, status), while the own dictionary is missing; null when it can't answer. Blocking. */
     private fun askKumapie(context: Context, text: String): Entry? {
         val rows = runCatching<List<Triple<Int, Int, String>>?> {
-            val authority = authority(context) ?: return@runCatching null
+            val authority = KumapieLink.authority(context) ?: return@runCatching null
             buildList<Triple<Int, Int, String>> {
                 context.contentResolver.query(Uri.parse("content://$authority/colours"), null, null, arrayOf(text), null)?.use { c ->
                     while (c.moveToNext()) add(Triple(c.getInt(0), c.getInt(1), c.getString(2)))

@@ -644,7 +644,7 @@ private fun AiSenseBox(word: String, reading: String) {
     LaunchedEffect(word, reading) {
         suspend fun ask(check: Boolean) = withContext(Dispatchers.IO) {
             runCatching {
-                org.json.JSONObject(chimahon.ocr.KumapieColours.call(context, org.json.JSONObject().put("action", "sense").put("word", word).put("reading", reading).put("check", check).toString()))
+                org.json.JSONObject(chimahon.ocr.KumapieLink.call(context, org.json.JSONObject().put("action", "sense").put("word", word).put("reading", reading).put("check", check).toString()))
             }.getOrNull()
         }
         val check = ask(true) ?: return@LaunchedEffect

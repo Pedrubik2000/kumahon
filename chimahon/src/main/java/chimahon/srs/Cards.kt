@@ -108,7 +108,7 @@ object Cards {
      * (another spelling, the form tapped when it was mined), so the popup never calls a blue word new. [text] = the form on the page.
      */
     fun shownCard(context: Context, word: String, reading: String, text: String = ""): Srs.Card? =
-        find(context, word, reading) ?: chimahon.ocr.KumapieColours.cardOf(context, word, text)
+        find(context, word, reading) ?: chimahon.ocr.KumapieLink.cardOf(context, word, text)
 
     /** A card of this store and the interval label of each answer (Again, Hard, Good, Easy) it would get now: the step [Srs.rate] takes, without writing. */
     class Preview(val card: Srs.Card, val labels: List<String>)
