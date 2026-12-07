@@ -23,8 +23,8 @@ internal fun processImageInternal(bitmap: Bitmap): ProcessedImage {
     var resized: Bitmap? = null
     return try {
         val resizedBitmap = resizeIfNeeded(bitmap).also { resized = it }
-        val pngBytes = bitmapToPng(resizedBitmap)
-        ProcessedImage(bytes = pngBytes, width = resizedBitmap.width, height = resizedBitmap.height)
+        val uploadBytes = encodeForLens(resizedBitmap)
+        ProcessedImage(bytes = uploadBytes, width = resizedBitmap.width, height = resizedBitmap.height)
     } finally {
         if (resized != null && resized !== bitmap) {
             resized.recycle()
@@ -32,9 +32,13 @@ internal fun processImageInternal(bitmap: Bitmap): ProcessedImage {
     }
 }
 
-private fun bitmapToPng(bitmap: Bitmap): ByteArray {
+private fun encodeForLens(bitmap: Bitmap): ByteArray {
     return ByteArrayOutputStream().use { out ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        if (bitmap.hasAlpha()) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        } else {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        }
         out.toByteArray()
     }
 }
