@@ -1,6 +1,8 @@
 package chimahon.ocr
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
@@ -34,11 +36,13 @@ internal fun processImageInternal(bitmap: Bitmap): ProcessedImage {
 
 private fun encodeForLens(bitmap: Bitmap): ByteArray {
     return ByteArrayOutputStream().use { out ->
-        if (bitmap.hasAlpha()) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        } else {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        val opaque = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        Canvas(opaque).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(bitmap, 0f, 0f, null)
         }
+        opaque.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        opaque.recycle()
         out.toByteArray()
     }
 }
