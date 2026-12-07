@@ -211,8 +211,9 @@ class GlassTitleStateTest {
     @Test
     fun `select read picks read volumes on the tablet, not the reading one`() {
         val cells = selectCells()
-        GlassTitleState.selectRead(cells, 12, 13) shouldBe (3..12).toSet()
-        GlassTitleState.selectable(cells, 13) shouldBe ((3..12) + 14).toSet()
+        val board = VolumeBoard(cells, 13, 12)
+        board.selectRead shouldBe (3..12).toSet()
+        board.selectable shouldBe ((3..12) + 14).toSet()
         GlassTitleState.readNotHere(cells) shouldBe listOf(1, 2)
     }
 
@@ -227,49 +228,52 @@ class GlassTitleStateTest {
             totalKnown = true,
             failed = setOf(17),
         )
-        GlassTitleState.pick(cells, GlassTitleState.Pick.ALL) shouldBe (1..17).toSet()
-        GlassTitleState.pick(cells, GlassTitleState.Pick.READ) shouldBe (1..12).toSet()
-        GlassTitleState.pick(cells, GlassTitleState.Pick.UNREAD_HERE) shouldBe setOf(13, 14)
-        GlassTitleState.pick(cells, GlassTitleState.Pick.NOT_FETCHED) shouldBe setOf(15, 17)
-        GlassTitleState.range(cells, 5, 3) shouldBe setOf(3, 4, 5)
-        GlassTitleState.range(cells, 16, 40) shouldBe setOf(16, 17)
-        // Get: no file and not queued (read on AniList too); Delete: a file, never the one being read
-        GlassTitleState.gettable(cells, (1..17).toSet()) shouldBe listOf(1, 2, 15, 17)
-        GlassTitleState.deletable(cells, setOf(2, 3, 13, 14, 16), 13) shouldBe setOf(3, 14)
-        GlassTitleState.upTo(cells, 4) shouldBe setOf(3, 4)
+        val board = VolumeBoard(cells, 13, 12)
+        board.pick(VolumeBoard.Pick.ALL) shouldBe (1..17).toSet() - 13
+        board.pick(VolumeBoard.Pick.READ) shouldBe (1..12).toSet()
+        board.pick(VolumeBoard.Pick.UNREAD_HERE) shouldBe setOf(14)
+        board.pick(VolumeBoard.Pick.NOT_FETCHED) shouldBe setOf(15, 17)
+        board.range(5, 3) shouldBe setOf(3, 4, 5)
+        board.range(16, 40) shouldBe setOf(16, 17)
+        board.gettable((1..17).toSet()) shouldBe listOf(1, 2, 15, 17)
+        board.deletable(setOf(2, 3, 13, 14, 16)) shouldBe setOf(3, 14)
+        board.upTo(4) shouldBe setOf(3, 4)
+        board.picked(setOf(12, 13, 99)) shouldBe setOf(12)
     }
 
     @Test
     fun `quick picks and range never include the locked reading volume`() {
         val cells = selectCells() // 13 is being read
-        val locked = GlassTitleState.locked(cells, 13)
-        locked shouldBe setOf(13)
-        GlassTitleState.Pick.entries.forEach { GlassTitleState.pick(cells, it, locked).contains(13) shouldBe false }
-        GlassTitleState.pick(cells, GlassTitleState.Pick.UNREAD_HERE, locked) shouldBe setOf(14)
-        GlassTitleState.range(cells, 12, 15, locked) shouldBe setOf(12, 14, 15)
+        val board = VolumeBoard(cells, 13, 12)
+        board.locked shouldBe setOf(13)
+        VolumeBoard.Pick.entries.forEach { board.pick(it).contains(13) shouldBe false }
+        board.pick(VolumeBoard.Pick.UNREAD_HERE) shouldBe setOf(14)
+        board.range(12, 15) shouldBe setOf(12, 14, 15)
     }
 
     @Test
     fun `delete read goes for read volumes on the tablet, the sheet says what stays`() {
         val cells = selectCells()
-        val goes = GlassTitleState.selectRead(cells, 12, 13)
+        val board = VolumeBoard(cells, 13, 12)
+        val goes = board.selectRead
         goes shouldBe (3..12).toSet()
-        val sum = GlassTitleState.deleteSummary(cells, goes, 13)
+        val sum = board.deleteSummary(goes)
         sum.goes shouldBe (3..12).toList()
         sum.reading shouldBe listOf(13)
         sum.stays shouldBe listOf(14)
         sum.queued shouldBe emptyList()
         // nothing read on the tablet: no button
-        GlassTitleState.selectRead(GlassTitleState.cells(3, listOf(vol(1)), emptyMap()), 0, null) shouldBe emptySet()
+        VolumeBoard(GlassTitleState.cells(3, listOf(vol(1)), emptyMap()), null, 0).selectRead shouldBe emptySet()
         // the one being read is never in a delete, even when asked for
-        GlassTitleState.deleteSummary(cells, setOf(13, 14), 13).goes shouldBe listOf(14)
+        board.deleteSummary(setOf(13, 14)).goes shouldBe listOf(14)
     }
 
     @Test
     fun `a volume under AniList's count on the tablet counts as read, the reading one never selectable`() {
         val cells = GlassTitleState.cells(5, listOf(vol(2), vol(3, page = 7), vol(5)), emptyMap(), readUpTo = 3)
-        GlassTitleState.selectRead(cells, 3, 3) shouldBe setOf(2)
-        GlassTitleState.selectable(cells, 3) shouldBe setOf(2, 5)
+        val board = VolumeBoard(cells, 3, 3)
+        board.selectRead shouldBe setOf(2)
+        board.selectable shouldBe setOf(2, 5)
         // read AND on the device = READ with its file (the tile shows check + phone); not here = READ without; unread here = HERE
         cells[1].state shouldBe VolState.READ // vol 2, within AniList's 3, file here
         cells[1].local?.number shouldBe 2
@@ -340,11 +344,12 @@ class GlassTitleStateTest {
             readUpTo = 3,
             totalKnown = true,
         )
-        GlassTitleState.selectRead(cells, 3, 7) shouldBe setOf(2)
-        GlassTitleState.locked(cells, 7) shouldBe setOf(6, 7)
-        GlassTitleState.selectable(cells, 7) shouldBe setOf(2, 4, 5)
-        GlassTitleState.readOnlyHere(cells, setOf(2, 4, 5), 3) shouldBe listOf(4) // 5 is unread: no mark lost
-        GlassTitleState.readOnlyHere(cells, setOf(2), 3) shouldBe emptyList()
+        val board = VolumeBoard(cells, 7, 3)
+        board.selectRead shouldBe setOf(2)
+        board.locked shouldBe setOf(6, 7)
+        board.selectable shouldBe setOf(2, 4, 5)
+        board.readOnlyHere(setOf(2, 4, 5)) shouldBe listOf(4)
+        board.readOnlyHere(setOf(2)) shouldBe emptyList()
     }
 
     @Test

@@ -92,80 +92,9 @@ object GlassTitleState {
             .mapTo(mutableSetOf()) { it.url }
     }.getOrDefault(emptySet())
 
-    // Select mode (delete the files of read volumes). Locked = the Resume volume [reading] and any unread volume with
-    // a page read: labelled "Reading", never selectable.
-
-    fun locked(cells: List<VolumeCell>, reading: Int?): Set<Int> =
-        cells.filter { it.number == reading || (it.local != null && !it.local.read && it.local.lastPageRead > 0) }
-            .mapTo(linkedSetOf()) { it.number }
-
-    /** On the tablet (has a file) and not locked: the only cells selection can pick. */
-    fun selectable(cells: List<VolumeCell>, reading: Int?): Set<Int> {
-        val locked = locked(cells, reading)
-        return cells.filter { it.local != null && it.number !in locked }.mapTo(linkedSetOf()) { it.number }
-    }
-
     /** A source card draws its numbered boxes only when the source is found AND lists volumes. */
     fun showBoxes(coverage: Coverage?): Boolean =
         coverage != null && coverage.state == Coverage.State.FOUND && coverage.volumes.isNotEmpty()
-
-    /**
-     * "Select read": the selectable volumes up to AniList's [readUpTo] (their read mark survives the file: the cell
-     * stays ✓ from AniList). A volume read only here is not picked: its mark would go with the file.
-     */
-    fun selectRead(cells: List<VolumeCell>, readUpTo: Int, reading: Int?): Set<Int> {
-        val ok = selectable(cells, reading)
-        return cells.filter { it.number in ok && it.number <= readUpTo && (it.local == null || it.state == VolState.READ) }.mapTo(linkedSetOf()) { it.number }
-    }
-
-    /** Select mode's quick picks. */
-    enum class Pick { ALL, READ, UNREAD_HERE, NOT_FETCHED }
-
-    /** Read = ✓ cells (on AniList or here); unread here = on the tablet, not read; not fetched = no file, not queued. [locked] volumes are never picked. */
-    fun pick(cells: List<VolumeCell>, kind: Pick, locked: Set<Int> = emptySet()): Set<Int> = cells.filter {
-        it.number !in locked &&
-        when (kind) {
-            Pick.ALL -> true
-            Pick.READ -> it.state == VolState.READ
-            Pick.UNREAD_HERE -> it.local != null && it.state != VolState.READ
-            Pick.NOT_FETCHED -> it.local == null && (it.state == VolState.NONE || it.state == VolState.FAILED)
-        }
-    }.mapTo(linkedSetOf()) { it.number }
-
-    /** Range pick: every cell from [a] to [b], whichever comes first, except [locked] ones. */
-    fun range(cells: List<VolumeCell>, a: Int, b: Int, locked: Set<Int> = emptySet()): Set<Int> =
-        cells.filter { it.number in minOf(a, b)..maxOf(a, b) && it.number !in locked }.mapTo(linkedSetOf()) { it.number }
-
-    /** The [picked] volumes whose files can go: on the tablet and not the one being read. */
-    fun deletable(cells: List<VolumeCell>, picked: Set<Int>, reading: Int?): Set<Int> =
-        selectable(cells, reading) intersect picked
-
-    /** The [picked] volumes "Get" fetches: no file here and not queued (a read one on AniList too). */
-    fun gettable(cells: List<VolumeCell>, picked: Set<Int>): List<Int> =
-        cells.filter { it.number in picked && it.local == null && it.state in setOf(VolState.NONE, VolState.FAILED, VolState.READ) }
-            .map { it.number }
-
-    /** "Mark read up to here": volumes on the tablet numbered up to [n]. */
-    fun upTo(cells: List<VolumeCell>, n: Int): Set<Int> =
-        cells.filter { it.local != null && it.number <= n }.mapTo(linkedSetOf()) { it.number }
-
-    /** The delete sheet's boxes: [goes] lose their file; [reading] never goes; [stays] = the others on the tablet; [queued] untouched. */
-    data class DeleteSummary(val goes: List<Int>, val reading: List<Int>, val stays: List<Int>, val queued: List<Int>)
-
-    fun deleteSummary(cells: List<VolumeCell>, goes: Set<Int>, reading: Int?): DeleteSummary {
-        val locked = locked(cells, reading)
-        val here = cells.filter { it.local != null }.map { it.number }
-        return DeleteSummary(
-            goes = here.filter { it in goes && it !in locked },
-            reading = here.filter { it in locked },
-            stays = here.filter { it !in goes && it !in locked },
-            queued = cells.filter { it.state == VolState.QUEUED || it.state == VolState.DOWNLOADING }.map { it.number },
-        )
-    }
-
-    /** [picked] volumes marked read only on this tablet (above AniList's [readUpTo]): their mark goes with the file. */
-    fun readOnlyHere(cells: List<VolumeCell>, picked: Set<Int>, readUpTo: Int): List<Int> =
-        cells.filter { it.number in picked && it.number > readUpTo && it.local?.read == true }.map { it.number }
 
     /** Volumes read (on AniList or the row) whose file is not on the tablet: the note under the grid. */
     fun readNotHere(cells: List<VolumeCell>): List<Int> =

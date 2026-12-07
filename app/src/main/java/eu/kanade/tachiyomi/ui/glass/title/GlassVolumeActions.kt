@@ -147,8 +147,7 @@ internal fun SelectBar(title: String, onClose: () -> Unit, actions: (@Composable
 /** Quick picks: All, Read, On tablet unread, Not fetched, and a range (tap first, tap last). */
 @Composable
 internal fun PickRow(
-    cells: List<VolumeCell>,
-    locked: Set<Int>,
+    board: VolumeBoard,
     picked: Set<Int>,
     ranging: Boolean,
     rangeFrom: Int?,
@@ -158,12 +157,12 @@ internal fun PickRow(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                GlassTitleState.Pick.ALL to MR.strings.glass_title_pick_all,
-                GlassTitleState.Pick.READ to MR.strings.glass_title_pick_read,
-                GlassTitleState.Pick.UNREAD_HERE to MR.strings.glass_title_pick_unread_here,
-                GlassTitleState.Pick.NOT_FETCHED to MR.strings.glass_title_pick_not_fetched,
+                VolumeBoard.Pick.ALL to MR.strings.glass_title_pick_all,
+                VolumeBoard.Pick.READ to MR.strings.glass_title_pick_read,
+                VolumeBoard.Pick.UNREAD_HERE to MR.strings.glass_title_pick_unread_here,
+                VolumeBoard.Pick.NOT_FETCHED to MR.strings.glass_title_pick_not_fetched,
             ).forEach { (kind, label) ->
-                val set = GlassTitleState.pick(cells, kind, locked)
+                val set = board.pick(kind)
                 if (set.isNotEmpty()) GlassChip(stringResource(label, set.size), selected = picked == set, onClick = { onPick(set) })
             }
             GlassChip(stringResource(MR.strings.glass_title_pick_range), selected = ranging, onClick = onRange)
@@ -217,15 +216,15 @@ internal fun SelectActions(
  */
 @Composable
 internal fun BoxScope.DeleteSheet(
-    cells: List<VolumeCell>,
+    board: VolumeBoard,
     goes: Set<Int>,
-    reading: Int?,
     bytes: Long,
     onlyHere: List<Int>,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val sum = GlassTitleState.deleteSummary(cells, goes, reading)
+    val sum = board.deleteSummary(goes)
+    val cells = board.cells
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onCancel)) // dims the page behind the sheet
     val shape = RectangleShape
     Column(

@@ -12,8 +12,8 @@ class GlassUnreadTest {
         GlassTitleState.cells(5, vols, emptyMap(), readUpTo = 4)[1].state shouldBe VolState.READ
         val cells = GlassTitleState.cells(5, vols, emptyMap(), readUpTo = 4, markedUnread = setOf(1L))
         cells[1].state shouldBe VolState.HERE
-        GlassTitleState.selectRead(GlassTitleState.cells(5, vols, emptyMap(), readUpTo = 4), 4, null) shouldBe setOf(2)
-        GlassTitleState.selectRead(cells, 4, null) shouldBe emptySet()
+        VolumeBoard(GlassTitleState.cells(5, vols, emptyMap(), readUpTo = 4), null, 4).selectRead shouldBe setOf(2)
+        VolumeBoard(cells, null, 4).selectRead shouldBe emptySet()
         GlassTitleState.cells(5, listOf(LocalVolume(1L, 2, read = true, lastPageRead = 0)), emptyMap(), readUpTo = 4)[1].state shouldBe VolState.READ
     }
 

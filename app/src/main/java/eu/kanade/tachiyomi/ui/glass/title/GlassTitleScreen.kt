@@ -218,25 +218,24 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         // (a delete removes files only: rows, read marks and AniList stay)
         val readUpTo = savedVolumes
         val reading = (primary as? Primary.Resume)?.volume?.number
-        val locked = GlassTitleState.locked(cells, reading)
+        val board = VolumeBoard(cells, reading, readUpTo)
+        val locked = board.locked
         var selecting by remember { mutableStateOf(false) }
         var picked by remember { mutableStateOf(emptySet<Int>()) }
         var ranging by remember { mutableStateOf(false) }
         var rangeFrom by remember { mutableStateOf<Int?>(null) }
-        // locked volumes (the one being read) are never picked: Unread would reset its page and unprotect it
-        val pickedNow = picked intersect cells.mapNotNullTo(mutableSetOf()) { c -> c.number.takeIf { it !in locked } }
-        val deletable = GlassTitleState.deletable(cells, pickedNow, reading)
-        val gettable = GlassTitleState.gettable(cells, pickedNow)
+        val pickedNow = board.picked(picked)
+        val deletable = board.deletable(pickedNow)
+        val gettable = board.gettable(pickedNow)
         val pickedHere = cells.filter { it.number in pickedNow && it.local != null }
         var pickedBytes by remember { mutableLongStateOf(0L) }
         LaunchedEffect(deletable, local) { pickedBytes = if (deletable.isEmpty()) 0L else model.sizeOf(deletable) }
-        // "Delete read": the read volumes still on the tablet (not the one being read)
-        val readNow = GlassTitleState.selectRead(cells, readUpTo, reading)
+        val readNow = board.selectRead
         var readBytes by remember { mutableLongStateOf(model.readBytes) }
         LaunchedEffect(readNow, local) { readBytes = (if (readNow.isEmpty()) 0L else model.sizeOf(readNow)).also { model.readBytes = it } }
         var deleteAsk by remember { mutableStateOf<Set<Int>?>(null) }
         var sheetBytes by remember { mutableLongStateOf(0L) }
-        LaunchedEffect(deleteAsk, local) { sheetBytes = deleteAsk?.let { model.sizeOf(GlassTitleState.deletable(cells, it, reading)) } ?: 0L }
+        LaunchedEffect(deleteAsk, local) { sheetBytes = deleteAsk?.let { model.sizeOf(board.deletable(it)) } ?: 0L }
         val leaveSelect = {
             selecting = false
             picked = emptySet()
@@ -266,7 +265,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         val actions = VolumeActions(
             open = openVolume,
-            readUpTo = { n -> model.setRead(GlassTitleState.upTo(cells, n), true) },
+            readUpTo = { n -> model.setRead(board.upTo(n), true) },
             setRead = { v, read -> model.setRead(listOf(v.number), read) },
             bookmark = { v -> model.setBookmark(listOf(v.number), !v.bookmark) },
             delete = { n -> deleteAsk = setOf(n) },
@@ -286,7 +285,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             } else if (from == null) {
                 rangeFrom = n
             } else {
-                picked = pickedNow + GlassTitleState.range(cells, from, n, locked)
+                picked = pickedNow + board.range(from, n)
                 ranging = false
                 rangeFrom = null
             }
@@ -320,7 +319,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     actions = if (phone) null else selectActions,
                     picks = {
                         PickRow(
-                            cells, locked, pickedNow, ranging, rangeFrom,
+                            board, pickedNow, ranging, rangeFrom,
                             onPick = { picked = it; ranging = false; rangeFrom = null },
                             onRange = { ranging = !ranging; rangeFrom = null },
                         )
@@ -667,14 +666,13 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             ) { selectActions() }
             deleteAsk?.let { goes ->
                 DeleteSheet(
-                    cells = cells,
+                    board = board,
                     goes = goes,
-                    reading = reading,
                     bytes = sheetBytes,
-                    onlyHere = GlassTitleState.readOnlyHere(cells, goes, readUpTo),
+                    onlyHere = board.readOnlyHere(goes),
                     onCancel = { deleteAsk = null },
                     onConfirm = {
-                        val chosenVolumes = GlassTitleState.deletable(cells, goes, reading)
+                        val chosenVolumes = board.deletable(goes)
                         deleteAsk = null
                         leaveSelect()
                         // runs in the model's scope: leaving the page does not cancel it half-way
