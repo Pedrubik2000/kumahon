@@ -69,7 +69,6 @@ import exh.source.MERGED_SOURCE_ID
 import exh.source.getMainSource
 import exh.source.isEhBasedManga
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -91,8 +90,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
@@ -186,16 +183,12 @@ class ReaderViewModel @JvmOverloads constructor(
     )
 
 
-    private val ocrCacheMutex = Mutex()
-    private val ocrCache = LinkedHashMap<OcrCacheKey, List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>()
-    private val ocrInFlight =
-        mutableMapOf<OcrCacheKey, Deferred<List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>>()
+    private val ocrCache = OcrPageCache<OcrCacheKey, List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>(120)
     private val ocrDispatcher = Dispatchers.IO.limitedParallelism(2)
     private var ocrScanJob: Job? = null
     private var ocrScanChapterId: Long? = null
     private val ocrScannedChapterIds = mutableSetOf<Long>()
     private val ocrDiagLoggedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
-    private val maxOcrCacheEntries = 120
 
 
     private val mutableState = MutableStateFlow(State())
@@ -1760,11 +1753,7 @@ class ReaderViewModel @JvmOverloads constructor(
             ocrSource = ocrSource,
         )
 
-        ocrCacheMutex.withLock {
-            ocrCache[cacheKey]?.let { cached ->
-                return cached
-            }
-        }
+        ocrCache.get(cacheKey)?.let { return it }
 
         if (ocrSource.usesPersistentCache) {
             loadCachedOcrBlocks(page, ocrSource)?.let { cached ->
@@ -1772,8 +1761,8 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
 
-        val deferred = ocrCacheMutex.withLock {
-            ocrInFlight[cacheKey] ?: viewModelScope.async(ocrDispatcher) {
+        return ocrCache.load(cacheKey) {
+            viewModelScope.async(ocrDispatcher) {
                 withTimeoutOrNull(10_000) {
                     page.statusFlow.first { it == Page.State.Ready }
                 } ?: run {
@@ -1782,18 +1771,6 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
 
                 fetchOcrBlocks(page, ocrSource)
-            }.also { created ->
-                ocrInFlight[cacheKey] = created
-            }
-        }
-
-        return try {
-            deferred.await()
-        } finally {
-            ocrCacheMutex.withLock {
-                if (ocrInFlight[cacheKey] === deferred) {
-                    ocrInFlight.remove(cacheKey)
-                }
             }
         }
     }
@@ -1803,9 +1780,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val ocrSource = state.value.ocrSource
         val cacheKey = OcrCacheKey(chapterId = chapterId, pageIndex = page.index, ocrSource = ocrSource)
 
-        ocrCacheMutex.withLock {
-            ocrCache[cacheKey]?.let { return it }
-        }
+        ocrCache.get(cacheKey)?.let { return it }
 
         return if (ocrSource.usesPersistentCache) {
             loadCachedOcrBlocks(page, ocrSource).orEmpty()
@@ -1829,10 +1804,7 @@ class ReaderViewModel @JvmOverloads constructor(
             ?.map { it.toViewerBlock() }
             ?: return null
 
-        ocrCacheMutex.withLock {
-            ocrCache[cacheKey] = diskBlocks
-            trimOcrCacheLocked()
-        }
+        ocrCache.put(cacheKey, diskBlocks)
         logcat { "OCR disk hit: chapter=$chapterId page=${page.index} blocks=${diskBlocks.size}" }
         return diskBlocks
     }
@@ -1992,10 +1964,7 @@ class ReaderViewModel @JvmOverloads constructor(
         if (ocrSource.usesPersistentCache) {
             val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, source, page.index)
             if (diskBlocks != null && diskBlocks.isNotEmpty()) {
-                ocrCacheMutex.withLock {
-                    ocrCache[cacheKey] = diskBlocks.map { it.toViewerBlock() }
-                    trimOcrCacheLocked()
-                }
+                ocrCache.put(cacheKey, diskBlocks.map { it.toViewerBlock() })
                 logcat { "OCR disk hit: chapter=$chapterId page=${page.index} blocks=${diskBlocks.size}" }
                 return diskBlocks.map { it.toViewerBlock() }
             }
@@ -2107,10 +2076,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 language = ocrLang.bcp47,
             )
 
-            ocrCacheMutex.withLock {
-                ocrCache[cacheKey] = finalBlocks
-                trimOcrCacheLocked()
-            }
+            ocrCache.put(cacheKey, finalBlocks)
 
             val elapsedMs = SystemClock.elapsedRealtime() - startMs
             if (elapsedMs >= 1200) {
@@ -2143,13 +2109,6 @@ class ReaderViewModel @JvmOverloads constructor(
     ) {
         if (!ocrSource.usesPersistentCache) return
         ocrCacheManager.saveOcrBlocks(manga, chapter, source, pageIndex, blocks, language)
-    }
-
-    private fun trimOcrCacheLocked() {
-        while (ocrCache.size > maxOcrCacheEntries) {
-            val firstKey = ocrCache.keys.firstOrNull() ?: break
-            ocrCache.remove(firstKey)
-        }
     }
 
     @Immutable

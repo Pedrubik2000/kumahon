@@ -251,10 +251,7 @@ class ReaderActivity : BaseActivity() {
 
     private var loadingIndicator: ReaderProgressIndicator? = null
 
-    private var ocrPopupState by mutableStateOf<OcrPopupState?>(null)
-    private var ocrPopupVisible by mutableStateOf(false)
-
-    private var ocrSelectionPanelState by mutableStateOf<OcrSelectionPanelState?>(null)
+    private val lookup = ReaderLookupState()
 
     /** The page(s) "Compare on this page" (Sharper pages) shows; null = closed. */
     private var comparePages by mutableStateOf<List<ReaderPage>?>(null)
@@ -298,30 +295,6 @@ class ReaderActivity : BaseActivity() {
             }
         }
     }
-
-    data class OcrPopupState(
-        val lookupString: String,
-        val fullText: String,
-        val charOffset: Int,
-        val repository: chimahon.DictionaryRepository,
-        val anchorX: Float,
-        val anchorY: Float,
-        val anchorWidth: Float = 0f,
-        val anchorHeight: Float = 0f,
-        val isVertical: Boolean,
-        val activeProfile: chimahon.anki.AnkiProfile,
-        val mediaInfo: chimahon.MediaInfo? = null,
-        val sourcePage: ReaderPage? = null,
-        val deferredLookup: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>? = null,
-    )
-
-    private data class OcrSelectionPanelState(
-        val text: String,
-        val anchorX: Float,
-        val anchorY: Float,
-        val anchorWidth: Float,
-        val anchorHeight: Float,
-    )
 
     var isScrollingThroughPages = false
         private set
@@ -563,7 +536,7 @@ class ReaderActivity : BaseActivity() {
                     progress = state.ocrScanProgress,
                 )
 
-                ocrSelectionPanelState?.let { selectionState ->
+                lookup.panel?.let { selectionState ->
                     OcrSelectionPanel(
                         state = selectionState,
                         onDismiss = ::dismissOcrSelectionPanel,
@@ -872,29 +845,29 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
-        BackHandler(enabled = ocrPopupVisible) {
-            ocrPopupVisible = false
+        BackHandler(enabled = lookup.visible) {
+            lookup.hide()
             // Also clear the visual highlight on whichever webtoon page has an active block.
             val viewer = viewModel.state.value.viewer
         }
 
-        BackHandler(enabled = ocrSelectionPanelState != null) {
+        BackHandler(enabled = lookup.panel != null) {
             dismissOcrSelectionPanel()
         }
 
-        val popupState = ocrPopupState
-        if (popupState != null || ocrPopupVisible) {
+        val popupState = lookup.popup
+        if (lookup.composed) {
             val defaultProfile = chimahon.anki.AnkiProfile.EMPTY
             val defaultRepo = remember { dictionaryRepository }
 
             OcrLookupPopup(
-                visible = ocrPopupVisible,
+                visible = lookup.visible,
                 skipParticles = true,
-                lookupString = if (ocrPopupVisible && popupState != null) popupState.lookupString else "",
+                lookupString = if (lookup.visible && popupState != null) popupState.lookupString else "",
                 fullText = popupState?.fullText ?: "",
                 charOffset = popupState?.charOffset ?: 0,
                 onDismiss = {
-                    ocrPopupVisible = false
+                    lookup.hide()
                 },
                 repository = popupState?.repository ?: defaultRepo,
                 anchorX = popupState?.anchorX ?: 0f,
@@ -930,7 +903,7 @@ class ReaderActivity : BaseActivity() {
                     pendingGlossaryIndex = glossaryIndex
                     launchImageCropper()
                 },
-                initialLookupDeferred = if (ocrPopupVisible) popupState?.deferredLookup else null,
+                initialLookupDeferred = if (lookup.visible) popupState?.deferredLookup else null,
                 usePopup = false,
                 activeProfile = popupState?.activeProfile ?: defaultProfile,
                 onTermMatched = { charCount, _ ->
@@ -950,12 +923,7 @@ class ReaderActivity : BaseActivity() {
                     }
 
                     if (anchorRect != null) {
-                        ocrPopupState = ocrPopupState?.copy(
-                            anchorX = anchorRect.left,
-                            anchorY = anchorRect.top,
-                            anchorWidth = anchorRect.width(),
-                            anchorHeight = anchorRect.height(),
-                        )
+                        lookup.moveAnchor(anchorRect.left, anchorRect.top, anchorRect.width(), anchorRect.height())
                     }
                 },
                 titleId = viewModel.state.value.manga?.id?.toString(),
@@ -998,14 +966,14 @@ class ReaderActivity : BaseActivity() {
                                 } else {
                                     null
                                 }
-                                ocrPopupState = OcrPopupState(
-                                    lookupString, fullText, charOffset, dictionaryRepository,
-                                    rect?.left ?: anchorX, rect?.top ?: anchorY,
-                                    rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
-                                    isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup, // the tap's own lookup: the popup no longer repeats it
+                                lookup.show(
+                                    OcrPopupState(
+                                        lookupString, fullText, charOffset, dictionaryRepository,
+                                        rect?.left ?: anchorX, rect?.top ?: anchorY,
+                                        rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
+                                        isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup,
+                                    ),
                                 )
-                                ocrSelectionPanelState = null
-                                ocrPopupVisible = true
                             }
                         }
                     }
@@ -1013,25 +981,26 @@ class ReaderActivity : BaseActivity() {
                 if (viewer.onShowOcrSelectionPanel == null) {
                     viewer.onShowOcrSelectionPanel = { text, anchorX, anchorY, anchorWidth, anchorHeight, onPage, otherPage ->
                         runOnUiThread {
-                            ocrPopupVisible = false
-                            // glass: one long-press panel (bubble text + page actions)
                             if (Injekt.get<UiPreferences>().glassUi().get()) {
+                                lookup.hide()
                                 viewModel.openPageDialog(onPage, otherPage, text)
                                 return@runOnUiThread
                             }
-                            ocrSelectionPanelState = OcrSelectionPanelState(
-                                text = text,
-                                anchorX = anchorX,
-                                anchorY = anchorY,
-                                anchorWidth = anchorWidth,
-                                anchorHeight = anchorHeight,
+                            lookup.showPanel(
+                                OcrSelectionPanelState(
+                                    text = text,
+                                    anchorX = anchorX,
+                                    anchorY = anchorY,
+                                    anchorWidth = anchorWidth,
+                                    anchorHeight = anchorHeight,
+                                ),
                             )
                         }
                     }
                 }
                 if (viewer.onDismissOcrPopup == null) {
                     viewer.onDismissOcrPopup = {
-                        runOnUiThread { ocrPopupVisible = false }
+                        runOnUiThread { lookup.hide() }
                     }
                 }
             }
@@ -1151,16 +1120,17 @@ class ReaderActivity : BaseActivity() {
         } else {
             null
         }
-        ocrPopupState = OcrPopupState(
-            lookupString, text, offset, dictionaryRepository,
-            anchor.left, anchor.top, anchor.width, anchor.height,
-            false, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
+        lookup.show(
+            OcrPopupState(
+                lookupString, text, offset, dictionaryRepository,
+                anchor.left, anchor.top, anchor.width, anchor.height,
+                false, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
+            ),
         )
-        ocrPopupVisible = true
     }
 
     private fun dismissOcrSelectionPanel() {
-        ocrSelectionPanelState = null
+        lookup.closePanel()
         clearActiveOcrBlock()
     }
 
@@ -1405,13 +1375,13 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (ocrSelectionPanelState != null) {
+        if (lookup.panel != null) {
             return super.dispatchKeyEvent(event)
         }
 
         // Chimahon: Redirect volume keys to the OCR popup if it's active
-        if (ocrPopupVisible) {
-            ocrPopupState?.let { popup ->
+        if (lookup.visible) {
+            lookup.popup?.let { popup ->
                 if (event.action == KeyEvent.ACTION_DOWN &&
                     Injekt.get<DictionaryPreferences>().volumeKeyNavigation().get()
                 ) {
@@ -1438,7 +1408,7 @@ class ReaderActivity : BaseActivity() {
      * implementation.
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (ocrSelectionPanelState != null) {
+        if (lookup.panel != null) {
             return super.dispatchGenericMotionEvent(event)
         }
 
@@ -2445,7 +2415,7 @@ class ReaderActivity : BaseActivity() {
     // KMK <--
 
     private fun captureCurrentVisibleBitmap(): Bitmap? {
-        return viewModel.getCurrentPageBitmap(ocrPopupState?.sourcePage)
+        return viewModel.getCurrentPageBitmap(lookup.popup?.sourcePage)
     }
 
     private fun launchImageCropper() {
