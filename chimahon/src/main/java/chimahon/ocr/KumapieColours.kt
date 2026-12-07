@@ -464,17 +464,6 @@ object KumapieColours {
         PACKAGES.firstOrNull { context.packageManager.resolveContentProvider("$it.words", 0) != null }?.let { "$it.words" }
 
     /**
-     * [text]'s words as colours rows (start, length, status u/d/b/k), for the reader's page-words list; null when colouring is off or
-     * the dictionary isn't downloaded yet (its download starts). The same answer (and cache) the page draws with [of], so the list
-     * never calls a word new that the page shows known. Blocking: call it off the UI thread.
-     */
-    fun words(context: Context, text: String): List<Triple<Int, Int, String>>? {
-        if (!enabled(context)) return null
-        cache.get(text)?.takeIf { System.currentTimeMillis() - it.time <= MAX_AGE_MS && it.rows != null }?.let { return it.rows }
-        return ask(context.applicationContext, text)?.rows
-    }
-
-    /**
      * Colours [text] with [WordColourer] and caches the answer. Until the dictionary is here (its download starts) kumapie's own
      * answer when its provider is present ([askKumapie]), else null. Null (nothing cached) when colouring is off. Blocking.
      */

@@ -53,7 +53,7 @@ class LookupStackTest {
         LookupStack.cleanQuery(" 「給食」、 ") shouldBe "給食"
         LookupStack.cleanQuery("食べた！？") shouldBe "食べた"
         LookupStack.cleanQuery("…。") shouldBe ""
-        tabLabel("一二三四五六七八九十一二三四五六七八") shouldBe "一二三四五六七八九十一二三四五六"
+        tabLabel("一二三四五六七八九十一二三四五六七八") shouldBe "一二三四五六七八…"
     }
 
     @Test

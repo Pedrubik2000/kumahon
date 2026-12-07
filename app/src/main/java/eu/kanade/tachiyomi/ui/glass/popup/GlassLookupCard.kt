@@ -67,6 +67,8 @@ private fun readWordState(context: android.content.Context, word: String, readin
     return PopupWordState(state, answer?.optBoolean("marked") ?: false, preview, newLabels)
 }
 
+internal fun headSize(length: Int, normal: androidx.compose.ui.unit.TextUnit) = if (length > 7) 22.sp else normal
+
 internal fun stateColour(state: String?): Color = when (state) {
     "u" -> Glass.red
     "d" -> Glass.green
@@ -110,11 +112,9 @@ internal fun GlassLookupCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // a card with no entry (quick.note) is about the tapped text itself
-    val bare = quick?.takeIf { it.note != null }
-    val expression = result?.term?.expression ?: bare?.expression.orEmpty()
-    val reading = result?.term?.reading ?: bare?.reading.orEmpty()
-    val matched = result?.matched ?: bare?.matched.orEmpty()
+    val expression = result?.term?.expression.orEmpty()
+    val reading = result?.term?.reading.orEmpty()
+    val matched = result?.matched.orEmpty()
     val added = expression.isNotEmpty() && expression in existingExpressions
     // Word card A: the Add button turns to "Added · Undo" at the press and stays so while this popup is open (the card appears under it).
     val mineKey = WordMine.key(expression, reading)
@@ -232,7 +232,7 @@ internal fun GlassLookupCard(
                     for ((text, ruby) in pieces) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
-                            Text(text, color = stateColour(state), fontSize = if (phone) Glass.title else Glass.hero, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (phone) 36.sp else 44.sp)
+                            Text(text, color = stateColour(state), fontSize = headSize(pieces.sumOf { it.first.length }, if (phone) Glass.title else Glass.hero), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (phone) 36.sp else 44.sp)
                         }
                     }
                 }
@@ -248,16 +248,11 @@ internal fun GlassLookupCard(
                     }
                 }
             }
-            // Mark known also for a word mined elsewhere (rating buttons, no card here yet): else the popup has no way to mark it
-            if (hasCard || makesCard) GlassRoundButton("check", ::mark, outlined = true, description = "Marked known", tint = if (word?.marked == true) Glass.green else null)
             if (hasCard) {
                 val openable = ankiEnabled && added
-                Box(
-                    Modifier.size(Glass.button).clip(RectangleShape).background(Glass.soft2).clickable(enabled = openable) { press("open") },
-                    contentAlignment = Alignment.Center,
-                ) { GlassIcon("cards", size = 22.dp, tint = Glass.blue, contentDescription = "Card") }
+                GlassRoundButton("cards", { press("open") }, enabled = openable, description = "Card", tint = if (openable) Glass.ice else Glass.secondary)
             }
-            if (audioEnabled && result != null) GlassRoundButton("speaker", { press("audio") }, Modifier.size(56.dp), outlined = true, description = "Play audio", iconSize = 28.dp)
+            if (audioEnabled && result != null) GlassRoundButton("speaker", { press("audio") }, description = "Play audio", tint = Glass.secondary)
         }
 
         // ── dictionary jump chips ──
@@ -274,25 +269,23 @@ internal fun GlassLookupCard(
                 }
             }
         } else Box(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.line))
         Box(Modifier.weight(1f)) { content() }
 
-        // ── the bar at the thumb ──
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.line))
-        Column(Modifier.fillMaxWidth().background(Glass.panel).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().background(Glass.raised).padding(horizontal = 14.dp, vertical = 12.dp)) {
             when {
                 result == null || state == null -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Arrows(arrowsEnabled, ::step) }
                 bar == PopupLogic.Bar.MINE -> AddBar(word?.marked == true, mineStatus, WordMine.canUndo(mineKey), alts?.target, ::mark, ::add, ::unmine, ::add) { Arrows(arrowsEnabled, ::step) }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassIcon("cards", size = 16.dp, tint = if (bar == PopupLogic.Bar.RATE_DUE) Glass.green else Glass.blue)
+                        GlassRoundButton("check", ::mark, description = "Marked known", tint = if (word?.marked == true) Glass.ice else Glass.secondary)
+                        GlassIcon("cards", size = 16.dp, tint = Glass.ice)
                         val done = answered
-                        Text(if (done != null) "Answered: ${done.first}" else PopupLogic.barLine(bar), color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.weight(1f))
-                        if (done != null) Pill("Undo", ::undo, small = true, icon = "undo", enabled = !undoing)
-                        Arrows(arrowsEnabled, ::step, small = true)
+                        Text(if (done != null) "Answered: ${done.first}" else PopupLogic.barLine(bar), color = Glass.secondary, fontSize = Glass.body, modifier = Modifier.weight(1f))
+                        if (done != null) Pill("Undo", ::undo, small = true, icon = "undo", enabled = !undoing, onRaised = true)
+                        Arrows(arrowsEnabled, ::step)
                     }
                     if (answered == null) Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in 1..4) RateButton(PopupLogic.RATINGS[i - 1], (word?.preview?.labels ?: word?.newLabels)?.getOrNull(i - 1), i == 3, i == 1, Modifier.weight(1f)) { rate(i) }
+                        for (i in 1..4) RateButton(PopupLogic.RATINGS[i - 1], (word?.preview?.labels ?: word?.newLabels)?.getOrNull(i - 1), i == 3, Modifier.weight(1f)) { rate(i) }
                     }
                 }
             }
@@ -313,18 +306,17 @@ internal fun GlassLookupCard(
 }
 
 @Composable
-private fun Arrows(enabled: Boolean, step: (Int) -> Unit, small: Boolean = false) {
+private fun Arrows(enabled: Boolean, step: (Int) -> Unit) {
     if (!enabled) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val m = if (small) Modifier.size(36.dp) else Modifier
-        GlassRoundButton("arrowUp", { step(-1) }, m, outlined = true, description = "Previous")
-        GlassRoundButton("arrowDown", { step(1) }, m, outlined = true, description = "Next")
+        GlassRoundButton("arrowUp", { step(-1) }, description = "Previous", tint = Glass.secondary)
+        GlassRoundButton("arrowDown", { step(1) }, description = "Next", tint = Glass.secondary)
     }
 }
 
 /** One of Again / Hard / Good / Easy with its interval (when kumahon has the card's FSRS state); Good is the white one. */
 @Composable
-internal fun RateButton(label: String, interval: String?, good: Boolean, again: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun RateButton(label: String, interval: String?, good: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RectangleShape
     Column(
         modifier.fillMaxWidth().height(60.dp).clip(shape)
@@ -332,10 +324,10 @@ internal fun RateButton(label: String, interval: String?, good: Boolean, again: 
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        if (interval != null) Text(interval, color = if (good) Glass.onInk else Glass.ink, fontSize = Glass.heading, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (interval != null) Text(interval, color = if (good) Glass.onInk else Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
-            label, fontSize = if (interval != null) Glass.body else Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip,
-            color = if (good) Glass.onInk.copy(alpha = 0.6f) else if (again) Glass.red else Glass.secondary,
+            label, fontSize = if (interval != null) Glass.body else Glass.label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Clip,
+            color = if (good) Glass.onInk.copy(alpha = 0.65f) else Glass.secondary,
         )
     }
 }
@@ -376,9 +368,9 @@ internal fun PitchRows(reading: String, result: LookupResult, diagram: Boolean, 
         val pitch = kumahub.glossary.Reading.pitch(reading, n) ?: continue
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PitchMorae(reading, n, diagram)
-            if (number) Text("[$n]", color = Glass.ink.copy(alpha = 0.85f), fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RectangleShape).background(Glass.ink.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
-            if (text) Text(pitch.name, color = Glass.secondary, fontSize = Glass.caption)
+            if (number) Text("$n", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(Glass.soft2).padding(horizontal = 7.dp, vertical = 1.dp))
+            if (text) Text(pitch.name, color = Glass.secondary, fontSize = Glass.body)
         }
     }
 }

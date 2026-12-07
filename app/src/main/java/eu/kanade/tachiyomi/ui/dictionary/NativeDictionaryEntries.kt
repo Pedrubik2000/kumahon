@@ -261,8 +261,10 @@ internal fun NativeDictionaryEntries(
             when (val row = rows[n]) {
                 is ER.Head -> {
                     val r = results[row.entry]
+                    val prev = results.getOrNull(row.entry - 1)?.term
                     EntryHead(
                         r, ctx, wordAudioEnabled, hasAnki, Triple(showPitchDiagram, showPitchNumber, showPitchText), kanji, added = r.term.expression in existingExpressions, preventDuplicate = profile.ankiDupAction == "prevent",
+                        repeat = prev != null && prev.expression == r.term.expression && prev.reading == r.term.reading,
                         audio = { controller.audio(r.term.expression, r.term.reading) },
                         mine = { onAnki(row.entry, -1, controller.selectedDict[row.entry].orEmpty(), "", false) },
                         open = { onAnki(row.entry, -1, controller.selectedDict[row.entry].orEmpty(), "", true) },
@@ -303,12 +305,12 @@ private class Ctx(val media: Map<String, String>, val look: ((String, androidx.c
 // ── headword row of an entry the card does not draw ────────────────────────
 
 @Composable
-private fun EntryHead(r: LookupResult, ctx: Ctx, audioOn: Boolean, ankiOn: Boolean, pitch: Triple<Boolean, Boolean, Boolean>, onKanji: ((String, androidx.compose.ui.geometry.Offset) -> Unit)?, added: Boolean, preventDuplicate: Boolean, audio: () -> Unit, mine: () -> Unit, open: () -> Unit) {
+private fun EntryHead(r: LookupResult, ctx: Ctx, audioOn: Boolean, ankiOn: Boolean, pitch: Triple<Boolean, Boolean, Boolean>, onKanji: ((String, androidx.compose.ui.geometry.Offset) -> Unit)?, added: Boolean, preventDuplicate: Boolean, repeat: Boolean, audio: () -> Unit, mine: () -> Unit, open: () -> Unit) {
     val t = r.term
     Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                for ((text, ruby) in Reading.furigana(t.expression.ifEmpty { r.matched }, t.reading)) {
+                if (!repeat) for ((text, ruby) in Reading.furigana(t.expression.ifEmpty { r.matched }, t.reading)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = 10.sp, maxLines = 1)
                         Row {
@@ -342,16 +344,15 @@ private fun IconBox(icon: String, onClick: () -> Unit, description: String) {
 @Composable
 private fun DictHeader(d: Dict, open: Boolean, selected: Boolean, toggle: () -> Unit, select: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 6.dp).then(if (open) Modifier else Modifier.background(Glass.soft2.copy(alpha = 0.45f)))
-            .combinedClickable(onClick = toggle, onLongClick = select).height(34.dp).padding(horizontal = if (open) 0.dp else 10.dp),
+        Modifier.fillMaxWidth().padding(top = 14.dp).combinedClickable(onClick = toggle, onLongClick = select).height(34.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(d.label.uppercase(), color = if (selected) Glass.ice else Glass.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1,
+        Text(d.label.uppercase(), color = if (selected) Glass.ice else Glass.secondary, fontSize = 12.sp, letterSpacing = 1.44.sp, maxLines = 1,
             textDecoration = if (selected) TextDecoration.Underline else null, modifier = Modifier.widthIn(max = 180.dp))
-        Text(if (open) "" else d.firstMeaning, color = Glass.secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(if (open) "" else d.firstMeaning, color = Glass.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (open) Spacer(Modifier.weight(1f))
-        Text(if (d.senses == 1) "1 sense" else "${d.senses} senses", color = Glass.secondary, fontSize = 13.sp, maxLines = 1)
-        GlassIcon(if (open) "chevDown" else "chevRight", size = 14.dp, tint = Glass.secondary)
+        Text(if (d.senses == 1) "1 sense" else "${d.senses} senses", color = Glass.secondary, fontSize = 12.sp, maxLines = 1)
+        GlassIcon(if (open) "chevUp" else "chevDown", size = 14.dp, tint = Glass.secondary)
     }
 }
 
@@ -383,7 +384,7 @@ private fun BlockView(b: Block, ctx: Ctx, first: Boolean, role: String?) {
         is GlossaryTree.Box -> when {
             b.role == "attribution" -> Text(
                 b.blocks.joinToString(" ") { (it as? GlossaryTree.Para)?.text.orEmpty() },
-                color = Glass.secondary, fontSize = 11.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp),
+                color = Glass.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
             )
             b.role == "forms" -> Forms(b, ctx)
             b.summary != null -> Fold(b.summary!!.text, b.open || first, ctx) { Blocks(b.blocks, ctx, Modifier.padding(start = 18.dp), first) }
@@ -406,8 +407,8 @@ private fun ListView(l: GlossaryTree.ListBlock, ctx: Ctx, first: Boolean) {
             val box = item.blocks.singleOrNull() as? GlossaryTree.Box
             if (box?.role == "forms") { Forms(box, ctx); return@forEachIndexed }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                val marker = item.marker ?: if (l.ordered) "${n + 1}." else "•"
-                Text(marker, color = Glass.ice, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.widthIn(min = 20.dp).padding(end = 6.dp))
+                val marker = item.marker ?: if (l.ordered) "${n + 1}" else "•"
+                Text(marker, color = Glass.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.widthIn(min = 20.dp).padding(end = 6.dp))
                 Blocks(item.blocks, ctx, Modifier.weight(1f), first = first && n == 0)
             }
         }
@@ -430,7 +431,9 @@ private fun SenseGroup(box: GlossaryTree.Box, ctx: Ctx, first: Boolean) {
         } else rest += b
     }
     Column(Modifier.fillMaxWidth()) {
-        ParaView(GlossaryTree.Para(tags + GlossaryTree.Text(" ") + (line ?: emptyList())), ctx, null)
+        val names = tags.filterIsInstance<GlossaryTree.Tag>().joinToString(" · ") { it.text.uppercase() }
+        if (names.isNotEmpty()) Text(names, color = Glass.secondary, fontSize = 12.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 2.dp))
+        if (line != null) ParaView(GlossaryTree.Para(line), ctx, null)
         if (rest.isNotEmpty()) Blocks(rest, ctx, Modifier.padding(start = 4.dp), first)
     }
 }
@@ -451,7 +454,7 @@ private fun Fold(title: String, open0: Boolean, ctx: Ctx, body: @Composable () -
     var open by remember { mutableStateOf(open0) }
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 20.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         GlassIcon(if (open) "chevDown" else "chevRight", size = 12.dp, tint = Glass.secondary)
-        Text(title, color = Glass.secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, color = Glass.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (open) body()
 }
@@ -476,7 +479,7 @@ private fun Forms(box: GlossaryTree.Box, ctx: Ctx) {
 private fun TableView(t: GlossaryTree.Table, ctx: Ctx) {
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         t.rows.forEachIndexed { n, row ->
-            Row(Modifier.fillMaxWidth().then(if (n % 2 == 1) Modifier.background(Glass.soft2.copy(alpha = 0.3f)) else Modifier)) {
+            Row(Modifier.fillMaxWidth()) {
                 for (c in row) Box(Modifier.weight(c.colSpan.toFloat()).padding(horizontal = 4.dp, vertical = 2.dp)) {
                     Blocks(c.blocks, ctx)
                 }
@@ -534,7 +537,7 @@ private fun PlainLine(p: GlossaryTree.Para, ctx: Ctx, size: androidx.compose.ui.
                 )) { append(n.text) }
                 pop()
             }
-            is GlossaryTree.Tag -> withStyle(SpanStyle(color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, background = FreqBand.tagColour(n.text, n.code))) { append(" ${n.text} ") }.also { append(" ") }
+            is GlossaryTree.Tag -> withStyle(SpanStyle(color = Glass.secondary, fontSize = 12.sp, letterSpacing = 1.2.sp)) { append(n.text.uppercase()) }.also { append(" ") }
             GlossaryTree.Break -> append("\n")
             is GlossaryTree.Img -> {}
         }
@@ -611,20 +614,21 @@ internal val LocalDictName = compositionLocalOf { "" }
 // ── a kanji entry (type "kanji" lookups) ────────────────────────────────────
 
 @Composable
+private fun KanjiRow(label: String, value: String) = Row(verticalAlignment = Alignment.Top) {
+    Text(label.uppercase(), color = Glass.secondary, fontSize = 12.sp, letterSpacing = 1.44.sp, modifier = Modifier.width(88.dp))
+    Text(value, color = Glass.ink, fontSize = Glass.body)
+}
+
+@Composable
 private fun KanjiCard(k: org.json.JSONObject) {
     fun list(key: String) = k.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(k.optString("character"), color = Glass.ink, fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            Column {
-                list("onyomi").takeIf { it.isNotEmpty() }?.let { Text("音 " + it.joinToString("、"), color = Glass.ink, fontSize = Glass.body) }
-                list("kunyomi").takeIf { it.isNotEmpty() }?.let { Text("訓 " + it.joinToString("、"), color = Glass.ink, fontSize = Glass.body) }
-                Text(k.optString("dictName").uppercase(), color = Glass.secondary, fontSize = 11.sp, letterSpacing = 0.8.sp)
-            }
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(k.optString("dictName").uppercase(), color = Glass.secondary, fontSize = 12.sp, letterSpacing = 1.44.sp)
+        Text(k.optString("character"), color = Glass.ink, fontSize = 48.sp, fontWeight = FontWeight.Bold)
         list("definitions").forEach { Text(it, color = Glass.ink, fontSize = Glass.body) }
-        k.optJSONObject("stats")?.let { s -> s.keys().asSequence().joinToString("  ·  ") { "$it ${s.optString(it)}" } }?.takeIf { it.isNotEmpty() }
-            ?.let { Text(it, color = Glass.secondary, fontSize = Glass.caption) }
+        list("onyomi").takeIf { it.isNotEmpty() }?.let { KanjiRow("On", it.joinToString("、")) }
+        list("kunyomi").takeIf { it.isNotEmpty() }?.let { KanjiRow("Kun", it.joinToString("、")) }
+        k.optJSONObject("stats")?.let { s -> s.keys().asSequence().forEach { KanjiRow(it, s.optString(it)) } }
     }
 }
 

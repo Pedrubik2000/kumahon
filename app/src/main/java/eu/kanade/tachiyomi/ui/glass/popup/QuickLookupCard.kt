@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chimahon.LookupResult
 import eu.kanade.presentation.glass.Glass
-import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassRoundButton
 import eu.kanade.presentation.glass.Pill
 
@@ -64,19 +63,7 @@ internal class QuickModel(
     /** The first shown entry as a character card (null: an ordinary word), and the dictionary its face is read from. */
     val char: chimahon.chardict.CharacterEntry.Card? = null,
     val charDict: String = "",
-    /** Not null = no entry to draw (word card A, E1 "No entry in your dictionaries" / E8 "Loading dictionaries…"): this dim line stands for the meanings, and + Add adds the bare word. */
-    val note: String? = null,
-    /** The lookup is still running: + Add is greyed until the real card replaces this one. */
-    val loading: Boolean = false,
-) {
-    companion object {
-        /** The tapped text as a card without an entry: the reading is the text itself when it is kana, else empty. */
-        fun bare(text: String, note: String, loading: Boolean = false) = QuickModel(
-            text, text.takeIf { t -> t.all { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヺ' || it == 'ー' } }.orEmpty(), text,
-            QuickMeaning.Card("", emptyList(), emptyList(), emptyList(), 0), null, 0, null, note = note, loading = loading,
-        )
-    }
-}
+)
 
 /** Null = nothing to draw (no meaning text) or anything went wrong: the caller then shows today's popup. Never throws. */
 internal fun quickModel(result: LookupResult?, context: android.content.Context): QuickModel? = runCatching {
@@ -152,7 +139,7 @@ internal fun QuickLookupCard(
         modifier.wrapContentHeight(Alignment.Top, unbounded = true).fillMaxWidth()
             .then(if (ch == null) Modifier.heightIn(max = maxHeight) else Modifier)
             .onSizeChanged { onHeight(it.height) }
-            .background(Glass.panel).clickable(onClick = actions.open).padding(16.dp),
+            .background(Glass.raised).clickable(onClick = actions.open).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(if (ch == null) 6.dp else 10.dp),
     ) {
         if (ch != null) CharacterTop(model.expression, model.reading, model.matched, model.charDict, ch, media, colour, audioEnabled, actions.audio) else {
@@ -161,11 +148,11 @@ internal fun QuickLookupCard(
                 for ((text, ruby) in kumahub.glossary.Reading.furigana(model.expression.ifEmpty { model.matched }, model.reading)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
-                        Text(text, color = colour, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
+                        Text(text, color = colour, fontSize = headSize(model.expression.ifEmpty { model.matched }.length, 32.sp), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
                     }
                 }
             }
-            if (audioEnabled && model.note == null) GlassRoundButton("speaker", actions.audio, Modifier.size(40.dp), description = "Play audio")
+            if (audioEnabled) GlassRoundButton("speaker", actions.audio, description = "Play audio", tint = Glass.secondary)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val diagram = model.pitch != null && showPitchDiagram
@@ -174,10 +161,10 @@ internal fun QuickLookupCard(
             else if (model.reading.isNotEmpty() && model.reading != model.expression) Text(model.reading, color = Glass.ink, fontSize = Glass.body, maxLines = 1)
             model.pitch?.let { n ->
                 Text(
-                    "$n", color = Glass.ink, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RectangleShape).background(Glass.soft2).padding(horizontal = 6.dp, vertical = 1.dp),
+                    "$n", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(Glass.soft2).padding(horizontal = 7.dp, vertical = 1.dp),
                 )
-                if (showPitchText) Text(QuickMeaning.patternKanji(n, model.moraCount), color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
+                if (showPitchText) Text(QuickMeaning.patternKanji(n, model.moraCount), color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
             }
             if (model.frequency != null) {
                 eu.kanade.tachiyomi.ui.dictionary.FreqBand.Pill(model.frequency)
@@ -185,10 +172,10 @@ internal fun QuickLookupCard(
         }
         if (state != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(8.dp).clip(RectangleShape).background(colour))
-            Text(status, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val m = model.meaning
-        if (model.note != null) Text(model.note, color = Glass.secondary, fontSize = Glass.body, modifier = Modifier.padding(top = 6.dp)) else Text(
+        Text(
             (listOf(m.dictionary) + m.tags).joinToString(" · ").uppercase(), color = Glass.secondary, fontSize = 11.sp,
             letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
         )
@@ -224,23 +211,20 @@ internal fun QuickLookupCard(
         }
         when {
             state == null -> Unit
-            bar == PopupLogic.Bar.MINE -> AddBar(marked, mine, undoable, alts?.target, actions.mark, actions.mine, actions.unmine, actions.mine, enabled = !model.loading) { QuickArrows(arrowsEnabled, actions.open) }
+            bar == PopupLogic.Bar.MINE -> AddBar(marked, mine, undoable, alts?.target, actions.mark, actions.mine, actions.unmine, actions.mine) { QuickArrows(arrowsEnabled, actions.open) }
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hasCard) GlassRoundButton("check", actions.mark, Modifier.size(40.dp), description = "Marked known", tint = if (marked) Glass.green else null)
-                    Box(
-                        Modifier.size(40.dp).clip(RectangleShape).background(Glass.soft2).clickable(enabled = canOpenCard, onClick = actions.openCard),
-                        contentAlignment = Alignment.Center,
-                    ) { GlassIcon("cards", size = 22.dp, tint = Glass.blue, contentDescription = "Card") }
+                    if (hasCard) GlassRoundButton("check", actions.mark, description = "Marked known", tint = if (marked) Glass.ice else Glass.secondary)
+                    GlassRoundButton("cards", actions.openCard, enabled = canOpenCard, description = "Card", tint = if (canOpenCard) Glass.ice else Glass.secondary)
                     Box(Modifier.weight(1f))
                     if (answered != null) {
-                        Text("Answered: $answered", color = Glass.secondary, fontSize = Glass.caption)
-                        Pill("Undo", actions.undo, small = true, icon = "undo", enabled = !undoing)
+                        Text("Answered: $answered", color = Glass.secondary, fontSize = Glass.body)
+                        Pill("Undo", actions.undo, small = true, icon = "undo", enabled = !undoing, onRaised = true)
                     }
                     QuickArrows(arrowsEnabled, actions.open)
                 }
                 if (answered == null) Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (i in 1..4) RateButton(PopupLogic.RATINGS[i - 1], labels?.getOrNull(i - 1), i == 3, i == 1, Modifier.weight(1f)) { actions.rate(i) }
+                    for (i in 1..4) RateButton(PopupLogic.RATINGS[i - 1], labels?.getOrNull(i - 1), i == 3, Modifier.weight(1f)) { actions.rate(i) }
                 }
             }
         }
@@ -252,8 +236,8 @@ internal fun QuickLookupCard(
 private fun QuickArrows(enabled: Boolean, open: () -> Unit) {
     if (!enabled) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassRoundButton("arrowUp", open, Modifier.size(40.dp), description = "Open")
-        GlassRoundButton("arrowDown", open, Modifier.size(40.dp), description = "Open")
+        GlassRoundButton("arrowUp", open, description = "Open", tint = Glass.secondary)
+        GlassRoundButton("arrowDown", open, description = "Open", tint = Glass.secondary)
     }
 }
 
@@ -304,35 +288,28 @@ internal fun ColumnScope.CharacterTop(
                     for ((text, ruby) in kumahub.glossary.Reading.furigana(expression.ifEmpty { matched }, reading)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(ruby.ifEmpty { " " }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
-                            Text(text, color = colour, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
+                            Text(text, color = colour, fontSize = headSize(expression.ifEmpty { matched }.length, 32.sp), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 38.sp)
                         }
                     }
                 }
-                if (audioEnabled) GlassRoundButton("speaker", audio, Modifier.size(40.dp), description = "Play audio")
+                if (audioEnabled) GlassRoundButton("speaker", audio, description = "Play audio", tint = Glass.secondary)
             }
             Text(
                 buildAnnotatedString {
                     if (ch.native != null) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(ch.native) }; append(" · ") }
                     withStyle(SpanStyle(color = Glass.secondary)) { append(ch.romaji) }
                 },
-                color = Glass.ink, fontSize = Glass.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Glass.ink, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (ch.role != null || ch.honorific != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ch.role?.let { Chip(it, Glass.ice, Glass.panel) }
-                ch.honorific?.let { Chip(it, Glass.soft2, Glass.ink) }
+            if (ch.role != null || ch.honorific != null) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
+                ch.role?.let { Text(it.uppercase(), color = Glass.secondary, fontSize = Glass.caption, letterSpacing = 1.4.sp, maxLines = 1) }
+                ch.honorific?.let { Text(it, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             ch.series?.let { Text(it, color = Glass.secondary, fontSize = Glass.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
-    ch.description?.let { Text(it, color = Glass.ink, fontSize = Glass.body, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
+    ch.description?.let { Text(it, color = Glass.ink, fontSize = Glass.label, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
     if (!full) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        GlassIcon("chevDown", size = 16.dp, tint = Glass.ice)
-        Text(buildAnnotatedString { withStyle(SpanStyle(color = Glass.ice)) { append("More") }; append(" · tap to open") }, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
+        Text(buildAnnotatedString { withStyle(SpanStyle(color = Glass.ice, fontWeight = FontWeight.Bold)) { append("More") }; append(" · tap to open") }, color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
     }
-}
-
-@Composable
-private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
-    Text(text, color = fg, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.background(bg).padding(horizontal = 9.dp, vertical = 3.dp))
 }

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.glass.popup
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -34,19 +33,18 @@ internal fun AddBar(
     onUndo: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     arrows: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (status == null) {
-            GlassRoundButton("check", onMark, description = if (marked) "Marked known" else "Mark known", tint = if (marked) Glass.green else null)
-            if (marked) { Pill("Add anyway", onAdd, small = true, enabled = enabled); Row(Modifier.weight(1f)) {} }
-            else Pill(if (target != null) "Add · $target" else "Add", onAdd, Modifier.weight(1f), primary = true, icon = "plus", centered = true, enabled = enabled)
+            GlassRoundButton("check", onMark, description = if (marked) "Marked known" else "Mark known", tint = if (marked) Glass.ice else Glass.secondary)
+            if (marked) { Pill("Add anyway", onAdd, small = true, onRaised = true); Row(Modifier.weight(1f)) {} }
+            else Pill(if (target != null) "Add · $target" else "Add", onAdd, Modifier.weight(1f), primary = true, icon = "plus", centered = true)
         } else {
             val failed = status == WordMine.S.FAILED
-            Row(Modifier.weight(1f).height(Glass.button).background(Glass.soft2).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassIcon(if (failed) "alert" else "check", size = 18.dp, tint = if (failed) Glass.red else Glass.green)
-                Text(if (failed) "Not added" else "Added", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+            Row(Modifier.weight(1f).height(Glass.button).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassIcon(if (failed) "alert" else "check", size = 18.dp, tint = if (failed) Glass.ink else Glass.ice)
+                Text(if (failed) "Not added" else "Added", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (failed || undoable) Row(Modifier.fillMaxHeight().clickable(onClick = if (failed) onRetry else onUndo).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (failed) "Retry" else "Undo", color = Glass.ice, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
                 }

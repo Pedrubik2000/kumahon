@@ -24,7 +24,7 @@ internal data class LookupStack(
     val currentFrame: LookupFrame? get() = stack.getOrNull(activeIndex)
 
     fun buildTabs(): List<TabInfo> = stack.mapIndexed { i, frame ->
-        TabInfo(label = frame.query.take(16), active = i == activeIndex)
+        TabInfo(label = frame.query.take(8) + if (frame.query.length > 8) "…" else "", active = i == activeIndex)
     }
 
     fun push(frame: LookupFrame): LookupStack {

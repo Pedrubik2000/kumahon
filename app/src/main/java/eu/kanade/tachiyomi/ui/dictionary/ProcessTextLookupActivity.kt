@@ -60,6 +60,7 @@ private fun ProcessTextLookupOverlay(
     val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
     val activeProfile = remember { dictionaryPreferences.profileStore.getActiveProfile() }
     val repository = remember { Injekt.get<DictionaryRepository>() }
+    val glassUi = remember { Injekt.get<eu.kanade.domain.ui.UiPreferences>().glassUi().get() }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -96,6 +97,7 @@ private fun ProcessTextLookupOverlay(
                 activeProfile = activeProfile,
                 type = "novel",
                 usePopup = false,
+                glass = glassUi,
             )
         }
     }

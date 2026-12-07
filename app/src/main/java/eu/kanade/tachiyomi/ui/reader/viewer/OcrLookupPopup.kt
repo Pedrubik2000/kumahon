@@ -19,6 +19,12 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -33,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +49,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,6 +65,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
+import eu.kanade.tachiyomi.ui.dictionary.TabInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -248,33 +267,19 @@ fun OcrLookupPopup(
     // word card A: the result the quick card shows (0 = the match; a folded alternative picked = its index) and whether the folded rows are all open
     var quickPick by remember(results.firstOrNull()) { mutableIntStateOf(0) }
     var altsOpen by remember(results.firstOrNull()) { mutableStateOf(false) }
-    // E1 / E8: no entry for the tap, or the lookup (the dictionaries) still running after 350 ms: a card with the tapped character and a dim line; + Add adds it bare
     var slowLookup by remember(lookupString, visible) { mutableStateOf(false) }
     LaunchedEffect(lookupString, visible) { if (visible && lookupString.isNotEmpty()) { delay(350); slowLookup = true } }
     val lookedUp = currentFrame?.query == lookupString
-    // the headword of a card with no entry: the splitter's word at the tap (the page's own word list), the first character when there is none; null until known
-    val tapSentence = currentFrame?.sentence ?: fullText
-    val tapOffset = currentFrame?.sentenceOffset ?: charOffset
-    var splitWord by remember(lookupString, tapSentence) { mutableStateOf<String?>(null) }
-    LaunchedEffect(lookupString, tapSentence, tapOffset, visible) {
-        if (visible && glassCard && lookupString.isNotEmpty()) splitWord = withContext(Dispatchers.IO) {
-            val first = lookupString.take(Character.charCount(lookupString.codePointAt(0)))
-            runCatching { chimahon.ocr.KumapieColours.words(context, tapSentence) }.getOrNull()
-                ?.firstOrNull { (start, length, _) -> tapOffset >= start && tapOffset < start + length && start + length <= tapSentence.length }
-                ?.let { (start, length, _) -> tapSentence.substring(start, start + length).trim() }
-                ?.takeIf { it.isNotEmpty() && WordCardLogic.opensCard(it) } ?: first
-        }
-    }
-    val bareNote = when {
-        !glassCard || !quickCardPref || fullOpened || !visible || splitWord == null -> null
-        !lookedUp -> "Loading dictionaries…".takeIf { slowLookup && errorMessage == null }
-        results.isEmpty() && !isLoading && errorMessage == null && currentFrame?.entryJsons == null -> "No entry in your dictionaries"
+    val rootDone = lookupStackState.stack.firstOrNull()?.query == lookupString
+    val status = when {
+        !glass || !visible -> null
+        errorMessage != null -> LookupStatus.Error
+        slowLookup && (isLoading || !rootDone) -> LookupStatus.Loading
+        rootDone && !isLoading && results.isEmpty() && currentFrame?.entryJsons == null -> LookupStatus.Empty
         else -> null
     }
-    val bareText = splitWord?.takeIf { WordCardLogic.opensCard(it) }
-    val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref, bareNote, bareText) {
-        if (bareNote != null && bareText != null) QuickModel.bare(bareText, bareNote, loading = !lookedUp)
-        else if (glassCard && quickCardPref && lookedUp) quickModel(results.getOrNull(quickPick), context) else null
+    val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref, status) {
+        if (glassCard && quickCardPref && lookedUp && status == null) quickModel(results.getOrNull(quickPick), context) else null
     }
     val altGlosses = remember(results) { results.map { r -> lazy { quickModel(r, context)?.meaning?.lines?.firstOrNull().orEmpty() } } } // each row's model once
     val quickAlts = remember(results, quickPick, altsOpen, quickCard != null) {
@@ -289,14 +294,14 @@ fun OcrLookupPopup(
     if (skipParticles && !isRecursiveChild) LaunchedEffect(results.firstOrNull()) {
         if (currentFrame?.query == lookupString && results.firstOrNull()?.let { !WordCardLogic.opensCard(it.matched) } == true) dismissPopup()
     }
-    var quickWrapPx by remember(results.firstOrNull(), lookupString) { mutableIntStateOf(0) } // the quick card is as tall as its content (reported by the card)
-    var chromePx by remember { mutableIntStateOf(0) } // the recursive / close chrome above the card is part of the popup
-    val showQuick = quickCard != null && !fullOpened && (lookedUp || quickCard.note != null) // never the last word's card for a frame
+    var quickWrapPx by remember(results.firstOrNull(), lookupString, status) { mutableIntStateOf(0) }
+    var chromePx by remember { mutableIntStateOf(0) }
+    val showQuick = quickCard != null && !fullOpened && lookedUp // never the last word's card for a frame
     // until the card has said how tall it is, the popup stays invisible: it appears once at its final size and place
     // (Pedro, 2026-12-04: drawn at full height for two frames, then shrinking and moving, felt weird)
-    val quickMeasuring = showQuick && quickWrapPx == 0
+    val quickMeasuring = (showQuick || status != null) && quickWrapPx == 0
     // the popup is quick-sized from the tap until the results say there is nothing to draw
-    val quickLayout = glassCard && quickCardPref && !fullOpened && (currentFrame?.query != lookupString || quickCard != null)
+    val quickLayout = glassCard && !fullOpened && (status != null || quickCardPref && (currentFrame?.query != lookupString || quickCard != null))
 
     val systemIsDark = isSystemInDarkTheme()
     val themeMode by dictionaryPreferences.themeMode().collectAsState()
@@ -788,38 +793,6 @@ fun OcrLookupPopup(
         }
     }
 
-    /** + Add on a card with no entry: the tapped text goes to kumahon's own store with its sentence and an empty meaning, through WordMine like any mine. */
-    fun mineBare(m: QuickModel) {
-        val key = WordMine.key(m.expression, m.reading)
-        val entry = WordMine.begin(key) { chimahon.ocr.KumapieColours.clear() }
-        val sentence = currentFrame?.sentence ?: fullText
-        val taken = submitMining(onJob = { WordMine.attach(key, entry, it) }) {
-            entry.ran = true
-            if (entry.cancelled) { WordMine.drop(key, entry); return@submitMining }
-            var ok = false
-            var made: Long? = null
-            try {
-                if (!entry.start()) return@submitMining
-                made = withContext(Dispatchers.IO) {
-                    synchronized(chimahon.srs.Cards.store(context).mineLock) {
-                        val had = chimahon.srs.Cards.find(context, m.expression, m.reading) != null
-                        val card = chimahon.srs.Cards.addMined(context, m.expression, m.reading, sentence, "", mediaInfo?.mangaTitle, mediaInfo?.chapterName)
-                        if (!had) {
-                            runCatching { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = activeProfile.id, titleId = titleId) }
-                            card.id
-                        } else null
-                    }
-                }
-                chimahon.srs.SyncTrigger.request(context, "mined")
-                ok = true
-            } finally {
-                WordMine.finish(key, entry, ok, made)
-                if (!ok && !entry.cancelled) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { chimahon.ocr.KumapieColours.clear() }
-            }
-        }
-        if (!taken) WordMine.drop(key, entry)
-    }
-
     val onAnkiLookup: ((Int, Int?, String?, String?, Boolean) -> Unit)? = { index, glossaryIndex, selectedDict, popupSelection, forceOpen ->
         performAnkiLookup(index, glossaryIndex, selectedDict, popupSelection, forceOpen)
     }
@@ -1071,9 +1044,11 @@ fun OcrLookupPopup(
     }
     val onTabSelect: (Int) -> Unit = { idx ->
         lookupStackState = lookupStackState.select(idx)
+        errorMessage = null
     }
     val onBack: () -> Unit = {
         lookupStackState = lookupStackState.back()
+        errorMessage = null
     }
 
     val outsideTapInteraction = remember { MutableInteractionSource() }
@@ -1087,6 +1062,11 @@ fun OcrLookupPopup(
     @Composable
     fun RecursiveLookupChrome() {
         if (!showRecursiveChrome) return
+        if (glass) {
+            if (recursiveNavMode == "stack") GlassBackRow(recursiveTabs.getOrNull(lookupStackState.activeIndex - 1)?.label.orEmpty(), onBack)
+            else GlassTabRow(recursiveTabs, onTabSelect)
+            return
+        }
         val scrollState = rememberScrollState()
         val chromeBackground = if (eInkMode) {
             if (isDark) Color.Black else Color.White
@@ -1250,7 +1230,7 @@ fun OcrLookupPopup(
             modifier = modifier
                 .width(actualWidthDp)
                 .height(actualHeightDp)
-                .alpha(if (!quickMeasuring && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (!quickMeasuring && (showQuick || status != null || contentReady || isLoading || errorMessage != null)) 1f else 0f)
                 .pointerInput(Unit) {
                     if (!popupSwipeToDismissPref) return@pointerInput
                     awaitPointerEventScope {
@@ -1286,11 +1266,10 @@ fun OcrLookupPopup(
                 ) {
                     // Consume taps on the popup itself to prevent them from falling through to the reader
                 },
-            shape = RoundedCornerShape(if (glass) 16.dp else if (eInkMode) 0.dp else 8.dp),
-            color = eu.kanade.presentation.glass.Glass.panel,
+            shape = if (glass) RectangleShape else RoundedCornerShape(if (eInkMode) 0.dp else 8.dp),
+            color = if (glass) eu.kanade.presentation.glass.Glass.raised else eu.kanade.presentation.glass.Glass.panel,
             tonalElevation = 0.dp,
-            shadowElevation = if (eInkMode) 0.dp else 6.dp,
-            border = if (glass) androidx.compose.foundation.BorderStroke(1.dp, eu.kanade.presentation.glass.Glass.line) else null,
+            shadowElevation = if (eInkMode) 0.dp else if (glass) 18.dp else 6.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(Modifier.onSizeChanged { chromePx = it.height }) {
@@ -1341,7 +1320,16 @@ fun OcrLookupPopup(
                     }
                   }
                 }
-                if (glassCard) {
+                if (status != null) {
+                    key(status, lookupString) {
+                        LookupStatusBody(
+                            status = status,
+                            query = currentFrame?.query ?: lookupString,
+                            onRetry = { lookupStackState = LookupStack(); pushLookup(lookupString) },
+                            onHeight = { quickWrapPx = it },
+                        )
+                    }
+                } else if (glassCard) {
                     GlassLookupCard(
                         result = results.getOrNull(if (showQuick) quickPick else 0),
                         fallbackTitle = currentFrame?.query ?: lookupString,
@@ -1353,7 +1341,7 @@ fun OcrLookupPopup(
                             when (which) {
                                 "audio" -> first?.let { entries.audio(it.term.expression, it.term.reading) }
                                 // duplicates prevented: a word already mined has no Mine (the page hid its button)
-                                "mine" -> if (quickCard?.note != null) { if (!quickCard.loading) mineBare(quickCard) } else if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(at, -1, picked, "", false)
+                                "mine" -> if (!(first != null && first.term.expression in existingExpressions && activeProfile.ankiDupAction == "prevent")) onAnkiLookup?.invoke(at, -1, picked, "", false)
                                 "open" -> onAnkiLookup?.invoke(at, -1, picked, "", true)
                             }
                         },
@@ -1415,13 +1403,13 @@ fun OcrLookupPopup(
         }
     } else {
         // drawn before the card so the card stays above it
-        if (glassCard && visible && !quickMeasuring && (contentReady || showQuick) && anchorWidth > 0f && anchorHeight > 0f) {
+        if (glassCard && visible && !quickMeasuring && (contentReady || showQuick || status != null) && anchorWidth > 0f && anchorHeight > 0f) {
             GlassAnchorOutline(anchorX, anchorY, anchorWidth, anchorHeight, layoutResult.x, layoutResult.y, layoutResult.widthPx, layoutResult.heightPx)
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (visible && !quickMeasuring && (showQuick || contentReady || isLoading || errorMessage != null)) 1f else 0f)
+                .alpha(if (visible && !quickMeasuring && (showQuick || status != null || contentReady || isLoading || errorMessage != null)) 1f else 0f)
                 .offset(
                     x = with(LocalDensity.current) { if (visible) layoutResult.x.toDp() else hideOffset },
                     y = with(LocalDensity.current) { if (visible) layoutResult.y.toDp() else hideOffset },
@@ -1485,5 +1473,106 @@ fun OcrLookupPopup(
             titleId = titleId,
             glass = glass,
         )
+    }
+}
+
+private enum class LookupStatus { Loading, Empty, Error }
+
+private fun Modifier.fadeEdges(left: Boolean, right: Boolean) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = 24.dp.toPx() / size.width
+        if (left) drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black), blendMode = BlendMode.DstIn)
+        if (right) drawRect(Brush.horizontalGradient((1f - f) to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
+
+@Composable
+private fun GlassTabRow(tabs: List<TabInfo>, onSelect: (Int) -> Unit) {
+    val state = rememberLazyListState()
+    val selected = tabs.indexOfFirst { it.active }
+    LaunchedEffect(selected) { if (selected >= 0) state.animateScrollToItem(selected) }
+    LazyRow(
+        state = state,
+        modifier = Modifier.fillMaxWidth().fadeEdges(state.canScrollBackward, state.canScrollForward),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+    ) {
+        itemsIndexed(tabs) { index, tab ->
+            Text(
+                text = tab.label,
+                maxLines = 1,
+                fontFamily = eu.kanade.presentation.glass.Glass.font,
+                fontSize = 16.sp,
+                fontWeight = if (tab.active) FontWeight.Bold else FontWeight.Normal,
+                color = if (tab.active) eu.kanade.presentation.glass.Glass.ink else eu.kanade.presentation.glass.Glass.secondary,
+                modifier = Modifier
+                    .clickable(enabled = !tab.active, indication = null, interactionSource = remember { MutableInteractionSource() }) { onSelect(index) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp)
+                    .wrapContentHeight(Alignment.CenterVertically),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassBackRow(label: String, onBack: () -> Unit) {
+    Row(
+        Modifier
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onBack() }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        eu.kanade.presentation.glass.GlassIcon("chevLeft", tint = eu.kanade.presentation.glass.Glass.secondary)
+        Text(
+            text = label,
+            maxLines = 1,
+            fontFamily = eu.kanade.presentation.glass.Glass.font,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = eu.kanade.presentation.glass.Glass.ink,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun LookupStatusBody(status: LookupStatus, query: String, onRetry: () -> Unit, onHeight: (Int) -> Unit) {
+    val g = eu.kanade.presentation.glass.Glass
+    @Composable
+    fun quiet(text: String, size: Int = 16, top: Int = 0) = Text(text, color = g.secondary, fontFamily = g.font, fontSize = size.sp, lineHeight = (size * 1.5f).sp, modifier = Modifier.padding(top = top.dp))
+    Column(Modifier.fillMaxWidth().onSizeChanged { onHeight(it.height) }.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 22.dp)) {
+        when (status) {
+            LookupStatus.Error -> {
+                quiet("The dictionaries didn't load.")
+                Row(
+                    Modifier
+                        .padding(top = 18.dp)
+                        .background(g.soft2)
+                        .clickable(onClick = onRetry)
+                        .height(48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    eu.kanade.presentation.glass.GlassIcon("refresh", tint = g.ink)
+                    Text("Try again", color = g.ink, fontFamily = g.font, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            else -> {
+                Text(query, color = g.secondary, fontFamily = g.font, fontSize = eu.kanade.tachiyomi.ui.glass.popup.headSize(query.length, 32.sp), fontWeight = FontWeight.Bold, maxLines = 2)
+                if (status == LookupStatus.Loading) {
+                    quiet("Looking up $query…", top = 14)
+                    listOf(0.4f to 22, 1f to 12, 0.7f to 12).forEach { (w, top) ->
+                        Box(Modifier.padding(top = top.dp).fillMaxWidth(w).height(14.dp).background(g.soft2))
+                    }
+                } else {
+                    Text(
+                        buildAnnotatedString { append("No results for "); withStyle(SpanStyle(color = g.ink)) { append(query) } },
+                        color = g.secondary, fontFamily = g.font, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 14.dp),
+                    )
+                    quiet("Select fewer characters, or tap one word.", size = 14, top = 4)
+                }
+            }
+        }
     }
 }
