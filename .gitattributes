@@ -23,3 +23,6 @@
 *.woff binary
 *.pyc binary
 *.swp binary
+
+# Model files
+*.task binary
