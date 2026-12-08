@@ -29,6 +29,8 @@ import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 class EyeHit(val mangaId: Long, val chapterId: Long, val page: Int, val x: Float, val y: Float)
 
@@ -71,6 +73,9 @@ class EyeStore(context: Context) {
 class EyeTracker(private val owner: ComponentActivity) {
     val store = EyeStore(owner)
     val faceSeen = MutableStateFlow(false)
+    val point = MutableStateFlow<Pair<Float, Float>?>(null)
+    private var smooth: Pair<Double, Double>? = null
+    private var smoothAt = 0L
 
     @Volatile var collector: ((DoubleArray) -> Unit)? = null
     @Volatile var model: GazeModel? = null
@@ -103,6 +108,7 @@ class EyeTracker(private val owner: ComponentActivity) {
                             features(aw, ah) { i -> lm[i].x() to lm[i].y() }
                         }
                         faceSeen.value = f != null
+                        if (f == null) point.value = null
                         if (f != null) onFeatures(f)
                     }
                     .setErrorListener {
@@ -171,6 +177,8 @@ class EyeTracker(private val owner: ComponentActivity) {
     }
 
     fun stop() {
+        point.value = null
+        smooth = null
         provider?.unbindAll()
         provider = null
         val mp = landmarker
@@ -187,11 +195,39 @@ class EyeTracker(private val owner: ComponentActivity) {
 
     private fun onFeatures(f: DoubleArray) {
         collector?.let { it(f); return }
-        val gaze = model?.predict(f) ?: return
+        val raw = model?.predict(f) ?: return
+        val now = SystemClock.uptimeMillis()
+        val gaze = GazeSmooth.step(smooth, raw, now - smoothAt)
+        smooth = gaze
+        smoothAt = now
+        point.value = gaze.first.toFloat() to gaze.second.toFloat()
         val t = System.currentTimeMillis()
         main.post {
-            mapper?.invoke(gaze.first.toFloat(), gaze.second.toFloat())?.let { store.add(it, t) }
+            val hit = mapper?.invoke(gaze.first.toFloat(), gaze.second.toFloat())
+            hit?.let { store.add(it, t) }
+            spread(gaze, hit != null)
         }
+    }
+
+    private val box = doubleArrayOf(Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE)
+    private var seenCount = 0
+    private var hitCount = 0
+
+    private fun spread(g: Pair<Double, Double>, hit: Boolean) {
+        box[0] = min(box[0], g.first)
+        box[1] = max(box[1], g.first)
+        box[2] = min(box[2], g.second)
+        box[3] = max(box[3], g.second)
+        seenCount++
+        if (hit) hitCount++
+        if (seenCount < 150) return
+        Log.i("EyeTracker", "gaze x ${box[0].toInt()}..${box[1].toInt()} y ${box[2].toInt()}..${box[3].toInt()} on page $hitCount/$seenCount")
+        box[0] = Double.MAX_VALUE
+        box[1] = -Double.MAX_VALUE
+        box[2] = Double.MAX_VALUE
+        box[3] = -Double.MAX_VALUE
+        seenCount = 0
+        hitCount = 0
     }
 
     companion object {
@@ -216,7 +252,7 @@ class EyeTracker(private val owner: ComponentActivity) {
             val mx = (lx + rx) / 2
             val my = (ly + ry) / 2
             val span = hypot(rx - lx, ry - ly)
-            return (eye(468, 33, 133) + eye(473, 362, 263) + listOf((nx - mx) / span, (ny - my) / span, mx / aw, my / ah, span / aw)).toDoubleArray()
+            return (eye(468, 33, 133) + eye(473, 362, 263) + listOf((nx - mx) / span, (ny - my) / span)).toDoubleArray()
         }
     }
 }

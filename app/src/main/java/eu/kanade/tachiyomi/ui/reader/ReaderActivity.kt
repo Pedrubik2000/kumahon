@@ -107,6 +107,7 @@ import eu.kanade.presentation.reader.glass.GlassCompareScreen
 import eu.kanade.presentation.reader.glass.GlassEyeActions
 import eu.kanade.presentation.reader.glass.GlassEyeCalibration
 import eu.kanade.presentation.reader.glass.GlassEyeHeatmapScreen
+import eu.kanade.presentation.reader.glass.GlassEyeLive
 import eu.kanade.tachiyomi.ui.reader.eyes.EyePoint
 import eu.kanade.tachiyomi.ui.reader.eyes.EyeTracker
 import eu.kanade.presentation.reader.glass.GlassOcrPanel
@@ -644,6 +645,12 @@ class ReaderActivity : BaseActivity() {
             }
 
             LaunchedEffect(state.viewer, eyeScreen) { syncEyes() }
+            if (eyeScreen == null) {
+                val eyesOn by readerPreferences.eyeTracking().collectAsState()
+                val dot by readerPreferences.eyeDot().collectAsState()
+                val outline by readerPreferences.eyeOutline().collectAsState()
+                if (eyesOn) GlassEyeLive(eyes, dot, outline) { x, y -> if (eyesBlocked()) null else (viewModel.state.value.viewer as? PagerViewer)?.gazeBox(x, y) }
+            }
             when (val screen = eyeScreen) {
                 EyeScreen.Calibrate -> GlassEyeCalibration(eyes) { model ->
                     if (model != null) {

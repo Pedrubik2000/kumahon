@@ -2,7 +2,9 @@ package eu.kanade.presentation.reader.glass
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -43,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -93,6 +96,35 @@ private val DotX = floatArrayOf(0.07f, 0.5f, 0.93f)
 private val DotY = floatArrayOf(0.1f, 0.5f, 0.82f)
 
 @Composable
+fun GlassEyeLive(tracker: EyeTracker, dot: Boolean, outline: Boolean, boxAt: (Float, Float) -> RectF?) {
+    if (!dot && !outline) return
+    val p by tracker.point.collectAsState()
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var candidate by remember { mutableStateOf<RectF?>(null) }
+    var since by remember { mutableLongStateOf(0L) }
+    var shown by remember { mutableStateOf<RectF?>(null) }
+    LaunchedEffect(p, outline) {
+        val q = p
+        val r = if (outline && q != null) boxAt(q.first, q.second) else null
+        val now = SystemClock.uptimeMillis()
+        if (r != candidate) {
+            candidate = r
+            since = now
+        }
+        if (now - since >= 300 || r == null && q == null) shown = r
+    }
+    Canvas(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }) {
+        shown?.let { r ->
+            drawRect(Glass.ice, Offset(r.left - origin.x, r.top - origin.y), Size(r.width(), r.height()), style = Stroke(3.dp.toPx()))
+        }
+        val q = p
+        if (dot && q != null) {
+            drawCircle(Glass.ice.copy(alpha = 0.3f), 14.dp.toPx(), Offset(q.first - origin.x, q.second - origin.y))
+        }
+    }
+}
+
+@Composable
 fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
     val metrics = LocalContext.current.resources.displayMetrics
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -100,6 +132,7 @@ fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var current by remember { mutableIntStateOf(0) }
     var outcome by remember { mutableStateOf<Pair<GazeModel?, Double?>?>(null) }
+    var live by remember { mutableStateOf<Offset?>(null) }
     val progress = remember { Animatable(0f) }
     val seen by tracker.faceSeen.collectAsState()
 
@@ -116,7 +149,7 @@ fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
             val start = SystemClock.uptimeMillis()
             tracker.collector = { f -> if (SystemClock.uptimeMillis() - start >= 300) samples += GazeSample(f, tx, ty, i) }
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(1200, easing = LinearEasing))
+            progress.animateTo(1f, tween(2000, easing = LinearEasing))
         }
         tracker.collector = null
         current = 9
@@ -124,8 +157,20 @@ fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
         val model = if (all.size >= 40) GazeFit.fit(all) else null
         val error = model?.let { GazeFit.looError(all) }
         outcome = model to error
+        Log.i("EyeTracker", "calib samples=${all.size} loo=${error?.toInt()}px box=${box.width}x${box.height}")
         if (model != null && error != null) {
-            delay(1800)
+            val seen = CopyOnWriteArrayList<Pair<Double, Double>>()
+            tracker.collector = { f ->
+                val p = model.predict(f)
+                seen += p
+                live = Offset(p.first.toFloat(), p.second.toFloat())
+            }
+            delay(6000)
+            tracker.collector = null
+            live = null
+            if (seen.isNotEmpty()) {
+                Log.i("EyeTracker", "follow x ${seen.minOf { it.first }.toInt()}..${seen.maxOf { it.first }.toInt()} y ${seen.minOf { it.second }.toInt()}..${seen.maxOf { it.second }.toInt()} n=${seen.size}")
+            }
             onDone(model)
         }
     }
@@ -151,6 +196,20 @@ fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
                     if (here) drawArc(Glass.ice, -90f, 360f * state, true)
                 }
             }
+            live?.let { p ->
+                Canvas(
+                    Modifier
+                        .offset {
+                            IntOffset(
+                                (p.x - origin.x).toInt().coerceIn(0, box.width) - 14.dp.roundToPx(),
+                                (p.y - origin.y).toInt().coerceIn(0, box.height) - 14.dp.roundToPx(),
+                            )
+                        }
+                        .size(28.dp),
+                ) {
+                    drawCircle(Glass.ice)
+                }
+            }
             val done = outcome
             Column(
                 Modifier.align(BiasAlignment(0f, -0.4f)).padding(horizontal = 48.dp),
@@ -172,6 +231,7 @@ fun GlassEyeCalibration(tracker: EyeTracker, onDone: (GazeModel?) -> Unit) {
                             done.first != null && done.second != null -> {
                                 val cm = done.second!! / ((metrics.xdpi + metrics.ydpi) / 2) * 2.54
                                 Text(stringResource(MR.strings.glass_eyes_ready, String.format(Locale.US, "%.1f", cm)), fontSize = Glass.heading, fontWeight = FontWeight.Bold)
+                                Text(stringResource(MR.strings.glass_eyes_follow), color = Glass.secondary, fontSize = Glass.body)
                             }
                             else -> Text(stringResource(MR.strings.glass_eyes_failed), fontSize = Glass.heading, fontWeight = FontWeight.Bold)
                         }
@@ -205,13 +265,12 @@ private fun decode(page: ReaderPage, side: Int): Bitmap? = runCatching {
 private fun HeatPage(page: ReaderPage, points: List<EyePoint>, side: Int, modifier: Modifier = Modifier) {
     val picture by produceState<Bitmap?>(null, page, side) { value = withContext(Dispatchers.IO) { decode(page, side) } }
     val aspect = picture?.let { it.width / it.height.toFloat() } ?: 0.7f
-    val glow = Glass.ice.toArgb()
-    val heat = remember(points, aspect, glow) {
+    val heat = remember(points, aspect) {
         val w = 40
         val h = (w / aspect).toInt().coerceAtLeast(8)
         val grid = EyeHeat.grid(points, w, h)
         Bitmap.createBitmap(
-            IntArray(w * h) { i -> ((Math.pow(grid[i].toDouble(), 0.8) * 200).toInt() shl 24) or (glow and 0xFFFFFF) },
+            IntArray(w * h) { i -> EyeHeat.color(grid[i]) },
             w, h, Bitmap.Config.ARGB_8888,
         ).asImageBitmap()
     }

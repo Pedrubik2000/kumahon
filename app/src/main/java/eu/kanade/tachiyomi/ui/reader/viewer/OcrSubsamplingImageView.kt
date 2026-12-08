@@ -692,6 +692,14 @@ class OcrSubsamplingImageView(
      *
      * Returns the best matching block for the point, or null if no block is hit.
      */
+    fun gazeBox(screenX: Float, screenY: Float): RectF? {
+        val at = IntArray(2).also { getLocationOnScreen(it) }
+        val b = hitTestSource(screenX - at[0], screenY - at[1]) ?: return null
+        val tl = sourceToViewCoord(b.xmin * sWidth, b.ymin * sHeight) ?: return null
+        val br = sourceToViewCoord(b.xmax * sWidth, b.ymax * sHeight) ?: return null
+        return RectF(tl.x + at[0], tl.y + at[1], br.x + at[0], br.y + at[1])
+    }
+
     private fun hitTestSource(viewX: Float, viewY: Float): OcrTextBlock? {
         val host = ocrHost?.takeIf { it.ocrEnabled } ?: return null
         if (!isReady) return null

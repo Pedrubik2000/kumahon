@@ -52,4 +52,19 @@ class GazeMathTest {
         grid[0] shouldBeLessThan 0.01f
         EyeHeat.seconds(points) shouldBe (1.32f plusOrMinus 0.01f)
     }
+
+    @Test
+    fun `heat colours run from faint blue to red`() {
+        EyeHeat.color(0f) shouldBe 0x303B82F6
+        EyeHeat.color(1f) shouldBe 0xD2EF4444.toInt()
+        ((EyeHeat.color(0.5f) ushr 24) > 0x96) shouldBe true
+    }
+
+    @Test
+    fun `smoothing moves part way and resets after a gap`() {
+        val s = GazeSmooth.step(0.0 to 0.0, 300.0 to 300.0, 300)
+        s.first shouldBe (189.6 plusOrMinus 0.5)
+        GazeSmooth.step(0.0 to 0.0, 300.0 to 300.0, 2000) shouldBe (300.0 to 300.0)
+        GazeSmooth.step(null, 5.0 to 6.0, 10) shouldBe (5.0 to 6.0)
+    }
 }

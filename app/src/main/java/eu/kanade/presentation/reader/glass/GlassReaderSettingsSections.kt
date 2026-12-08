@@ -191,6 +191,12 @@ internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompa
         val on by prefs.eyeTracking().collectAsState()
         GlassCap(stringResource(MR.strings.glass_eyes_cap))
         GlassToggleRow(stringResource(MR.strings.glass_eyes_title), on, eyes.onToggle, stringResource(MR.strings.glass_eyes_hint))
+        if (on) {
+            val dot by prefs.eyeDot().collectAsState()
+            val outline by prefs.eyeOutline().collectAsState()
+            GlassToggleRow(stringResource(MR.strings.glass_eyes_dot), dot, { prefs.eyeDot().set(it) }, stringResource(MR.strings.glass_eyes_dot_hint))
+            GlassToggleRow(stringResource(MR.strings.glass_eyes_outline), outline, { prefs.eyeOutline().set(it) }, stringResource(MR.strings.glass_eyes_outline_hint))
+        }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(MR.strings.glass_eyes_calibrate), { onClose(); eyes.onCalibrate() }, icon = "target", small = true, enabled = on)
             Pill(stringResource(MR.strings.glass_eyes_page_heatmap), { onClose(); eyes.onPageHeatmap?.invoke() }, icon = "eye", small = true, enabled = eyes.onPageHeatmap != null)

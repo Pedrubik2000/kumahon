@@ -104,6 +104,8 @@ picker; the CSS of the look is `gen12.KILL + gen12.OPT['B'] + gen14.FIX['B']`, c
 
 ## Colours
 
+Exception (Pedro, 2026-12-08): the eye-tracking heatmap alone uses a heat ramp, faint blue `#3B82F6` (19%) -> cyan `#22D3EE` -> yellow `#FACC15` -> red `#EF4444` (82%). Nowhere else.
+
 | role | dark | light |
 |---|---|---|
 | page | `#080808` | `#F5F5F5` |

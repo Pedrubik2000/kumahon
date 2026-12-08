@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
@@ -21,6 +22,7 @@ import eu.kanade.tachiyomi.ui.reader.eyes.EyeHit
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrCoordinateMapper
+import eu.kanade.tachiyomi.ui.reader.viewer.OcrSubsamplingImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock
 import eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
@@ -927,6 +929,8 @@ class PagerPageHolder(
         errorLayout?.root?.isVisible = false
         errorLayout = null
     }
+
+    fun gazeBox(screenX: Float, screenY: Float): RectF? = (pageView as? OcrSubsamplingImageView)?.gazeBox(screenX, screenY)
 
     fun gazeAt(screenX: Float, screenY: Float): EyeHit? {
         val ssiv = pageView as? SubsamplingScaleImageView ?: return null

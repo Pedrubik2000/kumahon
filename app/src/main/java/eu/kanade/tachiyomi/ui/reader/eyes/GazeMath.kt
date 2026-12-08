@@ -87,7 +87,37 @@ fun parseEyePoints(lines: List<String>): List<EyePoint> = lines.mapNotNull { lin
     if (p.size != 4 || page == null || x == null || y == null || t == null) null else EyePoint(page, x / 1000f, y / 1000f, t)
 }
 
+object GazeSmooth {
+    fun step(prev: Pair<Double, Double>?, raw: Pair<Double, Double>, dtMs: Long, tauMs: Double = 300.0): Pair<Double, Double> {
+        if (prev == null || dtMs > 1000) return raw
+        val a = 1 - exp(-dtMs / tauMs)
+        return (prev.first + a * (raw.first - prev.first)) to (prev.second + a * (raw.second - prev.second))
+    }
+}
+
 object EyeHeat {
+    private val stops = listOf(
+        0f to 0x303B82F6,
+        0.45f to 0x9622D3EE.toInt(),
+        0.7f to 0xB4FACC15.toInt(),
+        1f to 0xD2EF4444.toInt(),
+    )
+
+    fun color(v: Float): Int {
+        val x = v.coerceIn(0f, 1f)
+        val i = stops.indexOfLast { it.first <= x }.coerceAtMost(stops.size - 2)
+        val (a, ca) = stops[i]
+        val (b, cb) = stops[i + 1]
+        val k = (x - a) / (b - a)
+        var out = 0
+        for (shift in intArrayOf(24, 16, 8, 0)) {
+            val p = (ca ushr shift) and 0xFF
+            val q = (cb ushr shift) and 0xFF
+            out = out or ((p + ((q - p) * k)).toInt().coerceIn(0, 255) shl shift)
+        }
+        return out
+    }
+
     private const val MAX_GAP_MS = 250L
     private const val STEP_MS = 66L
 
