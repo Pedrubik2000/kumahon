@@ -210,6 +210,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     open fun onPageSelected(forward: Boolean) {
+        OcrLookupPrefetch.show(this, ocrBlocks)
         with(pageView as? SubsamplingScaleImageView) {
             if (this == null) return
             if (isReady) {
@@ -630,8 +631,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val kept = old?.let { blocks.getOrNull(ocrBlocks.indexOf(it))?.takeIf { b -> b.lines == it.lines } }
         ocrBlocks = blocks
         activeOcrBlock = kept
-        prefetchJob?.cancel()
-        prefetchJob = OcrLookupPrefetch.start(blocks) // warm the dictionary pages of every tappable offset
+        OcrLookupPrefetch.update(this, blocks)
         if (old != null && kept == null) onDismissOcrPopup?.invoke()
         ocrLayoutCache = null
         logcat { "OCR blocks attached: count=${blocks.size}" }
@@ -641,11 +641,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
     /**
      * Clear all OCR state. Called by [PagerPageHolder] when page is detached.
      */
-    private var prefetchJob: kotlinx.coroutines.Job? = null
-
     fun clearOcr() {
-        prefetchJob?.cancel()
-        prefetchJob = null
+        OcrLookupPrefetch.update(this, emptyList())
         if (ocrBlocks.isNotEmpty() || activeOcrBlock != null) {
             logcat { "OCR clear: blocks=${ocrBlocks.size} active=${activeOcrBlock != null}" }
         }

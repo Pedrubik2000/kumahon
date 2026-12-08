@@ -3,6 +3,8 @@ package chimahon.ocr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
@@ -22,37 +24,18 @@ private fun decodeBitmap(data: ByteArray): Bitmap {
 }
 
 internal fun processImageInternal(bitmap: Bitmap): ProcessedImage {
-    var resized: Bitmap? = null
-    return try {
-        val resizedBitmap = resizeIfNeeded(bitmap).also { resized = it }
-        val uploadBytes = encodeForLens(resizedBitmap)
-        ProcessedImage(bytes = uploadBytes, width = resizedBitmap.width, height = resizedBitmap.height)
-    } finally {
-        if (resized != null && resized !== bitmap) {
-            resized.recycle()
-        }
+    val scale = min(1f, min(IMAGE_MAX_DIMENSION.toFloat() / bitmap.width, IMAGE_MAX_DIMENSION.toFloat() / bitmap.height))
+    val w = (bitmap.width * scale).toInt().coerceAtLeast(1)
+    val h = (bitmap.height * scale).toInt().coerceAtLeast(1)
+    val opaque = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    Canvas(opaque).apply {
+        drawColor(Color.WHITE)
+        drawBitmap(bitmap, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
     }
-}
-
-private fun encodeForLens(bitmap: Bitmap): ByteArray {
-    return ByteArrayOutputStream().use { out ->
-        val opaque = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
-        Canvas(opaque).apply {
-            drawColor(Color.WHITE)
-            drawBitmap(bitmap, 0f, 0f, null)
-        }
+    val bytes = ByteArrayOutputStream().use { out ->
         opaque.compress(Bitmap.CompressFormat.JPEG, 90, out)
-        opaque.recycle()
         out.toByteArray()
     }
-}
-
-private fun resizeIfNeeded(bitmap: Bitmap): Bitmap {
-    val w = bitmap.width
-    val h = bitmap.height
-    if (w <= IMAGE_MAX_DIMENSION && h <= IMAGE_MAX_DIMENSION) return bitmap
-    val scale = min(IMAGE_MAX_DIMENSION.toFloat() / w, IMAGE_MAX_DIMENSION.toFloat() / h)
-    val newW = (w * scale).toInt().coerceAtLeast(1)
-    val newH = (h * scale).toInt().coerceAtLeast(1)
-    return Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+    opaque.recycle()
+    return ProcessedImage(bytes = bytes, width = w, height = h)
 }

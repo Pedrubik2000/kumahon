@@ -54,8 +54,21 @@ internal object OcrLookupPrefetch {
             .map { extractOcrLookupString(block.fullText, it).trim() }
     }.filter { it.isNotBlank() }.distinct().take(MAX_PER_PAGE)
 
-    /** Starts warming for [blocks]; cancel the returned job when the page's boxes change or go. Null: nothing to do. */
-    fun start(blocks: List<OcrTextBlock>): Job? {
+    private var shown = java.lang.ref.WeakReference<android.view.View>(null)
+    private var job: Job? = null
+
+    fun show(page: android.view.View, blocks: List<OcrTextBlock>) {
+        shown = java.lang.ref.WeakReference(page)
+        job?.cancel()
+        job = start(blocks)
+    }
+
+    fun update(page: android.view.View, blocks: List<OcrTextBlock>) {
+        val current = shown.get()
+        if (current === page || current?.isAttachedToWindow != true) show(page, blocks)
+    }
+
+    private fun start(blocks: List<OcrTextBlock>): Job? {
         if (paused) return null
         val (repository, paths, language) = target ?: return null
         val queries = notWarmed(queries(blocks)).ifEmpty { return null }
