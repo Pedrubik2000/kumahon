@@ -7,6 +7,7 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import androidx.activity.ComponentActivity
@@ -104,10 +105,13 @@ class EyeTracker(private val owner: ComponentActivity) {
                         faceSeen.value = f != null
                         if (f != null) onFeatures(f)
                     }
-                    .setErrorListener { fail() }
+                    .setErrorListener {
+                        Log.e("EyeTracker", "mediapipe", it)
+                        fail()
+                    }
                     .build(),
             )
-        }.getOrNull() ?: return false
+        }.onFailure { Log.e("EyeTracker", "start", it) }.getOrNull() ?: return false
         val future = ProcessCameraProvider.getInstance(owner)
         future.addListener(
             {
@@ -118,7 +122,10 @@ class EyeTracker(private val owner: ComponentActivity) {
                     val analysis = analysis()
                     cameras.unbindAll()
                     cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
-                }.onFailure { fail() }
+                }.onFailure {
+                    Log.e("EyeTracker", "camera", it)
+                    fail()
+                }
             },
             ContextCompat.getMainExecutor(owner),
         )
