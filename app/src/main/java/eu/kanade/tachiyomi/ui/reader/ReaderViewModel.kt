@@ -1800,7 +1800,6 @@ class ReaderViewModel @JvmOverloads constructor(
         val cacheKey = OcrCacheKey(chapterId = chapterId, pageIndex = page.index, ocrSource = ocrSource)
 
         val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, mangaSource, page.index)
-            ?.takeIf { it.isNotEmpty() }
             ?.map { it.toViewerBlock() }
             ?: return null
 
@@ -1963,7 +1962,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
         if (ocrSource.usesPersistentCache) {
             val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, source, page.index)
-            if (diskBlocks != null && diskBlocks.isNotEmpty()) {
+            if (diskBlocks != null) {
                 ocrCache.put(cacheKey, diskBlocks.map { it.toViewerBlock() })
                 logcat { "OCR disk hit: chapter=$chapterId page=${page.index} blocks=${diskBlocks.size}" }
                 return diskBlocks.map { it.toViewerBlock() }
