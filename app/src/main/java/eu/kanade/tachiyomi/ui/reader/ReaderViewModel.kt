@@ -186,8 +186,6 @@ class ReaderViewModel @JvmOverloads constructor(
     private val ocrCache = OcrPageCache<OcrCacheKey, List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>(120)
     private val ocrDispatcher = Dispatchers.IO.limitedParallelism(2)
     private var ocrScanJob: Job? = null
-    private var ocrScanChapterId: Long? = null
-    private val ocrScannedChapterIds = mutableSetOf<Long>()
     private val ocrDiagLoggedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
 
@@ -1343,7 +1341,6 @@ class ReaderViewModel @JvmOverloads constructor(
 
         readerPreferences.ocrSource(manga.id).set(source)
         cancelOcrScan()
-        ocrScannedChapterIds.clear()
         mutableState.update { it.copy(ocrSource = source) }
         return true
     }
@@ -1810,20 +1807,12 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private fun scanOcrPages(currentPage: ReaderPage) {
         if (!isOcrEnabled()) return
-        val chapter = currentPage.chapter
-        val chapterId = chapter.chapter.id ?: return
-        if (ocrScanChapterId == chapterId) {
-            if (ocrScanJob?.isActive == true || chapterId in ocrScannedChapterIds) {
-                return
-            }
-        }
-
         ocrScanJob?.cancel()
-        ocrScanChapterId = chapterId
-        ocrScannedChapterIds.remove(chapterId)
         ocrScanJob = viewModelScope.launch {
-            val pages = chapter.pages ?: return@launch
-            val scanPages = buildOcrScanPages(pages, currentPage.index)
+            val pages = currentPage.chapter.pages ?: return@launch
+            val ahead = if (ocrMustRest()) 0 else OCR_LOOKAHEAD
+            val scanPages = pages.drop(currentPage.index).take(1 + ahead)
+                .filter { getCachedOcrBlocks(it).isEmpty() }
             if (scanPages.isEmpty()) return@launch
 
             var completed = 0
@@ -1860,25 +1849,20 @@ class ReaderViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            ocrScannedChapterIds.add(chapterId)
             delay(800)
             mutableState.update { it.copy(ocrScanProgress = null) }
         }
     }
 
-    private fun buildOcrScanPages(
-        pages: List<ReaderPage>,
-        startIndex: Int,
-    ): List<ReaderPage> {
-        if (pages.isEmpty()) return emptyList()
-        val start = startIndex.coerceIn(pages.indices)
-        return pages.subList(start, pages.size) + pages.subList(0, start)
+    private fun ocrMustRest(): Boolean {
+        val power = application.getSystemService(android.os.PowerManager::class.java) ?: return false
+        return power.isPowerSaveMode ||
+            (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE)
     }
 
     private fun cancelOcrScan() {
         ocrScanJob?.cancel()
         ocrScanJob = null
-        ocrScanChapterId = null
         mutableState.update { it.copy(ocrScanProgress = null) }
     }
 
@@ -1977,31 +1961,9 @@ class ReaderViewModel @JvmOverloads constructor(
                 return emptyList()
             }
 
-            // ── Seam-aware augmentation ──────────────────────────
-            var originalImageHeight = 0
-            var ocrBytes = imageBytes
-            val pages = page.chapter.pages
-            val nextIdx = page.index + 1
-            if (pages != null && nextIdx < pages.size) {
-                val nextBytes = try {
-                    withIOContext {
-                        pages[nextIdx].stream?.invoke()?.use { it.readBytes() }
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-                if (nextBytes != null) {
-                    val augmented = ImageUtil.appendTopOverlap(imageBytes, nextBytes)
-                    if (augmented != null) {
-                        originalImageHeight = ImageUtil.getImageHeight(imageBytes)
-                        ocrBytes = augmented
-                    }
-                }
-            }
-
             val ocrResults = retryWithBackoff(times = 3) {
                 eu.kanade.tachiyomi.data.ocr.recognizePage(
-                    bytes = ocrBytes,
+                    bytes = imageBytes,
                     language = ocrLang,
                     engineType = ocrSource.recognitionEngine,
                 )
@@ -2040,25 +2002,13 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
             }
 
-            // ── Remap augmented coordinates ───────────────────────
-            val finalBlocks = if (originalImageHeight > 0) {
-                val augmentedHeight = originalImageHeight + ImageUtil.SEAM_OVERLAP_PX
-                eu.kanade.tachiyomi.ui.reader.viewer.OcrCoordinateMapper.remapSeamAugmented(
-                    blocks = blocks,
-                    originalHeight = originalImageHeight,
-                    augmentedHeight = augmentedHeight,
-                )
-            } else {
-                blocks
-            }
-
             savePersistentOcrBlocks(
                 ocrSource = ocrSource,
                 manga = manga,
                 chapter = domainChapter,
                 source = source,
                 pageIndex = page.index,
-                blocks = finalBlocks.map {
+                blocks = blocks.map {
                     chimahon.ocr.OcrTextBlock(
                         xmin = it.xmin,
                         ymin = it.ymin,
@@ -2075,19 +2025,19 @@ class ReaderViewModel @JvmOverloads constructor(
                 language = ocrLang.bcp47,
             )
 
-            ocrCache.put(cacheKey, finalBlocks)
+            ocrCache.put(cacheKey, blocks)
 
             val elapsedMs = SystemClock.elapsedRealtime() - startMs
             if (elapsedMs >= 1200) {
                 logcat(LogPriority.WARN) {
-                    "OCR slow path: chapter=${page.chapter.chapter.id} page=${page.index} blocks=${finalBlocks.size} time=${elapsedMs}ms"
+                    "OCR slow path: chapter=${page.chapter.chapter.id} page=${page.index} blocks=${blocks.size} time=${elapsedMs}ms"
                 }
             } else {
                 logcat {
-                    "OCR success: chapter=${page.chapter.chapter.id} page=${page.index} blocks=${finalBlocks.size} time=${elapsedMs}ms"
+                    "OCR success: chapter=${page.chapter.chapter.id} page=${page.index} blocks=${blocks.size} time=${elapsedMs}ms"
                 }
             }
-            finalBlocks
+            blocks
         } catch (e: Exception) {
             val elapsedMs = SystemClock.elapsedRealtime() - startMs
             logcat(LogPriority.WARN, e) {
@@ -2372,3 +2322,4 @@ private fun chimahon.ocr.OcrTextBlock.toViewerBlock(): eu.kanade.tachiyomi.ui.re
 }
 
 private const val OCR_SCAN_WORKERS = 2
+private const val OCR_LOOKAHEAD = 2

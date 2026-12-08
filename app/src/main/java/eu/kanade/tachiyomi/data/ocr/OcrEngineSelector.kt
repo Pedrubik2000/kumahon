@@ -65,13 +65,13 @@ suspend fun recognizePage(
             return emptyList()
         }
         logcat("KumahonOcr", LogPriority.INFO) { "OCR engine=local lang=${language.bcp47} merged=${result.size}" }
-        return result
+        return result.dropNonJapanese(language)
     }
 
     val lensClient = Injekt.get<LensClient>()
     val debugResult = lensClient.getDebugOcrData(bytes = bytes, language = language)
     logLensResult(language, debugResult)
-    return debugResult.mergedResults
+    return debugResult.mergedResults.dropNonJapanese(language)
 }
 
 suspend fun recognizePage(
@@ -114,14 +114,19 @@ suspend fun recognizePage(
             return emptyList()
         }
         logcat("KumahonOcr", LogPriority.INFO) { "OCR engine=local lang=${language.bcp47} merged=${result.size}" }
-        return result
+        return result.dropNonJapanese(language)
     }
 
     val lensClient = Injekt.get<LensClient>()
     val debugResult = lensClient.getDebugOcrData(bitmap = bitmap, language = language)
     logLensResult(language, debugResult)
-    return debugResult.mergedResults
+    return debugResult.mergedResults.dropNonJapanese(language)
 }
+
+private val japaneseChar = Regex("[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF66-\uFF9F々〆]")
+
+internal fun List<OcrResult>.dropNonJapanese(language: OcrLanguage): List<OcrResult> =
+    if (language == OcrLanguage.JAPANESE) filter { japaneseChar.containsMatchIn(it.text) } else this
 
 private fun logLensResult(language: OcrLanguage, result: chimahon.ocr.OcrDebugResult) {
     logcat("KumahonOcr", LogPriority.INFO) {

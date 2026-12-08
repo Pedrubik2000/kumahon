@@ -17,11 +17,8 @@ internal class OcrPageCache<K : Any, V : Any>(private val max: Int) {
     }
 
     suspend fun load(key: K, start: () -> Deferred<V>): V {
-        val job = mutex.withLock { inFlight.getOrPut(key, start) }
-        return try {
-            job.await()
-        } finally {
-            mutex.withLock { if (inFlight[key] === job) inFlight.remove(key) }
-        }
+        val job = synchronized(inFlight) { inFlight.getOrPut(key, start) }
+        job.invokeOnCompletion { synchronized(inFlight) { if (inFlight[key] === job) inFlight.remove(key) } }
+        return job.await()
     }
 }

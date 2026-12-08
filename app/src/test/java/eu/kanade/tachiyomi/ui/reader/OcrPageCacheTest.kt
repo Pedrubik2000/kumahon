@@ -34,6 +34,22 @@ class OcrPageCacheTest {
     }
 
     @Test
+    fun `a cancelled wait leaves the running job shared`() = runTest {
+        val cache = OcrPageCache<Int, String>(max = 2)
+        val job = CompletableDeferred<String>()
+        var starts = 0
+        val left = async { cache.load(1) { starts++; job } }
+        testScheduler.advanceUntilIdle()
+        left.cancel()
+        testScheduler.advanceUntilIdle()
+        val back = async { cache.load(1) { starts++; CompletableDeferred("other") } }
+        testScheduler.advanceUntilIdle()
+        job.complete("page")
+        back.await() shouldBe "page"
+        starts shouldBe 1
+    }
+
+    @Test
     fun `a finished load starts fresh next time`() = runTest {
         val cache = OcrPageCache<Int, String>(max = 2)
         cache.load(1) { CompletableDeferred("first") } shouldBe "first"
