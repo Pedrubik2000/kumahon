@@ -27,6 +27,7 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -87,6 +88,7 @@ class EyeTracker(private val owner: ComponentActivity) {
     @Volatile private var landmarker: FaceLandmarker? = null
     private var provider: ProcessCameraProvider? = null
     private var last = 0L
+    private val sizeLogged = AtomicBoolean(false)
     @Volatile private var aw = 1f
     @Volatile private var ah = 1f
 
@@ -143,7 +145,7 @@ class EyeTracker(private val owner: ComponentActivity) {
         val builder = ImageAnalysis.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
-                    .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                     .build(),
             )
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -158,6 +160,7 @@ class EyeTracker(private val owner: ComponentActivity) {
                 } else {
                     last = now
                     val turned = proxy.imageInfo.rotationDegrees
+                    if (last == now && sizeLogged.compareAndSet(false, true)) Log.i("EyeTracker", "frames ${proxy.width}x${proxy.height}")
                     aw = (if (turned % 180 == 0) proxy.width else proxy.height).toFloat()
                     ah = (if (turned % 180 == 0) proxy.height else proxy.width).toFloat()
                     val bitmap = proxy.toBitmap()
@@ -252,7 +255,11 @@ class EyeTracker(private val owner: ComponentActivity) {
             val mx = (lx + rx) / 2
             val my = (ly + ry) / 2
             val span = hypot(rx - lx, ry - ly)
-            return (eye(468, 33, 133) + eye(473, 362, 263) + listOf((nx - mx) / span, (ny - my) / span)).toDoubleArray()
+            val l = eye(468, 33, 133)
+            val r = eye(473, 362, 263)
+            val u = (l[0] + r[0]) / 2
+            val v = (l[1] + r[1]) / 2
+            return (l + r + listOf((nx - mx) / span, (ny - my) / span, u * u, v * v, u * v)).toDoubleArray()
         }
     }
 }
