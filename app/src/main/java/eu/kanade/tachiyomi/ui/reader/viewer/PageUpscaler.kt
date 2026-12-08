@@ -67,6 +67,8 @@ object PageUpscaler {
 
     private const val TAG = "KumahonUpscale"
 
+    private const val PC_RETRY_MS = 60_000L
+
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
     /** The sharp copy of these page bytes in the cache (any model, newest first), or null. */
@@ -273,10 +275,29 @@ object PageUpscaler {
             }
             return Upscaler.Model("pc/$name", "", "", 0, true)
         }
-        return when {
-            fast -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
-            else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
+        return tabletModel(fast, denoise)
+    }
+
+    private fun tabletModel(fast: Boolean, denoise: Boolean): Upscaler.Model = when {
+        fast -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
+        else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
+    }
+
+    @Volatile
+    private var pcRetryAt = 0L
+
+    private fun redrawOnPcOrHere(context: Context, job: Job): Boolean {
+        val live = job.onDone == null && !job.keep
+        if (!live || SystemClock.elapsedRealtime() >= pcRetryAt) {
+            if (redrawOnPc(job)) return true
+            if (!pcSilent || !live) return false
+            pcRetryAt = SystemClock.elapsedRealtime() + PC_RETRY_MS
         }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(job.image.peek().inputStream(), null, bounds)
+        if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return false
+        val picked = modelName(prefs.sharperPagesModel().get())
+        return redraw(context, job, tabletModel(picked == "fast", prefs.sharperPagesDenoise().get()))
     }
 
     // Its own plain client: the app's one resolves names over DoH (a home PC's name is not there) and can log headers.
@@ -512,7 +533,7 @@ object PageUpscaler {
         } ?: return
         val start = SystemClock.elapsedRealtime()
         val made = try {
-            if (job.model.onPc) redrawOnPc(job) else redraw(context, job)
+            if (job.model.onPc) redrawOnPcOrHere(context, job) else redraw(context, job, job.model)
         } catch (e: Throwable) {
             Log.w(TAG, "page left as it is", e)
             false
@@ -585,7 +606,7 @@ object PageUpscaler {
         }
     }
 
-    private fun redraw(context: Context, job: Job): Boolean {
+    private fun redraw(context: Context, job: Job, asked: Upscaler.Model): Boolean {
         val start = SystemClock.elapsedRealtime()
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val src = BitmapFactory.decodeStream(job.image.inputStream(), null, options)
@@ -604,10 +625,10 @@ object PageUpscaler {
             // Without a real GPU Real-CUGAN needs about a minute a page on the CPU: the light model does the work.
             // ponytail: the result is kept under the asked model's name; fine while a device's GPU cannot change.
             val model = when {
-                Upscaler.hasGpu -> job.model
-                job.model == Upscaler.CUGAN -> Upscaler.FAST
-                job.model == Upscaler.CUGAN_DENOISE -> Upscaler.FAST_DENOISE
-                else -> job.model
+                Upscaler.hasGpu -> asked
+                asked == Upscaler.CUGAN -> Upscaler.FAST
+                asked == Upscaler.CUGAN_DENOISE -> Upscaler.FAST_DENOISE
+                else -> asked
             }
             Upscaler.upscale(context, page, model)
         } finally {
@@ -620,7 +641,7 @@ object PageUpscaler {
         tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         out.recycle()
         if (!tmp.renameTo(job.file)) return false.also { Log.w(TAG, "$size: could not be saved") }
-        Log.i(TAG, "page ${job.index} $size ${job.model.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
+        Log.i(TAG, "page ${job.index} $size ${asked.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
         trim(dir)
         return true
     }
