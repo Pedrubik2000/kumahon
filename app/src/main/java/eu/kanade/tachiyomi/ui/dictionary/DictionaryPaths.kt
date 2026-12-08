@@ -8,10 +8,9 @@ private var cachedDictionaryPaths: chimahon.DictionaryPaths? = null
 private var lastProfileHash: Int? = null
 private var lastDictDirModified: Long = 0L
 
-/** The profile's dictionaries, with kumahon's per-series character dictionaries first (their entries show the face). */
 fun getDictionaryPaths(context: android.content.Context, activeProfileOverride: chimahon.anki.AnkiProfile? = null): chimahon.DictionaryPaths {
     val paths = getProfileDictionaryPaths(context, activeProfileOverride)
-    val chars = chimahon.chardict.CharacterDictionary.termFolders(context)
+    val chars = chimahon.chardict.CharacterDictionary.termFolders(context, chimahon.ocr.KumapieColours.work)
     return if (chars.isEmpty()) paths else paths.copy(termPaths = chars + paths.termPaths)
 }
 

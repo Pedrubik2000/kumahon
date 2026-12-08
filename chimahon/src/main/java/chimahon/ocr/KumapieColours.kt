@@ -148,8 +148,8 @@ object KumapieColours {
         return null
     }
 
-    /** The Japanese title of the manga being read: kumapie gives faces only to its characters (null: any of that name). */
-    @Volatile private var work: String? = null
+    @Volatile var work: String? = null
+        private set
     private val works = ConcurrentHashMap<String, String>()
     private val faceFailures = ConcurrentHashMap<String, Int>() // exceptions per faces key; cleared with the caches
     private const val MAX_FACE_FAILURES = 3

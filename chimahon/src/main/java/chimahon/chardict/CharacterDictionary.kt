@@ -98,8 +98,9 @@ object CharacterDictionary {
         imported++ // open lookup sessions take the new set of folders
     }
 
-    /** The per-series folders, first in every popup lookup (his pick 2026-12-03: the entry with the face shows again). */
-    fun termFolders(context: Context): List<String> = if (enabled(context)) folders(context).map { it.absolutePath } else emptyList()
+    fun ownFolder(context: Context, work: String?): File? =
+        work?.takeIf { enabled(context) && CharacterEntry.workKey(it).isNotEmpty() }?.let { dirOf(context, it) }?.takeIf { it.isDirectory }
+    fun termFolders(context: Context, work: String?): List<String> = listOfNotNull(ownFolder(context, work)?.absolutePath)
     /** The dictName of every per-series dictionary (its folder name), for [CharacterEntry.sourceLabel]. */
     // not @Synchronized: the main thread asks while faces() may hold the lock for a whole page; a race = one more listing
     @Volatile private var namesAt = -1
@@ -226,15 +227,18 @@ object CharacterDictionary {
         session = 0
     }
 
-    private fun session(context: Context): Long {
+    private var sessionDir: File? = null
+
+    private fun session(context: Context, dir: File): Long {
         val stamp = builtAt(context)
-        if (session != 0L && sessionStamp == stamp) return session
+        if (session != 0L && sessionStamp == stamp && sessionDir == dir) return session
         release()
         missing.clear()
         session = HoshiDicts.createLookupObject().also {
-            HoshiDicts.rebuildQuery(it, folders(context).map { f -> f.absolutePath }.toTypedArray(), emptyArray(), emptyArray(), emptyArray())
+            HoshiDicts.rebuildQuery(it, arrayOf(dir.absolutePath), emptyArray(), emptyArray(), emptyArray())
         }
         sessionStamp = stamp
+        sessionDir = dir
         return session
     }
 
@@ -247,7 +251,8 @@ object CharacterDictionary {
         if (!enabled(context) || !present(context)) return null
         verify(context) // worker thread
         if (!present(context)) return null
-        val s = session(context)
+        val own = ownFolder(context, work) ?: return emptyList()
+        val s = session(context, own)
         val dict = object : CharacterDict {
             override fun glossaries(word: String) = HoshiDicts.query(s, word).flatMap { t -> t.glossaries.map { Glossary(it.dictName, it.glossary) } }
             override fun media(dict: String, path: String) = HoshiDicts.getMediaFile(s, dict, path)
