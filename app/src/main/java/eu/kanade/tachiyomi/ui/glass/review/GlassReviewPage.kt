@@ -3,27 +3,30 @@ package eu.kanade.tachiyomi.ui.glass.review
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,31 +44,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.glass.Glass
-import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassRailItems
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
-import eu.kanade.presentation.glass.glassPanel
+import eu.kanade.presentation.glass.glassDark
+import eu.kanade.tachiyomi.ui.glass.popup.PitchMorae
 
-/** Tells [model] the Review page is really seen: composed AND the app in the foreground (Home = stop the sound, no autoplay). */
 @Composable
 internal fun ReviewPageVisible(model: GlassReviewModel) {
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -73,15 +74,11 @@ internal fun ReviewPageVisible(model: GlassReviewModel) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, _ ->
             model.pageVisible(lc.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
         }
-        lc.addObserver(obs) // calls back at once with the current state
+        lc.addObserver(obs)
         onDispose { lc.removeObserver(obs); model.pageVisible(false) }
     }
 }
 
-/**
- * Review, tablet (mockup option C, "Two thumbs, swipe stack"): Again/Hard under the left thumb, Good/Easy under the
- * right, the card in the middle as a stack whose contexts you swipe.
- */
 @Composable
 fun GlassReviewPage(model: GlassReviewModel) {
     ReviewPageVisible(model)
@@ -109,42 +106,12 @@ fun GlassReviewPage(model: GlassReviewModel) {
                     Pill("Sound: ${model.sound}", onClick = model::cycleSound, icon = "speaker", small = true)
                     if (model.canUndo) Pill("Undo", onClick = model::undo, icon = "undo", small = true)
                 }
-                Row(
-                    Modifier.fillMaxSize().padding(start = 104.dp, end = 24.dp, top = 88.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    ThumbColumn(model, left = true, Modifier.width(172.dp).fillMaxHeight())
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        ReviewCardStack(model, phone = false, Modifier.widthIn(max = 800.dp).fillMaxSize())
-                    }
-                    ThumbColumn(model, left = false, Modifier.width(172.dp).fillMaxHeight())
-                }
+                ReviewCard(model, Modifier.fillMaxSize().padding(start = 108.dp, end = 24.dp, top = 88.dp, bottom = 24.dp))
             }
         }
     }
 }
 
-/** One thumb's buttons, bottom aligned: Show before the answer; after it Again over Hard (left), Good over Easy (right). */
-@Composable
-private fun ThumbColumn(model: GlassReviewModel, left: Boolean, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-        if (!model.shown) {
-            if (left) {
-                // the word is not shown yet: Sentence (Replay) above Show
-                ReviewSentenceButton(model, Modifier.fillMaxWidth().height(84.dp))
-                ReviewShowButton(model::show, Modifier.fillMaxWidth().height(176.dp), compact = false)
-            } else {
-                ReviewShowButton(model::show, Modifier.fillMaxWidth().height(272.dp), compact = false)
-            }
-        } else {
-            val ratings = if (left) listOf(1, 2) else listOf(3, 4)
-            if (left) ReviewWordButton(model, Modifier.fillMaxWidth().height(84.dp)) else ReviewSentenceButton(model, Modifier.fillMaxWidth().height(84.dp))
-            ratings.forEach { ReviewAnswer(model, it, Modifier.fillMaxWidth().height(130.dp)) }
-        }
-    }
-}
-
-/** The ice line under text that is being spoken; dotted while its voice is still being made. */
 private fun Modifier.speakingLine(on: Boolean, dotted: Boolean): Modifier =
     if (!on) this else drawBehind {
         val w = 3.dp.toPx()
@@ -159,101 +126,9 @@ private fun Modifier.speakingLine(on: Boolean, dotted: Boolean): Modifier =
         )
     }
 
-/** A tap without a ripple (the text itself is the button). */
 @Composable
 private fun Modifier.tapText(onClick: () -> Unit): Modifier =
     clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-
-/**
- * The big Word / Sentence button of the thumb columns (mockup C): icon, label and a small state line; white while it plays,
- * a ring while the voice is made, dashed and dim when the word has no recording (a tap then uses the phone voice).
- */
-@Composable
-private fun ReviewAudioButton(label: String, state: String, active: Boolean, making: Boolean, dim: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RectangleShape
-    val ink = when {
-        active -> Glass.onInk
-        dim -> Glass.secondary
-        else -> Glass.ink
-    }
-    Row(
-        modifier
-            .clip(shape)
-            .then(
-                if (active) {
-                    Modifier.background(Glass.ink)
-                } else if (dim) {
-                    Modifier.background(Glass.panel).drawBehind {
-                        drawRoundRect(
-                            color = Glass.ink.copy(alpha = 0.3f),
-                            cornerRadius = CornerRadius(16.dp.toPx()),
-                            style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
-                        )
-                    }
-                } else {
-                    Modifier.background(Glass.panel).border(1.dp, Glass.line, shape)
-                },
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (making) {
-            CircularProgressIndicator(Modifier.size(22.dp), color = Glass.ice, strokeWidth = 2.dp)
-        } else {
-            GlassIcon("speaker", size = 24.dp, tint = ink)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(label, color = ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(
-                state,
-                color = if (making) Glass.ice else if (active) Glass.onInk.copy(alpha = 0.6f) else Glass.secondary,
-                fontSize = Glass.caption,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ReviewWordButton(model: GlassReviewModel, modifier: Modifier) {
-    val v = model.voice
-    val making = v == GlassReviewModel.Voice.MakingWord
-    val active = v == GlassReviewModel.Voice.Word
-    val dim = model.wordNoRecording && !active && !making
-    ReviewAudioButton(
-        "Word",
-        when {
-            making -> "Making voice…"
-            active -> "Playing"
-            dim -> if (model.phoneVoice) "No recording · tap for the phone voice" else "No recording"
-            else -> "Tap to hear"
-        },
-        active, making, dim, modifier, model::playWord,
-    )
-}
-
-/** On the front (no word yet) its state line says Replay. */
-@Composable
-internal fun ReviewSentenceButton(model: GlassReviewModel, modifier: Modifier) {
-    val v = model.voice
-    val making = v == GlassReviewModel.Voice.MakingSentence
-    val active = v == GlassReviewModel.Voice.Sentence
-    ReviewAudioButton(
-        "Sentence",
-        when {
-            making -> "Making voice…"
-            active -> "Playing"
-            model.shown -> "Tap to hear"
-            else -> "Replay"
-        },
-        active, making, false, modifier,
-    ) { model.playSentence(model.currentSentence()) }
-}
 
 @Composable
 internal fun ReviewTitle(modifier: Modifier = Modifier) {
@@ -265,7 +140,6 @@ internal fun ReviewTitle(modifier: Modifier = Modifier) {
     )
 }
 
-/** "6 new  3 again  14 due" in the three count colours. */
 @Composable
 internal fun ReviewCounts(session: ReviewLogic.Session, size: androidx.compose.ui.unit.TextUnit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -275,61 +149,180 @@ internal fun ReviewCounts(session: ReviewLogic.Session, size: androidx.compose.u
     }
 }
 
-/** The big white Show button; [compact] = one row (phone), else icon over text (the tablet thumbs). */
+private val Hard: Color get() = if (glassDark.value) Color(0xFFB9B5C6) else Color(0xFF6B6678)
+
 @Composable
-internal fun ReviewShowButton(onClick: () -> Unit, modifier: Modifier, compact: Boolean) {
-    Box(
-        modifier.clip(RectangleShape).background(Glass.ink).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (compact) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassIcon("eye", size = 24.dp, tint = Glass.onInk)
-                Text("Show", color = Glass.onInk, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
-            }
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassIcon("eye", size = 28.dp, tint = Glass.onInk)
-                Text("Show", color = Glass.onInk, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
+internal fun ReviewCard(model: GlassReviewModel, modifier: Modifier) {
+    val card = model.card ?: return
+    BoxWithConstraints(modifier) {
+        val wide = maxWidth >= 700.dp
+        key(card.id) {
+            val word = remember(card.word) { ReviewLogic.parseWord(card.word) }
+            val faces = model.contexts.ifEmpty { listOf(ReviewFace("", ReviewLogic.cardSentence(card.sentence), null)) }
+            val pager = rememberPagerState { faces.size }
+            if (wide) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { ReviewFaces(model, faces, pager, word.spelling, wide) }
+                    Column(Modifier.width(360.dp).fillMaxHeight().background(Glass.panel).padding(24.dp)) { ReviewPanel(model, card.meaning, word, wide) }
+                }
+            } else {
+                val panel = remember { BringIntoViewRequester() }
+                LaunchedEffect(model.shown) {
+                    if (model.shown) {
+                        withFrameNanos { }
+                        panel.bringIntoView()
+                    }
+                }
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ReviewFaces(model, faces, pager, word.spelling, wide)
+                        Column(Modifier.fillMaxWidth().bringIntoViewRequester(panel).background(Glass.panel).padding(16.dp)) { ReviewPanel(model, card.meaning, word, wide) }
+                    }
+                    Column(Modifier.padding(top = 8.dp)) { if (model.shown) ReviewRatings(model, 48.dp) else ReviewActions(model) }
+                }
             }
         }
     }
 }
 
-/** One of the four answers (1 Again, 2 Hard, 3 Good, 4 Easy) with the interval it gives; Good is the white one. */
 @Composable
-internal fun ReviewAnswer(model: GlassReviewModel, rating: Int, modifier: Modifier) {
-    val good = rating == 3
-    val shape = RectangleShape
-    Column(
-        modifier
-            .clip(shape)
-            .background(if (good) Glass.ink else Glass.soft)
-            .clickable { model.answer(rating) },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+private fun ReviewFaces(model: GlassReviewModel, faces: List<ReviewFace>, pager: PagerState, spelling: String, wide: Boolean) {
+    Column(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+        HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { i ->
+            ReviewFaceView(model, faces[i], spelling, wide)
+        }
+        if (faces.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Swipe for the other contexts", color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.weight(1f))
+                faces.indices.forEach { i ->
+                    Box(Modifier.size(8.dp).background(if (i == pager.currentPage) Glass.ink else Glass.ink.copy(alpha = 0.3f)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewFaceView(model: GlassReviewModel, face: ReviewFace, spelling: String, wide: Boolean) {
+    Column(Modifier.fillMaxWidth()) {
+        face.image?.let { file ->
+            AsyncImage(
+                model = file,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.TopStart,
+                modifier = Modifier.fillMaxWidth().heightIn(max = if (wide) 400.dp else 260.dp).padding(bottom = 20.dp),
+            )
+        }
+        if (face.where.isNotEmpty()) {
+            Text(face.where, color = Glass.secondary, fontSize = Glass.body, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        val text = face.sentence.ifBlank { spelling }
+        val mine = model.voiceText == text
+        val making = mine && model.voice == GlassReviewModel.Voice.MakingSentence
+        val speaking = mine && (making || model.voice == GlassReviewModel.Voice.Sentence)
         Text(
-            model.intervals.getOrNull(rating - 1).orEmpty(),
-            color = if (good) Glass.onInk else Glass.ink,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-        Text(
-            listOf("Again", "Hard", "Good", "Easy")[rating - 1],
-            color = when {
-                good -> Glass.onInk.copy(alpha = 0.6f)
-                rating == 1 -> Glass.red
-                else -> Glass.secondary
-            },
-            fontSize = Glass.body,
-            fontWeight = FontWeight.SemiBold,
+            marked(text, spelling),
+            fontSize = if (wide) 30.sp else 22.sp,
+            lineHeight = if (wide) 44.sp else 32.sp,
+            modifier = Modifier.speakingLine(speaking, making).tapText { model.tapSentence(text) },
         )
     }
 }
 
-/** "Nothing due" with when the next card comes, or, with no card in the store at all, how to get some. */
+private fun marked(text: String, word: String): AnnotatedString = buildAnnotatedString {
+    for ((part, hit) in ReviewLogic.segments(text, word)) {
+        if (hit) withStyle(SpanStyle(color = Glass.ice, fontWeight = FontWeight.Bold)) { append(part) } else append(part)
+    }
+}
+
+@Composable
+private fun ColumnScope.ReviewPanel(model: GlassReviewModel, meaning: String, word: ReviewLogic.Word, wide: Boolean) {
+    if (!model.shown) {
+        Text("The word is hidden".uppercase(), color = Glass.secondary, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, letterSpacing = 0.12.em)
+        if (wide) {
+            Spacer(Modifier.weight(1f))
+            ReviewActions(model)
+        }
+        return
+    }
+    Text(word.spelling, fontSize = if (wide) 48.sp else 40.sp, lineHeight = if (wide) 56.sp else 48.sp, fontWeight = FontWeight.Bold)
+    val positions = model.pitch?.positions.orEmpty()
+    val reading = word.reading
+        .ifEmpty { word.spelling.takeIf { s -> s.all { it in 'ぁ'..'ヺ' || it == 'ー' } }.orEmpty() }
+        .ifEmpty { model.pitch?.reading.orEmpty() }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (reading.isNotEmpty() && (reading != word.spelling || positions.isNotEmpty())) {
+                if (positions.isEmpty()) PitchMorae(reading, -1, false, 26.sp)
+                positions.forEach { PitchMorae(reading, it, true, 26.sp) }
+            }
+        }
+        val playing = model.voice == GlassReviewModel.Voice.Word
+        val making = model.voice == GlassReviewModel.Voice.MakingWord
+        Box(
+            Modifier.size(44.dp).background(Glass.soft)
+                .semantics { contentDescription = "Listen to the word" }
+                .clickable(role = Role.Button, onClick = model::playWord),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (making) CircularProgressIndicator(Modifier.size(20.dp), color = Glass.ice, strokeWidth = 2.dp)
+            else GlassIcon("speaker", size = 22.dp, tint = if (playing) Glass.ice else Glass.ink)
+        }
+    }
+    if (model.wordNoRecording && model.sound != "off") {
+        Text(
+            if (model.phoneVoice) "No recording · tap for the phone voice" else "No recording",
+            color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+    val senses = remember(meaning) { ReviewLogic.senses(meaning) }
+    Column(
+        (if (wide) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier).fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        senses.forEach { Text(it, color = Glass.secondary, fontSize = 15.sp, lineHeight = 22.sp) }
+    }
+    if (wide) ReviewRatings(model, 52.dp)
+}
+
+@Composable
+private fun ReviewRatings(model: GlassReviewModel, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("Again" to Glass.red, "Hard" to Hard, "Good" to Glass.green, "Easy" to Glass.blue).forEachIndexed { i, (label, colour) ->
+            Row(
+                Modifier.fillMaxWidth().height(height).background(colour)
+                    .clickable { model.answer(i + 1) }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, color = Glass.onInk, fontSize = Glass.label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(model.intervals.getOrNull(i).orEmpty(), color = Glass.onInk.copy(alpha = 0.7f), fontSize = Glass.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewActions(model: GlassReviewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PanelButton("Show", "eye", primary = true, onClick = model::show)
+        PanelButton("Listen", "speaker", primary = false) { model.playSentence(model.currentSentence()) }
+    }
+}
+
+@Composable
+private fun PanelButton(label: String, icon: String, primary: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).background(if (primary) Glass.ink else Glass.soft).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        val ink = if (primary) Glass.onInk else Glass.ink
+        GlassIcon(icon, size = 22.dp, tint = ink)
+        Text(label, color = ink, fontSize = Glass.label, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
 @Composable
 internal fun ReviewEmpty(model: GlassReviewModel, modifier: Modifier = Modifier) {
     Column(
@@ -367,159 +360,6 @@ internal fun ReviewEmpty(model: GlassReviewModel, modifier: Modifier = Modifier)
     }
 }
 
-/** The current card as a stack (two edges behind it); tap it to show the answer. */
-@Composable
-internal fun ReviewCardStack(model: GlassReviewModel, phone: Boolean, modifier: Modifier) {
-    val card = model.card ?: return
-    Box(modifier.padding(end = 20.dp, bottom = 18.dp)) {
-        StackEdge(24.dp, 16.dp, 2.2f, if (glassDark.value) Color(0xFF0F1116) else Glass.soft2)
-        StackEdge(12.dp, 8.dp, 1.1f, if (glassDark.value) Color(0xFF12151A) else Glass.soft)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .glassPanel()
-                .clickable(enabled = !model.shown) { model.show() }
-                .padding(if (phone) 14.dp else 24.dp),
-        ) {
-            key(card.id) { ReviewCardBody(model, card.word, ReviewLogic.cardSentence(card.sentence), card.meaning, phone) }
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.StackEdge(dx: Dp, dy: Dp, rotation: Float, color: Color) {
-    val shape = RectangleShape
-    Box(
-        Modifier
-            .matchParentSize()
-            .offset(dx, dy)
-            .graphicsLayer { rotationZ = rotation }
-            .clip(shape)
-            .background(color)
-            .border(1.dp, Glass.line, shape),
-    )
-}
-
-/** The contexts as swipeable pages, then (answer shown) the word, its reading and meaning, then the swipe hint. */
-@Composable
-private fun ColumnScope.ReviewCardBody(model: GlassReviewModel, wordRaw: String, sentence: String, meaningRaw: String, phone: Boolean) {
-    val word = remember(wordRaw) { ReviewLogic.parseWord(wordRaw) }
-    val faces = model.contexts.ifEmpty { listOf(ReviewFace("", sentence, null)) }
-    val pager = rememberPagerState { faces.size }
-
-    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f)) { i ->
-        ReviewFaceView(model, faces[i], word.spelling, phone)
-    }
-    if (model.shown) {
-        Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(Glass.line))
-        val meaning = remember(meaningRaw) { ReviewLogic.plainText(meaningRaw) }
-        Column(Modifier.fillMaxWidth().heightIn(max = if (phone) 200.dp else 300.dp).verticalScroll(rememberScrollState())) {
-            if (word.reading.isNotEmpty()) Text(word.reading, color = Glass.secondary, fontSize = Glass.label)
-            val wordVoice = model.voice == GlassReviewModel.Voice.Word || model.voice == GlassReviewModel.Voice.MakingWord
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    word.spelling,
-                    fontSize = if (phone) 40.sp else 60.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .speakingLine(wordVoice, model.voice == GlassReviewModel.Voice.MakingWord)
-                        .tapText(model::tapWord),
-                )
-                if (model.voice == GlassReviewModel.Voice.Word) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlassIcon("speaker", size = 20.dp, tint = Glass.ice)
-                        Text("playing", color = Glass.ice, fontSize = Glass.body, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-            if (model.sound != "off") {
-                Text(
-                    if (model.wordNoRecording) (if (model.phoneVoice) "No recording · tap for the phone voice" else "No recording") else "Tap the word or the sentence to hear it again",
-                    color = Glass.secondary,
-                    fontSize = Glass.caption,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            if (meaning.isNotEmpty()) {
-                Text(
-                    meaning,
-                    fontSize = if (phone) 14.sp else 16.sp,
-                    lineHeight = if (phone) 21.sp else 25.sp,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
-    }
-    if (faces.size > 1) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("Swipe for the other contexts", color = Glass.secondary, fontSize = Glass.caption, modifier = Modifier.weight(1f))
-            faces.indices.forEach { i ->
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(RectangleShape)
-                        .background(if (i == pager.currentPage) Glass.ink else Glass.ink.copy(alpha = 0.3f)),
-                )
-            }
-        }
-    }
-}
-
-/** One context: the panel image when there is one, then where it was met and the sentence with the word marked. */
-@Composable
-private fun ReviewFaceView(model: GlassReviewModel, face: ReviewFace, spelling: String, phone: Boolean) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 24.dp)) {
-        face.image?.let { file ->
-            val shape = RectangleShape
-            Box(
-                Modifier
-                    .width(if (phone) 120.dp else 300.dp)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(Glass.page)
-                    .border(1.dp, Glass.line, shape),
-            ) {
-                AsyncImage(
-                    model = file,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (face.where.isNotEmpty()) {
-                Text(face.where, color = Glass.secondary, fontSize = if (phone) Glass.caption else Glass.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            val text = face.sentence.ifBlank { spelling }
-            val mine = model.voiceText == text
-            val making = mine && model.voice == GlassReviewModel.Voice.MakingSentence
-            val speaking = mine && (making || model.voice == GlassReviewModel.Voice.Sentence)
-            Text(
-                marked(text, spelling),
-                fontSize = if (phone) 22.sp else 32.sp,
-                lineHeight = if (phone) 32.sp else 46.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .padding(top = if (phone) 8.dp else 16.dp)
-                    .speakingLine(speaking, making)
-                    .tapText { model.tapSentence(text) },
-            )
-        }
-    }
-}
-
-private fun marked(text: String, word: String): AnnotatedString = buildAnnotatedString {
-    for ((part, hit) in ReviewLogic.segments(text, word)) {
-        if (hit) withStyle(SpanStyle(background = Glass.green.copy(alpha = 0.3f))) { append(part) } else append(part)
-    }
-}
-
-/** The Sound pill, phone: icon only (white = auto, outlined = tap, dashed and dim = off); one tap cycles. */
 @Composable
 internal fun ReviewSoundIcon(model: GlassReviewModel) {
     val on = model.sound == "auto"

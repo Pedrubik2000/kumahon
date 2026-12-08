@@ -62,6 +62,16 @@ object ReviewLogic {
         return s.lines().joinToString("\n") { it.trim() }.replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
+    private val styleTag = Regex("(?is)<style.*?(</style>|$)")
+    private val rubyText = Regex("""(?is)<rt\b[^>]*>.*?</rt>|<rp\b[^>]*>.*?</rp>""")
+    private val cellEnd = Regex("(?i)</(t[dh]|span)>(?![\\u3040-\\u30ff\\u3400-\\u9fff])")
+    private val lineEnd = Regex("""(?i)<br\b[^>]*>|</?(li|ul|ol|tr|div|p)\b[^>]*>""")
+    private val numeric = Regex("&#([xX]?)([0-9a-fA-F]+);")
+
+    fun senses(html: String): List<String> = plainText(html.replace(styleTag, "").replace(rubyText, "").replace(cellEnd, " ").replace(lineEnd, "\n"))
+        .replace(numeric) { m -> runCatching { String(Character.toChars(m.groupValues[2].toInt(if (m.groupValues[1].isEmpty()) 10 else 16))) }.getOrDefault(m.value) }
+        .lines().map { it.trim() }.filter { it.isNotEmpty() }
+
     /** A card's own sentence as plain text without Anki furigana (` 日本[にほん] 語[ご]を` -> `日本語を`). */
     fun cardSentence(raw: String): String = plainText(raw).replace(furigana) { it.groupValues[1] }
 

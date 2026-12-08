@@ -46,6 +46,26 @@ class ReviewLogicTest {
     }
 
     @Test
+    fun `senses split lines and drop styles`() {
+        ReviewLogic.senses("""<div class="yomitan-glossary"><ol><li data-dictionary="d">1. palabras<br>2. lenguaje &amp; habla</li></ol></div><style>[data-dictionary="d"] { color: red }</style>""") shouldBe
+            listOf("1. palabras", "2. lenguaje & habla")
+    }
+
+    @Test
+    fun `senses keep lists, drop ruby text and decode entities`() {
+        ReviewLogic.senses("""<span>名</span><ul><li>food</li></ul><div><ruby>漢字<rt class="gloss-sc-rt">かんじ</rt></ruby> &#X2192; kanji<br class="gloss-sc-br">two</div>""") shouldBe
+            listOf("名", "food", "漢字 → kanji", "two")
+        ReviewLogic.senses("") shouldBe emptyList()
+    }
+
+    @Test
+    fun `senses keep spans apart, start lines at divs, drop an unclosed style and keep repeats`() {
+        ReviewLogic.senses("<span>n</span><span>vs</span>food<div>a</div><div>a</div>text<style>.x { color: red") shouldBe
+            listOf("n vs food", "a", "a", "text")
+        ReviewLogic.senses("<span class=\"highlight\">食べ</span>ます") shouldBe listOf("食べます")
+    }
+
+    @Test
     fun `Again goes to the end of the sitting, other answers finish the card`() {
         val s = ReviewLogic.Session.start(listOf(1, 2, 3), newIds = setOf(1L))
         s.current shouldBe 1L

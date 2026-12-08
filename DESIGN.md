@@ -199,3 +199,15 @@ picture: white and dark in both modes), `iceOnImage` (the accent on a cover). No
 `Color.Black` in a Glass screen except on pictures, the drawn manga page, the bear tile and the status palette.
 "Light or dark" sits above the colour picker in Settings › Look and in the setup step.
 Open for Pedro: in light mode the pale ice and amber volume-status marks are faint on the light page.
+
+## Review (his pick 2026-12-08: kumapie's "D · Word panel", in this look)
+
+Picture and sentence on the left (sentence normal weight, the target word bold in the accent; several contexts swipe
+here, the right side stays put). Right: a panel (`Glass.panel`, square, no outline). Front: the small caps label "The
+word is hidden", Show (primary) and Listen (soft block, plays the sentence). Back: the word big, the kana reading with
+its pitch line (up to 2 patterns from the installed pitch dictionaries; none = the reading alone) and a speaker that
+plays the word, then the numbered senses in the quiet text colour, then the ratings stacked. Under 700 dp it is one
+column: picture, sentence, panel, ratings. No sentence-meaning line (manga has no translation).
+**Second exception to "No red": the four rating buttons** take kumapie's rating colours so the buttons read the same
+in both apps: Again `Glass.red`, Hard `#B9B5C6` dark / `#6B6678` light, Good `Glass.green`, Easy `Glass.blue`
+(`#FF6B6B`, `#7CC47F`, `#6FA8FF` in dark). Text on them is `onInk`. Nothing else in Review uses these colours.

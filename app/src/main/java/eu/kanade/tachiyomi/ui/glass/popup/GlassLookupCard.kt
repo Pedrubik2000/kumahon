@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chimahon.LookupResult
@@ -332,12 +333,11 @@ internal fun RateButton(label: String, interval: String?, good: Boolean, modifie
     }
 }
 
-/** The reading with the line over its high morae and the drop of downstep [n] (the quick card and [PitchRows]); the plain reading when [diagram] is off. */
 @Composable
-internal fun PitchMorae(reading: String, n: Int, diagram: Boolean) {
+internal fun PitchMorae(reading: String, n: Int, diagram: Boolean, textSize: TextUnit = Glass.label) {
     val pitch = kumahub.glossary.Reading.pitch(reading, n)
     if (pitch == null) {
-        Text(reading, color = Glass.ink, fontSize = Glass.label, maxLines = 1)
+        Text(reading, color = Glass.ink, fontSize = textSize, maxLines = 1)
         return
     }
     Row {
@@ -345,7 +345,7 @@ internal fun PitchMorae(reading: String, n: Int, diagram: Boolean) {
             val high = diagram && pitch.high[i]
             val drop = diagram && pitch.drop == i
             Text(
-                mora, color = Glass.ink, fontSize = Glass.label, maxLines = 1,
+                mora, color = Glass.ink, fontSize = textSize, maxLines = 1,
                 modifier = Modifier
                     .drawBehind {
                         val w = 2.dp.toPx()

@@ -38,7 +38,8 @@ import java.io.File
 private const val AUDIO_TAG = "KumahonAudio"
 private const val TIMING = "KumahonTiming"
 
-/** One place a card was met, ready to draw: [where] is "Title · vol. 3 · p. 42", [image] only when the file exists. */
+class ReviewPitch(val reading: String, val positions: List<Int>)
+
 data class ReviewFace(val where: String, val sentence: String, val image: File?)
 
 /** Reads the due count from the store (off the main thread) into [glassReviewDue]. Call from the main thread. */
@@ -87,6 +88,11 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     var intervals by mutableStateOf<List<String>>(emptyList())
         private set
 
+    var pitch by mutableStateOf<ReviewPitch?>(null)
+        private set
+    private var pitchJob: Job? = null
+    private var shownTapAt = 0L
+
     val canUndo: Boolean get() = session.prev != null
 
     private val cards = HashMap<Long, Srs.Card>() // main thread only
@@ -113,6 +119,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     fun show() {
         if (card == null) return
         shown = true
+        shownTapAt = SystemClock.elapsedRealtime()
         stopAudio()
         if (autoplay()) playWord()
     }
@@ -187,11 +194,6 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     /** A tap on the sentence text: plays it, unless Sound is off (then the front still means Show). */
     fun tapSentence(text: String) {
         if (sound != "off") playSentence(text) else if (!shown) show()
-    }
-
-    /** A tap on the word text (answer side); nothing when Sound is off. */
-    fun tapWord() {
-        if (sound != "off") playWord()
     }
 
     /** The sentence the buttons and the front's autoplay speak: the newest context, else the card's own. */
@@ -342,8 +344,8 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
      */
     fun answer(rating: Int) {
         val c = card ?: return
-        if (!shown) return
         val t0 = SystemClock.elapsedRealtime()
+        if (!shown || t0 - shownTapAt < 400) return
         val ms = t0 - shownAt
         val w = Write(c.id)
         lastWrite = w
@@ -460,6 +462,8 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         shown = false
         contexts = emptyList()
         intervals = emptyList()
+        pitchJob?.cancel()
+        pitch = null
         shownAt = SystemClock.elapsedRealtime()
         if (id == null) {
             load() // the queue ran out: sync may have brought more
@@ -499,5 +503,23 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
             // auto: the front reads its sentence once the card opens (never over a Show that came first)
             if (autoplay() && !shown) playSentence(currentSentence())
         }
+        val word = cards[id]?.let { ReviewLogic.parseWord(it.word) } ?: return
+        pitchJob = screenModelScope.launch {
+            val found = withContext(Dispatchers.IO) { pitchOf(word) }
+            if (card?.id == id) pitch = found
+        }
     }
+
+    private fun pitchOf(word: ReviewLogic.Word): ReviewPitch? = runCatching {
+        fun hira(s: String) = s.map { if (it in 'ァ'..'ヺ') (it.code - 0x60).toChar() else it }.joinToString("")
+        val paths = eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths(app)
+        if (paths.pitchPaths.isEmpty()) return@runCatching null
+        val hits = Injekt.get<chimahon.DictionaryRepository>().lookup(word.spelling, paths).results
+            .filter { it.term.expression == word.spelling && (word.reading.isEmpty() || hira(it.term.reading.ifEmpty { it.term.expression }) == hira(word.reading)) }
+            .filter { it.term.pitches.isNotEmpty() }
+        val first = hits.firstOrNull() ?: return@runCatching null
+        val same = hits.filter { hira(it.term.reading) == hira(first.term.reading) }
+        val positions = kumahub.glossary.Reading.positions(same.flatMap { r -> r.term.pitches.map { it.pitchPositions.toList() } }).take(2)
+        if (positions.isEmpty()) null else ReviewPitch(first.term.reading.ifEmpty { first.term.expression }, positions)
+    }.getOrNull()
 }
