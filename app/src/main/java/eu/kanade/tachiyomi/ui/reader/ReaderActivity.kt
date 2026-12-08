@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +104,11 @@ import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.NavBarType
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.glass.GlassCompareScreen
+import eu.kanade.presentation.reader.glass.GlassEyeActions
+import eu.kanade.presentation.reader.glass.GlassEyeCalibration
+import eu.kanade.presentation.reader.glass.GlassEyeHeatmapScreen
+import eu.kanade.tachiyomi.ui.reader.eyes.EyePoint
+import eu.kanade.tachiyomi.ui.reader.eyes.EyeTracker
 import eu.kanade.presentation.reader.glass.GlassOcrPanel
 import eu.kanade.presentation.reader.glass.GlassStatsPanel
 import eu.kanade.presentation.reader.glass.GlassPageIndicator
@@ -255,6 +261,84 @@ class ReaderActivity : BaseActivity() {
 
     /** The page(s) "Compare on this page" (Sharper pages) shows; null = closed. */
     private var comparePages by mutableStateOf<List<ReaderPage>?>(null)
+
+    private sealed interface EyeScreen {
+        data object Calibrate : EyeScreen
+        class Heatmap(val page: Int?) : EyeScreen
+    }
+
+    private var eyeScreen by mutableStateOf<EyeScreen?>(null)
+    private var eyesTracker: EyeTracker? = null
+    private val eyes: EyeTracker
+        get() = eyesTracker ?: EyeTracker(this).also { tracker ->
+            eyesTracker = tracker
+            tracker.model = viewModel.eyeModel
+            tracker.mapper = { x, y -> if (eyesBlocked()) null else (viewModel.state.value.viewer as? PagerViewer)?.gazeAt(x, y) }
+            tracker.onError = {
+                tracker.stop()
+                eyeScreen = null
+                toast(MR.strings.glass_eyes_camera_busy)
+            }
+        }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            enableEyes()
+        } else {
+            readerPreferences.eyeTracking().set(false)
+            toast(MR.strings.glass_eyes_camera_denied)
+        }
+    }
+
+    private fun hasCamera() = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun eyesBlocked(): Boolean {
+        val s = viewModel.state.value
+        return eyeScreen != null || s.menuVisible || s.dialog != null || viewModel.showMangaStats || comparePages != null || lookup.panel != null
+    }
+
+    private fun enableEyes() {
+        readerPreferences.eyeTracking().set(true)
+        viewModel.closeDialog()
+        viewModel.eyesAsked = false
+        syncEyes()
+    }
+
+    private fun syncEyes() {
+        if (readerPreferences.eyeTracking().get() && !hasCamera()) readerPreferences.eyeTracking().set(false)
+        val usable = readerPreferences.eyeTracking().get() &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            viewModel.state.value.viewer is PagerViewer
+        if (usable && !viewModel.eyesAsked && eyeScreen == null) {
+            eyeScreen = EyeScreen.Calibrate
+        }
+        val camera = usable && (eyeScreen == EyeScreen.Calibrate || (eyeScreen == null && eyes.model != null))
+        if (!camera) {
+            eyesTracker?.stop()
+        } else if (!eyes.start()) {
+            readerPreferences.eyeTracking().set(false)
+            eyeScreen = null
+            toast(MR.strings.glass_eyes_unsupported)
+        }
+    }
+
+    private fun setEyeTracking(on: Boolean) {
+        when {
+            !on -> {
+                readerPreferences.eyeTracking().set(false)
+                viewModel.eyeModel = null
+                eyesTracker?.model = null
+                eyeScreen = null
+                syncEyes()
+            }
+            hasCamera() -> enableEyes()
+            else -> cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun eyeChapterLabel(chapter: ReaderChapter): String {
+        val n = chapter.chapter.chapter_number
+        return if (n > 0f) stringResource(MR.strings.glass_eyes_chapter_short, if (n % 1f == 0f) n.toInt().toString() else n.toString()) else chapter.chapter.name
+    }
 
     private val twoFingerTapSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private var twoFingerTapTracking = false
@@ -557,6 +641,37 @@ class ReaderActivity : BaseActivity() {
                         }
                     },
                 )
+            }
+
+            LaunchedEffect(state.viewer, eyeScreen) { syncEyes() }
+            when (val screen = eyeScreen) {
+                EyeScreen.Calibrate -> GlassEyeCalibration(eyes) { model ->
+                    if (model != null) {
+                        viewModel.eyeModel = model
+                        eyes.model = model
+                    }
+                    viewModel.eyesAsked = true
+                    eyeScreen = null
+                }
+                is EyeScreen.Heatmap -> state.viewerChapters?.currChapter?.let { chapter ->
+                    val mangaId = chapter.chapter.manga_id ?: 0L
+                    val chapterId = chapter.chapter.id ?: 0L
+                    val points by produceState<List<EyePoint>?>(null, screen) {
+                        value = withContext(Dispatchers.IO) { eyes.store.read(mangaId, chapterId) }
+                    }
+                    points?.let {
+                        GlassEyeHeatmapScreen(
+                            pages = chapter.pages.orEmpty(),
+                            points = it,
+                            title = viewModel.manga?.title.orEmpty(),
+                            chapterLabel = eyeChapterLabel(chapter),
+                            startPage = screen.page,
+                            onDelete = { eyes.store.delete(mangaId, chapterId) },
+                            onClose = { eyeScreen = null },
+                        )
+                    }
+                }
+                null -> Unit
             }
 
             if (viewModel.showMangaStats && glassUi) {
@@ -1160,6 +1275,7 @@ class ReaderActivity : BaseActivity() {
         super.onDestroy()
         viewModel.state.value.viewer?.destroy()
         config = null
+        eyesTracker?.close()
         menuToggleToast?.cancel()
         readingModeToast?.cancel()
     }
@@ -1171,6 +1287,7 @@ class ReaderActivity : BaseActivity() {
         }
 
 
+        eyesTracker?.stop()
         super.onPause()
     }
 
@@ -1182,7 +1299,7 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
         eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.paused = false
         viewModel.restartReadTimer()
-
+        syncEyes()
 
         setMenuVisibility(viewModel.state.value.menuVisible)
     }
@@ -1279,6 +1396,19 @@ class ReaderActivity : BaseActivity() {
             onWebView = ::openChapterInWebView.takeIf { http },
             onBrowser = ::openChapterInBrowser.takeIf { http },
             onShare = ::shareChapter.takeIf { http },
+            eyes = viewModel.state.value.viewerChapters?.currChapter?.let { chapter ->
+                GlassEyeActions(
+                    chapterLabel = eyeChapterLabel(chapter),
+                    onToggle = ::setEyeTracking,
+                    onCalibrate = {
+                        if (viewModel.state.value.viewer is PagerViewer) eyeScreen = EyeScreen.Calibrate else toast(MR.strings.glass_eyes_pager_only)
+                    },
+                    onPageHeatmap = (viewModel.state.value.viewer as? PagerViewer)?.comparePages()?.firstOrNull()
+                        ?.takeIf { it.chapter.chapter.id == chapter.chapter.id }
+                        ?.let { page -> { eyeScreen = EyeScreen.Heatmap(page.index) } },
+                    onChapterHeatmap = { eyeScreen = EyeScreen.Heatmap(null) },
+                )
+            },
             onCompare = {
                 val viewer = viewModel.state.value.viewer
                 val shown = (viewer as? PagerViewer)?.comparePages()

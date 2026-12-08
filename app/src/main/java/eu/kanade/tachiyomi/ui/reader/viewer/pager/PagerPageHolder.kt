@@ -16,6 +16,8 @@ import chimahon.MediaInfo
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import eu.kanade.tachiyomi.ui.reader.eyes.EyeHit
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrCoordinateMapper
@@ -924,6 +926,36 @@ class PagerPageHolder(
     private fun removeErrorLayout() {
         errorLayout?.root?.isVisible = false
         errorLayout = null
+    }
+
+    fun gazeAt(screenX: Float, screenY: Float): EyeHit? {
+        val ssiv = pageView as? SubsamplingScaleImageView ?: return null
+        if (!ssiv.isReady) return null
+        val at = IntArray(2).also { ssiv.getLocationOnScreen(it) }
+        val src = ssiv.viewToSourceCoord(screenX - at[0], screenY - at[1]) ?: return null
+        val fx = src.x / ssiv.sWidth
+        var y = src.y / ssiv.sHeight
+        if (fx !in 0f..1f || y !in 0f..1f) return null
+        var shown = page
+        var x = fx
+        val second = extraPage
+        if (second != null && mergedPage1W > 0 && !page.fullPage && !page.isolatedPage) {
+            val total = (mergedPage1W + mergedCenterMargin + mergedPage2W).toFloat()
+            val firstIsPage = mergedIsLTR
+            val firstW = if (firstIsPage) mergedPage1W else mergedPage2W
+            val px = fx * total
+            val onFirst = px < firstW
+            if (!onFirst && px < firstW + mergedCenterMargin) return null
+            shown = if (onFirst == firstIsPage) page else second
+            val w = if (shown === page) mergedPage1W else mergedPage2W
+            val h = if (shown === page) mergedPage1H else mergedPage2H
+            x = (if (onFirst) px else px - firstW - mergedCenterMargin) / w
+            val top = (max(mergedPage1H, mergedPage2H) - h) / 2f
+            y = (y * max(mergedPage1H, mergedPage2H) - top) / h
+            if (y !in 0f..1f) return null
+        }
+        val chapter = shown.chapter.chapter
+        return EyeHit(chapter.manga_id ?: return null, chapter.id ?: return null, shown.index, x, y)
     }
 
     private fun getPageForBlock(block: OcrTextBlock): ReaderPage {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
+import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.DisabledNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.EdgeNavigation
@@ -112,7 +114,7 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
 
 /** The Sharper tab: the switch, the model, the size cap, the PC helper and the "sharpen this volume" job. */
 @Composable
-internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompare: (() -> Unit)? = null) {
+internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompare: (() -> Unit)? = null, eyes: GlassEyeActions? = null, onClose: () -> Unit = {}) {
     val prefs = screenModel.preferences
     val sharper by prefs.sharperPages().collectAsState()
     GlassCap(stringResource(MR.strings.glass_rset_cap_reading), first = true)
@@ -183,6 +185,23 @@ internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompa
                 onChange = { prefs.sharperPagesPcToken().set(it) },
                 label = stringResource(MR.strings.glass_reader_sharper_pc_token),
             )
+        }
+    }
+    if (eyes != null) {
+        val on by prefs.eyeTracking().collectAsState()
+        GlassCap(stringResource(MR.strings.glass_eyes_cap))
+        GlassToggleRow(stringResource(MR.strings.glass_eyes_title), on, eyes.onToggle, stringResource(MR.strings.glass_eyes_hint))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(MR.strings.glass_eyes_calibrate), { onClose(); eyes.onCalibrate() }, icon = "target", small = true, enabled = on)
+            Pill(stringResource(MR.strings.glass_eyes_page_heatmap), { onClose(); eyes.onPageHeatmap?.invoke() }, icon = "eye", small = true, enabled = eyes.onPageHeatmap != null)
+        }
+        Row(
+            Modifier.padding(top = 8.dp).clickable { onClose(); eyes.onChapterHeatmap() }.heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(MR.strings.glass_eyes_chapter_link, eyes.chapterLabel), color = Glass.ice, fontSize = Glass.caption)
+            GlassIcon("chevRight", size = 14.dp, tint = Glass.ice)
         }
     }
 }

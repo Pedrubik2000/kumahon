@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderItem
+import eu.kanade.tachiyomi.ui.reader.eyes.EyeHit
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock
@@ -246,6 +247,11 @@ abstract class PagerViewer(
     /** The page on screen, or the two of a spread (Compare on this page). */
     fun comparePages(): List<ReaderPage> =
         adapter.joinedItems.getOrNull(pager.currentItem)?.let { listOfNotNull(it.first as? ReaderPage, it.second as? ReaderPage) }.orEmpty()
+
+    fun gazeAt(x: Float, y: Float): EyeHit? {
+        val shown = comparePages().toSet()
+        return pager.children.filterIsInstance<PagerPageHolder>().filter { it.page in shown }.firstNotNullOfOrNull { it.gazeAt(x, y) }
+    }
 
     /** Loads the page(s) on screen again, e.g. after another model was chosen. */
     fun reloadSharper() {

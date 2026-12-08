@@ -286,6 +286,10 @@ dependencies {
     // Disk
     implementation(libs.disklrucache)
     implementation(libs.unifile)
+    implementation(androidx.camera.core)
+    implementation(androidx.camera.camera2)
+    implementation(androidx.camera.lifecycle)
+    implementation(libs.mediapipe.vision)
 
     // Preferences
     implementation(libs.preferencektx)
