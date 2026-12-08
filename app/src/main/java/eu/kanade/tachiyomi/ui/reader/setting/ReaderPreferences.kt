@@ -90,12 +90,6 @@ class ReaderPreferences(
 
     fun sharperPagesPcToken() = preferenceStore.getString("sharper_pages_pc_token", "")
 
-    fun eyeTracking() = preferenceStore.getBoolean("eye_tracking", false)
-
-    fun eyeDot() = preferenceStore.getBoolean("eye_dot", false)
-
-    fun eyeOutline() = preferenceStore.getBoolean("eye_outline", false)
-
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)

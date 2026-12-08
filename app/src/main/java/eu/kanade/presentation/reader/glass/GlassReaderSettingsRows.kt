@@ -115,7 +115,7 @@ internal fun <T> GlassPrefSegmented(pref: Preference<T>, options: List<Pair<Stri
 /** Label (+ optional 12sp hint) and a Glass toggle on the right. */
 @Composable
 internal fun GlassToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, hint: String? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (hint == null) 40.dp else 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(if (hint == null) 40.dp else 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 15.sp)
             hint?.let { Text(it, color = Glass.secondary, fontSize = Glass.caption) }

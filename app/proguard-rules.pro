@@ -352,8 +352,3 @@
 -keep class com.worksap.nlp.dartsclone.** { *; }
 -dontwarn com.worksap.nlp.**
 -dontwarn javax.json.**
--keep class com.google.mediapipe.** { *; }
--keep class com.google.protobuf.** { *; }
--keep class com.google.common.flogger.** { *; }
--dontwarn com.google.common.flogger.**
--dontwarn com.google.mediapipe.**

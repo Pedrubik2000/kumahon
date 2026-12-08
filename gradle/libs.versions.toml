@@ -48,7 +48,6 @@ newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", versio
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobuf-javalite" }
 
 disklrucache = "com.jakewharton:disklrucache:2.0.2"
-mediapipe-vision = "com.google.mediapipe:tasks-vision:0.10.21"
 unifile = "com.github.komikku-app:UniFile:084a54140a"
 libarchive = "me.zhanghai.android.libarchive:library:1.1.6"
 

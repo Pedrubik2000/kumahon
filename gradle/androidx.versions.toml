@@ -20,10 +20,6 @@ lifecycle-common = { module = "androidx.lifecycle:lifecycle-common", version.ref
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle_version" }
 lifecycle-runtimektx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle_version" }
 
-camera-core = "androidx.camera:camera-core:1.4.2"
-camera-camera2 = "androidx.camera:camera-camera2:1.4.2"
-camera-lifecycle = "androidx.camera:camera-lifecycle:1.4.2"
-
 workmanager = "androidx.work:work-runtime:2.11.2"
 
 paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "paging_version" }
