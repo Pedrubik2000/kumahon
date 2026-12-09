@@ -23,6 +23,13 @@ internal fun orderLookupResultsForDisplay(
     profile: AnkiProfile,
     context: Context,
 ): List<LookupResult> {
+    val series = chimahon.chardict.CharacterDictionary.seriesNames(context)
+    return charactersFirst(dictionaryOrder(results, profile, context)) { g ->
+        g.dictName in series && chimahon.chardict.CharacterEntry.card(g.glossary) != null
+    }
+}
+
+private fun dictionaryOrder(results: List<LookupResult>, profile: AnkiProfile, context: Context): List<LookupResult> {
     val priorityMap = dictionaryPriorityMap(profile, context)
     val byFrequency = Injekt.get<DictionaryPreferences>().sortByFrequency().get()
     if (priorityMap.isEmpty() && !byFrequency) return results
@@ -30,6 +37,21 @@ internal fun orderLookupResultsForDisplay(
     return sortLookupResults(results.map { it.withOrderedDictionaries(priorityMap) }, byFrequency) {
         dictionaryPriority(priorityMap, it.term.glossaries.firstOrNull()?.dictName)
     }
+}
+
+internal fun charactersFirst(results: List<LookupResult>, isChar: (chimahon.GlossaryEntry) -> Boolean): List<LookupResult> {
+    if (results.none { r -> r.term.glossaries.any(isChar) }) return results
+    return results
+        .map { r ->
+            if (r.term.glossaries.any(isChar)) r.copy(term = r.term.copy(glossaries = r.term.glossaries.sortedByDescending(isChar).toTypedArray())) else r
+        }
+        .withIndex()
+        .sortedWith(
+            compareByDescending<IndexedValue<LookupResult>> { it.value.matched.length }
+                .thenByDescending { it.value.term.glossaries.firstOrNull()?.let(isChar) == true }
+                .thenBy { it.index },
+        )
+        .map { it.value }
 }
 
 /** Longest match first; then (if [byFrequency]) the best frequency rank, words with none last; then dictionary order, then the engine's order. */
