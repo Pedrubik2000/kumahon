@@ -9,8 +9,8 @@ import kotlinx.coroutines.withContext
 
 object HachidoriMode {
     private const val STORE = "io.github.pedrubik2000.kumapie.mobile.hstore"
-    private const val ZIP = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.2/hachidori-android-0.5.2.zip"
-    private const val SHA = "feab1db1d566d6529967366f74c691f14f96cc7d1c73a27ab73c4123703eae4a"
+    private const val ZIP = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.3/hachidori-android-0.5.3.zip"
+    private const val SHA = "7d90e497f9eeba3434bcd0322af6e713d3b5c9dfb8a39efd9dac1981d2c2c238"
 
     enum class Problem { NO_KUMAPIE, DOWNLOAD }
 
@@ -25,7 +25,7 @@ object HachidoriMode {
     suspend fun turnOn(context: Context): Problem? = withContext(Dispatchers.IO) {
         if (!storeInstalled(context)) return@withContext Problem.NO_KUMAPIE
         val hachidori = get(context)
-        if (hachidori.extensions.current() == null) {
+        if (hachidori.extensions.version()?.endsWith(SHA.take(8)) != true) {
             try {
                 hachidori.extensions.installFromUrl(ZIP, SHA)
             } catch (e: Exception) {

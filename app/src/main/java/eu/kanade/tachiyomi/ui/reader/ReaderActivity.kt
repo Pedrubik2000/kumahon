@@ -1169,14 +1169,15 @@ class ReaderActivity : BaseActivity() {
         val left = state.anchorX.toInt()
         val top = state.anchorY.toInt()
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        lookup.hide()
-        lookup.closePanel()
-        HachidoriMode.get(this).showPopup(
+        val shown = HachidoriMode.get(this).showPopup(
             state.fullText,
             state.charOffset,
             android.graphics.Rect(left, top, left + state.anchorWidth.toInt(), top + state.anchorHeight.toInt()),
             dark,
         )
+        if (!shown) return lookup.show(state)
+        lookup.hide()
+        lookup.closePanel()
     }
 
     private fun dismissOcrSelectionPanel() {
