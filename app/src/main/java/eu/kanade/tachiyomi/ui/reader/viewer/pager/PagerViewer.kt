@@ -303,7 +303,7 @@ abstract class PagerViewer(
             currentPage = page
             when (page) {
                 is ReaderPage -> onReaderPageSelected(page, allowPreload, forward, pagePair.second != null)
-                is ChapterTransition -> onTransitionSelected(page)
+                is ChapterTransition -> if (adapter.paceCut && page is ChapterTransition.Next) activity.viewModel.paceStop() else onTransitionSelected(page)
             }
         }
     }

@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.browse.source.MangaImportUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,6 +114,7 @@ class AniListLibrary(private val app: Application) {
             _entries.value = list
             _refreshedAt.value = now
             _error.value = null
+            eu.kanade.tachiyomi.data.pace.Pace.flushAll()
         }.onFailure {
             logcat(LogPriority.WARN, it) { "AniList list refresh failed" }
             _error.value = it.message ?: it.javaClass.simpleName
@@ -158,7 +160,6 @@ class AniListLibrary(private val app: Application) {
     /** [matches] to confirm; [unmatched] = titles of local series with no AniList track and no title match. */
     data class LinkProposals(val matches: List<LinkProposal>, val unmatched: List<String>)
 
-    /** The AniList media [mangaId] is linked to; null = no link. */
     suspend fun mediaId(mangaId: Long): Long? = withIOContext {
         getTracks.await(mangaId).firstOrNull { it.trackerId == trackerManager.aniList.id }?.remoteId
     }
@@ -166,11 +167,24 @@ class AniListLibrary(private val app: Application) {
     /** The native title (呪術廻戦) of the AniList entry [mangaId] is linked to; null = no link, not in the list, or no native title. */
     suspend fun nativeTitle(mangaId: Long): String? = mediaId(mangaId)?.let { get(it) }?.native?.takeIf { it.isNotBlank() }
 
-    /** Writes AniList's chapter `progress` (the volume count, progressVolumes, is never touched); false = it failed (offline). */
-    suspend fun setChapter(mediaId: Long, chapter: Int): Boolean = runCatching {
+    suspend fun setChapter(mediaId: Long, chapter: Int): Boolean = try {
         trackerManager.aniList.discoverApi.saveProgress(mediaId, chapter)
         get(mediaId)?.let { replace(it.copy(progress = chapter)) }
-    }.onFailure { logcat(LogPriority.WARN, it) { "AniList chapter write failed" } }.isSuccess
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "AniList chapter write failed" }
+        false
+    }
+
+    suspend fun liveProgress(mediaId: Long): Int? = try {
+        trackerManager.aniList.discoverApi.progressOf(mediaId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
 
     /** For every favourite local series without an AniList track: the cached entry whose title matches. */
     suspend fun proposeLinks(): LinkProposals = withIOContext {

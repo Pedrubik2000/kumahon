@@ -402,12 +402,11 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val paceBlock: @Composable () -> Unit = {
-            val mangaId = local?.manga?.id
             val e = entry
-            if (mangaId != null && e != null) {
+            if (local != null && e != null) {
                 val last = e.volumes ?: 0
                 val haveLast = last > 0 && (last in here || coverage.values.any { it.state == Coverage.State.FOUND && last in it.volumes.keys })
-                GlassPaceSection(mangaId, e, complete = e.mediaStatus == "FINISHED" && haveLast)
+                GlassPaceSection(e, complete = e.mediaStatus == "FINISHED" && haveLast)
             }
         }
 
@@ -517,24 +516,26 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val aniListBlock: @Composable () -> Unit = {
-            if (entry != null) {
-                AniListPanel(
-                    entry = entry!!,
-                    message = message,
-                    onStatus = model::setStatus,
-                    onStars = model::setStars,
-                    volumeMax = GlassTitleState.volumeSliderMax(entry!!.volumes, entry!!.progressVolumes, volumes),
-                    volumeSave = volumeSave,
-                    onVolume = model::setVolume,
-                    onVolumeOpen = model::resetVolumeSave,
-                    onVolumeFlush = model::flushVolume,
-                    onOpen = { uriHandler.openUri(AnilistApi.mangaUrl(mediaId)) },
-                    source = sourcePart,
-                )
-            } else {
-                Text(stringResource(MR.strings.glass_title_unknown), color = Glass.secondary, fontSize = Glass.body)
+            Column {
+                if (entry != null) {
+                    AniListPanel(
+                        entry = entry!!,
+                        message = message,
+                        onStatus = model::setStatus,
+                        onStars = model::setStars,
+                        volumeMax = GlassTitleState.volumeSliderMax(entry!!.volumes, entry!!.progressVolumes, volumes),
+                        volumeSave = volumeSave,
+                        onVolume = model::setVolume,
+                        onVolumeOpen = model::resetVolumeSave,
+                        onVolumeFlush = model::flushVolume,
+                        onOpen = { uriHandler.openUri(AnilistApi.mangaUrl(mediaId)) },
+                        source = sourcePart,
+                    )
+                } else {
+                    Text(stringResource(MR.strings.glass_title_unknown), color = Glass.secondary, fontSize = Glass.body)
+                }
+                if (phone) paceBlock()
             }
-            if (phone) paceBlock()
         }
         val aniList: LazyGridScope.() -> Unit = {
             fullSpan { aniListBlock() }

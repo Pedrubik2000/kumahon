@@ -75,6 +75,52 @@ class PaceLogicTest {
     }
 
     @Test
+    fun `a copy of the marked volume is judged by its number, an unnumbered one is blocked`() {
+        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markPage = 112)
+        PaceLogic.blocked(s, 500, 99, 6, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 99, 6, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 99, null, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 99, 3, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 7, null, 112) shouldBe false
+    }
+
+    @Test
+    fun `an out of range day never loops`() {
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.WEEKLY, 9)) shouldBe at(2026, 12, 13, 4)
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.WEEKLY, -3)) shouldBe at(2026, 12, 14, 4)
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.MONTHLY, 0)) shouldBe at(2027, 1, 1, 4)
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.MONTHLY, 99)) shouldBe at(2026, 12, 31, 4)
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.BIWEEKLY, 12, anchor = 0)) shouldBe PaceLogic.unlockAt(at(2026, 12, 8, 10), Cadence(Speed.BIWEEKLY, 7, anchor = 0))
+    }
+
+    @Test
+    fun `a chosen biweekly anchor decides which monday`() {
+        val a = Cadence(Speed.BIWEEKLY, 1, anchor = LocalDate.of(2026, 12, 14).toEpochDay())
+        val b = Cadence(Speed.BIWEEKLY, 1, anchor = LocalDate.of(2026, 12, 21).toEpochDay())
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), a) shouldBe at(2026, 12, 14, 4)
+        PaceLogic.unlockAt(at(2026, 12, 8, 10), b) shouldBe at(2026, 12, 21, 4)
+        PaceLogic.unlockAt(at(2026, 12, 14, 5), a) shouldBe at(2026, 12, 28, 4)
+    }
+
+    @Test
+    fun `the chapter a plus one builds on is the highest of cached, unsent and live`() {
+        PaceLogic.base(47, null, null) shouldBe 47
+        PaceLogic.base(47, 48, null) shouldBe 48
+        PaceLogic.base(47, null, 50) shouldBe 50
+        PaceLogic.base(47, 48, 49) shouldBe 49
+    }
+
+    @Test
+    fun `previously needs notes and a passed lock`() {
+        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, notes = listOf(PaceNote(47, 6, "", 0)))
+        s.previouslyDue(999) shouldBe false
+        s.previouslyDue(1000) shouldBe true
+        s.copy(notes = emptyList()).previouslyDue(1000) shouldBe false
+        s.copy(on = false).previouslyDue(1000) shouldBe false
+        s.copy(lockUntil = 0).previouslyDue(1000) shouldBe false
+    }
+
+    @Test
     fun `previously shows the last five notes newest first`() {
         val notes = (40..47).map { PaceNote(it, 6, if (it == 46) "" else "n$it", 0) }
         PaceLogic.recent(notes) shouldBe listOf(47 to "n47", 46 to "no note", 45 to "n45", 44 to "n44", 43 to "n43")
@@ -89,17 +135,38 @@ class PaceLogicTest {
     }
 
     @Test
-    fun `known magazines give a speed and a day`() {
+    fun `known magazines give a speed and a day in MangaUpdates spelling`() {
+        Magazines.lookup(listOf("Shuukan Shounen Jump")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Shuukan Shounen Magazine")) shouldBe Cadence(Speed.WEEKLY, 3)
+        Magazines.lookup(listOf("Shuukan Shounen Sunday")) shouldBe Cadence(Speed.WEEKLY, 3)
+        Magazines.lookup(listOf("Shuukan Young Jump")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("Shuukan Young Magazine")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Big Comic Spirits")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Gekkan Shounen Sunday")) shouldBe Cadence(Speed.MONTHLY, 12)
+        Magazines.lookup(listOf("Afternoon")) shouldBe Cadence(Speed.MONTHLY, 25)
+        Magazines.lookup(listOf("Young Animal")) shouldBe Cadence(Speed.BIWEEKLY, 5)
+    }
+
+    @Test
+    fun `other spellings of the same magazines match too`() {
         Magazines.lookup(listOf("Weekly Shounen Jump")) shouldBe Cadence(Speed.WEEKLY, 1)
         Magazines.lookup(listOf("Weekly Shōnen Magazine")) shouldBe Cadence(Speed.WEEKLY, 3)
-        Magazines.lookup(listOf("Weekly Young Magazine")) shouldBe Cadence(Speed.WEEKLY, 1)
-        Magazines.lookup(listOf("Weekly Young Jump")) shouldBe Cadence(Speed.WEEKLY, 4)
-        Magazines.lookup(listOf("Big Comic Spirits")) shouldBe Cadence(Speed.WEEKLY, 1)
-        Magazines.lookup(listOf("Monthly Shounen Sunday")) shouldBe Cadence(Speed.MONTHLY, 12)
-        Magazines.lookup(listOf("Some Web Site", "Weekly Shounen Sunday")) shouldBe Cadence(Speed.WEEKLY, 3)
+        Magazines.lookup(listOf("WEEKLY SHONEN SUNDAY")) shouldBe Cadence(Speed.WEEKLY, 3)
+        Magazines.lookup(listOf("Shounen Jump (Weekly)")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Shonen Jump (Weekly) (Shueisha)")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Young Jump (Weekly)")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("Shounen Magazine (Monthly)")) shouldBe Cadence(Speed.MONTHLY, 6)
+        Magazines.lookup(listOf("Some Web Site", "Shuukan Shounen Sunday")) shouldBe Cadence(Speed.WEEKLY, 3)
+        Magazines.lookup(listOf("Shounen Jump +")) shouldBe null
         Magazines.lookup(listOf("Pixiv Comic")) shouldBe null
         Magazines.lookup(emptyList()) shouldBe null
-        Magazines.name(listOf("Pixiv Comic", "Weekly Shounen Jump")) shouldBe "Weekly Shounen Jump"
+    }
+
+    @Test
+    fun `magazine names show in the brief's spelling`() {
+        Magazines.name(listOf("Shuukan Shounen Magazine")) shouldBe "Weekly Shōnen Magazine"
+        Magazines.name(listOf("Pixiv Comic", "Shuukan Shounen Jump")) shouldBe "Weekly Shōnen Jump"
+        Magazines.name(listOf("Pixiv Comic")) shouldBe "Pixiv Comic"
     }
 
     @Test

@@ -114,6 +114,8 @@ import eu.kanade.presentation.reader.glass.GlassSettingsSection
 import eu.kanade.presentation.reader.glass.GlassSheetBorder
 import eu.kanade.presentation.reader.glass.GlassVolumeList
 import eu.kanade.presentation.reader.glass.PaceBar
+import eu.kanade.presentation.reader.glass.rememberPaceNow
+import eu.kanade.tachiyomi.data.pace.PaceLogic
 import eu.kanade.presentation.reader.glass.PaceBlock
 import eu.kanade.presentation.reader.glass.PaceSheets
 import eu.kanade.presentation.reader.glass.PaceUi
@@ -515,7 +517,17 @@ class ReaderActivity : BaseActivity() {
             }
 
             val paceUi = remember { PaceUi() }
-            val paceCtx = if (glassUi) rememberPaceCtx(state) else null
+            val paceCtx = rememberPaceCtx(state)
+            val paceAll by Pace.all.collectAsState()
+            val paceNow = rememberPaceNow()
+            val paceLocked = state.paceKey?.let { paceAll[it]?.locked(paceNow) } == true
+            var paceWas by remember { mutableStateOf(paceLocked) }
+            LaunchedEffect(paceLocked) {
+                if (paceLocked != paceWas) {
+                    paceWas = paceLocked
+                    state.viewerChapters?.let { state.viewer?.setChapters(it) }
+                }
+            }
 
             Box(modifier = Modifier.fillMaxSize()) {
                 if (!state.menuVisible && showPageNumber && glassUi) {
@@ -543,7 +555,7 @@ class ReaderActivity : BaseActivity() {
 
                 paceCtx?.let { PaceBlock(it, paceUi) }
 
-                AppBars(state = state, paceBar = paceCtx?.let { { PaceBar(it, paceUi) } })
+                AppBars(state = state, paceBar = paceCtx?.takeIf { glassUi && it.mediaId != null }?.let { { PaceBar(it, paceUi) } })
 
                 paceCtx?.let { PaceSheets(it, paceUi, state.menuVisible) }
 
@@ -1519,27 +1531,31 @@ class ReaderActivity : BaseActivity() {
     @Composable
     private fun rememberPaceCtx(state: ReaderViewModel.State): PaceCtx? {
         val manga = state.manga ?: return null
+        val key = state.paceKey ?: return null
         val library = remember { Injekt.get<AniListLibrary>() }
         val mediaId by androidx.compose.runtime.produceState<Long?>(null, manga.id) { value = library.mediaId(manga.id) }
-        val media = mediaId ?: return null
-        LaunchedEffect(media) { Pace.flush(manga.id, media) }
-        val chapterId = state.currentPageChapterId.takeIf { it >= 0 } ?: state.currentChapter?.chapter?.id ?: return null
+        LaunchedEffect(mediaId) { mediaId?.let { Pace.flush(key, it) } }
+        val current = state.currentChapter?.chapter
+        val chapterId = state.currentPageChapterId.takeIf { it >= 0 } ?: current?.id ?: return null
         val pages = Regex("\\d+").findAll(state.currentPageText).mapNotNull { it.value.toIntOrNull() }.toList()
             .ifEmpty { listOfNotNull(state.currentPage.takeIf { it > 0 }) }
         val chapters = state.viewerChapters
-        val volume = listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter)
-            .firstOrNull { it.chapter.id == chapterId }?.chapter?.toDomainChapter()?.let { GlassTitleState.volumeNumber(it) }
+        val volumeOf = { c: eu.kanade.tachiyomi.data.database.models.Chapter? -> c?.toDomainChapter()?.let { GlassTitleState.volumeNumber(it) } }
+        val volume = volumeOf(listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter).firstOrNull { it.chapter.id == chapterId }?.chapter)
+        val now = rememberPaceNow()
+        val stopped = state.paceStop || (current != null && PaceLogic.blocked(Pace.of(key), now, current.id ?: -1L, volumeOf(current), 1))
         val native by androidx.compose.runtime.produceState<String?>(null, manga.id) { value = library.nativeTitle(manga.id) }
         return PaceCtx(
-            mangaId = manga.id,
-            mediaId = media,
+            key = key,
+            mediaId = mediaId,
             title = native ?: manga.title,
             chapterId = chapterId,
             volume = volume,
             page = pages.minOrNull() ?: 0,
             lastPage = pages.maxOrNull() ?: 0,
+            stopped = stopped,
             backToMark = {
-                val s = Pace.of(manga.id)
+                val s = Pace.of(key)
                 if (chapterId == s.markChapter) moveToPageIndex(s.markPage - 1) else viewModel.loadChapterById(s.markChapter, s.markPage - 1)
             },
             toast = { toast(it) },

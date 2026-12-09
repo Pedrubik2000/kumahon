@@ -27,6 +27,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -260,6 +263,18 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
             """.trimMargin(),
             buildJsonObject { put("id", mediaId) },
         )
+    }
+
+    suspend fun progressOf(mediaId: Long): Int? {
+        val body = rawQuery(
+            $$"""
+            |query ($id: Int) { Media(id: $id, type: MANGA) { mediaListEntry { progress } } }
+            |
+            """.trimMargin(),
+            buildJsonObject { put("id", mediaId) },
+        )
+        return json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("Media")?.jsonObject
+            ?.get("mediaListEntry")?.takeIf { it !is JsonNull }?.jsonObject?.get("progress")?.jsonPrimitive?.intOrNull
     }
 
     suspend fun saveProgress(mediaId: Long, progress: Int) {

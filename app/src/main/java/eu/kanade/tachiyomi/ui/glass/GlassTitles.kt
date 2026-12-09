@@ -228,7 +228,7 @@ object GlassTitles {
     /** Every volume here is read. */
     fun isCaughtUp(t: GlassTitle) = t.localMangaId != null && t.volumesHere > 0 && unreadHere(t) == 0
 
-    /** Home rows: most recently read/updated first; a [paused] series (magazine pace) after the ones to read, before the caught-up ones. */
+    /** Home rows: most recently read/updated first. */
     fun reading(list: List<GlassTitle>, sort: HomeSort = HomeSort.RECENT, paused: (GlassTitle) -> Boolean = { false }): List<GlassTitle> {
         val (hold, reading) = list.filter { ListFilter.READING.matches(it) }.partition(paused)
         val held = hold.sortedByDescending { it.lastTouched }

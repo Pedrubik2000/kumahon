@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -252,7 +253,11 @@ fun GlassReaderAppBars(
             exit = slideOutVertically(slide) { it } + fadeOut(fade),
             modifier = Modifier.onSizeChanged { barPx = it.height },
         ) {
-            if (navBarType == NavBarType.Bottom) navigator(false)
+            if (navBarType == NavBarType.Bottom) {
+                navigator(false)
+            } else if (paceBar != null) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, bottom = 8.dp).background(barColor).padding(horizontal = 12.dp, vertical = 6.dp)) { paceBar() }
+            }
         }
     }
 }

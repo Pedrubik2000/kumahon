@@ -555,8 +555,10 @@ class ReaderViewModel @JvmOverloads constructor(
                     val relativeTime = uiPreferences.relativeTime().get()
                     val autoScrollFreq = readerPreferences.autoscrollInterval().get()
                     // SY <--
+                    val paceKey = eu.kanade.tachiyomi.data.pace.Pace.keyOf(mangaId)
                     mutableState.update {
                         it.copy(
+                            paceKey = paceKey,
                             manga = manga,
                             ocrSource = readerPreferences.ocrSource(manga.id).get(),
                             // SY -->
@@ -835,6 +837,15 @@ class ReaderViewModel @JvmOverloads constructor(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
+    fun paceBlocks(page: ReaderPage): Boolean {
+        val key = state.value.paceKey ?: return false
+        val chapter = page.chapter.chapter
+        val volume = chapter.toDomainChapter()?.let { eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(it) }
+        return eu.kanade.tachiyomi.data.pace.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), chapter.id ?: -1L, volume, page.number)
+    }
+
+    fun paceStop() = mutableState.update { it.copy(paceStop = true) }
+
     fun onPageSelected(page: ReaderPage, currentPageText: String /* SY --> */, hasExtraPage: Boolean /* SY <-- */) {
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
@@ -842,8 +853,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         // SY -->
-        mutableState.update { it.copy(currentPageText = currentPageText, currentPageChapterId = page.chapter.chapter.id ?: -1L) }
+        val paceStop = paceBlocks(page)
+        mutableState.update { it.copy(currentPageText = currentPageText, currentPageChapterId = page.chapter.chapter.id ?: -1L, paceStop = paceStop) }
         // SY <--
+        if (paceStop) return
 
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
@@ -2092,6 +2105,8 @@ class ReaderViewModel @JvmOverloads constructor(
         val currentPageText: String = "",
         /** the chapter of the page [currentPageText] is about (set with it, so a bookmark never lands in the neighbouring volume) */
         val currentPageChapterId: Long = -1L,
+        val paceKey: Long? = null,
+        val paceStop: Boolean = false,
         val meta: RaisedSearchMetadata? = null,
         val mergedManga: Map<Long, Manga>? = null,
         val ehUtilsVisible: Boolean = false,

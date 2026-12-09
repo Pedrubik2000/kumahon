@@ -59,6 +59,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.glass.discover.NeedsList
 import kotlinx.coroutines.launch
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.reader.glass.rememberPaceNow
 import eu.kanade.tachiyomi.data.pace.Pace
 import eu.kanade.tachiyomi.ui.glass.HomeSort
 import tachiyomi.presentation.core.util.collectAsState
@@ -92,9 +93,9 @@ fun GlassPhoneHomePage(
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
     val pace by Pace.all.collectAsStateWithLifecycle()
-    val reading = remember(list, readingSort, pace) {
-        val now = System.currentTimeMillis()
-        GlassTitles.reading(list, readingSort) { t -> t.localMangaId?.let { pace[it]?.locked(now) } == true }
+    val now = rememberPaceNow()
+    val reading = remember(list, readingSort, pace, now) {
+        GlassTitles.reading(list, readingSort) { t -> pace[t.mediaId]?.locked(now) == true }
     }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
     val pager = rememberPagerState { slides.size }

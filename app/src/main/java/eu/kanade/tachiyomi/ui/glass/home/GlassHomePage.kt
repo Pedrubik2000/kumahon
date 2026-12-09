@@ -59,6 +59,8 @@ import eu.kanade.tachiyomi.ui.glass.statusLabel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.glass.discover.NeedsList
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.reader.glass.paceAt
+import eu.kanade.presentation.reader.glass.rememberPaceNow
 import eu.kanade.tachiyomi.data.pace.Pace
 import eu.kanade.tachiyomi.data.pace.PaceLogic
 import eu.kanade.tachiyomi.ui.glass.HomeSort
@@ -81,9 +83,9 @@ fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: e
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
     val pace by Pace.all.collectAsStateWithLifecycle()
-    val reading = remember(list, readingSort, pace) {
-        val now = System.currentTimeMillis()
-        GlassTitles.reading(list, readingSort) { t -> t.localMangaId?.let { pace[it]?.locked(now) } == true }
+    val now = rememberPaceNow()
+    val reading = remember(list, readingSort, pace, now) {
+        GlassTitles.reading(list, readingSort) { t -> pace[t.mediaId]?.locked(now) == true }
     }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
 
@@ -298,11 +300,11 @@ private fun Shelf(
 @Composable
 internal fun ReadCaption(t: GlassTitle) {
     val pace by Pace.all.collectAsStateWithLifecycle()
-    val s = t.localMangaId?.let { pace[it] }
-    if (s != null && s.locked(System.currentTimeMillis())) {
+    val s = pace[t.mediaId]
+    if (s != null && s.locked(rememberPaceNow())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             GlassIcon("lock", size = 14.dp, tint = Glass.ice)
-            Text(PaceLogic.short(java.time.Instant.ofEpochMilli(s.lockUntil).atZone(java.time.ZoneId.systemDefault())), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(PaceLogic.short(paceAt(s.lockUntil)), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         return
     }

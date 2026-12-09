@@ -4,108 +4,196 @@ import android.app.Application
 import android.content.Context
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.mangaupdates.MangaUpdates
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
-/**
- * Magazine pace and chapter notes per local manga id, one JSON text each in the app's own SharedPreferences
- * ("kumahon_pace"): no database change, survives updates and restarts; not in backups.
- */
 object Pace {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private val prefs by lazy { Injekt.get<Application>().getSharedPreferences("kumahon_pace", Context.MODE_PRIVATE) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val state: MutableStateFlow<Map<Long, PaceState>> by lazy {
-        MutableStateFlow(
-            prefs.all.mapNotNull { (key, value) ->
-                val id = key.toLongOrNull() ?: return@mapNotNull null
-                runCatching { json.decodeFromString<PaceState>(value as String) }.getOrNull()?.let { id to it }
-            }.toMap(),
-        )
-    }
+    private val prefs by lazy { Injekt.get<Application>().getSharedPreferences("kumahon_pace_v2", Context.MODE_PRIVATE) }
+
+    private val state = MutableStateFlow<Map<Long, PaceState>>(emptyMap())
+
+    val loaded = CompletableDeferred<Unit>()
+
+    val sending = MutableStateFlow(emptySet<Long>())
 
     val all: StateFlow<Map<Long, PaceState>> get() = state
 
-    fun of(mangaId: Long): PaceState = state.value[mangaId] ?: PaceState()
-
-    @Synchronized
-    fun update(mangaId: Long, change: (PaceState) -> PaceState) {
-        val next = change(of(mangaId))
-        state.value = state.value + (mangaId to next)
-        prefs.edit().putString(mangaId.toString(), json.encodeToString(next)).apply()
+    init {
+        scope.launch {
+            try {
+                val read = mutableMapOf<Long, PaceState>()
+                prefs.all.forEach { (k, v) ->
+                    val id = k.toLongOrNull() ?: return@forEach
+                    val raw = v as? String ?: return@forEach
+                    runCatching { json.decodeFromString<PaceState>(raw) }
+                        .onSuccess { read[id] = it }
+                        .onFailure {
+                            logcat(LogPriority.ERROR, it) { "Pace state $id unreadable, raw kept under bak_$id" }
+                            if (!prefs.contains("bak_$k")) prefs.edit().putString("bak_$k", raw).apply()
+                        }
+                }
+                state.update { read + it }
+            } finally {
+                loaded.complete(Unit)
+            }
+        }
     }
 
     private val library get() = Injekt.get<AniListLibrary>()
 
-    /** The AniList chapter (not volume) count: one not sent yet, else the list entry's. */
-    fun chapter(mangaId: Long, entry: AniListLibrary.Entry?): Int = of(mangaId).pending ?: entry?.progress ?: 0
+    suspend fun keyOf(mangaId: Long): Long {
+        loaded.await()
+        return library.mediaId(mangaId) ?: -mangaId
+    }
 
-    /** Writes the AniList chapter; false = offline, kept here until [flush]. */
-    suspend fun setChapter(mangaId: Long, mediaId: Long, to: Int): Boolean {
-        update(mangaId) { it.copy(pending = to) }
+    fun of(key: Long): PaceState = state.value[key] ?: PaceState()
+
+    @Synchronized
+    fun update(key: Long, change: (PaceState) -> PaceState) {
+        if (!loaded.isCompleted) runBlocking { loaded.await() }
+        val next = change(of(key))
+        state.value = state.value + (key to next)
+        prefs.edit().putString(key.toString(), json.encodeToString(next)).apply()
+    }
+
+    private suspend fun onMain(report: (String?) -> Unit, text: String?) = withContext(Dispatchers.Main) { report(text) }
+
+    fun press(key: Long, mediaId: Long?, chapterId: Long, volume: Int, page: Int, report: (String?) -> Unit): Boolean {
+        val s = of(key)
+        val now = System.currentTimeMillis()
+        if (s.locked(now)) return false
+        synchronized(this) {
+            if (key in sending.value) return false
+            sending.update { it + key }
+        }
+        val cached = mediaId?.let { library.get(it)?.progress } ?: 0
+        val prev = PaceLogic.base(cached, s.pending, null)
+        val to = prev + 1
+        val cadence = s.cadence.takeIf { s.on }
+        update(key) {
+            val marked = it.copy(pending = to, chapterDone = to, prevProgress = prev)
+            if (cadence == null) {
+                marked
+            } else {
+                val at = PaceLogic.unlockAt(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()), cadence)
+                marked.copy(
+                    lockUntil = at.toInstant().toEpochMilli(),
+                    markChapter = chapterId,
+                    markVolume = volume,
+                    markPage = page,
+                    plusOneAt = now,
+                    notes = PaceLogic.withNote(it.notes, PaceNote(to, volume, "", now)),
+                )
+            }
+        }
+        scope.launch {
+            try {
+                val live = mediaId?.let { library.liveProgress(it) }
+                val base = PaceLogic.base(cached, s.pending, live)
+                if (base != prev) {
+                    update(key) {
+                        it.copy(
+                            pending = base + 1,
+                            chapterDone = base + 1,
+                            prevProgress = base,
+                            notes = it.notes.map { n -> if (n.chapter == to && cadence != null) n.copy(chapter = base + 1) else n },
+                        )
+                    }
+                }
+                val sent = mediaId != null && library.setChapter(mediaId, base + 1)
+                if (sent) update(key) { if (it.pending == base + 1) it.copy(pending = null) else it }
+                onMain(report, if (!sent) "Saved here, AniList later" else if (cadence == null) "Chapter ${base + 1} marked" else null)
+            } finally {
+                sending.update { it - key }
+            }
+        }
+        return true
+    }
+
+    fun setChapter(key: Long, mediaId: Long, to: Int, report: (String?) -> Unit) {
+        update(key) { it.copy(pending = to) }
+        scope.launch { onMain(report, if (write(key, mediaId, to)) null else "Saved here, AniList later") }
+    }
+
+    private suspend fun write(key: Long, mediaId: Long, to: Int): Boolean {
         val sent = library.setChapter(mediaId, to)
-        if (sent) update(mangaId) { if (it.pending == to) it.copy(pending = null) else it }
+        if (sent) update(key) { if (it.pending == to) it.copy(pending = null) else it }
         return sent
     }
 
-    suspend fun flush(mangaId: Long, mediaId: Long) {
-        of(mangaId).pending?.let { setChapter(mangaId, mediaId, it) }
+    suspend fun flush(key: Long, mediaId: Long) {
+        val pending = of(key).pending ?: return
+        val live = library.liveProgress(mediaId) ?: return
+        if (live >= pending) update(key) { if (it.pending == pending) it.copy(pending = null) else it } else write(key, mediaId, pending)
     }
 
-    fun saveNote(mangaId: Long, chapter: Int, volume: Int, text: String) =
-        update(mangaId) { it.copy(notes = PaceLogic.withNote(it.notes, PaceNote(chapter, volume, text.trim(), System.currentTimeMillis()))) }
+    suspend fun flushAll() {
+        loaded.await()
+        state.value.filter { (key, s) -> key > 0 && s.pending != null }.keys.forEach { flush(it, it) }
+    }
 
-    fun editNote(mangaId: Long, chapter: Int, text: String) =
-        update(mangaId) { it.copy(notes = it.notes.map { n -> if (n.chapter == chapter) n.copy(text = text) else n }) }
-
-    /** The lock after a +1 on [chapterId] (volume [volume], page [page]) from AniList chapter [prev]. */
-    fun lock(mangaId: Long, chapterId: Long, volume: Int, page: Int, prev: Int) {
-        val now = System.currentTimeMillis()
-        val cadence = of(mangaId).cadence ?: return
-        val at = PaceLogic.unlockAt(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()), cadence)
-        update(mangaId) {
-            it.copy(lockUntil = at.toInstant().toEpochMilli(), markChapter = chapterId, markVolume = volume, markPage = page, plusOneAt = now, prevProgress = prev)
+    fun saveNote(key: Long, text: String) =
+        update(key) {
+            val note = PaceNote(it.chapterDone, it.markVolume, text.trim(), System.currentTimeMillis())
+            it.copy(notes = PaceLogic.withNote(it.notes, note))
         }
+
+    fun editNote(key: Long, chapter: Int, text: String) =
+        update(key) { it.copy(notes = it.notes.map { n -> if (n.chapter == chapter) n.copy(text = text) else n }) }
+
+    fun undo(key: Long, mediaId: Long?) {
+        val s = of(key)
+        update(key) {
+            it.copy(lockUntil = 0, plusOneAt = 0, pending = s.prevProgress, notes = it.notes.filterNot { n -> n.chapter == s.chapterDone })
+        }
+        if (mediaId != null) scope.launch { write(key, mediaId, s.prevProgress) }
     }
 
-    suspend fun undo(mangaId: Long, mediaId: Long) {
-        val s = of(mangaId)
-        update(mangaId) { it.copy(lockUntil = 0, plusOneAt = 0, notes = it.notes.filterNot { n -> n.chapter == s.prevProgress + 1 }) }
-        setChapter(mangaId, mediaId, s.prevProgress)
-    }
+    fun previouslySeen(key: Long) = update(key) { it.copy(lockUntil = 0) }
 
-    fun previouslySeen(mangaId: Long) = update(mangaId) { it.copy(lockUntil = 0) }
+    fun toggle(key: Long, on: Boolean) =
+        update(key) { if (it.locked(System.currentTimeMillis())) it else it.copy(on = on && it.cadence != null, complete = false, lockUntil = 0, plusOneAt = 0) }
 
-    fun toggle(mangaId: Long, on: Boolean) = update(mangaId) { if (it.locked(System.currentTimeMillis())) it else it.copy(on = on && it.cadence != null, complete = false) }
+    fun setCadence(key: Long, c: Cadence) = update(key) { it.copy(cadence = c) }
 
-    fun setCadence(mangaId: Long, c: Cadence) = update(mangaId) { it.copy(cadence = c.copy(anchor = PaceLogic.anchorFor(java.time.LocalDate.now(), c.day))) }
-
-    /** Reads the magazine from MangaUpdates once and fills the speed from the table. */
-    suspend fun detect(mangaId: Long, entry: AniListLibrary.Entry) {
-        if (of(mangaId).looked) return
+    suspend fun detect(key: Long, entry: AniListLibrary.Entry) {
+        if (of(key).looked) return
         val found = runCatching { MangaUpdates().series(entry) }
         if (found.isFailure) return
         val names = found.getOrNull()?.magazines.orEmpty()
-        val cadence = Magazines.lookup(names)
-        update(mangaId) {
+        val match = Magazines.find(names)
+        update(key) {
             it.copy(
                 looked = true,
                 magazine = Magazines.name(names),
-                cadence = it.cadence ?: cadence?.copy(anchor = PaceLogic.anchorFor(java.time.LocalDate.now(), cadence.day)),
+                cadence = it.cadence ?: match?.second?.let { c -> c.copy(anchor = PaceLogic.anchorFor(LocalDate.now(), c.day)) },
             )
         }
     }
 
-    /** Finished on AniList and its last volume is in hand: the pace ends. */
-    fun completeIf(mangaId: Long, finished: Boolean) {
-        if (finished && of(mangaId).on) update(mangaId) { it.copy(on = false, complete = true, lockUntil = 0) }
+    fun completeIf(key: Long, finished: Boolean) {
+        if (finished && !of(key).complete) update(key) { it.copy(on = false, complete = true, lockUntil = 0, plusOneAt = 0) }
     }
 }

@@ -1,14 +1,13 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,8 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.reader.glass.PaceNotes
+import eu.kanade.presentation.reader.glass.paceAt
+import eu.kanade.presentation.reader.glass.rememberPaceNow
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.pace.Cadence
 import eu.kanade.tachiyomi.data.pace.Pace
@@ -38,29 +39,31 @@ import eu.kanade.tachiyomi.data.pace.PaceLogic
 import eu.kanade.tachiyomi.data.pace.PaceState
 import eu.kanade.tachiyomi.data.pace.Speed
 import java.time.DayOfWeek
-import java.time.Instant
-import java.time.ZoneId
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** The PACE section of the title page: the switch, the speed, the status, and the notes. [complete] = Finished on AniList and its last volume is in hand. */
 @Composable
-internal fun GlassPaceSection(mangaId: Long, entry: AniListLibrary.Entry, complete: Boolean) {
+internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
+    val key = entry.mediaId
     val all by Pace.all.collectAsStateWithLifecycle()
-    val s = all[mangaId] ?: PaceState()
+    val s = all[key] ?: PaceState()
     var change by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf(false) }
-    LaunchedEffect(mangaId, entry.mediaId) { Pace.detect(mangaId, entry) }
-    LaunchedEffect(mangaId, complete) { if (complete) Pace.completeIf(mangaId, true) }
+    LaunchedEffect(key, complete) {
+        Pace.loaded.await()
+        if (complete) Pace.completeIf(key, true) else Pace.detect(key, entry)
+    }
     val c = s.cadence
-    val locked = s.locked(System.currentTimeMillis())
+    val locked = s.locked(rememberPaceNow())
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("PACE", color = Glass.secondary, fontSize = Glass.caption, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                 if (c == null) {
-                    Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
+                    if (!s.complete) Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(listOfNotNull(c.speed.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
@@ -69,11 +72,11 @@ internal fun GlassPaceSection(mangaId: Long, entry: AniListLibrary.Entry, comple
                 }
             }
             val usable = c != null && !locked
-            GlassToggle(s.on, { if (usable) Pace.toggle(mangaId, it) }, Modifier.alpha(if (usable) 1f else 0.4f))
+            GlassToggle(s.on, { if (usable) Pace.toggle(key, it) }, Modifier.alpha(if (usable) 1f else 0.4f))
         }
         val status = when {
             s.complete -> "Complete: pace off"
-            locked -> "Paused until ${PaceLogic.until(Instant.ofEpochMilli(s.lockUntil).atZone(ZoneId.systemDefault()))}"
+            locked -> "Paused until ${PaceLogic.until(paceAt(s.lockUntil))}"
             s.on -> "Open · next chapter after you press +1"
             else -> null
         }
@@ -86,10 +89,14 @@ internal fun GlassPaceSection(mangaId: Long, entry: AniListLibrary.Entry, comple
             GlassIcon("chevRight", size = 18.dp, tint = Glass.secondary)
         }
     }
-    if (notes) Dialog({ notes = false }, DialogProperties(usePlatformDefaultWidth = false)) { PaceNotes(mangaId) { notes = false } }
+    if (notes) Dialog({ notes = false }, DialogProperties(usePlatformDefaultWidth = false)) { PaceNotes(key) { notes = false } }
     if (change) {
         var speed by remember { mutableStateOf(c?.speed ?: Speed.WEEKLY) }
         var day by remember { mutableIntStateOf(c?.day ?: 1) }
+        var second by remember { mutableStateOf(false) }
+        val today = LocalDate.now()
+        val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
+        val dates = listOf(first, first.plusDays(7))
         Dialog({ change = false }) {
             Column(Modifier.widthIn(max = 420.dp).background(Glass.raised).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,8 +117,21 @@ internal fun GlassPaceSection(mangaId: Long, entry: AniListLibrary.Entry, comple
                         }
                     }
                 }
+                if (speed == Speed.BIWEEKLY) {
+                    Text("Next release on", color = Glass.secondary, fontSize = Glass.caption)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        dates.forEachIndexed { i, d ->
+                            Pill(d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)), { second = i == 1 }, primary = second == (i == 1), small = true, onRaised = true)
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Save", { Pace.setCadence(mangaId, Cadence(speed, day)); change = false }, Modifier.weight(1f), primary = true, centered = true)
+                    Pill("Save", {
+                        val keep = c != null && c.speed == speed && c.day == day
+                        val anchor = if (speed == Speed.BIWEEKLY) (if (keep) c!!.anchor else dates[if (second) 1 else 0].toEpochDay()) else c?.anchor ?: 0
+                        Pace.setCadence(key, Cadence(speed, day, anchor))
+                        change = false
+                    }, Modifier.weight(1f), primary = true, centered = true)
                     Pill("Cancel", { change = false }, Modifier.weight(1f), onRaised = true, centered = true)
                 }
             }

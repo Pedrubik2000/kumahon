@@ -47,6 +47,9 @@ class PagerViewerAdapter(
 
     var currentChapter: ReaderChapter? = null
 
+    var paceCut = false
+        private set
+
     // SY -->
     /** Page used to start the shifted pages */
     var pageToShift: ReaderPage? = null
@@ -118,6 +121,13 @@ class PagerViewerAdapter(
             }
 
         chapters.nextChapter?.pages?.let(newItems::addAll)
+
+        val cut = newItems.indexOfFirst { it is ReaderPage && viewer.activity.viewModel.paceBlocks(it) }
+        paceCut = cut >= 0
+        if (paceCut) {
+            newItems.subList(cut, newItems.size).clear()
+            newItems.add(ChapterTransition.Next(chapters.currChapter, null))
+        }
 
         // Resets double-page splits, else insert pages get misplaced
         subItems.filterIsInstance<InsertPage>().also { subItems.removeAll(it) }

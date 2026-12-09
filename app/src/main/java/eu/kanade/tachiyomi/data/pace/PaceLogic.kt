@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.pace
 
 import kotlinx.serialization.Serializable
+import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -16,16 +17,17 @@ enum class Speed(val label: String) {
     MONTHLY("Monthly"),
 }
 
-/** [day] = ISO weekday 1..7 (weekly, biweekly) or day of the month 1..31 (monthly); [anchor] = epoch day of a release day (biweekly). */
 @Serializable
 data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0) {
+    val safeDay: Int get() = day.coerceIn(1, if (speed == Speed.MONTHLY) 31 else 7)
+
     val weekday: String get() = DayOfWeek.of(day.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
     val phrase: String
         get() = when (speed) {
             Speed.WEEKLY -> "every $weekday"
             Speed.BIWEEKLY -> "every other $weekday"
-            Speed.MONTHLY -> "every month on the $day" + (if (day in 11..13) "th" else when (day % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" })
+            Speed.MONTHLY -> "every month on the $safeDay" + (if (safeDay in 11..13) "th" else when (safeDay % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" })
         }
 }
 
@@ -44,28 +46,30 @@ data class PaceState(
     val markPage: Int = 0,
     val plusOneAt: Long = 0,
     val prevProgress: Int = 0,
+    val chapterDone: Int = 0,
     val pending: Int? = null,
     val notes: List<PaceNote> = emptyList(),
     val complete: Boolean = false,
 ) {
     fun locked(now: Long) = on && lockUntil > now
 
-    fun previouslyDue(now: Long) = on && lockUntil in 1..now
+    fun previouslyDue(now: Long) = on && lockUntil in 1..now && notes.isNotEmpty()
 }
 
 object PaceLogic {
 
     const val UNDO_MS = 10 * 60_000L
 
-    /** 4:00 local on the first release day whose 4:00 is after [now]: a moment before 4:00 still belongs to the day before. */
     fun unlockAt(now: ZonedDateTime, c: Cadence): ZonedDateTime {
-        val base = LocalDate.ofEpochDay(c.anchor).with(TemporalAdjusters.nextOrSame(DayOfWeek.of(c.day.coerceIn(1, 7))))
+        val day = c.safeDay
+        val weekday = c.day.coerceIn(1, 7)
+        val base = LocalDate.ofEpochDay(c.anchor).with(TemporalAdjusters.nextOrSame(DayOfWeek.of(weekday)))
         var d = now.toLocalDate()
         while (true) {
             val release = when (c.speed) {
-                Speed.WEEKLY -> d.dayOfWeek.value == c.day
-                Speed.BIWEEKLY -> d.dayOfWeek.value == c.day && Math.floorMod(d.toEpochDay() - base.toEpochDay(), 14L) == 0L
-                Speed.MONTHLY -> d.dayOfMonth == min(c.day, d.lengthOfMonth())
+                Speed.WEEKLY -> d.dayOfWeek.value == weekday
+                Speed.BIWEEKLY -> d.dayOfWeek.value == weekday && Math.floorMod(d.toEpochDay() - base.toEpochDay(), 14L) == 0L
+                Speed.MONTHLY -> d.dayOfMonth == min(day, d.lengthOfMonth())
             }
             val at = d.atTime(4, 0).atZone(now.zone)
             if (release && at.isAfter(now)) return at
@@ -73,7 +77,6 @@ object PaceLogic {
         }
     }
 
-    /** The first release day on or after [today]: where a biweekly series starts counting. */
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()
 
@@ -81,53 +84,67 @@ object PaceLogic {
 
     fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE H:mm", Locale.ENGLISH))
 
-    /** Past the mark: a later volume, or a later page of the marked one. A volume with no number is only judged by its id. */
     fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, page: Int): Boolean {
         if (!s.locked(now)) return false
-        if (chapterId == s.markChapter) return page > s.markPage
-        return volume != null && s.markVolume > 0 && volume > s.markVolume
+        val known = volume != null && s.markVolume > 0
+        if (chapterId == s.markChapter || (known && volume == s.markVolume)) return page > s.markPage
+        return !known || volume!! > s.markVolume
     }
 
-    /** The last [n] notes of the series, newest chapter first, as "Ch 47 · text" / "Ch 46 · no note". */
     fun recent(notes: List<PaceNote>, n: Int = 5): List<Pair<Int, String>> =
         notes.sortedByDescending { it.chapter }.take(n).map { it.chapter to it.text.ifBlank { "no note" } }
 
-    /** [chapter]'s note put in, replacing the one it already has. */
     fun withNote(notes: List<PaceNote>, note: PaceNote): List<PaceNote> = notes.filterNot { it.chapter == note.chapter } + note
 
     fun undoMinutes(plusOneAt: Long, now: Long): Int? =
         (UNDO_MS - (now - plusOneAt)).takeIf { it > 0 && plusOneAt > 0 }?.let { ((it + 59_999) / 60_000).toInt() }
+
+    fun base(cached: Int, pending: Int?, live: Int?): Int = maxOf(cached, pending ?: 0, live ?: 0)
 }
 
-/** The magazine a series runs in → its speed and usual release day. Names as MangaUpdates writes them. */
 object Magazines {
 
+    private class Row(val key: String, val name: String, val cadence: Cadence)
+
     private val table = listOf(
-        "weekly shonen jump" to Cadence(Speed.WEEKLY, 1),
-        "weekly shonen magazine" to Cadence(Speed.WEEKLY, 3),
-        "weekly shonen sunday" to Cadence(Speed.WEEKLY, 3),
-        "weekly shonen champion" to Cadence(Speed.WEEKLY, 4),
-        "weekly young jump" to Cadence(Speed.WEEKLY, 4),
-        "weekly young magazine" to Cadence(Speed.WEEKLY, 1),
-        "weekly morning" to Cadence(Speed.WEEKLY, 4),
-        "big comic spirits" to Cadence(Speed.WEEKLY, 1),
-        "young animal" to Cadence(Speed.BIWEEKLY, 5),
-        "monthly shonen magazine" to Cadence(Speed.MONTHLY, 6),
-        "monthly shonen sunday" to Cadence(Speed.MONTHLY, 12),
-        "monthly afternoon" to Cadence(Speed.MONTHLY, 25),
-        "monthly young magazine" to Cadence(Speed.MONTHLY, 20),
-        "monthly shonen ace" to Cadence(Speed.MONTHLY, 26),
-        "monthly comic alive" to Cadence(Speed.MONTHLY, 27),
-        "monthly comic zero-sum" to Cadence(Speed.MONTHLY, 28),
-        "dengeki daioh" to Cadence(Speed.MONTHLY, 27),
-        "gangan joker" to Cadence(Speed.MONTHLY, 22),
+        Row("weekly shonen jump", "Weekly Shōnen Jump", Cadence(Speed.WEEKLY, 1)),
+        Row("weekly shonen magazine", "Weekly Shōnen Magazine", Cadence(Speed.WEEKLY, 3)),
+        Row("weekly shonen sunday", "Weekly Shōnen Sunday", Cadence(Speed.WEEKLY, 3)),
+        Row("weekly shonen champion", "Weekly Shōnen Champion", Cadence(Speed.WEEKLY, 4)),
+        Row("weekly young jump", "Weekly Young Jump", Cadence(Speed.WEEKLY, 4)),
+        Row("weekly young magazine", "Weekly Young Magazine", Cadence(Speed.WEEKLY, 1)),
+        Row("weekly morning", "Weekly Morning", Cadence(Speed.WEEKLY, 4)),
+        Row("big comic spirits", "Big Comic Spirits", Cadence(Speed.WEEKLY, 1)),
+        Row("young animal", "Young Animal", Cadence(Speed.BIWEEKLY, 5)),
+        Row("monthly shonen magazine", "Monthly Shōnen Magazine", Cadence(Speed.MONTHLY, 6)),
+        Row("monthly shonen sunday", "Monthly Shōnen Sunday", Cadence(Speed.MONTHLY, 12)),
+        Row("afternoon", "Monthly Afternoon", Cadence(Speed.MONTHLY, 25)),
+        Row("monthly young magazine", "Monthly Young Magazine", Cadence(Speed.MONTHLY, 20)),
+        Row("shonen ace", "Monthly Shōnen Ace", Cadence(Speed.MONTHLY, 26)),
+        Row("comic alive", "Monthly Comic Alive", Cadence(Speed.MONTHLY, 27)),
+        Row("comic zero-sum", "Monthly Comic Zero-Sum", Cadence(Speed.MONTHLY, 28)),
+        Row("dengeki daioh", "Dengeki Daioh", Cadence(Speed.MONTHLY, 27)),
+        Row("gangan joker", "Gangan Joker", Cadence(Speed.MONTHLY, 22)),
     )
 
-    private fun key(name: String) = name.lowercase().replace("ō", "o").replace("ū", "u").replace("shounen", "shonen")
+    private val period = Regex("""\((weekly|monthly|bi-?weekly)\)""")
+    private val bracket = Regex("""\([^)]*\)""")
+    private val weekly = Regex("""\b(shuukan|shukan|syukan)\b""")
+    private val monthly = Regex("""\b(gekkan|getsukan)\b""")
+    private val spaces = Regex("""\s+""")
 
-    /** The cadence of the first of [names] (a series can have several magazines) the table knows; null = not found. */
-    fun lookup(names: List<String>): Cadence? =
-        names.firstNotNullOfOrNull { n -> key(n).let { k -> table.firstOrNull { it.first in k }?.second } }
+    fun key(name: String): String {
+        var k = Normalizer.normalize(name.lowercase(Locale.ENGLISH), Normalizer.Form.NFD)
+            .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+        period.find(k)?.let { k = it.groupValues[1] + " " + k.replace(it.value, " ") }
+        k = k.replace(bracket, " ").replace("shounen", "shonen").replace(weekly, "weekly").replace(monthly, "monthly")
+        return k.replace(spaces, " ").trim()
+    }
 
-    fun name(names: List<String>): String? = names.firstOrNull { lookup(listOf(it)) != null } ?: names.firstOrNull()
+    fun find(names: List<String>): Pair<String, Cadence>? =
+        names.firstNotNullOfOrNull { n -> key(n).let { k -> table.firstOrNull { it.key in k } }?.let { it.name to it.cadence } }
+
+    fun lookup(names: List<String>): Cadence? = find(names)?.second
+
+    fun name(names: List<String>): String? = find(names)?.first ?: names.firstOrNull()
 }

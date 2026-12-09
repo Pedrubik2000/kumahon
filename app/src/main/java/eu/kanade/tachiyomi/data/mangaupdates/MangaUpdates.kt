@@ -41,7 +41,6 @@ class MangaUpdates {
     suspend fun volumes(entry: AniListLibrary.Entry): Result? =
         series(entry)?.let { Result(it.candidate.seriesId, volumeCount(it.status), it.completed) }
 
-    /** The confident series record, with its magazines; same limits as [volumes]. */
     suspend fun series(entry: AniListLibrary.Entry): Series? = withIOContext {
         val hit = listOfNotNull(entry.romaji, entry.native, entry.english).distinct().take(2)
             .firstNotNullOfOrNull { title -> best(search(title), entry) }
