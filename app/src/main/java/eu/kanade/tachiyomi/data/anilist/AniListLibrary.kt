@@ -164,7 +164,6 @@ class AniListLibrary(private val app: Application) {
         getTracks.await(mangaId).firstOrNull { it.trackerId == trackerManager.aniList.id }?.remoteId
     }
 
-    /** The native title (呪術廻戦) of the AniList entry [mangaId] is linked to; null = no link, not in the list, or no native title. */
     suspend fun nativeTitle(mangaId: Long): String? = mediaId(mangaId)?.let { get(it) }?.native?.takeIf { it.isNotBlank() }
 
     suspend fun setChapter(mediaId: Long, chapter: Int): Boolean = try {

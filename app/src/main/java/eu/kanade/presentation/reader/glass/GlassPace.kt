@@ -22,11 +22,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +47,9 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.pace.Pace
 import eu.kanade.tachiyomi.data.pace.PaceLogic
 import eu.kanade.tachiyomi.data.pace.PaceState
-import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
@@ -68,6 +69,7 @@ class PaceCtx(
     val volume: Int?,
     val page: Int,
     val lastPage: Int,
+    val order: Int,
     val stopped: Boolean,
     val backToMark: () -> Unit,
     val toast: (String) -> Unit,
@@ -77,12 +79,12 @@ fun paceAt(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
 
 @Composable
 fun rememberPaceNow(): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000)
-            now = System.currentTimeMillis()
-        }
+    val now by Pace.now.collectAsState()
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) Pace.refreshNow() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
     return now
 }
@@ -120,7 +122,7 @@ fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
                 .height(28.dp)
                 .background(Glass.soft)
                 .clickable(enabled = !off) {
-                    if (Pace.press(ctx.key, media, ctx.chapterId, ctx.volume ?: 0, ctx.lastPage) { it?.let(ctx.toast) } &&
+                    if (Pace.press(ctx.key, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) { it?.let(ctx.toast) } &&
                         Pace.of(ctx.key).locked(System.currentTimeMillis())
                     ) {
                         ui.noting = true
@@ -138,7 +140,7 @@ fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
 fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val s = ctx.state()
     val now = rememberPaceNow()
-    if (!s.locked(now) || !(ctx.stopped || PaceLogic.blocked(s, now, ctx.chapterId, ctx.volume, ctx.page))) return
+    if (!s.locked(now) || !(ctx.stopped || PaceLogic.blocked(s, now, ctx.chapterId, ctx.volume, ctx.order, ctx.page))) return
     val c = s.cadence
     Box(Modifier.fillMaxSize().background(Glass.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -240,10 +242,12 @@ fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
                     Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Medium)
                     Text("Undo for $minutes min", color = Glass.secondary, fontSize = Glass.caption)
                 }
+                val sending by Pace.sending.collectAsState()
+                val busy = ctx.key in sending
                 Text(
                     "Undo",
-                    Modifier.clickable { Pace.undo(ctx.key, media) }.padding(8.dp),
-                    color = Glass.ice,
+                    Modifier.clickable(enabled = !busy) { Pace.undo(ctx.key, media) }.padding(8.dp),
+                    color = if (busy) Glass.secondary else Glass.ice,
                     fontSize = Glass.body,
                     fontWeight = FontWeight.SemiBold,
                 )

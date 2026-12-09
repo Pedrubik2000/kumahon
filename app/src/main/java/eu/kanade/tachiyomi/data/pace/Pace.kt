@@ -10,9 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,7 +22,6 @@ import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 object Pace {
@@ -40,7 +40,25 @@ object Pace {
 
     val all: StateFlow<Map<Long, PaceState>> get() = state
 
+    private val tick = MutableStateFlow(System.currentTimeMillis())
+
+    val now: StateFlow<Long> get() = tick
+
+    fun refreshNow() {
+        tick.value = System.currentTimeMillis()
+    }
+
     init {
+        scope.launch {
+            state.collectLatest { m ->
+                while (true) {
+                    val n = System.currentTimeMillis()
+                    val next = PaceLogic.nextTick(m.values, n) ?: break
+                    delay(next - n + 100)
+                    tick.value = System.currentTimeMillis()
+                }
+            }
+        }
         scope.launch {
             try {
                 val read = mutableMapOf<Long, PaceState>()
@@ -72,15 +90,22 @@ object Pace {
 
     @Synchronized
     fun update(key: Long, change: (PaceState) -> PaceState) {
-        if (!loaded.isCompleted) runBlocking { loaded.await() }
+        if (!loaded.isCompleted) {
+            scope.launch {
+                loaded.await()
+                update(key, change)
+            }
+            return
+        }
         val next = change(of(key))
         state.value = state.value + (key to next)
+        tick.value = System.currentTimeMillis()
         prefs.edit().putString(key.toString(), json.encodeToString(next)).apply()
     }
 
     private suspend fun onMain(report: (String?) -> Unit, text: String?) = withContext(Dispatchers.Main) { report(text) }
 
-    fun press(key: Long, mediaId: Long?, chapterId: Long, volume: Int, page: Int, report: (String?) -> Unit): Boolean {
+    fun press(key: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int, report: (String?) -> Unit): Boolean {
         val s = of(key)
         val now = System.currentTimeMillis()
         if (s.locked(now)) return false
@@ -93,7 +118,7 @@ object Pace {
         val to = prev + 1
         val cadence = s.cadence.takeIf { s.on }
         update(key) {
-            val marked = it.copy(pending = to, chapterDone = to, prevProgress = prev)
+            val marked = it.copy(pending = to, pendingForce = false, chapterDone = to, prevProgress = prev)
             if (cadence == null) {
                 marked
             } else {
@@ -102,6 +127,7 @@ object Pace {
                     lockUntil = at.toInstant().toEpochMilli(),
                     markChapter = chapterId,
                     markVolume = volume,
+                    markOrder = order,
                     markPage = page,
                     plusOneAt = now,
                     notes = PaceLogic.withNote(it.notes, PaceNote(to, volume, "", now)),
@@ -133,18 +159,23 @@ object Pace {
     }
 
     fun setChapter(key: Long, mediaId: Long, to: Int, report: (String?) -> Unit) {
-        update(key) { it.copy(pending = to) }
+        update(key) { it.copy(pending = to, pendingForce = true) }
         scope.launch { onMain(report, if (write(key, mediaId, to)) null else "Saved here, AniList later") }
     }
 
     private suspend fun write(key: Long, mediaId: Long, to: Int): Boolean {
         val sent = library.setChapter(mediaId, to)
-        if (sent) update(key) { if (it.pending == to) it.copy(pending = null) else it }
+        if (sent) update(key) { if (it.pending == to) it.copy(pending = null, pendingForce = false) else it }
         return sent
     }
 
     suspend fun flush(key: Long, mediaId: Long) {
-        val pending = of(key).pending ?: return
+        val s = of(key)
+        val pending = s.pending ?: return
+        if (s.pendingForce) {
+            write(key, mediaId, pending)
+            return
+        }
         val live = library.liveProgress(mediaId) ?: return
         if (live >= pending) update(key) { if (it.pending == pending) it.copy(pending = null) else it } else write(key, mediaId, pending)
     }
@@ -164,9 +195,10 @@ object Pace {
         update(key) { it.copy(notes = it.notes.map { n -> if (n.chapter == chapter) n.copy(text = text) else n }) }
 
     fun undo(key: Long, mediaId: Long?) {
+        if (key in sending.value) return
         val s = of(key)
         update(key) {
-            it.copy(lockUntil = 0, plusOneAt = 0, pending = s.prevProgress, notes = it.notes.filterNot { n -> n.chapter == s.chapterDone })
+            it.copy(lockUntil = 0, plusOneAt = 0, pending = s.prevProgress, pendingForce = true, notes = it.notes.filterNot { n -> n.chapter == s.chapterDone })
         }
         if (mediaId != null) scope.launch { write(key, mediaId, s.prevProgress) }
     }
@@ -174,7 +206,7 @@ object Pace {
     fun previouslySeen(key: Long) = update(key) { it.copy(lockUntil = 0) }
 
     fun toggle(key: Long, on: Boolean) =
-        update(key) { if (it.locked(System.currentTimeMillis())) it else it.copy(on = on && it.cadence != null, complete = false, lockUntil = 0, plusOneAt = 0) }
+        update(key) { if (it.locked(System.currentTimeMillis())) it else it.copy(on = on && it.cadence?.ready == true, complete = false, lockUntil = 0, plusOneAt = 0) }
 
     fun setCadence(key: Long, c: Cadence) = update(key) { it.copy(cadence = c) }
 
@@ -188,12 +220,12 @@ object Pace {
             it.copy(
                 looked = true,
                 magazine = Magazines.name(names),
-                cadence = it.cadence ?: match?.second?.let { c -> c.copy(anchor = PaceLogic.anchorFor(LocalDate.now(), c.day)) },
+                cadence = it.cadence ?: match?.second,
             )
         }
     }
 
     fun completeIf(key: Long, finished: Boolean) {
-        if (finished && !of(key).complete) update(key) { it.copy(on = false, complete = true, lockUntil = 0, plusOneAt = 0) }
+        if (finished && of(key).on) update(key) { it.copy(on = false, complete = true, lockUntil = 0, plusOneAt = 0) }
     }
 }

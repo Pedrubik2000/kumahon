@@ -1533,7 +1533,9 @@ class ReaderActivity : BaseActivity() {
         val manga = state.manga ?: return null
         val key = state.paceKey ?: return null
         val library = remember { Injekt.get<AniListLibrary>() }
-        val mediaId by androidx.compose.runtime.produceState<Long?>(null, manga.id) { value = library.mediaId(manga.id) }
+        val linked by androidx.compose.runtime.produceState<Long?>(null, manga.id) { value = library.mediaId(manga.id) }
+        val entries by library.entries.collectAsState()
+        val mediaId = linked?.takeIf { id -> entries.any { it.mediaId == id } }
         LaunchedEffect(mediaId) { mediaId?.let { Pace.flush(key, it) } }
         val current = state.currentChapter?.chapter
         val chapterId = state.currentPageChapterId.takeIf { it >= 0 } ?: current?.id ?: return null
@@ -1543,7 +1545,7 @@ class ReaderActivity : BaseActivity() {
         val volumeOf = { c: eu.kanade.tachiyomi.data.database.models.Chapter? -> c?.toDomainChapter()?.let { GlassTitleState.volumeNumber(it) } }
         val volume = volumeOf(listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter).firstOrNull { it.chapter.id == chapterId }?.chapter)
         val now = rememberPaceNow()
-        val stopped = state.paceStop || (current != null && PaceLogic.blocked(Pace.of(key), now, current.id ?: -1L, volumeOf(current), 1))
+        val stopped = state.paceStop || (current != null && PaceLogic.blocked(Pace.of(key), now, current.id ?: -1L, volumeOf(current), viewModel.paceOrderOf(current.id ?: -1L), 1))
         val native by androidx.compose.runtime.produceState<String?>(null, manga.id) { value = library.nativeTitle(manga.id) }
         return PaceCtx(
             key = key,
@@ -1554,9 +1556,14 @@ class ReaderActivity : BaseActivity() {
             page = pages.minOrNull() ?: 0,
             lastPage = pages.maxOrNull() ?: 0,
             stopped = stopped,
+            order = viewModel.paceOrderOf(chapterId),
             backToMark = {
-                val s = Pace.of(key)
-                if (chapterId == s.markChapter) moveToPageIndex(s.markPage - 1) else viewModel.loadChapterById(s.markChapter, s.markPage - 1)
+                val (target, page) = viewModel.paceTarget() ?: return@PaceCtx
+                if (target == current?.id) {
+                    moveToPageIndex(page ?: ((state.currentChapter?.pages?.lastIndex) ?: 0))
+                } else {
+                    viewModel.loadChapterById(target, page)
+                }
             },
             toast = { toast(it) },
         )

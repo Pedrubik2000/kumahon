@@ -66,22 +66,48 @@ class PaceLogicTest {
     @Test
     fun `a paused series opens up to the mark page and blocks what follows`() {
         val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markPage = 112)
-        PaceLogic.blocked(s, 500, 7, 6, 112) shouldBe false
-        PaceLogic.blocked(s, 500, 7, 6, 113) shouldBe true
-        PaceLogic.blocked(s, 500, 8, 7, 1) shouldBe true
-        PaceLogic.blocked(s, 500, 5, 5, 200) shouldBe false
-        PaceLogic.blocked(s, 1000, 7, 6, 113) shouldBe false
-        PaceLogic.blocked(s.copy(on = false), 500, 7, 6, 113) shouldBe false
+        PaceLogic.blocked(s, 500, 7, 6, -1, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 7, 6, -1, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 8, 7, -1, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 5, 5, -1, 200) shouldBe false
+        PaceLogic.blocked(s, 1000, 7, 6, -1, 113) shouldBe false
+        PaceLogic.blocked(s.copy(on = false), 500, 7, 6, -1, 113) shouldBe false
     }
 
     @Test
     fun `a copy of the marked volume is judged by its number, an unnumbered one is blocked`() {
         val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markPage = 112)
-        PaceLogic.blocked(s, 500, 99, 6, 112) shouldBe false
-        PaceLogic.blocked(s, 500, 99, 6, 113) shouldBe true
-        PaceLogic.blocked(s, 500, 99, null, 1) shouldBe true
-        PaceLogic.blocked(s.copy(markVolume = 0), 500, 99, 3, 1) shouldBe true
-        PaceLogic.blocked(s.copy(markVolume = 0), 500, 7, null, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 99, 6, -1, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 99, 6, -1, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 99, null, -1, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 99, 3, -1, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 7, null, -1, 112) shouldBe false
+    }
+
+    @Test
+    fun `order decides earlier and later when a volume has no number`() {
+        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 0, markOrder = 4, markPage = 112)
+        PaceLogic.blocked(s, 500, 3, null, 3, 1) shouldBe false
+        PaceLogic.blocked(s, 500, 7, null, 4, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 7, null, 4, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 8, null, 5, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 9, 9, 6, 1) shouldBe true
+    }
+
+    @Test
+    fun `the clock ticks at the next unlock or the next undo minute`() {
+        val locked = PaceState(on = true, cadence = monday, lockUntil = 900_000, plusOneAt = 100_000)
+        PaceLogic.nextTick(listOf(locked), 100_000) shouldBe 160_000L
+        PaceLogic.nextTick(listOf(locked), 100_000 + PaceLogic.UNDO_MS) shouldBe 900_000L
+        PaceLogic.nextTick(listOf(locked), 900_000) shouldBe null
+        PaceLogic.nextTick(listOf(locked.copy(on = false)), 0) shouldBe null
+    }
+
+    @Test
+    fun `an every two weeks speed is not ready until its date is picked`() {
+        Cadence(Speed.BIWEEKLY, 5).ready shouldBe false
+        Cadence(Speed.BIWEEKLY, 5, anchor = 20000).ready shouldBe true
+        Cadence(Speed.WEEKLY, 5).ready shouldBe true
     }
 
     @Test
@@ -145,6 +171,28 @@ class PaceLogicTest {
         Magazines.lookup(listOf("Gekkan Shounen Sunday")) shouldBe Cadence(Speed.MONTHLY, 12)
         Magazines.lookup(listOf("Afternoon")) shouldBe Cadence(Speed.MONTHLY, 25)
         Magazines.lookup(listOf("Young Animal")) shouldBe Cadence(Speed.BIWEEKLY, 5)
+    }
+
+    @Test
+    fun `more MangaUpdates magazines`() {
+        Magazines.lookup(listOf("Morning")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("Morning Two")) shouldBe null
+        Magazines.lookup(listOf("Big Comic Original")) shouldBe Cadence(Speed.BIWEEKLY, 5)
+        Magazines.lookup(listOf("Big Comic Superior")) shouldBe Cadence(Speed.BIWEEKLY, 5)
+        Magazines.lookup(listOf("Shounen Gangan")) shouldBe Cadence(Speed.MONTHLY, 12)
+        Magazines.lookup(listOf("Gangan Powered", "Gangan Online", "Shounen Gangan")) shouldBe Cadence(Speed.MONTHLY, 12)
+        Magazines.lookup(listOf("Good! Afternoon")) shouldBe Cadence(Speed.MONTHLY, 7)
+        Magazines.lookup(listOf("Afternoon")) shouldBe Cadence(Speed.MONTHLY, 25)
+        Magazines.lookup(listOf("Gekkan Young Magazine")) shouldBe Cadence(Speed.MONTHLY, 20)
+        Magazines.lookup(listOf("Young Magazine", "Gekkan Young Magazine", "Bessatsu Young Magazine")) shouldBe Cadence(Speed.MONTHLY, 20)
+        Magazines.lookup(listOf("Comic Dengeki Daioh")) shouldBe Cadence(Speed.MONTHLY, 27)
+        Magazines.lookup(listOf("Manga Time Kirara Max")) shouldBe Cadence(Speed.MONTHLY, 19)
+        Magazines.lookup(listOf("Kiss")) shouldBe Cadence(Speed.MONTHLY, 25)
+        Magazines.lookup(listOf("Harta")) shouldBe Cadence(Speed.MONTHLY, 15)
+        Magazines.lookup(listOf("Kiss x Sis")) shouldBe null
+        Magazines.lookup(listOf("Young King Ours")) shouldBe Cadence(Speed.MONTHLY, 30)
+        Magazines.lookup(listOf("Jump SQ.")) shouldBe Cadence(Speed.MONTHLY, 4)
+        Magazines.lookup(listOf("Shounen Jump +", "Manga Hack", "Kurage Bunch")) shouldBe null
     }
 
     @Test

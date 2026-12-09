@@ -556,6 +556,9 @@ class ReaderViewModel @JvmOverloads constructor(
                     val autoScrollFreq = readerPreferences.autoscrollInterval().get()
                     // SY <--
                     val paceKey = eu.kanade.tachiyomi.data.pace.Pace.keyOf(mangaId)
+                    val paceChapters = getChaptersByMangaId.await(mangaId, applyFilter = true).sortedWith(getChapterSort(manga, sortDescending = false))
+                    paceOrder = paceChapters.mapIndexed { i, c -> c.id to i }.toMap()
+                    paceVolumes = paceChapters.mapNotNull { c -> eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(c)?.let { it to c.id } }.distinctBy { it.first }.toMap()
                     mutableState.update {
                         it.copy(
                             paceKey = paceKey,
@@ -837,11 +840,33 @@ class ReaderViewModel @JvmOverloads constructor(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
+    @Volatile
+    private var paceOrder: Map<Long, Int> = emptyMap()
+
+    @Volatile
+    private var paceVolumes: Map<Int, Long> = emptyMap()
+
+    fun paceOrderOf(chapterId: Long): Int = paceOrder[chapterId] ?: -1
+
     fun paceBlocks(page: ReaderPage): Boolean {
         val key = state.value.paceKey ?: return false
         val chapter = page.chapter.chapter
         val volume = chapter.toDomainChapter()?.let { eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(it) }
-        return eu.kanade.tachiyomi.data.pace.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), chapter.id ?: -1L, volume, page.number)
+        val id = chapter.id ?: -1L
+        return eu.kanade.tachiyomi.data.pace.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), id, volume, paceOrderOf(id), page.number)
+    }
+
+    fun paceTarget(): Pair<Long, Int?>? {
+        val s = eu.kanade.tachiyomi.data.pace.Pace.of(state.value.paceKey ?: return null)
+        val byVolume = paceVolumes[s.markVolume]
+        val exact = when {
+            s.markChapter in paceOrder -> s.markChapter
+            byVolume != null -> byVolume
+            else -> null
+        }
+        if (exact != null) return exact to s.markPage - 1
+        val before = paceOrder.filterValues { it <= s.markOrder }.maxByOrNull { it.value }?.key ?: return null
+        return before to null
     }
 
     fun paceStop() = mutableState.update { it.copy(paceStop = true) }

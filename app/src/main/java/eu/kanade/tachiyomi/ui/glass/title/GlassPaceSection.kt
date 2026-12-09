@@ -53,7 +53,8 @@ internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
     var notes by remember { mutableStateOf(false) }
     LaunchedEffect(key, complete) {
         Pace.loaded.await()
-        if (complete) Pace.completeIf(key, true) else Pace.detect(key, entry)
+        Pace.detect(key, entry)
+        if (complete) Pace.completeIf(key, true)
     }
     val c = s.cadence
     val locked = s.locked(rememberPaceNow())
@@ -63,7 +64,7 @@ internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                 if (c == null) {
-                    if (!s.complete) Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
+                    Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(listOfNotNull(c.speed.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
@@ -71,11 +72,12 @@ internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
                     }
                 }
             }
-            val usable = c != null && !locked
+            val usable = c?.ready == true && !locked
             GlassToggle(s.on, { if (usable) Pace.toggle(key, it) }, Modifier.alpha(if (usable) 1f else 0.4f))
         }
         val status = when {
             s.complete -> "Complete: pace off"
+            c != null && !c.ready -> "Set next release"
             locked -> "Paused until ${PaceLogic.until(paceAt(s.lockUntil))}"
             s.on -> "Open · next chapter after you press +1"
             else -> null
@@ -127,7 +129,7 @@ internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pill("Save", {
-                        val keep = c != null && c.speed == speed && c.day == day
+                        val keep = c != null && c.speed == speed && c.day == day && c.anchor != 0L
                         val anchor = if (speed == Speed.BIWEEKLY) (if (keep) c!!.anchor else dates[if (second) 1 else 0].toEpochDay()) else c?.anchor ?: 0
                         Pace.setCadence(key, Cadence(speed, day, anchor))
                         change = false

@@ -94,8 +94,9 @@ fun GlassPhoneHomePage(
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
     val pace by Pace.all.collectAsStateWithLifecycle()
     val now = rememberPaceNow()
-    val reading = remember(list, readingSort, pace, now) {
-        GlassTitles.reading(list, readingSort) { t -> pace[t.mediaId]?.locked(now) == true }
+    val held = remember(pace, now) { pace.filterValues { it.locked(now) }.keys }
+    val reading = remember(list, readingSort, held) {
+        GlassTitles.reading(list, readingSort) { t -> t.mediaId in held }
     }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
     val pager = rememberPagerState { slides.size }

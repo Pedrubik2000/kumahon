@@ -19,6 +19,8 @@ enum class Speed(val label: String) {
 
 @Serializable
 data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0) {
+    val ready: Boolean get() = speed != Speed.BIWEEKLY || anchor != 0L
+
     val safeDay: Int get() = day.coerceIn(1, if (speed == Speed.MONTHLY) 31 else 7)
 
     val weekday: String get() = DayOfWeek.of(day.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -44,10 +46,12 @@ data class PaceState(
     val markChapter: Long = 0,
     val markVolume: Int = 0,
     val markPage: Int = 0,
+    val markOrder: Int = -1,
     val plusOneAt: Long = 0,
     val prevProgress: Int = 0,
     val chapterDone: Int = 0,
     val pending: Int? = null,
+    val pendingForce: Boolean = false,
     val notes: List<PaceNote> = emptyList(),
     val complete: Boolean = false,
 ) {
@@ -84,12 +88,21 @@ object PaceLogic {
 
     fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE H:mm", Locale.ENGLISH))
 
-    fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, page: Int): Boolean {
+    fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, order: Int, page: Int): Boolean {
         if (!s.locked(now)) return false
         val known = volume != null && s.markVolume > 0
         if (chapterId == s.markChapter || (known && volume == s.markVolume)) return page > s.markPage
+        if (order >= 0 && s.markOrder >= 0) return order > s.markOrder
         return !known || volume!! > s.markVolume
     }
+
+    fun nextTick(states: Collection<PaceState>, now: Long): Long? =
+        states.filter { it.on }.flatMap { s ->
+            listOfNotNull(
+                s.lockUntil.takeIf { it > now },
+                s.plusOneAt.takeIf { it > 0 && now < it + UNDO_MS }?.let { it + ((now - it) / 60_000 + 1) * 60_000 },
+            )
+        }.minOrNull()
 
     fun recent(notes: List<PaceNote>, n: Int = 5): List<Pair<Int, String>> =
         notes.sortedByDescending { it.chapter }.take(n).map { it.chapter to it.text.ifBlank { "no note" } }
@@ -104,7 +117,7 @@ object PaceLogic {
 
 object Magazines {
 
-    private class Row(val key: String, val name: String, val cadence: Cadence)
+    private class Row(val key: String, val name: String, val cadence: Cadence, val exact: Boolean = false)
 
     private val table = listOf(
         Row("weekly shonen jump", "Weekly Shōnen Jump", Cadence(Speed.WEEKLY, 1)),
@@ -114,11 +127,31 @@ object Magazines {
         Row("weekly young jump", "Weekly Young Jump", Cadence(Speed.WEEKLY, 4)),
         Row("weekly young magazine", "Weekly Young Magazine", Cadence(Speed.WEEKLY, 1)),
         Row("weekly morning", "Weekly Morning", Cadence(Speed.WEEKLY, 4)),
+        Row("morning", "Morning", Cadence(Speed.WEEKLY, 4), exact = true),
         Row("big comic spirits", "Big Comic Spirits", Cadence(Speed.WEEKLY, 1)),
+        Row("big comic original", "Big Comic Original", Cadence(Speed.BIWEEKLY, 5)),
+        Row("big comic superior", "Big Comic Superior", Cadence(Speed.BIWEEKLY, 5)),
+        Row("big comic", "Big Comic", Cadence(Speed.BIWEEKLY, 5), exact = true),
         Row("young animal", "Young Animal", Cadence(Speed.BIWEEKLY, 5)),
+        Row("young king ours", "Young King Ours", Cadence(Speed.MONTHLY, 30)),
+        Row("young king", "Young King", Cadence(Speed.BIWEEKLY, 2)),
+        Row("shonen gangan", "Monthly Shōnen Gangan", Cadence(Speed.MONTHLY, 12)),
+        Row("good! afternoon", "good! Afternoon", Cadence(Speed.MONTHLY, 7)),
+        Row("monthly afternoon", "Monthly Afternoon", Cadence(Speed.MONTHLY, 25)),
+        Row("comic zenon", "Comic Zenon", Cadence(Speed.MONTHLY, 25)),
+        Row("comic flapper", "Comic Flapper", Cadence(Speed.MONTHLY, 5)),
+        Row("ultra jump", "Ultra Jump", Cadence(Speed.MONTHLY, 19)),
+        Row("jump sq", "Jump SQ.", Cadence(Speed.MONTHLY, 4)),
+        Row("harta", "Harta", Cadence(Speed.MONTHLY, 15), exact = true),
+        Row("kiss", "Kiss", Cadence(Speed.MONTHLY, 25), exact = true),
+        Row("manga time kirara max", "Manga Time Kirara Max", Cadence(Speed.MONTHLY, 19)),
+        Row("manga time kirara forward", "Manga Time Kirara Forward", Cadence(Speed.MONTHLY, 24)),
+        Row("manga time kirara carat", "Manga Time Kirara Carat", Cadence(Speed.MONTHLY, 28)),
+        Row("manga time kirara miracle", "Manga Time Kirara Miracle!", Cadence(Speed.MONTHLY, 16)),
+        Row("manga time kirara", "Manga Time Kirara", Cadence(Speed.MONTHLY, 9), exact = true),
         Row("monthly shonen magazine", "Monthly Shōnen Magazine", Cadence(Speed.MONTHLY, 6)),
         Row("monthly shonen sunday", "Monthly Shōnen Sunday", Cadence(Speed.MONTHLY, 12)),
-        Row("afternoon", "Monthly Afternoon", Cadence(Speed.MONTHLY, 25)),
+        Row("afternoon", "Monthly Afternoon", Cadence(Speed.MONTHLY, 25), exact = true),
         Row("monthly young magazine", "Monthly Young Magazine", Cadence(Speed.MONTHLY, 20)),
         Row("shonen ace", "Monthly Shōnen Ace", Cadence(Speed.MONTHLY, 26)),
         Row("comic alive", "Monthly Comic Alive", Cadence(Speed.MONTHLY, 27)),
@@ -142,7 +175,7 @@ object Magazines {
     }
 
     fun find(names: List<String>): Pair<String, Cadence>? =
-        names.firstNotNullOfOrNull { n -> key(n).let { k -> table.firstOrNull { it.key in k } }?.let { it.name to it.cadence } }
+        names.firstNotNullOfOrNull { n -> key(n).let { k -> table.firstOrNull { if (it.exact) it.key == k else it.key in k } }?.let { it.name to it.cadence } }
 
     fun lookup(names: List<String>): Cadence? = find(names)?.second
 
