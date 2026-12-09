@@ -253,17 +253,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                     },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.glassUi(),
-                    title = stringResource(MR.strings.pref_glass_ui),
-                    onValueChanged = {
-                        uiPreferences.glassUi().set(it)
-                        (context as? Activity)?.let { activity ->
-                            activity.startActivity(Intent.makeRestartActivityTask(activity.componentName))
-                        }
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.glassPhone(),
                     title = stringResource(MR.strings.pref_glass_phone),
                     subtitle = stringResource(MR.strings.pref_glass_phone_summary),
