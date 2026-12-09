@@ -49,6 +49,16 @@ class MangaUpdates {
         series.takeIf { confident(it.candidate, entry) }
     }
 
+    suspend fun releaseDates(seriesId: Long): List<java.time.LocalDate> = withIOContext {
+        val body = buildJsonObject {
+            put("search", seriesId.toString())
+            put("search_type", "series")
+            put("perpage", 20)
+            put("orderby", "date")
+        }.toString().toRequestBody("application/json".toMediaType())
+        call(POST("$API/releases/search", body = body))?.let { parseReleases(it) }.orEmpty()
+    }
+
     private suspend fun search(title: String): List<Candidate> {
         val body = buildJsonObject {
             put("search", title)
@@ -86,6 +96,15 @@ class MangaUpdates {
     )
 
     @Serializable
+    private data class ReleasePage(val results: List<ReleaseHit>? = null)
+
+    @Serializable
+    private data class ReleaseHit(val record: Release)
+
+    @Serializable
+    private data class Release(@SerialName("release_date") val date: String? = null)
+
+    @Serializable
     private data class Publication(@SerialName("publication_name") val name: String? = null)
 
     @Serializable
@@ -112,6 +131,10 @@ class MangaUpdates {
                 val r = hit.record
                 Candidate(r.seriesId, listOfNotNull(r.title, hit.hitTitle).map(::clean), r.type, r.year?.trim()?.toIntOrNull())
             }
+
+        fun parseReleases(body: String): List<java.time.LocalDate> =
+            json.decodeFromString<ReleasePage>(body).results.orEmpty()
+                .mapNotNull { it.record.date?.let { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() } }
 
         fun parseSeries(body: String): Series {
             val r = json.decodeFromString<Record>(body)

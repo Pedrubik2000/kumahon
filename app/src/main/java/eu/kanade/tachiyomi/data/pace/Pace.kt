@@ -226,13 +226,18 @@ object Pace {
             synchronized(lookedRun) { lookedRun.remove(key) }
             return
         }
-        val names = found.getOrNull()?.magazines.orEmpty()
-        val match = Magazines.find(names)
+        val series = found.getOrNull()
+        val names = series?.magazines.orEmpty()
+        val match = Magazines.find(names)?.second ?: series?.let { mu ->
+            runCatching { PaceLogic.fromDates(MangaUpdates().releaseDates(mu.candidate.seriesId)) }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }
+                .getOrNull()
+        }
         update(key) {
             it.copy(
                 looked = true,
                 magazine = Magazines.name(names),
-                cadence = it.cadence ?: match?.second,
+                cadence = it.cadence ?: match,
             )
         }
     }

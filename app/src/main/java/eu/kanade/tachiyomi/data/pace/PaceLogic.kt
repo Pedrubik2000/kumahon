@@ -82,6 +82,21 @@ object PaceLogic {
         }
     }
 
+    fun fromDates(dates: List<LocalDate>): Cadence? {
+        val recent = dates.distinct().sortedDescending().take(16)
+        if (recent.size < 4) return null
+        val gaps = recent.zipWithNext { a, b -> java.time.temporal.ChronoUnit.DAYS.between(b, a) }.filter { it > 0 }.sorted()
+        val gap = gaps.getOrNull(gaps.size / 2) ?: return null
+        val weekday = recent.groupingBy { it.dayOfWeek.value }.eachCount().maxBy { it.value }.key
+        val last = recent.first().with(TemporalAdjusters.previousOrSame(DayOfWeek.of(weekday)))
+        return when (gap) {
+            in 5..9 -> Cadence(Speed.WEEKLY, weekday)
+            in 10..20 -> Cadence(Speed.BIWEEKLY, weekday, last.toEpochDay())
+            in 21..45 -> Cadence(Speed.MONTHLY, recent.map { it.dayOfMonth }.sorted()[recent.size / 2])
+            else -> null
+        }
+    }
+
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()
 
