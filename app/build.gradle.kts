@@ -204,6 +204,7 @@ kotlin {
 
 dependencies {
     implementation(projects.chimahon)
+    implementation(project(":hachidori-android"))
     implementation(project(":kumahon-upscale"))
 
     if (hasLocalOcr) {

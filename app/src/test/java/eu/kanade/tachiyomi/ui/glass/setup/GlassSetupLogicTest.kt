@@ -37,9 +37,9 @@ class GlassSetupLogicTest {
     }
 
     @Test
-    fun `eight steps, the summary after them, one name each`() {
-        GlassSetupLogic.STEPS shouldBe 8
-        GlassSetupLogic.SUMMARY shouldBe 8
+    fun `nine steps, the summary after them, one name each`() {
+        GlassSetupLogic.STEPS shouldBe 9
+        GlassSetupLogic.SUMMARY shouldBe 9
         GlassSetupLogic.needed(7) shouldBe false
         GlassSetupLogic.tag(5, 2) shouldBe "CAN SKIP"
         GlassSetupLogic.tag(6, 2) shouldBe "CAN SKIP"

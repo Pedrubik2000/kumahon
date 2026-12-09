@@ -5,3 +5,7 @@
 [submodule "kumahub"]
 	path = kumahub
 	url = https://github.com/Pedrubik2000/KumaHub
+[submodule "hachidori"]
+	path = hachidori
+	url = https://github.com/Pedrubik2000/hachidori
+	branch = android

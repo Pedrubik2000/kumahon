@@ -63,6 +63,7 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.settings.GlassLookPicker
+import eu.kanade.tachiyomi.ui.glass.settings.HachidoriSettings
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -125,12 +126,14 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
             stringResource(MR.strings.glass_setup_colouring),
             stringResource(MR.strings.glass_setup_known),
             stringResource(MR.strings.glass_setup_look),
+            stringResource(MR.strings.glass_setup_popup),
         )
         // the optional Word colouring and Known words steps count as looked at once they are on screen
         LaunchedEffect(step) {
             if (step == 5) model.colouringVisited = true
             if (step == 6) model.knownVisited = true
             if (step == 7) model.lookVisited = true
+            if (step == 8) model.popupVisited = true
         }
 
         GlassPage {
@@ -263,6 +266,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             isEnd -> stringResource(if (missing.isEmpty()) MR.strings.glass_setup_ready else MR.strings.glass_setup_almost)
                             step == 2 -> stringResource(MR.strings.glass_setup_storage_title)
                             step == 7 -> stringResource(MR.strings.glass_look_title)
+                            step == 8 -> stringResource(MR.strings.glass_setup_popup_title)
                             else -> names[step]
                         },
                         Modifier.padding(top = 10.dp),
@@ -281,6 +285,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                                 5 -> MR.strings.glass_setup_colouring_why
                                 6 -> MR.strings.glass_setup_known_why
                                 7 -> MR.strings.glass_look_why
+                                8 -> MR.strings.glass_setup_popup_why
                                 else -> if (missing.isEmpty()) MR.strings.glass_setup_ready_why else MR.strings.glass_setup_almost_why
                             },
                         ),
@@ -300,6 +305,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                             5 -> ColouringStep(model, phone, coversShown)
                             6 -> KnownWordsStep(model, phone, coversShown)
                             7 -> GlassLookPicker()
+                            8 -> HachidoriSettings(Modifier.widthIn(max = 520.dp))
                             else -> SummaryStep(model, names, entries)
                         }
                     }
@@ -317,15 +323,16 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                         SetupButton(stringResource(MR.strings.glass_back), { model.step = step - 1 }, primary = false, leading = "chevLeft")
                     }
                     if (!isEnd) {
-                        // Word colouring and Known words are optional and never block: Continue is always on there
-                        val canNext = step in 5..7 || model.done(step)
+                        val canNext = step in 5..8 || model.done(step)
                         SetupButton(
                             stringResource(MR.strings.glass_setup_continue),
                             { when (step) { 5 -> model.colouringContinue(); 6 -> model.knownContinue(); else -> model.step = step + 1 } },
                             enabled = canNext,
                             trailing = "chevRight",
                         )
-                        if (step in 5..7) {
+                        if (step == 8) {
+                            QuietButton(stringResource(MR.strings.glass_setup_later), model::skipPopup)
+                        } else if (step in 5..7) {
                             QuietButton(stringResource(MR.strings.glass_setup_not_now), when (step) { 5 -> model::skipColouring; 6 -> model::skipKnown; else -> model::skipLook })
                         } else if (!canNext) {
                             Text(
@@ -372,7 +379,7 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
     }
 }
 
-private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library", "eye")
+private val StepIcons = listOf("person", "key", "folder", "bell", "book", "pencil", "library", "eye", "search")
 
 /** A step left with "Not now": between done (white) and not started ([Glass.track]). */
 private val SkippedBar: Color get() = Glass.ink.copy(alpha = 0.38f)

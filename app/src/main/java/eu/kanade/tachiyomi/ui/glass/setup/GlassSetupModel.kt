@@ -131,7 +131,6 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
             RecommendedDictionaries.all.filter { downloads[it.id] == DictionaryDownloads.State.Installed }.map { it.name },
         ).ifEmpty { dictionary.orEmpty() }
 
-    /** Step 0-7, or [GlassSetupLogic.SUMMARY]. From Settings: step 1 (AniList); a first run: the first missing one. */
     var step by mutableIntStateOf(
         if (fromSettings) {
             0
@@ -223,6 +222,12 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
     var lookVisited by mutableStateOf(false)
 
     fun skipLook() {
+        step = 8
+    }
+
+    var popupVisited by mutableStateOf(false)
+
+    fun skipPopup() {
         step = GlassSetupLogic.SUMMARY
     }
 
@@ -315,6 +320,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         5 -> colouringVisited || colouringSkipped
         6 -> knownVisited || knownSkipped
         7 -> lookVisited
+        8 -> popupVisited
         else -> false
     }
 

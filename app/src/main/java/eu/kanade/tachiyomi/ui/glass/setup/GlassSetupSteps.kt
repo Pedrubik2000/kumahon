@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.glass.dictionary.DictionaryPanel
 import eu.kanade.tachiyomi.ui.glass.dictionary.Status
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupModel.Rd
+import eu.kanade.tachiyomi.ui.reader.HachidoriMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.domain.storage.service.StorageManager
@@ -369,6 +370,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
         ),
         stringResource(if (model.paired) MR.strings.glass_setup_known_paired_row else MR.strings.glass_setup_known_row),
         stringResource(glassAccent.value.label),
+        stringResource(if (remember { HachidoriMode.on(context) }) MR.strings.hachidori_title else MR.strings.glass_setup_popup_native),
     )
     // the sources of the Known words step: a Jiten import on disk, kumapie paired, the kuma3 layer on
     var jitenImported by remember { mutableStateOf(false) }
@@ -383,6 +385,7 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
         model.colouringSkipped,
         model.knownSkipped,
         false,
+        false,
     )
     val skippedText = listOf(
         "",
@@ -393,11 +396,12 @@ internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: L
         stringResource(MR.strings.glass_setup_colouring_skip_row),
         stringResource(MR.strings.glass_setup_known_skip_row),
         "",
+        "",
     )
     val notDone = stringResource(MR.strings.glass_setup_not_done)
     val notSet = stringResource(MR.strings.glass_setup_not_set)
     // "done" for 1, 3, 4, 5 and 6 includes skipped; a row is "ok" only when really set
-    val ok = listOf(model.done(0), model.realDebridDone, model.done(2), model.notificationsAllowed, model.dictionary != null, !model.colouringSkipped, known, true)
+    val ok = listOf(model.done(0), model.realDebridDone, model.done(2), model.notificationsAllowed, model.dictionary != null, !model.colouringSkipped, known, true, true)
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glassCard().padding(start = 20.dp, end = 16.dp)) {
         names.forEachIndexed { i, n ->
             val fix = !ok[i] && GlassSetupLogic.needed(i)

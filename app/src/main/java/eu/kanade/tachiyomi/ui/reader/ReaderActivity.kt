@@ -264,6 +264,9 @@ class ReaderActivity : BaseActivity() {
 
     private val lookup = ReaderLookupState()
 
+    private var hachidoriAttached = false
+    private var hachidoriShowing by mutableStateOf(false)
+
     /** The page(s) "Compare on this page" (Sharper pages) shows; null = closed. */
     private var comparePages by mutableStateOf<List<ReaderPage>?>(null)
 
@@ -873,6 +876,10 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
+        if (hachidoriShowing) {
+            BackHandler { HachidoriMode.get(this@ReaderActivity).hidePopup() }
+        }
+
         BackHandler(enabled = lookup.visible) {
             lookup.hide()
             // Also clear the visual highlight on whichever webtoon page has an active block.
@@ -994,7 +1001,7 @@ class ReaderActivity : BaseActivity() {
                                 } else {
                                     null
                                 }
-                                lookup.show(
+                                showLookup(
                                     OcrPopupState(
                                         lookupString, fullText, charOffset, dictionaryRepository,
                                         rect?.left ?: anchorX, rect?.top ?: anchorY,
@@ -1148,12 +1155,27 @@ class ReaderActivity : BaseActivity() {
         } else {
             null
         }
-        lookup.show(
+        showLookup(
             OcrPopupState(
                 lookupString, text, offset, dictionaryRepository,
                 anchor.left, anchor.top, anchor.width, anchor.height,
                 false, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, null,
             ),
+        )
+    }
+
+    private fun showLookup(state: OcrPopupState) {
+        if (!hachidoriAttached) return lookup.show(state)
+        val left = state.anchorX.toInt()
+        val top = state.anchorY.toInt()
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        lookup.hide()
+        lookup.closePanel()
+        HachidoriMode.get(this).showPopup(
+            state.fullText,
+            state.charOffset,
+            android.graphics.Rect(left, top, left + state.anchorWidth.toInt(), top + state.anchorHeight.toInt()),
+            dark,
         )
     }
 
@@ -1190,6 +1212,7 @@ class ReaderActivity : BaseActivity() {
         config = null
         menuToggleToast?.cancel()
         readingModeToast?.cancel()
+        if (hachidoriAttached) dropHachidori()
     }
 
     override fun onPause() {
@@ -1197,7 +1220,7 @@ class ReaderActivity : BaseActivity() {
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }
-
+        if (hachidoriAttached) HachidoriMode.get(this).flush()
 
         super.onPause()
     }
@@ -1210,9 +1233,35 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
         eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.paused = false
         viewModel.restartReadTimer()
-
+        attachHachidori()
 
         setMenuVisibility(viewModel.state.value.menuVisible)
+    }
+
+    private fun attachHachidori() {
+        val hachidori = if (HachidoriMode.on(this)) HachidoriMode.get(this) else null
+        if (hachidori == null || !hachidori.attach(this, findViewById(android.R.id.content))) {
+            if (hachidoriAttached) dropHachidori()
+            return
+        }
+        hachidoriAttached = true
+        hachidori.onPopupShown = { hachidoriShowing = true }
+        hachidori.onPopupHidden = {
+            hachidoriShowing = false
+            clearActiveOcrBlock()
+        }
+        hachidori.onTapOutside = null
+    }
+
+    private fun dropHachidori() {
+        HachidoriMode.get(this).run {
+            onPopupShown = null
+            onPopupHidden = null
+            if (isShowing) hidePopup()
+            detach(this@ReaderActivity)
+        }
+        hachidoriAttached = false
+        hachidoriShowing = false
     }
 
     /**
@@ -1407,7 +1456,7 @@ class ReaderActivity : BaseActivity() {
             return super.dispatchKeyEvent(event)
         }
 
-        // Chimahon: Redirect volume keys to the OCR popup if it's active
+        if (hachidoriShowing && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) return true
         if (lookup.visible) {
             lookup.popup?.let { popup ->
                 if (event.action == KeyEvent.ACTION_DOWN &&

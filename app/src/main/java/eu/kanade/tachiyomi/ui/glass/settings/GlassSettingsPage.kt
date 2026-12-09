@@ -218,7 +218,8 @@ internal fun sectionItems(id: String, navigator: Navigator): List<Preference> = 
     }
     "japanese" -> {
         val ocr = stringResource(MR.strings.pref_category_ocr)
-        SettingsReaderScreen.getPreferences().filter { it.title == ocr } +
+        listOf(hachidoriGroup()) +
+            SettingsReaderScreen.getPreferences().filter { it.title == ocr } +
             usualDictionariesGroup(navigator) +
             SettingsDictionaryScreen.getPreferences() +
             SettingsDictionaryPopupScreen.getPreferences()
@@ -277,6 +278,16 @@ private fun usualDictionariesGroup(navigator: Navigator): Preference.PreferenceG
             subtitle = RecommendedDictionaries.names(RecommendedDictionaries.all.map { it.name }),
             onClick = { navigator.push(GlassDictionaryLicencesScreen()) },
         ),
+    ),
+)
+
+@Composable
+private fun hachidoriGroup(): Preference.PreferenceGroup = Preference.PreferenceGroup(
+    title = stringResource(MR.strings.hachidori_title),
+    preferenceItems = persistentListOf(
+        Preference.PreferenceItem.CustomPreference(title = stringResource(MR.strings.hachidori_title)) {
+            HachidoriSettings(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        },
     ),
 )
 
