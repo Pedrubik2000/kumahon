@@ -60,7 +60,7 @@ class PaceLogicTest {
     @Test
     fun `dates read like the bands`() {
         PaceLogic.until(at(2026, 12, 14, 4)) shouldBe "Mon 14 Dec, 4:00"
-        PaceLogic.short(at(2026, 12, 14, 4)) shouldBe "Mon 4:00"
+        PaceLogic.short(at(2026, 12, 14, 4)) shouldBe "Locked until 14 Dec"
     }
 
     @Test

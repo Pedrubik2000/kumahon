@@ -87,7 +87,7 @@ object PaceLogic {
 
     fun until(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE d MMM, H:mm", Locale.ENGLISH))
 
-    fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE H:mm", Locale.ENGLISH))
+    fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("'Locked until' d MMM", Locale.ENGLISH))
 
     fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, order: Int, mangaId: Long, page: Int): Boolean {
         if (!s.locked(now)) return false

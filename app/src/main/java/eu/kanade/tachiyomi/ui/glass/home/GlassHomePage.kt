@@ -285,6 +285,7 @@ private fun Shelf(
                     modifier = Modifier.width(110.dp),
                     progress = t.readFraction,
                     meter = when {
+                        isPaused(t) -> ({ ReadCaption(t) })
                         hint != null -> ({ Text(hint, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1) })
                         historyModel != null -> ({ ReadCaption(t) })
                         else -> null
@@ -297,7 +298,12 @@ private fun Shelf(
     }
 }
 
-/** Under a Reading cover: the time it was last read ("21:44"), or "Caught up" when every volume here is read. */
+@Composable
+internal fun isPaused(t: GlassTitle): Boolean {
+    val pace by Pace.all.collectAsStateWithLifecycle()
+    return pace[t.mediaId]?.locked(rememberPaceNow()) == true
+}
+
 @Composable
 internal fun ReadCaption(t: GlassTitle) {
     val pace by Pace.all.collectAsStateWithLifecycle()

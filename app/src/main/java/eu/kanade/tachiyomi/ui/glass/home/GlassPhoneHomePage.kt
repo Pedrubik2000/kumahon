@@ -347,7 +347,9 @@ private fun Shelf(
                 meter = {
                     // the poster line already says "N vols" for Plan to read
                     val hint = sortHint(t, sort).takeIf { sort != HomeSort.SHORTEST }
-                    if (hint != null) {
+                    if (isPaused(t)) {
+                        ReadCaption(t)
+                    } else if (hint != null) {
                         Text(hint, color = Glass.secondary, fontSize = Glass.caption, maxLines = 1)
                     } else if (isReading) {
                         ReadCaption(t)
