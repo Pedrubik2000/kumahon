@@ -1545,10 +1545,11 @@ class ReaderActivity : BaseActivity() {
         val volumeOf = { c: eu.kanade.tachiyomi.data.database.models.Chapter? -> c?.toDomainChapter()?.let { GlassTitleState.volumeNumber(it) } }
         val volume = volumeOf(listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter).firstOrNull { it.chapter.id == chapterId }?.chapter)
         val now = rememberPaceNow()
-        val stopped = state.paceStop || (current != null && PaceLogic.blocked(Pace.of(key), now, current.id ?: -1L, volumeOf(current), viewModel.paceOrderOf(current.id ?: -1L), 1))
+        val stopped = state.paceStop || (current != null && PaceLogic.blocked(Pace.of(key), now, current.id ?: -1L, volumeOf(current), viewModel.paceOrderOf(current.id ?: -1L), manga.id, 1))
         val native by androidx.compose.runtime.produceState<String?>(null, manga.id) { value = library.nativeTitle(manga.id) }
         return PaceCtx(
             key = key,
+            mangaId = manga.id,
             mediaId = mediaId,
             title = native ?: manga.title,
             chapterId = chapterId,

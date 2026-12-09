@@ -63,6 +63,7 @@ class PaceUi {
 
 class PaceCtx(
     val key: Long,
+    val mangaId: Long,
     val mediaId: Long?,
     val title: String,
     val chapterId: Long,
@@ -122,7 +123,7 @@ fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
                 .height(28.dp)
                 .background(Glass.soft)
                 .clickable(enabled = !off) {
-                    if (Pace.press(ctx.key, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) { it?.let(ctx.toast) } &&
+                    if (Pace.press(ctx.key, ctx.mangaId, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) { it?.let(ctx.toast) } &&
                         Pace.of(ctx.key).locked(System.currentTimeMillis())
                     ) {
                         ui.noting = true
@@ -140,7 +141,7 @@ fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
 fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val s = ctx.state()
     val now = rememberPaceNow()
-    if (!s.locked(now) || !(ctx.stopped || PaceLogic.blocked(s, now, ctx.chapterId, ctx.volume, ctx.order, ctx.page))) return
+    if (!s.locked(now) || !(ctx.stopped || PaceLogic.blocked(s, now, ctx.chapterId, ctx.volume, ctx.order, ctx.mangaId, ctx.page))) return
     val c = s.cadence
     Box(Modifier.fillMaxSize().background(Glass.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -66,32 +66,71 @@ class PaceLogicTest {
     @Test
     fun `a paused series opens up to the mark page and blocks what follows`() {
         val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markPage = 112)
-        PaceLogic.blocked(s, 500, 7, 6, -1, 112) shouldBe false
-        PaceLogic.blocked(s, 500, 7, 6, -1, 113) shouldBe true
-        PaceLogic.blocked(s, 500, 8, 7, -1, 1) shouldBe true
-        PaceLogic.blocked(s, 500, 5, 5, -1, 200) shouldBe false
-        PaceLogic.blocked(s, 1000, 7, 6, -1, 113) shouldBe false
-        PaceLogic.blocked(s.copy(on = false), 500, 7, 6, -1, 113) shouldBe false
+        PaceLogic.blocked(s, 500, 7, 6, -1, 0, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 7, 6, -1, 0, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 8, 7, -1, 0, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 5, 5, -1, 0, 200) shouldBe false
+        PaceLogic.blocked(s, 1000, 7, 6, -1, 0, 113) shouldBe false
+        PaceLogic.blocked(s.copy(on = false), 500, 7, 6, -1, 0, 113) shouldBe false
     }
 
     @Test
     fun `a copy of the marked volume is judged by its number, an unnumbered one is blocked`() {
         val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markPage = 112)
-        PaceLogic.blocked(s, 500, 99, 6, -1, 112) shouldBe false
-        PaceLogic.blocked(s, 500, 99, 6, -1, 113) shouldBe true
-        PaceLogic.blocked(s, 500, 99, null, -1, 1) shouldBe true
-        PaceLogic.blocked(s.copy(markVolume = 0), 500, 99, 3, -1, 1) shouldBe true
-        PaceLogic.blocked(s.copy(markVolume = 0), 500, 7, null, -1, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 99, 6, -1, 0, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 99, 6, -1, 0, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 99, null, -1, 0, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 99, 3, -1, 0, 1) shouldBe true
+        PaceLogic.blocked(s.copy(markVolume = 0), 500, 7, null, -1, 0, 112) shouldBe false
     }
 
     @Test
     fun `order decides earlier and later when a volume has no number`() {
-        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 0, markOrder = 4, markPage = 112)
-        PaceLogic.blocked(s, 500, 3, null, 3, 1) shouldBe false
-        PaceLogic.blocked(s, 500, 7, null, 4, 112) shouldBe false
-        PaceLogic.blocked(s, 500, 7, null, 4, 113) shouldBe true
-        PaceLogic.blocked(s, 500, 8, null, 5, 1) shouldBe true
-        PaceLogic.blocked(s, 500, 9, 9, 6, 1) shouldBe true
+        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 0, markOrder = 4, markManga = 0, markPage = 112)
+        PaceLogic.blocked(s, 500, 3, null, 3, 0, 1) shouldBe false
+        PaceLogic.blocked(s, 500, 7, null, 4, 0, 112) shouldBe false
+        PaceLogic.blocked(s, 500, 7, null, 4, 0, 113) shouldBe true
+        PaceLogic.blocked(s, 500, 8, null, 5, 0, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 9, 9, 6, 0, 1) shouldBe true
+    }
+
+    @Test
+    fun `another copy never compares by the order of the marked copy`() {
+        val s = PaceState(on = true, cadence = monday, lockUntil = 1000, markChapter = 7, markVolume = 6, markOrder = 4, markManga = 10, markPage = 112)
+        PaceLogic.blocked(s, 500, 9, 5, 99, 11, 1) shouldBe false
+        PaceLogic.blocked(s, 500, 9, 7, 0, 11, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 9, null, 0, 11, 1) shouldBe true
+        PaceLogic.blocked(s, 500, 9, null, 3, 10, 1) shouldBe false
+        PaceLogic.blocked(s, 500, 9, null, 5, 10, 1) shouldBe true
+    }
+
+    @Test
+    fun `a title is looked up again while its speed is unknown, once per run`() {
+        val unknown = PaceState(looked = true)
+        PaceLogic.lookAgain(unknown, false) shouldBe true
+        PaceLogic.lookAgain(unknown, true) shouldBe false
+        PaceLogic.lookAgain(PaceState(), false) shouldBe true
+        PaceLogic.lookAgain(PaceState(looked = true, cadence = monday), false) shouldBe false
+    }
+
+    @Test
+    fun `names are cleaned before they are matched`() {
+        Magazines.lookup(listOf("Morning (Kodansha)")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("  MORNING ")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("Shōnen Gangan (Square Enix)")) shouldBe Cadence(Speed.MONTHLY, 12)
+        Magazines.lookup(listOf("Shounen Gangan")) shouldBe Cadence(Speed.MONTHLY, 12)
+        Magazines.lookup(listOf("Shuukan Young Jump (Shueisha)")) shouldBe Cadence(Speed.WEEKLY, 4)
+        Magazines.lookup(listOf("Kiss (Kodansha)")) shouldBe Cadence(Speed.MONTHLY, 25)
+        Magazines.lookup(listOf("Morning Two (Kodansha)")) shouldBe null
+    }
+
+    @Test
+    fun `the cut keeps what is open and ends on the very same stop item every time`() {
+        val stop = "stop"
+        PaceLogic.cut(listOf("a", "b", "c", "d"), { it >= "c" }, stop) shouldBe listOf("a", "b", stop)
+        PaceLogic.cut(listOf("a", "b"), { it >= "c" }, stop) shouldBe null
+        PaceLogic.cut(listOf("c", "d"), { it >= "c" }, stop) shouldBe listOf(stop)
+        (PaceLogic.cut(listOf("a", "c"), { it >= "c" }, stop)!!.last() === PaceLogic.cut(listOf("a", "b", "c"), { it >= "c" }, stop)!!.last()) shouldBe true
     }
 
     @Test

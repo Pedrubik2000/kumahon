@@ -47,6 +47,7 @@ data class PaceState(
     val markVolume: Int = 0,
     val markPage: Int = 0,
     val markOrder: Int = -1,
+    val markManga: Long = 0,
     val plusOneAt: Long = 0,
     val prevProgress: Int = 0,
     val chapterDone: Int = 0,
@@ -88,11 +89,11 @@ object PaceLogic {
 
     fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE H:mm", Locale.ENGLISH))
 
-    fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, order: Int, page: Int): Boolean {
+    fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, order: Int, mangaId: Long, page: Int): Boolean {
         if (!s.locked(now)) return false
         val known = volume != null && s.markVolume > 0
         if (chapterId == s.markChapter || (known && volume == s.markVolume)) return page > s.markPage
-        if (order >= 0 && s.markOrder >= 0) return order > s.markOrder
+        if (order >= 0 && s.markOrder >= 0 && mangaId == s.markManga) return order > s.markOrder
         return !known || volume!! > s.markVolume
     }
 
@@ -111,6 +112,13 @@ object PaceLogic {
 
     fun undoMinutes(plusOneAt: Long, now: Long): Int? =
         (UNDO_MS - (now - plusOneAt)).takeIf { it > 0 && plusOneAt > 0 }?.let { ((it + 59_999) / 60_000).toInt() }
+
+    fun <T> cut(items: List<T>, blocked: (T) -> Boolean, sentinel: T): List<T>? {
+        val at = items.indexOfFirst(blocked)
+        return if (at < 0) null else items.subList(0, at) + sentinel
+    }
+
+    fun lookAgain(s: PaceState, seenThisRun: Boolean): Boolean = !seenThisRun && !(s.looked && s.cadence != null)
 
     fun base(cached: Int, pending: Int?, live: Int?): Int = maxOf(cached, pending ?: 0, live ?: 0)
 }
@@ -160,6 +168,8 @@ object Magazines {
         Row("gangan joker", "Gangan Joker", Cadence(Speed.MONTHLY, 22)),
     )
 
+    private val folded by lazy { table.map { Row(key(it.key), it.name, it.cadence, it.exact) } }
+
     private val period = Regex("""\((weekly|monthly|bi-?weekly)\)""")
     private val bracket = Regex("""\([^)]*\)""")
     private val weekly = Regex("""\b(shuukan|shukan|syukan)\b""")
@@ -170,12 +180,12 @@ object Magazines {
         var k = Normalizer.normalize(name.lowercase(Locale.ENGLISH), Normalizer.Form.NFD)
             .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
         period.find(k)?.let { k = it.groupValues[1] + " " + k.replace(it.value, " ") }
-        k = k.replace(bracket, " ").replace("shounen", "shonen").replace(weekly, "weekly").replace(monthly, "monthly")
+        k = k.replace(bracket, " ").replace("shounen", "shonen").replace(weekly, "weekly").replace(monthly, "monthly").replace("ou", "o").replace("uu", "u")
         return k.replace(spaces, " ").trim()
     }
 
     fun find(names: List<String>): Pair<String, Cadence>? =
-        names.firstNotNullOfOrNull { n -> key(n).let { k -> table.firstOrNull { if (it.exact) it.key == k else it.key in k } }?.let { it.name to it.cadence } }
+        names.firstNotNullOfOrNull { n -> key(n).let { k -> folded.firstOrNull { if (it.exact) it.key == k else it.key in k } }?.let { it.name to it.cadence } }
 
     fun lookup(names: List<String>): Cadence? = find(names)?.second
 

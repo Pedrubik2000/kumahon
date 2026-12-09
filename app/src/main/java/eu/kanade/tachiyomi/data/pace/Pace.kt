@@ -32,6 +32,12 @@ object Pace {
 
     private val prefs by lazy { Injekt.get<Application>().getSharedPreferences("kumahon_pace_v2", Context.MODE_PRIVATE) }
 
+    private val lock = Any()
+
+    private val early = ArrayList<Pair<Long, (PaceState) -> PaceState>>()
+
+    private val lookedRun = HashSet<Long>()
+
     private val state = MutableStateFlow<Map<Long, PaceState>>(emptyMap())
 
     val loaded = CompletableDeferred<Unit>()
@@ -60,8 +66,8 @@ object Pace {
             }
         }
         scope.launch {
+            val read = mutableMapOf<Long, PaceState>()
             try {
-                val read = mutableMapOf<Long, PaceState>()
                 prefs.all.forEach { (k, v) ->
                     val id = k.toLongOrNull() ?: return@forEach
                     val raw = v as? String ?: return@forEach
@@ -72,9 +78,13 @@ object Pace {
                             if (!prefs.contains("bak_$k")) prefs.edit().putString("bak_$k", raw).apply()
                         }
                 }
-                state.update { read + it }
             } finally {
-                loaded.complete(Unit)
+                synchronized(lock) {
+                    state.update { read + it }
+                    early.forEach { (k, change) -> commit(k, change) }
+                    early.clear()
+                    loaded.complete(Unit)
+                }
             }
         }
     }
@@ -88,15 +98,13 @@ object Pace {
 
     fun of(key: Long): PaceState = state.value[key] ?: PaceState()
 
-    @Synchronized
     fun update(key: Long, change: (PaceState) -> PaceState) {
-        if (!loaded.isCompleted) {
-            scope.launch {
-                loaded.await()
-                update(key, change)
-            }
-            return
+        synchronized(lock) {
+            if (loaded.isCompleted) commit(key, change) else early.add(key to change)
         }
+    }
+
+    private fun commit(key: Long, change: (PaceState) -> PaceState) {
         val next = change(of(key))
         state.value = state.value + (key to next)
         tick.value = System.currentTimeMillis()
@@ -105,7 +113,7 @@ object Pace {
 
     private suspend fun onMain(report: (String?) -> Unit, text: String?) = withContext(Dispatchers.Main) { report(text) }
 
-    fun press(key: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int, report: (String?) -> Unit): Boolean {
+    fun press(key: Long, mangaId: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int, report: (String?) -> Unit): Boolean {
         val s = of(key)
         val now = System.currentTimeMillis()
         if (s.locked(now)) return false
@@ -128,6 +136,7 @@ object Pace {
                     markChapter = chapterId,
                     markVolume = volume,
                     markOrder = order,
+                    markManga = mangaId,
                     markPage = page,
                     plusOneAt = now,
                     notes = PaceLogic.withNote(it.notes, PaceNote(to, volume, "", now)),
@@ -211,9 +220,12 @@ object Pace {
     fun setCadence(key: Long, c: Cadence) = update(key) { it.copy(cadence = c) }
 
     suspend fun detect(key: Long, entry: AniListLibrary.Entry) {
-        if (of(key).looked) return
+        if (!PaceLogic.lookAgain(of(key), !synchronized(lookedRun) { lookedRun.add(key) })) return
         val found = runCatching { MangaUpdates().series(entry) }
-        if (found.isFailure) return
+        if (found.isFailure) {
+            synchronized(lookedRun) { lookedRun.remove(key) }
+            return
+        }
         val names = found.getOrNull()?.magazines.orEmpty()
         val match = Magazines.find(names)
         update(key) {
