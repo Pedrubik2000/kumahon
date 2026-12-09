@@ -158,11 +158,19 @@ class AniListLibrary(private val app: Application) {
     /** [matches] to confirm; [unmatched] = titles of local series with no AniList track and no title match. */
     data class LinkProposals(val matches: List<LinkProposal>, val unmatched: List<String>)
 
-    /** The native title (呪術廻戦) of the AniList entry [mangaId] is linked to; null = no link, not in the list, or no native title. */
-    suspend fun nativeTitle(mangaId: Long): String? = withIOContext {
-        val id = getTracks.await(mangaId).firstOrNull { it.trackerId == trackerManager.aniList.id }?.remoteId ?: return@withIOContext null
-        get(id)?.native?.takeIf { it.isNotBlank() }
+    /** The AniList media [mangaId] is linked to; null = no link. */
+    suspend fun mediaId(mangaId: Long): Long? = withIOContext {
+        getTracks.await(mangaId).firstOrNull { it.trackerId == trackerManager.aniList.id }?.remoteId
     }
+
+    /** The native title (呪術廻戦) of the AniList entry [mangaId] is linked to; null = no link, not in the list, or no native title. */
+    suspend fun nativeTitle(mangaId: Long): String? = mediaId(mangaId)?.let { get(it) }?.native?.takeIf { it.isNotBlank() }
+
+    /** Writes AniList's chapter `progress` (the volume count, progressVolumes, is never touched); false = it failed (offline). */
+    suspend fun setChapter(mediaId: Long, chapter: Int): Boolean = runCatching {
+        trackerManager.aniList.discoverApi.saveProgress(mediaId, chapter)
+        get(mediaId)?.let { replace(it.copy(progress = chapter)) }
+    }.onFailure { logcat(LogPriority.WARN, it) { "AniList chapter write failed" } }.isSuccess
 
     /** For every favourite local series without an AniList track: the cached entry whose title matches. */
     suspend fun proposeLinks(): LinkProposals = withIOContext {

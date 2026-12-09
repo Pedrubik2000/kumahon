@@ -162,6 +162,7 @@ internal fun GlassPageBar(
     currentPageText: String = "",
     /** pages with a bookmark: ice flags on the track, a tap on one jumps there */
     bookmarkedPages: Set<Int> = emptySet(),
+    paceBar: (@Composable () -> Unit)? = null,
 ) {
     // Keyed on the chapter only: totalPages can change while pages load and must not reset the pill.
     var origin by remember(chapterTitle) { mutableStateOf<Int?>(null) }
@@ -198,21 +199,25 @@ internal fun GlassPageBar(
             ) {
                 Box(Modifier.fillMaxWidth().height(28.dp)) {
                     val leftText = if (chapterLabel != null) stringResource(MR.strings.glass_rbar_left_in, left, chapterLabel) else stringResource(MR.strings.glass_rbar_left, left)
-                    Text(
-                        buildAnnotatedString {
-                            val i = leftText.indexOf(left.toString())
-                            if (i < 0) append(leftText) else {
-                                append(leftText.substring(0, i))
-                                withStyle(SpanStyle(color = Glass.ink, fontWeight = FontWeight.Medium)) { append(left.toString()) }
-                                append(leftText.substring(i + left.toString().length))
-                            }
-                        },
-                        color = Glass.secondary,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.34f),
-                    )
+                    if (paceBar != null) {
+                        Box(Modifier.align(Alignment.CenterStart)) { paceBar() }
+                    } else {
+                        Text(
+                            buildAnnotatedString {
+                                val i = leftText.indexOf(left.toString())
+                                if (i < 0) append(leftText) else {
+                                    append(leftText.substring(0, i))
+                                    withStyle(SpanStyle(color = Glass.ink, fontWeight = FontWeight.Medium)) { append(left.toString()) }
+                                    append(leftText.substring(i + left.toString().length))
+                                }
+                            },
+                            color = Glass.secondary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.34f),
+                        )
+                    }
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Glass.ink)) { append(spreadText ?: currentPage.toString()) }
@@ -239,7 +244,7 @@ internal fun GlassPageBar(
                             Text(stringResource(MR.strings.glass_rbar_back, back), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
                         }
                     } else {
-                        chapterTitle?.let {
+                        (if (paceBar != null) leftText else chapterTitle)?.let {
                             Text(
                                 it,
                                 color = Glass.ink,

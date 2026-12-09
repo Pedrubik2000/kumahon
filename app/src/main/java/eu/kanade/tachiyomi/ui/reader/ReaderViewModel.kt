@@ -737,11 +737,13 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     /** [page] = the page index to open the volume on (a page bookmark); null = where it was left. */
-    fun loadNewChapterFromDialog(chapter: Chapter, page: Int? = null) {
+    fun loadNewChapterFromDialog(chapter: Chapter, page: Int? = null) = loadChapterById(chapter.id, page)
+
+    fun loadChapterById(id: Long?, page: Int? = null) {
         viewModelScope.launchIO {
             // a volume the reader's skip-read / filters left out of chapterList is loaded from the full list
-            val newChapter = chapterList.firstOrNull { it.chapter.id == chapter.id }
-                ?: fullChapterList().firstOrNull { it.id == chapter.id }?.let(::resolveChapter)
+            val newChapter = chapterList.firstOrNull { it.chapter.id == id }
+                ?: fullChapterList().firstOrNull { it.id == id }?.let(::resolveChapter)
                 ?: return@launchIO
             loadAdjacent(newChapter, page)
         }

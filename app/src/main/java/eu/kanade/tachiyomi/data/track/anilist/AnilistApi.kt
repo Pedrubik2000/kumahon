@@ -262,6 +262,19 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         )
     }
 
+    suspend fun saveProgress(mediaId: Long, progress: Int) {
+        rawQuery(
+            $$"""
+            |mutation ($id: Int, $progress: Int) { SaveMediaListEntry(mediaId: $id, progress: $progress) { id progress } }
+            |
+            """.trimMargin(),
+            buildJsonObject {
+                put("id", mediaId)
+                put("progress", progress)
+            },
+        )
+    }
+
     private suspend fun rawQuery(query: String, variables: JsonObject): String = withIOContext {
         val payload = buildJsonObject {
             put("query", query)

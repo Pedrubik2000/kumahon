@@ -33,18 +33,21 @@ class MangaUpdates {
     /** A search hit (title + the matched name) or a series record (title + associated names). */
     data class Candidate(val seriesId: Long, val titles: List<String>, val type: String?, val year: Int?)
 
-    data class Series(val candidate: Candidate, val status: String?, val completed: Boolean)
+    data class Series(val candidate: Candidate, val status: String?, val completed: Boolean, val magazines: List<String> = emptyList())
 
     private val network: NetworkHelper by injectLazy()
 
     /** Throws on 429, 5xx or a body that isn't the API's JSON (the filler stops); null = no confident match. */
-    suspend fun volumes(entry: AniListLibrary.Entry): Result? = withIOContext {
+    suspend fun volumes(entry: AniListLibrary.Entry): Result? =
+        series(entry)?.let { Result(it.candidate.seriesId, volumeCount(it.status), it.completed) }
+
+    /** The confident series record, with its magazines; same limits as [volumes]. */
+    suspend fun series(entry: AniListLibrary.Entry): Series? = withIOContext {
         val hit = listOfNotNull(entry.romaji, entry.native, entry.english).distinct().take(2)
             .firstNotNullOfOrNull { title -> best(search(title), entry) }
             ?: return@withIOContext null
         val series = call(GET("$API/series/${hit.seriesId}"))?.let { parseSeries(it) } ?: return@withIOContext null
-        if (!confident(series.candidate, entry)) return@withIOContext null
-        Result(series.candidate.seriesId, volumeCount(series.status), series.completed)
+        series.takeIf { confident(it.candidate, entry) }
     }
 
     private suspend fun search(title: String): List<Candidate> {
@@ -80,7 +83,11 @@ class MangaUpdates {
         val year: String? = null,
         val status: String? = null,
         val completed: Boolean? = null,
+        val publications: List<Publication>? = null,
     )
+
+    @Serializable
+    private data class Publication(@SerialName("publication_name") val name: String? = null)
 
     @Serializable
     private data class Associated(val title: String? = null)
@@ -110,7 +117,7 @@ class MangaUpdates {
         fun parseSeries(body: String): Series {
             val r = json.decodeFromString<Record>(body)
             val titles = (listOfNotNull(r.title) + r.associated.orEmpty().mapNotNull { it.title }).map(::clean)
-            return Series(Candidate(r.seriesId, titles, r.type, r.year?.trim()?.toIntOrNull()), r.status, r.completed == true)
+            return Series(Candidate(r.seriesId, titles, r.type, r.year?.trim()?.toIntOrNull()), r.status, r.completed == true, r.publications.orEmpty().mapNotNull { it.name?.let(::clean) })
         }
 
         /** The first line's "<n> [Tankoubon] Volumes"; null for "84 Chapters (Ongoing)", "Oneshot (Complete)", "". */

@@ -122,6 +122,7 @@ fun ReaderAppBars(
     glass: Boolean = false,
     ocrProgress: String? = null,
     pagePanel: (@Composable () -> Unit)? = null,
+    paceBar: (@Composable () -> Unit)? = null,
 ) {
     if (glass) {
         GlassReaderAppBars(
@@ -146,6 +147,7 @@ fun ReaderAppBars(
             ocrSource = ocrSource, onToggleOcr = onToggleOcr,
             onClickOcrSource = onClickOcrSource, ocrProgress = ocrProgress, pagePanel = pagePanel,
             sessionChars = sessionChars, sessionTimeMs = sessionTimeMs, statsTracking = statsTracking,
+            paceBar = paceBar,
         )
         return
     }

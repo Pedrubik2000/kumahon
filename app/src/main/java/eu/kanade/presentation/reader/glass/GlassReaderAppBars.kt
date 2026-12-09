@@ -131,6 +131,7 @@ fun GlassReaderAppBars(
     onClickOcrSource: () -> Unit,
     ocrProgress: String?,
     pagePanel: (@Composable () -> Unit)?,
+    paceBar: (@Composable () -> Unit)? = null,
 ) {
     val isRtl = viewer is R2LPagerViewer
     // The vertical seek bar modes keep the stock navigator; the bottom one is the Glass page bar.
@@ -164,6 +165,7 @@ fun GlassReaderAppBars(
                 viewer = viewer,
                 currentPageText = currentPageText,
                 bookmarkedPages = pageBookmarks,
+                paceBar = paceBar,
             )
         }
     }

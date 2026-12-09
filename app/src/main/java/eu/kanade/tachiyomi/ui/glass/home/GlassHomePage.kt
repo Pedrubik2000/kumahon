@@ -46,6 +46,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.glass.CoverCard
 import eu.kanade.presentation.glass.Glass
+import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.tachiyomi.data.download.LocalSeriesSync
@@ -58,6 +59,8 @@ import eu.kanade.tachiyomi.ui.glass.statusLabel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.glass.discover.NeedsList
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.data.pace.Pace
+import eu.kanade.tachiyomi.data.pace.PaceLogic
 import eu.kanade.tachiyomi.ui.glass.HomeSort
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -77,7 +80,11 @@ fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: e
     val planningSortPref = remember { prefs.glassHomePlanningSort() }
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
-    val reading = remember(list, readingSort) { GlassTitles.reading(list, readingSort) }
+    val pace by Pace.all.collectAsStateWithLifecycle()
+    val reading = remember(list, readingSort, pace) {
+        val now = System.currentTimeMillis()
+        GlassTitles.reading(list, readingSort) { t -> t.localMangaId?.let { pace[it]?.locked(now) } == true }
+    }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -290,6 +297,15 @@ private fun Shelf(
 /** Under a Reading cover: the time it was last read ("21:44"), or "Caught up" when every volume here is read. */
 @Composable
 internal fun ReadCaption(t: GlassTitle) {
+    val pace by Pace.all.collectAsStateWithLifecycle()
+    val s = t.localMangaId?.let { pace[it] }
+    if (s != null && s.locked(System.currentTimeMillis())) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            GlassIcon("lock", size = 14.dp, tint = Glass.ice)
+            Text(PaceLogic.short(java.time.Instant.ofEpochMilli(s.lockUntil).atZone(java.time.ZoneId.systemDefault())), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        return
+    }
     val text = when {
         GlassTitles.isCaughtUp(t) -> stringResource(MR.strings.glass_hist_caught_up)
         t.lastRead != null -> readTime(t.lastRead!!)

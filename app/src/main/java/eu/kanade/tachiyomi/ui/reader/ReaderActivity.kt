@@ -113,6 +113,15 @@ import eu.kanade.presentation.reader.glass.GlassSettingsExtras
 import eu.kanade.presentation.reader.glass.GlassSettingsSection
 import eu.kanade.presentation.reader.glass.GlassSheetBorder
 import eu.kanade.presentation.reader.glass.GlassVolumeList
+import eu.kanade.presentation.reader.glass.PaceBar
+import eu.kanade.presentation.reader.glass.PaceBlock
+import eu.kanade.presentation.reader.glass.PaceSheets
+import eu.kanade.presentation.reader.glass.PaceUi
+import eu.kanade.presentation.reader.glass.PaceCtx
+import eu.kanade.tachiyomi.data.anilist.AniListLibrary
+import eu.kanade.tachiyomi.data.database.models.toDomainChapter
+import eu.kanade.tachiyomi.data.pace.Pace
+import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.reader.stats.MangaStatsSheet
 import eu.kanade.presentation.theme.TachiyomiTheme
@@ -505,6 +514,9 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
+            val paceUi = remember { PaceUi() }
+            val paceCtx = if (glassUi) rememberPaceCtx(state) else null
+
             Box(modifier = Modifier.fillMaxSize()) {
                 if (!state.menuVisible && showPageNumber && glassUi) {
                     GlassPageIndicator(
@@ -529,7 +541,11 @@ class ReaderActivity : BaseActivity() {
 
                 ContentOverlay(state = state)
 
-                AppBars(state = state)
+                paceCtx?.let { PaceBlock(it, paceUi) }
+
+                AppBars(state = state, paceBar = paceCtx?.let { { PaceBar(it, paceUi) } })
+
+                paceCtx?.let { PaceSheets(it, paceUi, state.menuVisible) }
 
                 OcrProgressHud(
                     visible = state.menuVisible && !glassUi, // glass: the badge is in the A3 header
@@ -1501,7 +1517,37 @@ class ReaderActivity : BaseActivity() {
     }
 
     @Composable
-    fun AppBars(state: ReaderViewModel.State) {
+    private fun rememberPaceCtx(state: ReaderViewModel.State): PaceCtx? {
+        val manga = state.manga ?: return null
+        val library = remember { Injekt.get<AniListLibrary>() }
+        val mediaId by androidx.compose.runtime.produceState<Long?>(null, manga.id) { value = library.mediaId(manga.id) }
+        val media = mediaId ?: return null
+        LaunchedEffect(media) { Pace.flush(manga.id, media) }
+        val chapterId = state.currentPageChapterId.takeIf { it >= 0 } ?: state.currentChapter?.chapter?.id ?: return null
+        val pages = Regex("\\d+").findAll(state.currentPageText).mapNotNull { it.value.toIntOrNull() }.toList()
+            .ifEmpty { listOfNotNull(state.currentPage.takeIf { it > 0 }) }
+        val chapters = state.viewerChapters
+        val volume = listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter)
+            .firstOrNull { it.chapter.id == chapterId }?.chapter?.toDomainChapter()?.let { GlassTitleState.volumeNumber(it) }
+        val native by androidx.compose.runtime.produceState<String?>(null, manga.id) { value = library.nativeTitle(manga.id) }
+        return PaceCtx(
+            mangaId = manga.id,
+            mediaId = media,
+            title = native ?: manga.title,
+            chapterId = chapterId,
+            volume = volume,
+            page = pages.minOrNull() ?: 0,
+            lastPage = pages.maxOrNull() ?: 0,
+            backToMark = {
+                val s = Pace.of(manga.id)
+                if (chapterId == s.markChapter) moveToPageIndex(s.markPage - 1) else viewModel.loadChapterById(s.markChapter, s.markPage - 1)
+            },
+            toast = { toast(it) },
+        )
+    }
+
+    @Composable
+    fun AppBars(state: ReaderViewModel.State, paceBar: (@Composable () -> Unit)? = null) {
         if (!ifSourcesLoaded()) {
             return
         }
@@ -1641,6 +1687,7 @@ class ReaderActivity : BaseActivity() {
             // SY <--
             glass = glassUi,
             ocrProgress = state.ocrScanProgress?.let { "${it.completedPages}/${it.totalPages}" }, // the pill already says "OCR"
+            paceBar = paceBar,
         )
     }
 

@@ -401,6 +401,16 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             )
         }
 
+        val paceBlock: @Composable () -> Unit = {
+            val mangaId = local?.manga?.id
+            val e = entry
+            if (mangaId != null && e != null) {
+                val last = e.volumes ?: 0
+                val haveLast = last > 0 && (last in here || coverage.values.any { it.state == Coverage.State.FOUND && last in it.volumes.keys })
+                GlassPaceSection(mangaId, e, complete = e.mediaStatus == "FINISHED" && haveLast)
+            }
+        }
+
         val heroButtons: @Composable () -> Unit = {
             Box(localAlpha) { when (primary) {
                 is Primary.Resume -> Pill(
@@ -430,6 +440,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     Pill(stringResource(MR.strings.glass_title_add_home), onClick = model::addToHome, modifier = Modifier.fillMaxWidth(), icon = "plus", centered = true)
                 }
             }
+            paceBlock()
         }
         /** [compact] (portrait tablet): the cover small at the left, title and buttons at its right; else the left column. */
         val header: @Composable (Boolean) -> Unit = { compact ->
@@ -523,6 +534,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             } else {
                 Text(stringResource(MR.strings.glass_title_unknown), color = Glass.secondary, fontSize = Glass.body)
             }
+            if (phone) paceBlock()
         }
         val aniList: LazyGridScope.() -> Unit = {
             fullSpan { aniListBlock() }

@@ -235,6 +235,16 @@ class GlassTitlesTest {
     }
 
     @Test
+    fun `a paused series sits between the ones to read and the caught-up ones`() {
+        val caught = GlassTitle(entry(6, "CURRENT", volumes = 3), 16, 3, 3, lastRead = 9_000)
+        val open = GlassTitle(entry(1, "CURRENT", volumes = 6), 11, 6, 2, lastRead = 1_000)
+        val held = GlassTitle(entry(2, "CURRENT", volumes = 6), 12, 6, 2, lastRead = 8_000)
+        val paused = { t: GlassTitle -> t.localMangaId == 12L }
+        ids(GlassTitles.reading(listOf(caught, held, open), paused = paused)) shouldBe listOf(1L, 2L, 6L)
+        ids(GlassTitles.reading(listOf(caught, held, open), HomeSort.CATCH_UP, paused)) shouldBe listOf(1L, 2L, 6L)
+    }
+
+    @Test
     fun `home sorts - fewest to catch up, shortest, best rated`() {
         // left: 1 = 6 - 2 = 4, 2 = 14 - 9 = 5, 5 = 10 - 0 = 10; a caught-up one goes last
         val caught = GlassTitle(entry(6, "CURRENT", volumes = 3), 16, 3, 3, lastRead = 9_000)

@@ -228,16 +228,20 @@ object GlassTitles {
     /** Every volume here is read. */
     fun isCaughtUp(t: GlassTitle) = t.localMangaId != null && t.volumesHere > 0 && unreadHere(t) == 0
 
-    /** Home rows: most recently read/updated first. */
-    fun reading(list: List<GlassTitle>, sort: HomeSort = HomeSort.RECENT): List<GlassTitle> {
-        val reading = list.filter { ListFilter.READING.matches(it) }
-        if (sort != HomeSort.CATCH_UP) return reading.caughtUpLast({ it.lastTouched }, ::unreadHere)
+    /** Home rows: most recently read/updated first; a [paused] series (magazine pace) after the ones to read, before the caught-up ones. */
+    fun reading(list: List<GlassTitle>, sort: HomeSort = HomeSort.RECENT, paused: (GlassTitle) -> Boolean = { false }): List<GlassTitle> {
+        val (hold, reading) = list.filter { ListFilter.READING.matches(it) }.partition(paused)
+        val held = hold.sortedByDescending { it.lastTouched }
+        if (sort != HomeSort.CATCH_UP) {
+            val (open, done) = reading.partition { unreadHere(it) > 0 }
+            return open.sortedByDescending { it.lastTouched } + held + done.sortedByDescending { it.lastTouched }
+        }
         // fewest volumes left to the newest one out; unknown counts after them; caught up at the end
         val (open, done) = reading.partition { (left(it) ?: 1) > 0 }
         // the ones whose next volume is in no source come after the readable ones
         val (waiting, readable) = open.partition { waitingFor(it) != null }
         val byLeft = compareBy<GlassTitle> { left(it) ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched }
-        return readable.sortedWith(byLeft) + waiting.sortedWith(byLeft) + done.sortedByDescending { it.lastTouched }
+        return readable.sortedWith(byLeft) + waiting.sortedWith(byLeft) + held + done.sortedByDescending { it.lastTouched }
     }
 
     fun planning(list: List<GlassTitle>, sort: HomeSort = HomeSort.ADDED): List<GlassTitle> {
