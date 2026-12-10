@@ -44,8 +44,6 @@ val IndexingBannerBackgroundColor
     @Composable get() = MaterialTheme.colorScheme.secondary
 
 // KMK -->
-val RestoringBannerBackgroundColor
-    @Composable get() = MaterialTheme.colorScheme.error
 val SyncingBannerBackgroundColor
     @Composable get() = MaterialTheme.colorScheme.secondary
 val UpdatingBannerBackgroundColor
@@ -82,7 +80,6 @@ fun AppStateBanners(
     incognitoMode: Boolean,
     indexing: Boolean,
     // KMK -->
-    restoring: Boolean,
     syncing: Boolean,
     updating: Boolean,
     // KMK <--
@@ -98,7 +95,7 @@ fun AppStateBanners(
         val indexingPlaceable = subcompose(0) {
             AnimatedVisibility(
                 // KMK -->
-                visible = indexing || restoring || syncing || updating,
+                visible = indexing || syncing || updating,
                 // KMK <--
                 enter = expandVertically(),
                 exit = shrinkVertically(),
@@ -116,9 +113,6 @@ fun AppStateBanners(
                         syncing -> progress?.let {
                             stringResource(MR.strings.syncing_library) + " (${percentFormatter.format(it)})"
                         } ?: stringResource(MR.strings.syncing_library)
-                        restoring -> progress?.let {
-                            stringResource(MR.strings.restoring_backup) + " (${percentFormatter.format(it)})"
-                        } ?: stringResource(MR.strings.restoring_backup)
                         else -> stringResource(MR.strings.download_notifier_cache_renewal)
                     },
                     // KMK <--

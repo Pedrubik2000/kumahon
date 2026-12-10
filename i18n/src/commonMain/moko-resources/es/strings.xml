@@ -5,7 +5,6 @@
     <string name="label_library">Biblioteca</string>
     <string name="label_recent_manga">Historial</string>
     <string name="label_recent_updates">Actualizaciones</string>
-    <string name="label_backup">Copia de seguridad y restauración</string>
     <string name="action_settings">Ajustes</string>
     <string name="action_filter">Filtrar</string>
     <string name="action_filter_unread">Con capítulos sin leer</string>
@@ -131,7 +130,6 @@
     <string name="decode_image_error">No se pudo cargar la imagen</string>
     <string name="notification_new_chapters">Nuevos capítulos encontrados</string>
     <string name="notification_first_add_to_library">Primero tienes que añadir el título a tu biblioteca</string>
-    <string name="file_select_backup">Elige una copia de respaldo</string>
     <string name="update_check_confirm">Descargar</string>
     <string name="update_check_no_new_updates">Ya estás usando la última versión disponible</string>
     <string name="update_check_notification_download_in_progress">Descargando…</string>
@@ -161,7 +159,6 @@
     <string name="action_share">Compartir</string>
     <string name="action_save">Guardar</string>
     <string name="action_reset">Restablecer</string>
-    <string name="action_restore">Restaurar</string>
     <string name="app_not_available">La aplicación no está disponible</string>
     <string name="update_weekly">Semanales</string>
     <string name="all">Todos</string>
@@ -181,13 +178,6 @@
     <string name="fourth_to_last">El trasantepenúltimo capítulo leído</string>
     <string name="fifth_to_last">El anteanteantepenúltimo capítulo leído</string>
     <string name="pref_download_new">Descargar capítulos nuevos</string>
-    <string name="pref_create_backup">Crear una copia de seguridad</string>
-    <string name="pref_restore_backup">Restaurar copia de seguridad</string>
-    <string name="pref_backup_interval">Frecuencia de respaldo automático</string>
-    <string name="backup_created">Copia de seguridad creada</string>
-    <string name="restore_completed">Restauración completada</string>
-    <string name="restoring_backup">Restaurando copia de seguridad</string>
-    <string name="creating_backup">Creando copia de seguridad</string>
     <string name="local_source">Fuente local</string>
     <string name="delete_downloads_for_manga">¿Quieres borrar los capítulos descargados?</string>
     <string name="chapter_paused">Pausado</string>
@@ -274,7 +264,7 @@
     <string name="notification_chapters_multiple">Capítulos %1$s</string>
     <string name="hide_notification_content">Ocultar el contenido de las notificaciones</string>
     <string name="pref_disable_battery_optimization">Desactivar la optimización de batería</string>
-    <string name="pref_disable_battery_optimization_summary">Mejora la cadencia de las actualizaciones y las copias de respaldo que se hagan en segundo plano</string>
+    <string name="pref_disable_battery_optimization_summary">Mejora la cadencia de las actualizaciones que se hagan en segundo plano</string>
     <string name="battery_optimization_disabled">La optimización de la batería ya está desactivada</string>
     <string name="pref_always_show_chapter_transition">Hacer transición entre capítulos</string>
     <string name="action_menu">Menú</string>
@@ -299,12 +289,6 @@
     <string name="website">Página web</string>
     <string name="label_downloaded_only">Sólo ya descargados</string>
     <string name="recent_manga_time">Caps. %1$s-%2$s</string>
-    <string name="restoring_backup_canceled">Se ha cancelado la restauración</string>
-    <string name="restoring_backup_error">Ha fallado la restauración de la copia de respaldo</string>
-    <string name="restore_in_progress">La restauración ya está en curso</string>
-    <string name="creating_backup_error">No se han podido respaldar los datos</string>
-    <string name="backup_in_progress">La copia de seguridad ya está en curso</string>
-    <string name="restore_duration">%1$02d min, %2$02d seg</string>
     <string name="last_used_source">Usado recientemente</string>
     <string name="check_for_updates">Buscar actualizaciones</string>
     <string name="local_source_help_guide">Guía de fuente local</string>
@@ -315,8 +299,6 @@
     <string name="pref_refresh_library_covers">Actualizar las portadas de la biblioteca</string>
     <string name="tracking_info">La sincronización de estos servicios solo funciona en un solo sentido. Cada título en tu biblioteca tiene un botón de seguimiento y tendrás que configurarlo a mano, uno a uno.</string>
     <string name="label_data">Datos</string>
-    <string name="backup_restore_missing_sources">Fuentes que faltan:</string>
-    <string name="invalid_backup_file">El archivo de copia de seguridad no parece estar bien:</string>
     <string name="pref_library_update_refresh_metadata_summary">Comprueba si hay una nueva portada, información y descripción al actualizar la biblioteca</string>
     <string name="pref_library_update_refresh_metadata">Actualizar automáticamente los metadatos</string>
     <string name="action_display_comfortable_grid">Cuadrícula amplia</string>
@@ -342,7 +324,6 @@
     <string name="channel_complete">Terminadas</string>
     <string name="channel_progress">En progreso</string>
     <string name="channel_errors">Con errores</string>
-    <string name="backup_restore_missing_trackers">Servicios de seguimiento sin conectar:</string>
     <string name="pref_remove_bookmarked_chapters">Permitir el borrado de capítulos marcados como favoritos</string>
     <string name="pref_category_delete_chapters">Borrar capítulos</string>
     <string name="parental_controls_info">Esto no evita que las extensiones extraoficiales o que estén mal clasificadas muestren contenido para mayores de 18 años en la aplicación.</string>
@@ -371,7 +352,6 @@
     <string name="edge_nav">Borde</string>
     <string name="l_nav">En forma de L</string>
     <string name="right_and_left_nav">Derecha e izquierda</string>
-    <string name="backup_restore_content_full">Tendrás que instalar las extensiones que falten e iniciar sesión en los servicios de seguimiento para poder usarlos.</string>
     <string name="update_check_eol">Esta versión de Android ya no es compatible</string>
     <string name="clipboard_copy_error">No se pudo copiar al portapapeles</string>
     <string name="pref_dns_over_https">DNS sobre HTTPS (DoH)</string>
@@ -397,7 +377,6 @@
     <string name="pref_create_folder_per_manga">Guardar las páginas en carpetas independientes</string>
     <string name="pref_reader_actions">Acciones</string>
     <string name="pref_grayscale">Escala de grises</string>
-    <string name="restore_miui_warning">Es posible que las funciones de copia de respaldo y restauración no funcionen correctamente si la opción «Optimización de MIUI» está desactivada.</string>
     <string name="pref_dark_theme_pure_black">Modo oscuro negro puro</string>
     <string name="restrictions">Restricciones: %s</string>
     <string name="theme_monet">Dinámico</string>
@@ -437,7 +416,6 @@
     <string name="pref_verbose_logging_summary">Mostrar registros detallados en el registro del sistema (reduce el rendimiento de la aplicación)</string>
     <string name="label_warning">Advertencia</string>
     <string name="notification_size_warning">Las actualizaciones grandes pueden implicar un mayor uso de la batería y que los distintos servicios bloqueen o ralenticen el acceso a tu dispositivo. Toca aquí para más información.</string>
-    <string name="backup_info">Es una buena idea tener copias de respaldo fuera de tu dispositivo. Ten en cuenta que incluyen contraseñas y otros datos privados que seguramente no quieras compartir.</string>
     <string name="connected_to_wifi">Solo con Wi-Fi</string>
     <string name="update_72hour">Cada 3 días</string>
     <string name="download_queue_size_warning">Advertencia: Las descargas grandes pueden llevar a que las fuentes se vuelvan cada vez más lentas y en casos extremos que los servidores limiten o impidan el acceso a %s. Toca aquí para más información.</string>
@@ -461,7 +439,6 @@
     <string name="action_move_to_top_all_for_series">Mover al primer puesto</string>
     <string name="disabled_nav">Desactivado</string>
     <string name="error_saving_picture">No se ha podido guardar la imagen</string>
-    <string name="empty_backup_error">No hay ningún elemento en la biblioteca que respaldar</string>
     <string name="update_check_open">Abrir en GitHub</string>
     <string name="webview_data_deleted">Se han limpiado los datos del WebView</string>
     <string name="pref_clear_webview_data">Limpiar datos del WebView</string>
@@ -504,7 +481,7 @@
     <string name="pref_appearance_summary">Colores de la interfaz y formatos de fecha</string>
     <string name="pref_advanced_summary">Informes de fallos y ahorro de batería</string>
     <string name="pref_security_summary">Pantalla segura y desbloqueo biométrico</string>
-    <string name="pref_backup_summary">Copias de seguridad manuales y automáticas, almacenamiento</string>
+    <string name="pref_backup_summary">Ubicación, caché, exportación</string>
     <string name="pref_browse_summary">Fuente local</string>
     <string name="crash_screen_title">¡Vaya!</string>
     <string name="crash_screen_restart_application">Reiniciar la aplicación</string>
@@ -555,7 +532,6 @@
     <string name="information_cloudflare_help">Toca aquí para solucionar problemas de acceso con Cloudflare</string>
     <string name="download_cache_invalidated">Reconstruyendo el índice de descargas</string>
     <string name="track_activity_name">Iniciar sesión en el servicio</string>
-    <string name="create_backup_file_error">No se ha podido crear un archivo de respaldo</string>
     <string name="exception_unknown_host">«%s» no parece estar disponible</string>
     <string name="exception_http">HTTP %d, prueba abriendo la página web en WebView</string>
     <string name="exception_offline">Sin conexión a Internet</string>
@@ -569,7 +545,6 @@
     <string name="file_null_uri_error">No has elegido ningún archivo</string>
     <string name="relative_time_span_never">Nunca</string>
     <string name="pref_flash_page_summ">Esta transición minimiza las manchas y el efecto de retención de imagen en pantallas de tinta electrónica</string>
-    <string name="last_auto_backup_info">Última copia automática: %s</string>
     <string name="pref_flash_page">Parpadear a blanco al cambiar de página</string>
     <string name="label_data_storage">Datos y almacenamiento</string>
     <string name="pref_storage_usage">Almacenamiento utilizado</string>
@@ -584,7 +559,7 @@
     <string name="action_menu_overflow_description">Más opciones</string>
     <string name="action_bar_up_description">Subir un nivel</string>
     <string name="pref_storage_location">Ubicación del almacenamiento</string>
-    <string name="pref_storage_location_info">Se utiliza para las copias de seguridad automáticas, poder descargar capítulos y abrir los que ya tengas en tu dispositivo.</string>
+    <string name="pref_storage_location_info">Se utiliza para poder descargar capítulos y abrir los que ya tengas en tu dispositivo.</string>
     <string name="onboarding_storage_action_select">Elige una carpeta</string>
     <string name="pref_onboarding_guide">Guía para principiantes</string>
     <string name="onboarding_guides_new_user">¿Es la primera vez que instalas %s? Te recomendamos leer la guía de principiantes.</string>
@@ -594,17 +569,16 @@
     <string name="onboarding_action_next">Siguiente</string>
     <string name="onboarding_description">Lo primero de todo es dejar las cosas a tu gusto. Siempre puedes volver a cambiarlas más tarde en los ajustes.</string>
     <string name="no_location_set">Todavía no has proporcionado ninguna carpeta</string>
-    <string name="onboarding_storage_info">Elige una carpeta donde %1$s pueda guardar capítulos descargados, copias de seguridad y otras cosas.\n\nTe recomendamos que sea solo y exclusivamente para %1$s.\n\nCarpeta seleccionada: %2$s</string>
+    <string name="onboarding_storage_info">Elige una carpeta donde %1$s pueda guardar capítulos descargados y otras cosas.\n\nTe recomendamos que sea solo y exclusivamente para %1$s.\n\nCarpeta seleccionada: %2$s</string>
     <string name="onboarding_permission_install_apps">Permiso para instalar aplicaciones</string>
     <string name="onboarding_permission_notifications">Permitir notificaciones</string>
-    <string name="onboarding_permission_ignore_battery_opts_description">Previene cortes y retrasos al procesar tareas en segundo plano que tarden un poco; como al buscar y descargar contenido nuevo, así como al restaurar copias de respaldo.</string>
+    <string name="onboarding_permission_ignore_battery_opts_description">Previene cortes y retrasos al procesar tareas en segundo plano que tarden un poco; como al buscar y descargar contenido nuevo.</string>
     <string name="onboarding_permission_ignore_battery_opts">Uso de batería en segundo plano</string>
     <string name="onboarding_permission_install_apps_description">Para poder instalar extensiones que te dejen encontrar y descargar contenido.</string>
     <string name="onboarding_permission_notifications_description">Recibe notificaciones cuando aparece contenido nuevo en tu biblioteca y otras cosas.</string>
     <string name="onboarding_permission_action_grant">Conceder</string>
     <string name="available_disk_space_info">Disponible: %1$s / Total: %2$s</string>
     <string name="private_settings">Incluir datos privados, como las claves de inicio de sesión en plataformas de seguimiento</string>
-    <string name="invalid_backup_file_error">Descripción completa del problema:</string>
     <string name="manga_interval_expected_update">Se espera que el siguiente número salga en aproximadamente %1$s, la aplicación busca actualizaciones cada %2$s.</string>
     <string name="manga_interval_custom_amount">Frecuencia de actualización personalizada:</string>
     <string name="pref_library_update_smart_update">Actualizaciones inteligentes</string>
@@ -627,8 +601,6 @@
     <string name="pref_flash_duration">Duración</string>
     <string name="pref_flash_duration_summary">%1$s ms</string>
     <string name="manga_interval_expected_update_null">Este manga está terminado o no hay fecha de publicación prevista.</string>
-    <string name="invalid_backup_file_json">Copia de seguridad JSON no compatible</string>
-    <string name="invalid_backup_file_unknown">El archivo de la copia de seguridad está dañado</string>
     <string name="action_copy_link">Copiar el enlace</string>
     <string name="pref_download_new_unread_chapters_only">Omitir la descarga de capítulos duplicados y ya leídos</string>
     <string name="confirm_tracker_update">¿Marcar el capítulo %d como leído en los servicios de seguimiento?</string>
@@ -678,5 +650,4 @@
     <string name="glass_not_on_anilist">No está en AniList</string>
     <string name="pref_dict_sort_by_frequency">La palabra más común primero</string>
     <string name="pref_dict_sort_by_frequency_summary">Si una búsqueda encuentra varias palabras del mismo largo, primero va la de mejor rango de frecuencia</string>
-    <string name="backup_restore_content_full">Los títulos de una fuente que kumahon ya no tiene se restauran, pero no pueden buscar tomos nuevos. Después inicia sesión en AniList si todavía no lo hiciste.</string>
 </resources>

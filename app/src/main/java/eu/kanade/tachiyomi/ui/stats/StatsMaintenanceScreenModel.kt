@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.immersion.model.ImmersionDeletionPreview
 import tachiyomi.domain.immersion.model.ImmersionIntegrityReport
 import tachiyomi.domain.immersion.model.ImmersionMaintenanceSummary
@@ -42,7 +41,6 @@ class StatsMaintenanceScreenModel(
     private val preferences: ImmersionStatsPreferences = Injekt.get(),
     private val diagnostics: ImmersionStatsDiagnosticsStore = Injekt.get(),
     private val syncPreferences: SyncPreferences = Injekt.get(),
-    private val backupPreferences: BackupPreferences = Injekt.get(),
 ) : ScreenModel {
     private val mutableState = MutableStateFlow(
         StatsMaintenanceState(
@@ -291,10 +289,6 @@ class StatsMaintenanceScreenModel(
                 summary = summary,
                 integrity = integrity,
                 timestamps = StatsMaintenanceTimestamps(
-                    lastBackupAtEpochMillis = backupPreferences
-                        .lastImmersionBackupTimestamp()
-                        .get()
-                        .takeIf { timestamp -> timestamp > 0 },
                     lastRepairAtEpochMillis = diagnosticSnapshot.lastRepairAtEpochMillis,
                     lastIndexAtEpochMillis = diagnosticSnapshot.lastIndexAtEpochMillis,
                     lastRollupAtEpochMillis = diagnosticSnapshot.lastRollupAtEpochMillis,
@@ -356,14 +350,12 @@ data class StatsMaintenanceState(
 )
 
 data class StatsMaintenanceTimestamps(
-    val lastBackupAtEpochMillis: Long? = null,
     val lastRepairAtEpochMillis: Long? = null,
     val lastIndexAtEpochMillis: Long? = null,
     val lastRollupAtEpochMillis: Long? = null,
     val lastCleanupAtEpochMillis: Long? = null,
 ) {
     init {
-        require(lastBackupAtEpochMillis == null || lastBackupAtEpochMillis >= 0)
         require(lastRepairAtEpochMillis == null || lastRepairAtEpochMillis >= 0)
         require(lastIndexAtEpochMillis == null || lastIndexAtEpochMillis >= 0)
         require(lastRollupAtEpochMillis == null || lastRollupAtEpochMillis >= 0)

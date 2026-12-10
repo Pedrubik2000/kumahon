@@ -94,7 +94,6 @@
     <string name="sync_progress_from_trackers_up_to_chapter">Sync progress from Trackers up to chapter %d</string>
     <string name="pref_track_on_add_library">Open track menu on adding to library</string>
     <!-- Sync section -->
-    <string name="pref_show_restoring_progress_banner">Show restoring progress banner</string>
     <!-- Advanced section -->
     <string name="saved_searches_feeds">Saved Searches &amp; Feeds</string>
     <string name="preload_library_cover_color">Preload library's cover color</string>
@@ -136,7 +135,6 @@
     <string name="current_">Current: %1$s</string>
     <!-- Misc -->
     <string name="job_failed_schedule_update_check">Failed to schedule automatic library update: %s</string>
-    <string name="job_failed_schedule_backup_check">Failed to schedule automatic backup: %s</string>
     <string name="label_to_be_updated">To be updated</string>
     <!-- Connections section -->
     <!-- Discord section -->
@@ -165,8 +163,6 @@
     <string name="ocr_source_local">Local</string>
 
     <!-- Immersion statistics -->
-    <string name="backup_option_immersion_raw_text">Retained source text (private)</string>
-    <string name="backup_option_immersion_stats">Immersion statistics</string>
     <string name="stats_active_days">Active days</string>
     <string name="stats_active_time">Active time</string>
     <string name="stats_activity_chart">Activity chart</string>
@@ -443,7 +439,6 @@
     <string name="stats_last_repair">Last session repair</string>
     <string name="stats_last_rollup">Last successful aggregate rebuild</string>
     <string name="stats_last_seen_label">Last seen</string>
-    <string name="stats_last_stats_backup">Last backup containing immersion statistics</string>
     <string name="stats_legacy">Legacy aggregate</string>
     <string name="stats_legacy_session_detail">Imported legacy aggregates preserve totals only. Original session timelines, source-unit provenance, word occurrences, and character occurrences were not recorded and are unavailable.</string>
     <string name="stats_legacy_share">Legacy share</string>
@@ -529,8 +524,6 @@
     <string name="stats_reset_all">Reset all immersion statistics</string>
     <string name="stats_reset_all_summary">Erase sessions, source text, characters, Anki cache, goals, and derived totals. Deletion tombstones remain for sync safety.</string>
     <string name="stats_reset_all_warning">Erase %1$s and %2$s? Export a backup first if you may want this data later. This action cannot be undone and tombstones will prevent old synced copies from restoring it.</string>
-    <string name="stats_restore_low_space">Immersion-statistics restore needs at least %1$s of free app storage.</string>
-    <string name="stats_restore_verification_failed">Immersion-statistics restore did not pass its integrity checks.</string>
     <string name="stats_retention_never">Do not retain source text</string>
     <string name="stats_retention_one_year">Keep for one year</string>
     <string name="stats_retention_policy">Raw-text retention</string>

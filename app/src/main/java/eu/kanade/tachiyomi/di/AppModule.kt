@@ -13,7 +13,6 @@ import chimahon.audio.WordAudioService
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrCacheManager
 import eu.kanade.domain.track.store.DelayedTrackingStore
-import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
@@ -193,7 +192,6 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { OcrCacheManager(app, get()) }
         addSingletonFactory { OcrManager(app, get(), get()) }
 
-        addSingletonFactory<BackupRestoreStatus> { BackupRestoreStatus() }
         addSingletonFactory<SyncStatus> { SyncStatus() }
         addSingletonFactory<LibraryUpdateStatus> { LibraryUpdateStatus() }
 

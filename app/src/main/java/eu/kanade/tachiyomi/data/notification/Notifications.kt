@@ -72,15 +72,8 @@ object Notifications {
     const val GROUP_NEW_EPISODES = "eu.kanade.tachiyomi.NEW_EPISODES"
 
     /**
-     * Notification channel and ids used by the backup/restore/sync system.
+     * Notification channel and ids used by the sync system.
      */
-    private const val GROUP_BACKUP_RESTORE = "group_backup_restore"
-    const val CHANNEL_BACKUP_RESTORE_PROGRESS = "backup_restore_progress_channel"
-    const val ID_BACKUP_PROGRESS = -501
-    const val ID_RESTORE_PROGRESS = -503
-    const val CHANNEL_BACKUP_RESTORE_COMPLETE = "backup_restore_complete_channel_v2"
-    const val ID_BACKUP_COMPLETE = -502
-    const val ID_RESTORE_COMPLETE = -504
     const val CHANNEL_SYNC_LIBRARY = "syncing_library_channel"
     const val ID_SYNC_PROGRESS = -505
     const val ID_SYNC_COMPLETE = -506
@@ -133,6 +126,8 @@ object Notifications {
         "downloader_channel",
         "downloader_complete_channel",
         "backup_restore_complete_channel",
+        "backup_restore_progress_channel",
+        "backup_restore_complete_channel_v2",
         "library_channel",
         "library_progress_channel",
         "updates_ext_channel",
@@ -155,9 +150,6 @@ object Notifications {
 
         notificationManager.createNotificationChannelGroupsCompat(
             listOf(
-                buildNotificationChannelGroup(GROUP_BACKUP_RESTORE) {
-                    setName(context.stringResource(MR.strings.label_backup))
-                },
                 buildNotificationChannelGroup(GROUP_DOWNLOADER) {
                     setName(context.stringResource(MR.strings.download_notifier_downloader_title))
                 },
@@ -219,20 +211,8 @@ object Notifications {
                     setGroup(GROUP_DOWNLOADER)
                     setShowBadge(false)
                 },
-                buildNotificationChannel(CHANNEL_BACKUP_RESTORE_PROGRESS, IMPORTANCE_LOW) {
-                    setName(context.stringResource(MR.strings.channel_progress))
-                    setGroup(GROUP_BACKUP_RESTORE)
-                    setShowBadge(false)
-                },
-                buildNotificationChannel(CHANNEL_BACKUP_RESTORE_COMPLETE, IMPORTANCE_HIGH) {
-                    setName(context.stringResource(MR.strings.channel_complete))
-                    setGroup(GROUP_BACKUP_RESTORE)
-                    setShowBadge(false)
-                    setSound(null, null)
-                },
                 buildNotificationChannel(CHANNEL_SYNC_LIBRARY, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.syncing_library))
-                    setGroup(GROUP_BACKUP_RESTORE)
                     setShowBadge(false)
                 },
                 buildNotificationChannel(CHANNEL_INCOGNITO_MODE, IMPORTANCE_LOW) {

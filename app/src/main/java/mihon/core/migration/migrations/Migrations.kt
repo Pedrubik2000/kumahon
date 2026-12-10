@@ -4,9 +4,9 @@ import mihon.core.migration.Migration
 
 val migrations: List<Migration>
     get() = listOf(
-        SetupBackupCreateMigration(),
         SetupLibraryUpdateMigration(),
         SetupAppUpdateMigration(),
         SetupImmersionStatsJobsMigration(),
         DeleteAnimeDatabaseMigration(),
+        CancelBackupJobsMigration(),
     )

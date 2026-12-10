@@ -410,12 +410,6 @@ private fun StatsMaintenanceContent(
         }
         item {
             MaintenanceTimestamp(
-                title = stringResource(KMR.strings.stats_last_stats_backup),
-                epochMillis = state.timestamps.lastBackupAtEpochMillis,
-            )
-        }
-        item {
-            MaintenanceTimestamp(
                 title = stringResource(KMR.strings.stats_last_repair),
                 epochMillis = state.timestamps.lastRepairAtEpochMillis,
             )

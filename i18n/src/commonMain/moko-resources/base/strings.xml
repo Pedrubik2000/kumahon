@@ -29,7 +29,6 @@
     <string name="label_upcoming">Upcoming</string>
     <string name="label_recent_manga">History</string>
     <string name="label_sources">Sources</string>
-    <string name="label_backup">Backup and restore</string>
     <string name="label_data_storage">Data and storage</string>
     <string name="label_dictionary">Dictionary</string>
     <string name="label_novels">Novels</string>
@@ -130,7 +129,6 @@
     <!-- missing undo feature after Compose rewrite #7454 -->
     <string name="action_close">Close</string>
     <string name="action_show_errors">Tap to see details</string>
-    <string name="action_restore">Restore</string>
     <string name="action_webview_back">Back</string>
     <string name="action_webview_forward">Forward</string>
     <string name="action_webview_refresh">Refresh</string>
@@ -152,7 +150,7 @@
     <string name="onboarding_description">Let\'s set some things up first. You can always change these in the settings later too.</string>
     <string name="onboarding_action_next">Next</string>
     <string name="onboarding_action_finish">Get started</string>
-    <string name="onboarding_storage_info">Select a folder where %1$s will store chapter downloads, backups, and more.\n\nA dedicated folder is recommended.\n\nSelected folder: %2$s</string>
+    <string name="onboarding_storage_info">Select a folder where %1$s will store chapter downloads and more.\n\nA dedicated folder is recommended.\n\nSelected folder: %2$s</string>
     <string name="onboarding_storage_action_select">Select a folder</string>
     <string name="onboarding_storage_help_info">Updating from an older version and not sure what to select? Refer to the storage guide for more information.</string>
     <string name="onboarding_storage_help_action">Storage guide</string>
@@ -161,7 +159,7 @@
     <string name="onboarding_permission_notifications">Notification permission</string>
     <string name="onboarding_permission_notifications_description">Get notified for library updates and more.</string>
     <string name="onboarding_permission_ignore_battery_opts">Background battery usage</string>
-    <string name="onboarding_permission_ignore_battery_opts_description">Avoid interruptions to long-running library updates, downloads, and backup restores.</string>
+    <string name="onboarding_permission_ignore_battery_opts_description">Avoid interruptions to long-running library updates and downloads.</string>
     <string name="onboarding_permission_action_grant">Grant</string>
     <string name="onboarding_guides_new_user">New to %s? We recommend checking out the getting started guide.</string>
     <string name="onboarding_guides_returning_user">Reinstalling %s?</string>
@@ -183,7 +181,7 @@
     <string name="pref_downloads_summary">Automatic download, download ahead</string>
     <string name="pref_tracking_summary">One-way progress sync, enhanced sync</string>
     <string name="pref_browse_summary">Local source</string>
-    <string name="pref_backup_summary">Manual &amp; automatic backups, storage space</string>
+    <string name="pref_backup_summary">Storage location, cache, export</string>
     <string name="pref_security_summary">App lock, secure screen</string>
     <string name="pref_advanced_summary">Dump crash logs, battery optimizations</string>
     <string name="pref_dictionary_summary">Import, manage Yomitan dictionaries</string>
@@ -745,7 +743,7 @@
     <string name="glass_settings_mining">Mining</string>
     <string name="glass_settings_mining_sub">Anki cards and fields</string>
     <string name="glass_settings_library">Library and storage</string>
-    <string name="glass_settings_library_sub">Library · backups · storage</string>
+    <string name="glass_settings_library_sub">Library · storage</string>
     <string name="glass_settings_privacy">Privacy</string>
     <string name="glass_settings_privacy_sub">Lock · incognito · secure screen</string>
     <string name="glass_settings_about">About</string>
@@ -1283,7 +1281,7 @@
 
       <!-- Data and storage section -->
     <string name="pref_storage_location">Storage location</string>
-    <string name="pref_storage_location_info">Used for automatic backups, chapter downloads, and local source.</string>
+    <string name="pref_storage_location_info">Used for chapter downloads and local source.</string>
     <string name="pref_import_dictionary">Import dictionary</string>
     <string name="pref_import_dictionary_summ">Import a Yomitan dictionary ZIP file</string>
     <string name="pref_import_dictionary_success">Dictionary imported (%1$d terms, %2$d metadata, %3$d media)</string>
@@ -1318,36 +1316,11 @@
     <string name="anki_card_exists">Card already exists in Anki</string>
     <string name="anki_card_error">Failed to add card: %1$s</string>
     <string name="anki_not_configured">Anki deck and note type not configured</string>
-    <string name="pref_create_backup">Create backup</string>
-    <string name="pref_restore_backup">Restore backup</string>
-    <string name="pref_backup_interval">Automatic backup frequency</string>
     <string name="action_create">Create</string>
-    <string name="backup_created">Backup created</string>
-    <string name="invalid_backup_file">Invalid backup file:</string>
-    <string name="invalid_backup_file_error">Full error:</string>
-    <string name="invalid_backup_file_json">JSON backup not supported</string>
-    <string name="invalid_backup_file_unknown">Backup file is corrupted</string>
-    <string name="backup_restore_missing_sources">Missing sources:</string>
-    <string name="backup_restore_missing_trackers">Trackers not logged into:</string>
-    <string name="backup_restore_content_full">Titles from a source kumahon no longer has are restored, but they can't fetch new volumes. Log in to AniList afterwards if you aren't already.</string>
-    <string name="restore_completed">Restore completed</string>
-    <string name="restore_duration">%1$02d min, %2$02d sec</string>
-    <string name="backup_in_progress">Backup is already in progress</string>
     <string name="app_settings">App settings</string>
     <string name="source_settings">Source settings</string>
     <string name="private_settings">Include sensitive settings (e.g., tracker login tokens)</string>
     <string name="non_library_settings">All read entries</string>
-    <string name="creating_backup">Creating backup</string>
-    <string name="creating_backup_error">Backup failed</string>
-    <string name="empty_backup_error">No library entries to back up</string>
-    <string name="create_backup_file_error">Couldn\'t create a backup file</string>
-    <string name="restore_miui_warning">Backup/restore may not function properly if MIUI Optimization is disabled.</string>
-    <string name="restore_in_progress">Restore is already in progress</string>
-    <string name="restoring_backup">Restoring backup</string>
-    <string name="restoring_backup_error">Restoring backup failed</string>
-    <string name="restoring_backup_canceled">Canceled restore</string>
-    <string name="backup_info">You should keep copies of backups in other places as well. Backups may contain sensitive data including any stored passwords; be careful if sharing.</string>
-    <string name="last_auto_backup_info">Last automatically backed up: %s</string>
     <string name="label_data">Data</string>
     <string name="pref_storage_usage">Storage usage</string>
     <string name="available_disk_space_info">Available: %1$s / Total: %2$s</string>
@@ -1396,7 +1369,7 @@
     <string name="pref_dump_crash_logs_summary">Saves error logs to a file for sharing with the developers</string>
     <string name="label_background_activity">Background activity</string>
     <string name="pref_disable_battery_optimization">Disable battery optimization</string>
-    <string name="pref_disable_battery_optimization_summary">Helps with background library updates and backups</string>
+    <string name="pref_disable_battery_optimization_summary">Helps with background library updates</string>
     <string name="battery_optimization_disabled">Battery optimization is already disabled</string>
     <string name="battery_optimization_setting_activity_not_found">Couldn\'t open device settings</string>
     <string name="about_dont_kill_my_app">Some manufacturers have additional app restrictions that kill background services. This website has more info on how to fix it.</string>
@@ -1652,7 +1625,6 @@
     <string name="skipped_reason_not_in_release_period">Skipped because no release was expected today</string>
 
     <!-- File Picker Titles -->
-    <string name="file_select_backup">Select backup file</string>
     <string name="file_picker_error">No file picker app found</string>
     <string name="file_picker_uri_permission_unsupported">Failed to acquire persistent folder access. The app may behave unexpectedly.</string>
     <string name="file_null_uri_error">No file selected</string>
@@ -2133,10 +2105,6 @@
     <string name="glass_stats_cov_partial">Some of it</string>
     <string name="glass_stats_cov_missing">None</string>
     <string name="glass_stats_per_reading_day">%1$s per reading day</string>
-    <string name="glass_backup_never">No automatic backup yet.</string>
-    <string name="glass_backup_now">Back up now</string>
-    <string name="glass_backup_restore">Restore</string>
-    <string name="glass_backup_change">Change</string>
     <string name="glass_accent_ice">Ice</string>
     <string name="glass_accent_copper">Copper</string>
     <string name="glass_accent_jade">Jade</string>

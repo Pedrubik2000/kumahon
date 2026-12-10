@@ -16,7 +16,6 @@ import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
-import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.service.HistoryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -72,9 +71,6 @@ class PreferenceModule(val app: Application) : InjektModule {
         }
         addSingletonFactory {
             DownloadPreferences(get())
-        }
-        addSingletonFactory {
-            BackupPreferences(get())
         }
         addSingletonFactory {
             StoragePreferences(

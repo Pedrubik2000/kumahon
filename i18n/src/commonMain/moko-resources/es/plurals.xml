@@ -25,11 +25,6 @@
         <item quantity="many">%d categorías</item>
         <item quantity="other">%d categorías</item>
     </plurals>
-    <plurals name="restore_completed_message">
-        <item quantity="one">Completada en %1$s con %2$s error</item>
-        <item quantity="many">Completada en %1$s con %2$s errores</item>
-        <item quantity="other">Completada en %1$s con %2$s errores</item>
-    </plurals>
     <plurals name="manga_num_chapters">
         <item quantity="one">%1$s capítulo</item>
         <item quantity="many">%1$s capítulos</item>

@@ -6,14 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
-import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.cancelNotification
-import eu.kanade.tachiyomi.util.system.getParcelableExtraCompat
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
@@ -70,14 +68,6 @@ class NotificationReceiver : BroadcastReceiver() {
                     context,
                     intent.getStringExtra(EXTRA_URI)!!.toUri(),
                 )
-            // Share backup file
-            ACTION_SHARE_BACKUP ->
-                shareFile(
-                    context,
-                    intent.getParcelableExtraCompat(EXTRA_URI)!!,
-                    "application/x-protobuf+gzip",
-                )
-            ACTION_CANCEL_RESTORE -> cancelRestore(context)
 
             // Cancel library update and dismiss notification
             ACTION_CANCEL_LIBRARY_UPDATE -> cancelLibraryUpdate(context)
@@ -146,16 +136,6 @@ class NotificationReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Called to start share intent to share backup file
-     *
-     * @param context context of application
-     * @param uri path of file
-     */
-    private fun shareFile(context: Context, uri: Uri, fileMimeType: String) {
-        context.startActivity(uri.toShareIntent(context, fileMimeType))
-    }
-
-    /**
      * Starts reader activity
      *
      * @param context context of application
@@ -175,15 +155,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
     }
 
-
-    /**
-     * Method called when user wants to stop a backup restore job.
-     *
-     * @param context context of application
-     */
-    private fun cancelRestore(context: Context) {
-        BackupRestoreJob.stop(context)
-    }
 
     /**
      * Method called when user wants to stop a library update
@@ -257,9 +228,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
         private const val ACTION_SHARE_IMAGE = "$ID.$NAME.SHARE_IMAGE"
 
-        private const val ACTION_SHARE_BACKUP = "$ID.$NAME.SEND_BACKUP"
 
-        private const val ACTION_CANCEL_RESTORE = "$ID.$NAME.CANCEL_RESTORE"
 
         private const val ACTION_CANCEL_SYNC = "$ID.$NAME.CANCEL_SYNC"
 
@@ -653,25 +622,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
 
         /**
-         * Returns [PendingIntent] that directly launches a share activity for a backup file.
-         *
-         * @param context context of application
-         * @param uri uri of backup file
-         * @return [PendingIntent]
-         */
-        internal fun shareBackupPendingActivity(context: Context, uri: Uri): PendingIntent {
-            val intent = uri.toShareIntent(context, "application/x-protobuf+gzip").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            return PendingIntent.getActivity(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
          * Returns [PendingIntent] that opens the error log file in an external viewer
          *
          * @param context context of application
@@ -707,26 +657,6 @@ class NotificationReceiver : BroadcastReceiver() {
             )
         }
         // KMK <--
-
-        /**
-         * Returns [PendingIntent] that cancels a backup restore job.
-         *
-         * @param context context of application
-         * @param notificationId id of notification
-         * @return [PendingIntent]
-         */
-        internal fun cancelRestorePendingBroadcast(context: Context, notificationId: Int): PendingIntent {
-            val intent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_CANCEL_RESTORE
-                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
 
         /**
          * Returns [PendingIntent] that cancels a sync restore job.

@@ -62,22 +62,18 @@ import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
-import eu.kanade.presentation.components.RestoringBannerBackgroundColor
 import eu.kanade.presentation.components.SyncingBannerBackgroundColor
 import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
 import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.glassPagesOnScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
 import eu.kanade.presentation.more.settings.screen.about.WhatsNewDialog
-import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.BuildConfig
-import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
-import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.coil.MangaCoverMetadata
 import eu.kanade.tachiyomi.data.download.DownloadCache
@@ -121,7 +117,6 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
@@ -142,8 +137,6 @@ class MainActivity : BaseActivity() {
     // SY <--
 
     // KMK -->
-    private val backupPreferences: BackupPreferences by injectLazy()
-    private val backupRestoreStatus: BackupRestoreStatus by injectLazy()
     private val syncStatus: SyncStatus by injectLazy()
     private val libraryUpdateStatus: LibraryUpdateStatus by injectLazy()
     // KMK <--
@@ -220,16 +213,12 @@ class MainActivity : BaseActivity() {
             val downloadOnly by preferences.downloadedOnly().collectAsState()
             val indexing by downloadCache.isInitializing.collectAsState()
             // KMK -->
-            val restoringState by backupRestoreStatus.isRunning.collectAsState()
             val syncingState by syncStatus.isRunning.collectAsState()
             val updatingState by libraryUpdateStatus.isRunning.collectAsState()
-            val restoringProgressBanner by backupPreferences.showRestoringProgressBanner().collectAsState()
             val syncingProgressBanner = false // Trim 3: no sync service
             val updatingProgressBanner by libraryPreferences.showUpdatingProgressBanner().collectAsState()
-            val restoring = restoringState && restoringProgressBanner
             val syncing = syncingState && syncingProgressBanner
             val updating = updatingState && updatingProgressBanner
-            val restoringProgress by backupRestoreStatus.progress.collectAsState()
             val syncingProgress by syncStatus.progress.collectAsState()
             val updatingProgress by libraryUpdateStatus.progress.collectAsState()
             // KMK <--
@@ -239,7 +228,6 @@ class MainActivity : BaseActivity() {
                 // KMK -->
                 updating -> UpdatingBannerBackgroundColor
                 syncing -> SyncingBannerBackgroundColor
-                restoring -> RestoringBannerBackgroundColor
                 // KMK <--
                 indexing -> IndexingBannerBackgroundColor
                 downloadOnly -> DownloadedOnlyBannerBackgroundColor
@@ -303,12 +291,10 @@ class MainActivity : BaseActivity() {
                             incognitoMode = incognito,
                             indexing = indexing,
                             // KMK -->
-                            restoring = restoring,
                             syncing = syncing,
                             updating = updating,
                             progress = updatingProgress.takeIf { updating }
                                 ?: syncingProgress.takeIf { syncing }
-                                ?: restoringProgress.takeIf { restoring },
                             // KMK <--
                             modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                         )
@@ -483,20 +469,6 @@ class MainActivity : BaseActivity() {
                         ).show()
                     }
                 }
-                try {
-                    if (!BackupCreateJob.isPeriodicBackupScheduled(context)) {
-                        BackupCreateJob.setupTask(context)
-                    }
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
-                            stringResource(KMR.strings.job_failed_schedule_backup_check, stringResource(MR.strings.unknown_error)),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-                }
             }
         }
     }
@@ -641,14 +613,6 @@ class MainActivity : BaseActivity() {
                             navigator.push(DeepLinkScreen(query))
                         }
                     }
-                }
-                null
-            }
-            Intent.ACTION_VIEW -> {
-                // Handling opening of backup files
-                if (intent.data.toString().endsWith(".tachibk")) {
-                    navigator.popUntilRoot()
-                    navigator.push(RestoreBackupScreen(intent.data.toString()))
                 }
                 null
             }
