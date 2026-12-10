@@ -57,9 +57,6 @@ import tachiyomi.domain.release.model.Release
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
-// Canvas kumahon-about, option A (One card list): Settings > About. The update check and its install are the classic
-// About screen's (AppUpdateChecker, AppUpdateDownloadJob); nothing here pushes the classic AboutScreen.
-
 /** The release a check found (null: none known), and when the last check finished; kept for the sidebar line. */
 private val knownUpdate = mutableStateOf<Release?>(null)
 private val checkedAt = mutableLongStateOf(0L)
@@ -306,7 +303,6 @@ private fun AdvancedRow(
     trailing = { GlassIcon("chevRight", tint = Glass.secondary) },
 ) { Sub(stringResource(sub)) }
 
-/** The classic About's Version row action. */
 private fun copyDebugInfo(context: Context) {
     context.copyToClipboard("Debug information", CrashLogUtil(context).getDebugInfo())
 }

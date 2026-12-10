@@ -6,7 +6,6 @@ import exh.metadata.metadata.RaisedSearchMetadata
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.Source
-import tachiyomi.domain.source.model.SourceWithCount
 
 typealias SourcePagingSource = PagingSource<Long, /*SY --> */ Pair<Manga, RaisedSearchMetadata?>/*SY <-- */>
 
@@ -18,7 +17,6 @@ interface SourceRepository {
 
     fun getSourcesWithFavoriteCount(): Flow<List<Pair<Source, Long>>>
 
-    fun getSourcesWithNonLibraryManga(): Flow<List<SourceWithCount>>
 
     fun search(sourceId: Long, query: String, filterList: FilterList): SourcePagingSource
 

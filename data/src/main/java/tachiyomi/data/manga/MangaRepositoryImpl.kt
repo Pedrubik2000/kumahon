@@ -87,15 +87,6 @@ class MangaRepositoryImpl(
         }
     }
 
-    override suspend fun resetViewerFlags(): Boolean {
-        return try {
-            handler.await { mangasQueries.resetViewerFlags() }
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            false
-        }
-    }
 
     override suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>) {
         handler.await(inTransaction = true) {

@@ -172,36 +172,10 @@ AND favorite = 1
 AND status IN :statuses
 ORDER BY next_update ASC;
 
-resetViewerFlags:
-UPDATE mangas
-SET viewer = 0;
-
 resetIsSyncing:
 UPDATE mangas
 SET is_syncing = 0
 WHERE is_syncing = 1;
-
-getSourceIdsWithNonLibraryManga:
-SELECT source, COUNT(*) AS manga_count
-FROM mangas
-WHERE favorite = 0
-GROUP BY source;
-
-deleteNonLibraryManga:
-DELETE FROM mangas
-WHERE favorite = 0
-AND source IN :sourceIds
-AND (
-    :keepReadManga = 0
-    OR _id NOT IN (
-        SELECT DISTINCT manga_id
-        FROM chapters
-        WHERE read = 1
-        OR last_page_read != 0
-    )
-) AND _id NOT IN (
-     SELECT DISTINCT manga_id FROM merged WHERE manga_id != merge_id
-);
 
 insert:
 INSERT INTO mangas(source, url, artist, author, description, genre, title, status, thumbnail_url, favorite, last_update, next_update, initialized, viewer, chapter_flags, cover_last_modified, date_added, update_strategy, calculate_interval, last_modified_at, version, notes, memo)
