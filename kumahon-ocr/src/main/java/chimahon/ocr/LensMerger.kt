@@ -10,7 +10,7 @@ private val LINE_NOISE_REGEX = Regex("^[|—_ノヘく/\\\\:;]$")
 private val KANJI_REGEX = Regex("[\u4E00-\u9FFF\u3400-\u4DBF]")
 private val KATAKANA_REGEX = Regex("[\u30A0-\u30FF]")
 
-internal object LensMerger {
+object LensMerger {
 
     private fun postProcessText(text: String, language: OcrLanguage): String =
         if (language.prefersNoSpace) text.replace(Regex("\\s+"), "") else text

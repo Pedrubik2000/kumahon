@@ -34,6 +34,7 @@ android {
 
 dependencies {
     api(project(":kumahon-core"))
+    api(project(":kumahon-ocr"))
     implementation(libs.okhttp.core)
     implementation(libs.image.decoder)
     implementation(androidx.corektx)
