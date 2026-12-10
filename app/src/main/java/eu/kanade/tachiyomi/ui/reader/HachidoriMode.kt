@@ -6,18 +6,21 @@ import io.github.pedrubik2000.hachidori.AnkiTarget
 import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.hachidori.RemoteBackend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
 object HachidoriMode {
     private const val STORE = "io.github.pedrubik2000.kumapie.mobile.hstore"
-    private const val ZIP = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.3/hachidori-android-0.5.3.zip"
-    private const val SHA = "7d90e497f9eeba3434bcd0322af6e713d3b5c9dfb8a39efd9dac1981d2c2c238"
+    private const val ZIP = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.4/hachidori-android-0.5.4.zip"
+    private const val SHA = "3c2cbbae4c200670058b40a76806cb1e8b98cfa78e300d91b215fb3e10bf1fb5"
 
     enum class Problem { NO_KUMAPIE, DOWNLOAD }
 
+    val browsed = MutableStateFlow<Long?>(null)
+
     fun get(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = RemoteBackend(context.applicationContext, STORE)
-        if (it.appAnki == null) it.appAnki = HachidoriAnki(context)::answer
+        if (it.appAnki == null) it.appAnki = HachidoriAnki(context) { note -> browsed.value = note }::answer
     }
 
     fun minesToKumahon(context: Context) = get(context).ankiTarget == AnkiTarget.APP
@@ -26,7 +29,10 @@ object HachidoriMode {
         val hachidori = get(context)
         val before = hachidori.ankiTarget
         hachidori.ankiTarget = if (kumahon) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        if (!kumahon || hachidori.presetAnki(HachidoriAnki.NAME, HachidoriAnki.NAME, HachidoriAnki.PRESET)) return@withContext true
+        if (!kumahon || hachidori.presetAnki(HachidoriAnki.NAME, HachidoriAnki.NAME, HachidoriAnki.PRESET)) {
+            if (kumahon) context.getSharedPreferences("hachidori_mode", Context.MODE_PRIVATE).edit().putString("preset", HachidoriAnki.PRESET.toString()).apply()
+            return@withContext true
+        }
         hachidori.ankiTarget = before
         false
     }
@@ -47,6 +53,9 @@ object HachidoriMode {
             }
         }
         hachidori.enabled = true
+        val prefs = context.getSharedPreferences("hachidori_mode", Context.MODE_PRIVATE)
+        val preset = HachidoriAnki.PRESET.toString()
+        if (minesToKumahon(context) && prefs.getString("preset", null) != preset && mineTo(context, true)) prefs.edit().putString("preset", preset).apply()
         null
     }
 

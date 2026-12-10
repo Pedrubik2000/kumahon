@@ -8,9 +8,10 @@ import kumahub.srs.Srs
 import org.json.JSONArray
 import org.json.JSONObject
 
-class HachidoriAnki(context: Context) {
+class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
     private val app = context.applicationContext
     private val srs get() = Cards.store(app)
+    private val media = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
     fun answer(request: JSONObject): JSONObject = runCatching {
         JSONObject().put("result", run(request.getString("action"), request.optJSONObject("params") ?: JSONObject())).put("error", JSONObject.NULL)
@@ -30,20 +31,28 @@ class HachidoriAnki(context: Context) {
         "canAddNotesWithErrorDetail" -> JSONArray(list(p, "notes").map { n ->
             problem(n)?.let { JSONObject().put("canAdd", false).put("error", it) } ?: JSONObject().put("canAdd", true)
         })
-        "addNote" -> p.getJSONObject("note").let { n -> problem(n)?.let(::error); add(fields(n)) }
-        "storeMediaFile" -> p.getString("filename")
+        "addNote" -> p.getJSONObject("note").let { n -> try { problem(n)?.let(::error); add(fields(n), picture(n)) } finally { media.clear() } }
+        "storeMediaFile" -> p.getString("filename").also { name -> p.optString("data").takeIf { it.isNotEmpty() && IMAGE.matches(name) }?.let { media[name] = android.util.Base64.decode(it, android.util.Base64.DEFAULT) } }
         "getMediaFilesNames" -> JSONArray()
-        "guiBrowse" -> JSONArray(find(p.getString("query")).map { it.id })
+        "guiBrowse" -> find(p.getString("query")).let { cards -> cards.firstOrNull()?.let { browse(it.note) }; JSONArray(cards.map { it.id }) }
         "multi" -> JSONArray(list(p, "actions").map { answer(it) })
         else -> error("unsupported action: $action")
     }
 
-    private fun add(f: Map<String, String>): Long {
+    private fun picture(n: JSONObject): ByteArray? {
+        val attached = n.optJSONArray("picture")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+            .firstNotNullOfOrNull { it.optString("data").takeIf(String::isNotEmpty)?.let { d -> android.util.Base64.decode(d, android.util.Base64.DEFAULT) } }
+        if (attached != null) return attached
+        val fields = n.getJSONObject("fields")
+        return fields.keys().asSequence().flatMap { SRC.findAll(fields.getString(it)).map { m -> m.groupValues[1] } }.firstNotNullOfOrNull { media[it] }
+    }
+
+    private fun add(f: Map<String, String>, image: ByteArray?): Long {
         val place = chimahon.ocr.KumapieLink.place
         val word = f["Word"].orEmpty()
         val reading = f["Reading"].orEmpty()
         val (isNew, card) = synchronized(srs.mineLock) {
-            (Cards.find(app, word, reading) == null) to Cards.addMined(app, word, reading, f["Sentence"].orEmpty(), f["Meaning"].orEmpty(), place?.first, place?.second)
+            (Cards.find(app, word, reading) == null) to Cards.addMined(app, word, reading, f["Sentence"].orEmpty(), f["Meaning"].orEmpty(), place?.first, place?.second, image = image)
         }
         if (isNew) com.canopus.chimareader.data.AnkiStatsStorage.addCard(app, "manga")
         SyncTrigger.request(app, "hachidori mine")
@@ -84,6 +93,7 @@ class HachidoriAnki(context: Context) {
         "Reading" to (runCatching { JSONObject(c.fields).optString("Reading") }.getOrNull() ?: ""),
         "Sentence" to c.sentence,
         "Meaning" to c.meaning,
+        "Picture" to "",
     )
 
     private fun fieldsJson(c: Srs.Card) = JSONObject().apply { values(c).entries.forEachIndexed { i, (k, v) -> put(k, JSONObject().put("value", v).put("order", i)) } }
@@ -106,10 +116,12 @@ class HachidoriAnki(context: Context) {
 
     companion object {
         const val NAME = "kumahon"
-        val FIELDS = listOf("Word", "Reading", "Sentence", "Meaning")
-        val PRESET = mapOf("Word" to "{expression}", "Reading" to "{reading}", "Sentence" to "{sentence}", "Meaning" to "{main-definition}")
+        val FIELDS = listOf("Word", "Reading", "Sentence", "Meaning", "Picture")
+        val PRESET = mapOf("Word" to "{expression}", "Reading" to "{reading}", "Sentence" to "{sentence}", "Meaning" to "{main-definition}", "Picture" to "{screenshot}")
         private const val VERSION = 6
         private val IMG = Regex("<img[^>]*>", RegexOption.IGNORE_CASE)
+        private val IMAGE = Regex(""".*\.(jpe?g|png|webp|avif|gif)""", RegexOption.IGNORE_CASE)
+        private val SRC = Regex("""<img[^>]*src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         private val TOKEN = Regex(""""((?:\\.|[^"\\])*)"|([^\s()"]+)""")
         private val COLON = Regex("""(?<!\\):""")
         private val IVL = Regex("""ivl>=(\d+)""")

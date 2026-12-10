@@ -510,6 +510,8 @@ class ReaderActivity : BaseActivity() {
             // chimahon: stock sheets, dialogs and menus of the glass reader inherit the dark Glass scheme (closed after the dialog `when`)
             GlassReaderTheme(glassUi) {
             val state by viewModel.state.collectAsState()
+            val browsedCard by HachidoriMode.browsed.collectAsState()
+            browsedCard?.let { eu.kanade.tachiyomi.ui.glass.review.GlassCardPage(it) { HachidoriMode.browsed.value = null } }
             val showPageNumber by readerPreferences.showPageNumber().collectAsState()
             val settingsScreenModel = remember {
                 ReaderSettingsScreenModel(
@@ -1208,6 +1210,7 @@ class ReaderActivity : BaseActivity() {
      * Called when the activity is destroyed. Cleans up the viewer, configuration and any view.
      */
     override fun onDestroy() {
+        HachidoriMode.browsed.value = null
         super.onDestroy()
         viewModel.state.value.viewer?.destroy()
         config = null
@@ -1253,12 +1256,21 @@ class ReaderActivity : BaseActivity() {
             clearActiveOcrBlock()
         }
         hachidori.onTapOutside = null
+        hachidori.scenePicture = {
+            viewModel.getCurrentPageBitmap()?.let { page ->
+                val scale = (1280f / maxOf(page.width, page.height)).coerceAtMost(1f)
+                val shown = if (scale < 1f) Bitmap.createScaledBitmap(page, (page.width * scale).toInt(), (page.height * scale).toInt(), true) else page
+                java.io.ByteArrayOutputStream().also { shown.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+                    .also { if (shown !== page) shown.recycle(); page.recycle() }
+            }
+        }
     }
 
     private fun dropHachidori() {
         HachidoriMode.get(this).run {
             onPopupShown = null
             onPopupHidden = null
+            scenePicture = null
             if (isShowing) hidePopup()
             detach(this@ReaderActivity)
         }
