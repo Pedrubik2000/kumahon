@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.data.ocr
 
 import android.content.Context
 import chimahon.ocr.LensClient
-import chimahon.ocr.OcrCacheManager
 import chimahon.ocr.OcrLanguage
 import chimahon.ocr.toTextBlocks
 import com.hippo.unifile.UniFile
@@ -48,7 +47,7 @@ class OcrManager(
     private val ocrStore: OcrStore = Injekt.get(),
     private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
 ) {
-    private val ocrCacheManager: OcrCacheManager = Injekt.get()
+    private val ocrFiles: OcrFiles = Injekt.get()
     private val lensClient: LensClient = Injekt.get()
 
     private val downloadManager: DownloadManager by lazy { Injekt.get() }
@@ -188,21 +187,21 @@ class OcrManager(
 
     suspend fun deleteOcrForChapter(manga: Manga, chapter: Chapter) {
         val source = sourceManager.get(manga.source) ?: return
-        ocrCacheManager.deleteOcrForChapter(manga, chapter, source)
+        ocrFiles.deleteForChapter(manga, chapter, source)
         chapterRepository.update(ChapterUpdate(id = chapter.id, isOcrReady = false))
     }
 
     suspend fun deleteOcrForManga(manga: Manga) {
         val source = sourceManager.get(manga.source) ?: return
-        ocrCacheManager.deleteOcrForManga(manga, source)
+        ocrFiles.deleteForManga(manga, source)
         // Note: Individual chapter isOcrReady flags will be stale but will be
         // corrected when chapters are re-fetched or when OCR is run again
     }
 
-    suspend fun getStorageSize(): String = ocrCacheManager.getReadableSize()
+    suspend fun getStorageSize(): String = ocrFiles.getReadableSize()
 
     suspend fun clearCache() {
-        ocrCacheManager.clear()
+        ocrFiles.clear()
     }
 
     fun clearPendingChapters(chapterIds: Collection<Long>) {
@@ -464,7 +463,7 @@ class OcrManager(
                 // cache probes. This must come from disk, not the reader-path
                 // memo: skipping a page marks it as done without a file backing
                 // it if the memo is stale (e.g. chapter deleted + re-downloaded).
-                val alreadyCachedPages = ocrCacheManager.getCachedPageIndexes(manga, chapter, source)
+                val alreadyCachedPages = ocrFiles.pageIndexesOnDisk(manga, chapter, source)
 
                 for (pageIndex in 0 until pageCount) {
                     if (stopRequested()) {
@@ -539,7 +538,7 @@ class OcrManager(
                     }
 
                     try {
-                        ocrCacheManager.saveOcrBlocks(
+                        ocrFiles.savePage(
                             manga = manga,
                             chapter = chapter,
                             source = source,
@@ -591,7 +590,7 @@ class OcrManager(
     ): Int {
         // isOcrReady is a persisted claim that every page has OCR on disk, so
         // this must be a fresh disk read, never a memoized one.
-        val cachedPages = ocrCacheManager.getCachedPageIndexes(manga, chapter, source)
+        val cachedPages = ocrFiles.pageIndexesOnDisk(manga, chapter, source)
         return (0 until pageCount).count { it in cachedPages }
     }
 

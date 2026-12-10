@@ -11,7 +11,6 @@ import chimahon.DictionaryRepository
 import chimahon.audio.WordAudioPreferences
 import chimahon.audio.WordAudioService
 import chimahon.ocr.LensClient
-import chimahon.ocr.OcrCacheManager
 import eu.kanade.domain.track.store.DelayedTrackingStore
 import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
@@ -27,6 +26,7 @@ import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.data.ocr.LocalOcrBridge
 import eu.kanade.tachiyomi.data.ocr.ModelDownloader
+import eu.kanade.tachiyomi.data.ocr.OcrFiles
 import eu.kanade.tachiyomi.data.ocr.OcrManager
 import eu.kanade.tachiyomi.data.ocr.OcrStore
 import eu.kanade.tachiyomi.data.saver.ImageSaver
@@ -187,7 +187,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { LocalOcrBridge(app) }
         addSingletonFactory { ModelDownloader(app, get<NetworkHelper>().client) }
         addSingletonFactory { OcrStore(app) }
-        addSingletonFactory { OcrCacheManager(app, get()) }
+        addSingletonFactory { OcrFiles(app, get()) }
         addSingletonFactory { OcrManager(app, get(), get()) }
 
         addSingletonFactory<SyncStatus> { SyncStatus() }

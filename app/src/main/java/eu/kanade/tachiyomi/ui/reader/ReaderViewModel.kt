@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.data.ocr.OcrFiles
 import eu.kanade.tachiyomi.data.ocr.isOcrAllowedForLanguage
 import eu.kanade.tachiyomi.data.ocr.retryWithBackoff
 import eu.kanade.tachiyomi.data.saver.Image
@@ -162,7 +163,7 @@ class ReaderViewModel @JvmOverloads constructor(
     // SY <--
 
     // Chimahon: OCR and dictionary
-    private val ocrCacheManager: chimahon.ocr.OcrCacheManager = Injekt.get(),
+    private val ocrFiles: OcrFiles = Injekt.get(),
     private val dictionaryPreferences: DictionaryPreferences = Injekt.get(),
     private val ocrManager: eu.kanade.tachiyomi.data.ocr.OcrManager = uy.kohesive.injekt.Injekt.get(),
     private val localFileSystem: tachiyomi.source.local.io.LocalSourceFileSystem = Injekt.get(),
@@ -1830,7 +1831,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val mangaSource = sourceManager.getOrStub(manga.source)
         val cacheKey = OcrCacheKey(chapterId = chapterId, pageIndex = page.index, ocrSource = ocrSource)
 
-        val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, mangaSource, page.index)
+        val diskBlocks = ocrFiles.loadPage(manga, domainChapter, mangaSource, page.index)
             ?: return null
 
         ocrCache.put(cacheKey, diskBlocks)
@@ -1948,7 +1949,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         if (ocrSource.usesPersistentCache) {
-            val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, source, page.index)
+            val diskBlocks = ocrFiles.loadPage(manga, domainChapter, source, page.index)
             if (diskBlocks != null) {
                 ocrCache.put(cacheKey, diskBlocks)
                 logcat { "OCR disk hit: chapter=$chapterId page=${page.index} blocks=${diskBlocks.size}" }
@@ -2016,7 +2017,7 @@ class ReaderViewModel @JvmOverloads constructor(
         language: String,
     ) {
         if (!ocrSource.usesPersistentCache) return
-        ocrCacheManager.saveOcrBlocks(manga, chapter, source, pageIndex, blocks, language)
+        ocrFiles.savePage(manga, chapter, source, pageIndex, blocks, language)
     }
 
     @Immutable

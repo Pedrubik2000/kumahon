@@ -1,6 +1,8 @@
-package chimahon.ocr
+package eu.kanade.tachiyomi.data.ocr
 
 import android.content.Context
+import chimahon.ocr.OcrFileData
+import chimahon.ocr.OcrTextBlock
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -24,7 +26,7 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import java.io.File
 
-class OcrCacheManagerTest {
+class OcrFilesTest {
 
     @TempDir
     lateinit var tempDir: File
@@ -56,14 +58,14 @@ class OcrCacheManagerTest {
         downloadManager: DownloadManager = mockk {
             every { isChapterDownloaded(any(), any(), any(), any(), any(), any()) } returns false
         },
-    ): OcrCacheManager {
+    ): OcrFiles {
         val context = mockk<Context> {
             every { filesDir } returns tempDir
         }
         val downloadCache = mockk<DownloadCache> {
             every { changes } returns downloadChanges
         }
-        return OcrCacheManager(
+        return OcrFiles(
             context = context,
             json = json,
             downloadManager = downloadManager,
@@ -97,8 +99,8 @@ class OcrCacheManagerTest {
         // Build the on-disk fixture with a separate manager so the manager under
         // test starts with a cold memo.
         newManager().apply {
-            saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
-            saveOcrBlocks(manga, chapter, source, pageIndex = 1, blocks = listOf(block("page1")), language = "ja")
+            savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+            savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("page1")), language = "ja")
         }
 
         val downloadProvider = mockk<DownloadProvider> {
@@ -106,16 +108,16 @@ class OcrCacheManagerTest {
         }
         val manager = newManager(downloadProvider)
 
-        assertEquals(listOf(block("page0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // Deleting the app-private backing file proves page 1 is answered from the
         // memo, with no disk read. Internal storage has no writer other than
-        // OcrCacheManager itself, so this staleness cannot occur in production;
+        // OcrFiles itself, so this staleness cannot occur in production;
         // the download side, which can change underneath us, is covered by the
         // invalidation tests below.
         internalCacheFile(3L).delete()
-        assertEquals(listOf(block("page1")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 1))
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 2))
+        assertEquals(listOf(block("page1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 2))
 
         // The chapter location was resolved once for the whole chapter, not per page.
         verify(exactly = 1) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
@@ -126,27 +128,27 @@ class OcrCacheManagerTest {
         val chapter = chapter(4L)
         val manager = newManager()
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v1")), language = "ja")
-        assertEquals(listOf(block("v1")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v1")), language = "ja")
+        assertEquals(listOf(block("v1")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // Overwrite the page; the memoized entry must serve the new data.
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v2")), language = "ja")
-        assertEquals(listOf(block("v2")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v2")), language = "ja")
+        assertEquals(listOf(block("v2")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // A fresh manager (cold memo) must read the same data back from disk.
-        assertEquals(listOf(block("v2")), newManager().loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("v2")), newManager().loadPage(manga, chapter, source, pageIndex = 0))
     }
 
     @Test
-    fun `deleteOcrForChapter invalidates the memo`() = runTest {
+    fun `deleteForChapter invalidates the memo`() = runTest {
         val chapter = chapter(5L)
         val manager = newManager()
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
-        assertEquals(listOf(block("page0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+        assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        manager.deleteOcrForChapter(manga, chapter, source)
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.deleteForChapter(manga, chapter, source)
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
     }
 
     @Test
@@ -159,13 +161,13 @@ class OcrCacheManagerTest {
         }
 
         val manager = newManager()
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
 
         // The save must abort rather than overwrite the unreadable file.
         assertEquals(corruptContent, internalCacheFile(6L).readText())
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
     }
 
     @Test
@@ -176,13 +178,13 @@ class OcrCacheManagerTest {
         val manager = newManager(downloadProvider)
 
         // Load 5 chapters: one more than the memo holds, evicting the first.
-        (1L..5L).forEach { manager.loadOcrBlocks(manga, chapter(it), source, pageIndex = 0) }
+        (1L..5L).forEach { manager.loadPage(manga, chapter(it), source, pageIndex = 0) }
         verify(exactly = 5) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
 
         // Chapter 1 was evicted, so it resolves again; chapter 5 is still memoized.
-        manager.loadOcrBlocks(manga, chapter(1L), source, pageIndex = 0)
+        manager.loadPage(manga, chapter(1L), source, pageIndex = 0)
         verify(exactly = 6) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
-        manager.loadOcrBlocks(manga, chapter(5L), source, pageIndex = 0)
+        manager.loadPage(manga, chapter(5L), source, pageIndex = 0)
         verify(exactly = 6) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
     }
 
@@ -194,7 +196,7 @@ class OcrCacheManagerTest {
         downloadProvider: DownloadProvider = mockk {
             every { findChapterDir(any(), any(), any(), any(), any()) } answers { findChapterDir() }
         },
-    ): Pair<OcrCacheManager, DownloadProvider> {
+    ): Pair<OcrFiles, DownloadProvider> {
         val downloadManager = mockk<DownloadManager> {
             every { isChapterDownloaded(any(), any(), any(), any(), any(), any()) } answers { isDownloaded() }
         }
@@ -208,24 +210,24 @@ class OcrCacheManagerTest {
         val chapterDir = UniFile.fromFile(chapterDirFile)!!
         val (manager, downloadProvider) = downloadedManager({ chapterDir }, { true })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("dl0")), language = "ja")
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("dl0")), language = "ja")
 
         // The write landed in the chapter directory, not internal storage.
         assertTrue(File(chapterDirFile, ".ocr_cache.json").exists())
         assertFalse(internalCacheFile(7L).exists())
 
-        assertEquals(listOf(block("dl0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("dl0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // A second save reuses the memoized parse as its read-modify-write base;
         // a second read is a memo hit. Resolutions: save, load, save.
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 1, blocks = listOf(block("dl1")), language = "ja")
-        assertEquals(listOf(block("dl1")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 1))
+        manager.savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("dl1")), language = "ja")
+        assertEquals(listOf(block("dl1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
         verify(exactly = 3) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
 
         // A cold manager reads both pages back from the file itself.
         val (coldManager, _) = downloadedManager({ chapterDir }, { true })
-        assertEquals(listOf(block("dl0")), coldManager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
-        assertEquals(listOf(block("dl1")), coldManager.loadOcrBlocks(manga, chapter, source, pageIndex = 1))
+        assertEquals(listOf(block("dl0")), coldManager.loadPage(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("dl1")), coldManager.loadPage(manga, chapter, source, pageIndex = 1))
     }
 
     @Test
@@ -236,11 +238,11 @@ class OcrCacheManagerTest {
         val cbz = UniFile.fromFile(mangaDirFile)!!.findFile("Chapter 9.cbz")!!
         val (manager, _) = downloadedManager({ cbz }, { true })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("cbz0")), language = "ja")
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("cbz0")), language = "ja")
 
         val sidecar = File(mangaDirFile, "Chapter 9.cbz.ocr.json")
         assertTrue(sidecar.exists())
-        assertEquals(listOf(block("cbz0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("cbz0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // Corrupt the sidecar behind the manager's back and invalidate: reads
         // fail soft and a save must abort rather than overwrite the file.
@@ -248,8 +250,8 @@ class OcrCacheManagerTest {
         sidecar.writeText(corruptContent)
         downloadChanges.emit(Unit)
 
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 1, blocks = listOf(block("cbz1")), language = "ja")
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("cbz1")), language = "ja")
         assertEquals(corruptContent, sidecar.readText())
     }
 
@@ -262,20 +264,20 @@ class OcrCacheManagerTest {
         var downloaded = true
         val (manager, _) = downloadedManager({ currentDir }, { downloaded })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
-        assertEquals(listOf(block("page0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+        assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // DownloadManager deletes the chapter dir (and the OCR file inside it)
-        // without telling OcrCacheManager. Until the downloads index reports the
+        // without telling OcrFiles. Until the downloads index reports the
         // change the memo may still answer - that window is the accepted bound...
         chapterDirFile.deleteRecursively()
         currentDir = null
         downloaded = false
-        assertEquals(listOf(block("page0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // ...and the DownloadCache change event closes it.
         downloadChanges.emit(Unit)
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // Re-download: fresh chapter dir with no OCR data. No ghost of the old
         // parse may survive.
@@ -283,12 +285,12 @@ class OcrCacheManagerTest {
         currentDir = UniFile.fromFile(chapterDirFile)
         downloaded = true
         downloadChanges.emit(Unit)
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
-        assertEquals(emptySet<Int>(), manager.getCachedPageIndexes(manga, chapter, source))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
+        assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
     }
 
     @Test
-    fun `getCachedPageIndexes bypasses the memo and reflects disk truth`() = runTest {
+    fun `pageIndexesOnDisk bypasses the memo and reflects disk truth`() = runTest {
         val chapter = chapter(12L)
         val chapterDirFile = File(tempDir, "downloads/Manga/Chapter 12")
         chapterDirFile.mkdirs()
@@ -296,8 +298,8 @@ class OcrCacheManagerTest {
         var downloaded = true
         val (manager, _) = downloadedManager({ currentDir }, { downloaded })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
-        assertEquals(listOf(block("page0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+        assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // The chapter dir vanishes with NO invalidation event (mid-window). The
         // OCR queue's completeness check must still see the truth: if it trusted
@@ -306,10 +308,10 @@ class OcrCacheManagerTest {
         chapterDirFile.deleteRecursively()
         currentDir = null
         downloaded = false
-        assertEquals(emptySet<Int>(), manager.getCachedPageIndexes(manga, chapter, source))
+        assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
 
         // The fresh parse re-primed the memo, so the reader path agrees now too.
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
     }
 
     @Test
@@ -320,21 +322,21 @@ class OcrCacheManagerTest {
         var currentDir = dirA
         val (manager, _) = downloadedManager({ UniFile.fromFile(currentDir) }, { true })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("a0")), language = "ja")
-        assertEquals(listOf(block("a0")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("a0")), language = "ja")
+        assertEquals(listOf(block("a0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
         // The chapter now resolves to a different location (e.g. storage moved).
         // The save must base itself on the new file, not the memoized parse of
         // the old one, so page 0 of the old location must not leak into it.
         currentDir = dirB
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 1, blocks = listOf(block("b1")), language = "ja")
+        manager.savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("b1")), language = "ja")
 
-        val dataB = json.decodeFromString<OcrChapterData>(File(dirB, ".ocr_cache.json").readText())
+        val dataB = json.decodeFromString<OcrFileData>(File(dirB, ".ocr_cache.json").readText())
         assertEquals(setOf(1), dataB.pages.keys)
 
         // The refreshed memo describes the new location.
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
-        assertEquals(listOf(block("b1")), manager.loadOcrBlocks(manga, chapter, source, pageIndex = 1))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
+        assertEquals(listOf(block("b1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
     }
 
     @Test
@@ -356,13 +358,13 @@ class OcrCacheManagerTest {
         }
         val (manager, _) = downloadedManager({ chapterDir }, { true })
 
-        manager.saveOcrBlocks(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
+        manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
 
         // Nothing reached disk, so nothing may be served from memory either:
         // otherwise the page would read back fine until the process restarts,
         // and the OCR queue would skip it forever after.
-        assertNull(manager.loadOcrBlocks(manga, chapter, source, pageIndex = 0))
-        assertEquals(emptySet<Int>(), manager.getCachedPageIndexes(manga, chapter, source))
+        assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
+        assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
         assertFalse(internalCacheFile(8L).exists())
     }
 }

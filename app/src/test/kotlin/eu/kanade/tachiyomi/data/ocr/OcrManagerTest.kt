@@ -4,7 +4,6 @@ package eu.kanade.tachiyomi.data.ocr
 
 import android.content.Context
 import chimahon.ocr.LensClient
-import chimahon.ocr.OcrCacheManager
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
@@ -51,7 +50,7 @@ class OcrManagerTest {
             every { parallelOcrLimitPref.changes() } returns changesFlow
 
             Injekt.addSingletonFactory<DictionaryPreferences> { dictionaryPreferences }
-            Injekt.addSingletonFactory<OcrCacheManager> { mockk(relaxed = true) }
+            Injekt.addSingletonFactory<OcrFiles> { mockk(relaxed = true) }
             Injekt.addSingletonFactory<LensClient> { mockk(relaxed = true) }
             Injekt.addSingletonFactory<DownloadManager> { mockk(relaxed = true) }
             Injekt.addSingletonFactory<DownloadProvider> { mockk(relaxed = true) }

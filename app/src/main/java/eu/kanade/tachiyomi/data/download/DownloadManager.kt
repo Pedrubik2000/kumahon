@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.download
 import android.content.Context
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.ocr.OcrManager
+import eu.kanade.tachiyomi.data.ocr.archiveOcrStorage
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
 import kotlinx.coroutines.flow.Flow
@@ -287,9 +288,8 @@ class DownloadManager(
 
             val (mangaDir, chapterDirs) = provider.findChapterDirs(filteredChapters, manga, source)
             chapterDirs.forEach { chapterDir ->
-                // Delete OCR sidecar files for CBZ
                 if (chapterDir.name?.endsWith(".cbz") == true) {
-                    chapterDir.parentFile?.findFile("${chapterDir.name}.ocr.json")?.delete()
+                    archiveOcrStorage(chapterDir).delete()
                 }
                 chapterDir.delete()
             }
