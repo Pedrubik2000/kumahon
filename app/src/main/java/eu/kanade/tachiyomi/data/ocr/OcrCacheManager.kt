@@ -2,7 +2,6 @@ package chimahon.ocr
 
 import android.content.Context
 import android.text.format.Formatter
-import chimahon.ocr.OcrBlockData
 import chimahon.ocr.OcrPageData
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadCache
@@ -262,7 +261,7 @@ class OcrCacheManager(
             val isDownloaded = isChapterDownloaded(manga, chapter, source)
 
             val newPage = OcrPageData(
-                blocks = blocks.map { it.toBlockData() },
+                blocks = blocks,
                 language = language,
                 version = CURRENT_VERSION,
             )
@@ -360,7 +359,7 @@ class OcrCacheManager(
             val memo = getOrLoadChapterLocked(manga, chapter, source)
             val pageData = memo.downloadData?.pages?.get(pageIndex)
                 ?: memo.internalData?.pages?.get(pageIndex)
-            pageData?.blocks?.map { it.toTextBlock() }
+            pageData?.blocks
         }
     }
 
@@ -648,61 +647,6 @@ class OcrCacheManager(
             logcat(LogPriority.ERROR, e) { "OcrCache: Failed to save to internal storage" }
             null
         }
-    }
-
-    private fun OcrTextBlock.toBlockData() = OcrBlockData(
-        xmin = xmin,
-        ymin = ymin,
-        xmax = xmax,
-        ymax = ymax,
-        lines = lines,
-        vertical = vertical,
-        lineGeometries = lineGeometries?.map { lg ->
-            chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-        },
-        language = language,
-    )
-
-    private fun OcrBlockData.toTextBlock() = OcrTextBlock(
-        xmin = xmin,
-        ymin = ymin,
-        xmax = xmax,
-        ymax = ymax,
-        lines = lines,
-        vertical = vertical,
-        lineGeometries = lineGeometries?.map { lg ->
-            chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-        },
-        language = language,
-    )
-
-    // Legacy methods for backward compatibility during migration
-    @Deprecated("Use new method with Manga, Chapter, Source parameters")
-    suspend fun saveOcrBlocks(
-        mangaId: Long,
-        chapterUrl: String,
-        pageIndex: Int,
-        blocks: List<OcrTextBlock>,
-        language: String,
-    ) {
-        // Legacy - no-op, will be removed
-    }
-
-    @Deprecated("Use new method with Manga, Chapter, Source parameters")
-    suspend fun loadOcrBlocks(
-        mangaId: Long,
-        chapterUrl: String,
-        pageIndex: Int,
-    ): List<OcrTextBlock>? = null
-
-    @Deprecated("Use new method with Manga, Chapter, Source parameters")
-    suspend fun deleteOcrForChapter(mangaId: Long, chapterUrl: String) {
-        // Legacy - no-op
-    }
-
-    @Deprecated("Use new method with Manga, Chapter, Source parameters")
-    suspend fun deleteOcrForManga(mangaId: Long) {
-        // Legacy - no-op
     }
 }
 

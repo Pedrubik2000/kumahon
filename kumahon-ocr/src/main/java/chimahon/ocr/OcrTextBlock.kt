@@ -1,5 +1,7 @@
 package chimahon.ocr
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,24 +14,13 @@ data class OcrLineGeometry(
 )
 
 @Serializable
-data class OcrBlockData(
-    val xmin: Float,
-    val ymin: Float,
-    val xmax: Float,
-    val ymax: Float,
-    val lines: List<String>,
-    val vertical: Boolean,
-    val lineGeometries: List<OcrLineGeometry>? = null,
-    val language: String = "",
-)
-
-@Serializable
 data class OcrPageData(
-    val blocks: List<OcrBlockData>,
+    val blocks: List<OcrTextBlock>,
     val language: String,
     val version: Int = 2,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class OcrTextBlock(
     val xmin: Float,
@@ -37,7 +28,7 @@ data class OcrTextBlock(
     val xmax: Float,
     val ymax: Float,
     val lines: List<String>,
-    val vertical: Boolean = false,
+    @EncodeDefault val vertical: Boolean = false,
     val lineGeometries: List<OcrLineGeometry>? = null,
     val language: String = "",
 )

@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.data.ocr
 
 import android.graphics.Bitmap
+import chimahon.ocr.EngineLine
+import chimahon.ocr.ImageChunk
 import chimahon.ocr.LensClient
+import chimahon.ocr.OcrDebugResult
 import chimahon.ocr.OcrLanguage
 import chimahon.ocr.OcrResult
 import chimahon.ocr.processImageWithChunks
@@ -29,55 +32,35 @@ suspend fun recognizePage(
     bytes: ByteArray,
     language: OcrLanguage,
     engineType: OcrEngineType? = null,
-): List<OcrResult> {
-    val dictPrefs = Injekt.get<eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences>()
-    val resolvedEngineType = engineType ?: OcrEngineType.fromPreference(dictPrefs.ocrEngine().get())
-
-    if (resolvedEngineType == OcrEngineType.LOCAL) {
-        val localOcrBridge = Injekt.get<LocalOcrBridge>()
-        val modelDownloader = Injekt.get<ModelDownloader>()
-        if (!modelDownloader.isDownloaded) {
-            logcat("KumahonOcr", LogPriority.WARN) { "local selected but models not downloaded, triggering download" }
-            modelDownloader.triggerDownload()
-            return emptyList()
-        }
-        if (!localOcrBridge.isAvailable) {
-            logcat("KumahonOcr", LogPriority.WARN) { "local engine not available" }
-            return emptyList()
-        }
-        if (!localOcrBridge.isInitialized) {
-            localOcrBridge.init()
-        }
-        if (!localOcrBridge.isInitialized) {
-            logcat("KumahonOcr", LogPriority.WARN) { "local engine failed to initialize" }
-            return emptyList()
-        }
-        val result = processImageWithChunks(bytes, language) { chunk ->
-            val chunkBytes = withContext(Dispatchers.Default) {
-                chunk.bitmap.toJpegBytes(85)
-            }
-            val lines = localOcrBridge.recognize(chunkBytes, language)
-            chunk.bitmap.recycle()
-            lines
-        }
-        if (result.isEmpty()) {
-            logcat("KumahonOcr", LogPriority.WARN) { "local engine returned no results" }
-            return emptyList()
-        }
-        logcat("KumahonOcr", LogPriority.INFO) { "OCR engine=local lang=${language.bcp47} merged=${result.size}" }
-        return result.dropNonJapanese(language)
-    }
-
-    val lensClient = Injekt.get<LensClient>()
-    val debugResult = lensClient.getDebugOcrData(bytes = bytes, language = language)
-    logLensResult(language, debugResult)
-    return debugResult.mergedResults.dropNonJapanese(language)
-}
+): List<OcrResult> = recognize(
+    language = language,
+    engineType = engineType,
+    local = { processor ->
+        processImageWithChunks(bytes, language) { chunk -> processor(chunk).also { chunk.bitmap.recycle() } }
+    },
+    cloud = { lens -> lens.getDebugOcrData(bytes = bytes, language = language) },
+)
 
 suspend fun recognizePage(
     bitmap: Bitmap,
     language: OcrLanguage,
     engineType: OcrEngineType? = null,
+): List<OcrResult> = recognize(
+    language = language,
+    engineType = engineType,
+    local = { processor ->
+        processImageWithChunks(bitmap, language) { chunk ->
+            processor(chunk).also { if (chunk.bitmap !== bitmap) chunk.bitmap.recycle() }
+        }
+    },
+    cloud = { lens -> lens.getDebugOcrData(bitmap = bitmap, language = language) },
+)
+
+private suspend fun recognize(
+    language: OcrLanguage,
+    engineType: OcrEngineType?,
+    local: suspend (suspend (ImageChunk) -> List<EngineLine>) -> List<OcrResult>,
+    cloud: suspend (LensClient) -> OcrDebugResult,
 ): List<OcrResult> {
     val dictPrefs = Injekt.get<eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences>()
     val resolvedEngineType = engineType ?: OcrEngineType.fromPreference(dictPrefs.ocrEngine().get())
@@ -101,13 +84,11 @@ suspend fun recognizePage(
             logcat("KumahonOcr", LogPriority.WARN) { "local engine failed to initialize" }
             return emptyList()
         }
-        val result = processImageWithChunks(bitmap, language) { chunk ->
+        val result = local { chunk ->
             val chunkBytes = withContext(Dispatchers.Default) {
                 chunk.bitmap.toJpegBytes(85)
             }
-            val lines = localOcrBridge.recognize(chunkBytes, language)
-            if (chunk.bitmap !== bitmap) chunk.bitmap.recycle()
-            lines
+            localOcrBridge.recognize(chunkBytes, language)
         }
         if (result.isEmpty()) {
             logcat("KumahonOcr", LogPriority.WARN) { "local engine returned no results" }
@@ -117,8 +98,7 @@ suspend fun recognizePage(
         return result.dropNonJapanese(language)
     }
 
-    val lensClient = Injekt.get<LensClient>()
-    val debugResult = lensClient.getDebugOcrData(bitmap = bitmap, language = language)
+    val debugResult = cloud(Injekt.get<LensClient>())
     logLensResult(language, debugResult)
     return debugResult.mergedResults.dropNonJapanese(language)
 }
@@ -128,7 +108,7 @@ private val japaneseChar = Regex("[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900
 internal fun List<OcrResult>.dropNonJapanese(language: OcrLanguage): List<OcrResult> =
     if (language == OcrLanguage.JAPANESE) filter { japaneseChar.containsMatchIn(it.text) } else this
 
-private fun logLensResult(language: OcrLanguage, result: chimahon.ocr.OcrDebugResult) {
+private fun logLensResult(language: OcrLanguage, result: OcrDebugResult) {
     logcat("KumahonOcr", LogPriority.INFO) {
         "OCR engine=cloud(lens) lang=${language.bcp47} chunks=${result.rawChunks.size} " +
             "rawLines=${result.rawChunks.sumOf { it.lines.size }} merged=${result.mergedResults.size}"

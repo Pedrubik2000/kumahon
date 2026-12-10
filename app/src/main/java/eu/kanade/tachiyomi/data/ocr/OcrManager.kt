@@ -4,6 +4,7 @@ import android.content.Context
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrCacheManager
 import chimahon.ocr.OcrLanguage
+import chimahon.ocr.toTextBlocks
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -36,7 +37,6 @@ import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import chimahon.ocr.OcrTextBlock as ChimahonOcrTextBlock
 
 class OcrManager(
     private val context: Context,
@@ -522,37 +522,7 @@ class OcrManager(
                         val result = retryWithBackoff(times = 3) {
                             recognizePage(bytes = bytes, language = ocrLang)
                         }
-                        result.mapNotNull { r ->
-                            val bbox = r.tightBoundingBox
-                            val xmin = bbox.x.toFloat().coerceIn(0f, 1f)
-                            val ymin = bbox.y.toFloat().coerceIn(0f, 1f)
-                            val xmax = (bbox.x + bbox.width).toFloat().coerceIn(0f, 1f)
-                            val ymax = (bbox.y + bbox.height).toFloat().coerceIn(0f, 1f)
-
-                            val lineGeometries = r.constituentBoxes?.map { lineBox ->
-                                OcrLineGeometry(
-                                    xmin = lineBox.x.toFloat().coerceIn(0f, 1f),
-                                    ymin = lineBox.y.toFloat().coerceIn(0f, 1f),
-                                    xmax = (lineBox.x + lineBox.width).toFloat().coerceIn(0f, 1f),
-                                    ymax = (lineBox.y + lineBox.height).toFloat().coerceIn(0f, 1f),
-                                    rotation = (lineBox.rotation ?: 0.0).toFloat(),
-                                )
-                            }
-
-                            if (xmax <= xmin || ymax <= ymin) {
-                                null
-                            } else {
-                                OcrTextBlock(
-                                    xmin = xmin,
-                                    ymin = ymin,
-                                    xmax = xmax,
-                                    ymax = ymax,
-                                    lines = r.text.split("\n").filter { it.isNotBlank() },
-                                    vertical = r.forcedOrientation == "vertical",
-                                    lineGeometries = lineGeometries,
-                                )
-                            }
-                        }
+                        result.toTextBlocks()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -574,19 +544,7 @@ class OcrManager(
                             chapter = chapter,
                             source = source,
                             pageIndex = pageIndex,
-                            blocks = blocks.map {
-                                ChimahonOcrTextBlock(
-                                    xmin = it.xmin,
-                                    ymin = it.ymin,
-                                    xmax = it.xmax,
-                                    ymax = it.ymax,
-                                    lines = it.lines,
-                                    vertical = it.vertical,
-                                    lineGeometries = it.lineGeometries?.map { lg ->
-                                        chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                                    },
-                                )
-                            },
+                            blocks = blocks,
                             language = OcrLanguage.JAPANESE.bcp47,
                         )
                     } catch (e: Exception) {
@@ -676,24 +634,6 @@ class OcrManager(
             else -> null
         }
     }
-
-    data class OcrLineGeometry(
-        val xmin: Float,
-        val ymin: Float,
-        val xmax: Float,
-        val ymax: Float,
-        val rotation: Float = 0f,
-    )
-
-    data class OcrTextBlock(
-        val xmin: Float,
-        val ymin: Float,
-        val xmax: Float,
-        val ymax: Float,
-        val lines: List<String>,
-        val vertical: Boolean = false,
-        val lineGeometries: List<OcrLineGeometry>? = null,
-    )
 }
 
 interface ChapterImageProvider : AutoCloseable {

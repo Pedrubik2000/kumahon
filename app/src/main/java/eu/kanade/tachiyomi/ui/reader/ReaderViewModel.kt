@@ -14,6 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chimahon.ocr.OcrBitmapDecoder
+import chimahon.ocr.toTextBlocks
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.model.toDbChapter
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
@@ -1830,7 +1831,6 @@ class ReaderViewModel @JvmOverloads constructor(
         val cacheKey = OcrCacheKey(chapterId = chapterId, pageIndex = page.index, ocrSource = ocrSource)
 
         val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, mangaSource, page.index)
-            ?.map { it.toViewerBlock() }
             ?: return null
 
         ocrCache.put(cacheKey, diskBlocks)
@@ -1950,9 +1950,9 @@ class ReaderViewModel @JvmOverloads constructor(
         if (ocrSource.usesPersistentCache) {
             val diskBlocks = ocrCacheManager.loadOcrBlocks(manga, domainChapter, source, page.index)
             if (diskBlocks != null) {
-                ocrCache.put(cacheKey, diskBlocks.map { it.toViewerBlock() })
+                ocrCache.put(cacheKey, diskBlocks)
                 logcat { "OCR disk hit: chapter=$chapterId page=${page.index} blocks=${diskBlocks.size}" }
-                return diskBlocks.map { it.toViewerBlock() }
+                return diskBlocks
             }
         }
 
@@ -1972,38 +1972,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 )
             }
 
-            val blocks = ocrResults.mapNotNull { result ->
-                val bbox = result.tightBoundingBox
-                val xmin = bbox.x.toFloat().coerceIn(0f, 1f)
-                val ymin = bbox.y.toFloat().coerceIn(0f, 1f)
-                val xmax = (bbox.x + bbox.width).toFloat().coerceIn(0f, 1f)
-                val ymax = (bbox.y + bbox.height).toFloat().coerceIn(0f, 1f)
-
-                val lineGeometries = result.constituentBoxes?.map { lineBox ->
-                    eu.kanade.tachiyomi.ui.reader.viewer.OcrLineGeometry(
-                        xmin = lineBox.x.toFloat().coerceIn(0f, 1f),
-                        ymin = lineBox.y.toFloat().coerceIn(0f, 1f),
-                        xmax = (lineBox.x + lineBox.width).toFloat().coerceIn(0f, 1f),
-                        ymax = (lineBox.y + lineBox.height).toFloat().coerceIn(0f, 1f),
-                        rotation = (lineBox.rotation ?: 0.0).toFloat(),
-                    )
-                }
-
-                if (xmax <= xmin || ymax <= ymin) {
-                    null
-                } else {
-                    eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock(
-                        xmin = xmin,
-                        ymin = ymin,
-                        xmax = xmax,
-                        ymax = ymax,
-                        lines = result.text.split("\n").filter { it.isNotBlank() },
-                        vertical = result.forcedOrientation == "vertical",
-                        lineGeometries = lineGeometries,
-                        language = ocrLang.bcp47,
-                    )
-                }
-            }
+            val blocks = ocrResults.toTextBlocks(ocrLang.bcp47)
 
             savePersistentOcrBlocks(
                 ocrSource = ocrSource,
@@ -2011,20 +1980,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 chapter = domainChapter,
                 source = source,
                 pageIndex = page.index,
-                blocks = blocks.map {
-                    chimahon.ocr.OcrTextBlock(
-                        xmin = it.xmin,
-                        ymin = it.ymin,
-                        xmax = it.xmax,
-                        ymax = it.ymax,
-                        lines = it.lines,
-                        vertical = it.vertical,
-                        lineGeometries = it.lineGeometries?.map { lg ->
-                            chimahon.ocr.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-                        },
-                        language = it.language,
-                    )
-                },
+                blocks = blocks,
                 language = ocrLang.bcp47,
             )
 
@@ -2309,21 +2265,6 @@ class ReaderViewModel @JvmOverloads constructor(
             if (knownChars > 0) knownChars else fallbackCharsPerPage.toInt()
         }
     }
-}
-
-private fun chimahon.ocr.OcrTextBlock.toViewerBlock(): eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock {
-    return eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock(
-        xmin = xmin,
-        ymin = ymin,
-        xmax = xmax,
-        ymax = ymax,
-        lines = lines,
-        vertical = vertical,
-        lineGeometries = lineGeometries?.map { lg ->
-            eu.kanade.tachiyomi.ui.reader.viewer.OcrLineGeometry(lg.xmin, lg.ymin, lg.xmax, lg.ymax, lg.rotation)
-        },
-        language = language,
-    )
 }
 
 private const val OCR_SCAN_WORKERS = 2
