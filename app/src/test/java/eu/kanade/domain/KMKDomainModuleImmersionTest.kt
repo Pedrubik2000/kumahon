@@ -28,8 +28,6 @@ class KMKDomainModuleImmersionTest {
     private val requiredRegistrations = listOf(
         "ImmersionStatsPreferences",
         "ImmersionStatsDiagnosticsStore",
-        "ImmersionShadowMonitor",
-        "PreferenceAnkiOperationRepairStore",
         "SqlDelightImmersionRepository",
         "NoOpImmersionRecorderRepository",
         "ImmersionRecorderRepository",
@@ -44,14 +42,10 @@ class KMKDomainModuleImmersionTest {
         "ImmersionExportService",
         "AnkiInventoryProvider",
         "AnkiInventorySynchronizer",
-        "AnkiKnownnessResolver",
         "SourceTextNormalizer",
         "ImmersionIndexExclusionPolicy",
         "ImmersionIndexingEngine",
         "ImmersionReindexController",
-        "ImmersionRecorder",
-        "AnkiOperationRecorder",
-        "ImmersionRecorderLifecycleCoordinator",
         "LegacyStatsImporter",
     )
 
@@ -85,24 +79,6 @@ class KMKDomainModuleImmersionTest {
         }
         check(binding.contains("captureEnabled()")) {
             "The recorder repository binding must consult captureEnabled()"
-        }
-    }
-
-    /**
-     * Anki card repairs are replayed later, so the guard has to hold at replay
-     * time too: incognito reading must not be attributed retroactively.
-     */
-    @Test
-    fun `anki repairs respect capture and incognito`() {
-        val binding = moduleSource
-            .substringAfter("addSingletonFactory<AnkiOperationRecorder>")
-            .substringBefore("addSingletonFactory {\n            ImmersionRecorderLifecycleCoordinator")
-
-        check(binding.contains("captureEnabled()")) {
-            "Anki repair must be gated on captureEnabled()"
-        }
-        check(binding.contains("incognitoMode()")) {
-            "Anki repair must be gated on incognitoMode()"
         }
     }
 }

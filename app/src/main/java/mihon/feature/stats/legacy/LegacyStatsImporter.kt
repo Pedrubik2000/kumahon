@@ -486,10 +486,6 @@ class LegacyStatsImporter(
         private val PARSER_JSON = Json {
             ignoreUnknownKeys = true
         }
-        private val REPORT_JSON = Json {
-            prettyPrint = true
-            encodeDefaults = true
-        }
     }
 }
 

@@ -361,11 +361,6 @@ class AnkiInventorySynchronizer(
     )
 }
 
-data class AnkiKnownness(
-    val tier: MaturityTier,
-    val snapshotCompletedAtEpochMillis: Long?,
-)
-
 data class AnkiCoverage(
     val encountered: Long,
     val covered: Long,
@@ -374,28 +369,6 @@ data class AnkiCoverage(
         require(encountered >= 0)
         require(covered >= 0)
         require(covered <= encountered)
-    }
-}
-
-class AnkiKnownnessResolver(
-    private val repository: ImmersionAnkiRepository,
-) {
-    suspend fun character(
-        enabled: Boolean,
-        profileId: String,
-        codePoint: UnicodeCodePoint,
-        aggregation: AnkiMaturityAggregation = AnkiMaturityAggregation.MAX_INTERVAL,
-    ): AnkiKnownness {
-        if (!enabled) return AnkiKnownness(MaturityTier.UNAVAILABLE, null)
-        val snapshot = repository.getCurrentSnapshot(profileId)
-            ?: return AnkiKnownness(MaturityTier.UNKNOWN, null)
-        val items = repository.findCharacterItems(profileId, codePoint)
-        val tier = if (items.isEmpty()) {
-            if (snapshot.isStale) MaturityTier.STALE else MaturityTier.UNKNOWN
-        } else {
-            aggregateMaturity(items.map(ImmersionAnkiItem::maturityTier), aggregation)
-        }
-        return AnkiKnownness(tier, snapshot.completedAtEpochMillis)
     }
 }
 

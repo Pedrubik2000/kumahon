@@ -86,25 +86,6 @@ enum class ImmersionPortableCellKind {
 }
 
 @Serializable
-data class ImmersionMergeReport(
-    val insertedRows: Long,
-    val unchangedRows: Long,
-    val skippedByTombstoneRows: Long,
-    val quarantinedConflicts: Long,
-    val rebuiltRollupRows: Long,
-    val disposition: ImmersionMergeDisposition,
-    val verification: ImmersionMergeVerification,
-) {
-    init {
-        require(insertedRows >= 0)
-        require(unchangedRows >= 0)
-        require(skippedByTombstoneRows >= 0)
-        require(quarantinedConflicts >= 0)
-        require(rebuiltRollupRows >= 0)
-    }
-}
-
-@Serializable
 enum class ImmersionMergeDisposition {
     COMPLETED,
     RESUMED,
@@ -225,27 +206,3 @@ data class ImmersionMaintenanceSummary(
         require(lastRawTextCleanupAtEpochMillis == null || lastRawTextCleanupAtEpochMillis >= 0)
     }
 }
-
-/** Why a portable archive cannot be merged. */
-enum class ImmersionArchiveRejection {
-    /** Written by a newer build than this one understands. */
-    UNSUPPORTED_FORMAT_VERSION,
-
-    /** Written against a newer database schema than this build understands. */
-    UNSUPPORTED_SCHEMA_VERSION,
-
-    /**
-     * Contains a table this build does not know, which is what a word-scoped
-     * archive from a build that tracked vocabulary looks like.
-     */
-    UNKNOWN_TABLE,
-}
-
-/**
- * Thrown instead of a bare [IllegalArgumentException] so callers can explain to
- * the user why an archive was refused rather than reporting a generic failure.
- */
-class ImmersionArchiveException(
-    val rejection: ImmersionArchiveRejection,
-    message: String,
-) : IllegalArgumentException(message)

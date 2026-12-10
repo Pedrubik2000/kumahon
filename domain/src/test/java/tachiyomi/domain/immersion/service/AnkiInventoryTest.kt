@@ -63,15 +63,6 @@ class AnkiInventoryTest {
         repository.current?.isCurrent shouldBe true
         repository.items shouldHaveSize 4
         repository.items.first().characters shouldBe setOf(UnicodeCodePoint('生'.code))
-
-        val resolver = AnkiKnownnessResolver(repository)
-        resolver.character(true, PROFILE, UnicodeCodePoint('生'.code)).tier shouldBe MaturityTier.MATURE
-        resolver.character(
-            enabled = true,
-            profileId = PROFILE,
-            codePoint = UnicodeCodePoint('生'.code),
-            aggregation = AnkiMaturityAggregation.MIN_INTERVAL,
-        ).tier shouldBe MaturityTier.NEW
     }
 
     @Test
@@ -121,9 +112,6 @@ class AnkiInventoryTest {
             .refresh(configuration().copy(enabled = false))
 
         result.status shouldBe AnkiSnapshotStatus.UNAVAILABLE
-        AnkiKnownnessResolver(repository)
-            .character(false, PROFILE, UnicodeCodePoint('猫'.code)).tier shouldBe
-            MaturityTier.UNAVAILABLE
     }
 
     @Test

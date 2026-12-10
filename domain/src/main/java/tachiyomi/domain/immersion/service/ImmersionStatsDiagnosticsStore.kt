@@ -315,15 +315,6 @@ class ImmersionStatsDiagnosticsStore(
         updateVolatileState { it.copy(rollupLagEventCount = NonNegativeCounter(eventCount)) }
     }
 
-    fun addRollupLag(eventCount: Long) {
-        require(eventCount >= 0) { "Rollup lag cannot be negative" }
-        updateVolatileState {
-            it.copy(
-                rollupLagEventCount = it.rollupLagEventCount + NonNegativeCounter(eventCount),
-            )
-        }
-    }
-
     fun recordIndexSuccess(epochMillis: Long) {
         require(epochMillis >= 0) { "Index timestamp cannot be negative" }
         updateDurableState {

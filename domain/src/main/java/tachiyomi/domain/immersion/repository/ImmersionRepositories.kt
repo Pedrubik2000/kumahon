@@ -29,7 +29,6 @@ import tachiyomi.domain.immersion.model.ImmersionGoalAchievement
 import tachiyomi.domain.immersion.model.ImmersionGoalCheckIn
 import tachiyomi.domain.immersion.model.ImmersionIntegrityReport
 import tachiyomi.domain.immersion.model.ImmersionMaintenanceSummary
-import tachiyomi.domain.immersion.model.ImmersionMergeReport
 import tachiyomi.domain.immersion.model.ImmersionOverview
 import tachiyomi.domain.immersion.model.ImmersionPortableArchive
 import tachiyomi.domain.immersion.model.ImmersionReindexRequest
@@ -299,11 +298,6 @@ interface ImmersionMaintenanceRepository {
         includeRawText: Boolean,
         createdAtEpochMillis: Long,
     ): ImmersionPortableArchive
-
-    suspend fun mergePortableArchive(
-        archive: ImmersionPortableArchive,
-        mergedAtEpochMillis: Long,
-    ): ImmersionMergeReport
 
     suspend fun deleteRawText(
         titleId: TitleId? = null,
