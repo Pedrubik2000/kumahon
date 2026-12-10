@@ -34,14 +34,13 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.presentation.glass.glassCard
-import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScreen
+import eu.kanade.presentation.more.settings.screen.about.getFormattedBuildTime
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.ui.glass.GlassHomeScreen
 import eu.kanade.tachiyomi.ui.glass.setup.GlassSetupScreen
-import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.util.CrashLogUtil
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
@@ -190,7 +189,7 @@ internal fun AboutPage(navigator: Navigator) {
                 trailing = {
                     Pill(stringResource(MR.strings.glass_about_copy_debug), { copyDebugInfo(context) }, small = true)
                 },
-            ) { Sub("$kind ${BuildConfig.VERSION_NAME} · ${BuildConfig.COMMIT_SHA} · ${AboutScreen.getFormattedBuildTime()}") }
+            ) { Sub("$kind ${BuildConfig.VERSION_NAME} · ${BuildConfig.COMMIT_SHA} · ${getFormattedBuildTime()}") }
 
             if (updaterEnabled) {
                 Divider()
@@ -287,8 +286,6 @@ internal fun AboutPage(navigator: Navigator) {
             fontWeight = FontWeight.SemiBold,
         )
         Column(Modifier.fillMaxWidth().glassCard()) {
-            AdvancedRow("gear", MR.strings.glass_settings_all, MR.strings.glass_settings_all_sub) { navigator.push(SettingsScreen()) }
-            Divider()
             // chimahon: the first-run setup again (it only reads until something is tapped)
             AdvancedRow("undo", MR.strings.glass_setup_run_again, MR.strings.glass_setup_run_again_sub) {
                 navigator.push(GlassSetupScreen(fromSettings = true))

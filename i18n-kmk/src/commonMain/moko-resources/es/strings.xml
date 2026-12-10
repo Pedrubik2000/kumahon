@@ -16,16 +16,6 @@
     <string name="related_mangas_more">Más así...</string>
     <string name="too_many_in_feed">Demasiadas fuentes en novedades, no se pueden poner más de 20</string>
     <string name="current_">Actual: %1$s</string>
-    <string name="pref_theme_cover_based">Tema según la portada</string>
-    <string name="pref_theme_cover_based_style_tonalspot">Spot Tonal</string>
-    <string name="pref_theme_cover_based_style_neutral">Neutro</string>
-    <string name="pref_theme_cover_based_style_vibrant">Vibrante</string>
-    <string name="pref_theme_cover_based_style_expressive">Expresivo</string>
-    <string name="pref_theme_cover_based_style_rainbow">Arcoíris</string>
-    <string name="pref_theme_cover_based_style_fruitsalad">Ensalada de frutas</string>
-    <string name="pref_theme_cover_based_style_monochrome">Monocromático</string>
-    <string name="pref_theme_cover_based_style_fidelity">Fidelidad</string>
-    <string name="pref_theme_cover_based_style_content">Contenido</string>
     <string name="action_search_for_source">Buscar fuentes</string>
     <string name="action_library_search">Búsqueda de biblioteca</string>
     <string name="pref_show_updating_progress_banner">Mostrar banner de progreso de actualización</string>
@@ -34,7 +24,6 @@
     <string name="onboarding_permission_external_storage_description">Permitir el uso de portadas personalizadas en la información de edición de la entrada</string>
     <string name="onboarding_permission_writing_external_storage_description">Permitir guardar portadas &amp; usando portadas personalizadas en la información de edición de la entrada</string>
     <string name="permission_writing_external_storage_succeed">Permiso concedido. Inténtelo de nuevo.</string>
-    <string name="preload_library_cover_color">Previsualizar el color de portada de la biblioteca</string>
     <string name="saved_searches_add_feed">Búsqueda guardada (Mantén para añadir al contenido)</string>
     <string name="saved_searches_delete">Búsquedas guardadas (Mantén para eliminar)</string>
     <string name="action_confirm_color">Confirmar color</string>
@@ -50,8 +39,6 @@
     <string name="pref_source_related_mangas_summary">Mostrar sugerencias del sitio web fuente mientras se visualiza la entrada</string>
     <string name="related_mangas_website_suggestions">Sugerencias del sitio web</string>
     <string name="action_sort_feed">Ordenar contenido</string>
-    <string name="pref_custom_theme_style">Tema personalizado</string>
-    <string name="pref_theme_cover_based_style">Tema basado en la portada</string>
     <string name="custom_color_description">Elige un color de semilla para el tema personalizado</string>
     <string name="custom_theme_palette_sunset">Aislamiento</string>
     <string name="custom_theme_palette_raspberry">Frambuesa</string>
@@ -62,16 +49,10 @@
     <string name="custom_theme_palette_lcd">LCD</string>
     <string name="custom_theme_palette_pico">PICO-8</string>
     <string name="action_display_comfortable_grid_panorama">Cuadrícula panorámica cómoda</string>
-    <string name="pref_panorama_cover">Portada Panorámica</string>
-    <string name="pref_panorama_cover_summary">Mostrar la portada en horizontal si es una imagen ancha</string>
-    <string name="pref_panorama_cover_flow">Flujo de portada Panorama</string>
-    <string name="pref_panorama_cover_flow_summary">Mostrar portada panorámica en Búsqueda global &amp; Sugerencias</string>
     <string name="pref_auto_sync_progress_from_trackers">Sincronización automática de rastreadores</string>
     <string name="sync_progress_from_trackers_up_to_chapter">Progreso de sincronización desde los rastreadores hasta el capítulo %d</string>
     <string name="label_to_be_updated">Para actualizar</string>
-    <string name="pref_manga_info">Información del manga</string>
     <string name="manual_download">Descarga manual</string>
-    <string name="auto_update_app">Actualizar app automáticamente</string>
     <string name="update_completed">Actualización completada</string>
     <string name="open">Abrir</string>
     <string name="release_page">Publicar página</string>
@@ -79,7 +60,6 @@
     <string name="action_copy_to_clipboard_first_page">Copiar la primera página al portapapeles</string>
     <string name="action_copy_to_clipboard_second_page">Copiar segunda página al portapapeles</string>
     <string name="action_copy_to_clipboard_combined_page">Copiar página combinada al portapapeles</string>
-    <string name="auto_update_app_disable_auto_download">No descargar actualización automática</string>
     <string name="action_open_folder">Abrir carpeta</string>
     <string name="action_update">Actualizar</string>
     <string name="error_opening_folder">Fallo al abrir la carpeta</string>
@@ -88,8 +68,6 @@
     <string name="scale_type_20_9">20:9</string>
     <string name="scale_type_4_3">4:3</string>
     <string name="scale_type_3_2">3:2</string>
-    <string name="pref_top_align_cover">Alinear portada a la parte superior</string>
-    <string name="pref_top_align_cover_summary">Mostrar la portada alineada en la parte superior junto a la información del manga</string>
     <string name="custom_theme_palette_casual">Casual</string>
     <string name="updating">Actualizando</string>
     <string name="pref_show_empty_categories_search">Mostrar categorías vacías durante la búsqueda/filtrado</string>

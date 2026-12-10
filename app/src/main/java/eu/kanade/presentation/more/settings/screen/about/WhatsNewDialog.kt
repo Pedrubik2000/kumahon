@@ -30,7 +30,7 @@ fun WhatsNewDialog(
             titleContentColor = Glass.ink,
             textContentColor = Glass.secondary,
             title = { Text(text = stringResource(MR.strings.updated_version, BuildConfig.VERSION_NAME), fontSize = Glass.heading) },
-            text = { Text(text = AboutScreen.getVersionName(withBuildDate = true), fontSize = Glass.body) },
+            text = { Text(text = getVersionName(withBuildDate = true), fontSize = Glass.body) },
             confirmButton = { Pill(stringResource(MR.strings.action_ok), onDismissRequest, primary = true, small = true) },
             dismissButton = { Pill(stringResource(MR.strings.whats_new), onOpenWhatsNew, small = true) },
         )
@@ -50,7 +50,7 @@ fun WhatsNewDialog(
                 Text(text = stringResource(MR.strings.whats_new))
             }
         },
-        text = { Text(text = AboutScreen.getVersionName(withBuildDate = true)) },
+        text = { Text(text = getVersionName(withBuildDate = true)) },
         // KMK <--
     )
 }

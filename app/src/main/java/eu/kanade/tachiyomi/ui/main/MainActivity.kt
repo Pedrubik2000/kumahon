@@ -66,7 +66,7 @@ import eu.kanade.presentation.components.SyncingBannerBackgroundColor
 import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
 import eu.kanade.presentation.glass.glassDark
 import eu.kanade.presentation.glass.glassPagesOnScreen
-import eu.kanade.presentation.more.settings.screen.about.AboutScreen.Companion.getReleaseNotes
+import eu.kanade.presentation.more.settings.screen.about.getReleaseNotes
 import eu.kanade.presentation.more.settings.screen.about.WhatsNewDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition

@@ -24,36 +24,14 @@
     <string name="custom_igneous_cookie_message">Some users cannot access ExHentai the normal way, and have to pass in a specific igneous cookie value, this option is for those users.</string>
 
     <!-- Advanced Settings -->
-    <string name="developer_tools">Developer tools</string>
-    <string name="log_level">Log level</string>
-    <string name="log_level_summary">Changing this can impact app performance. Force-restart app after changing. Current value: %s</string>
-    <string name="enable_source_blacklist">Enable source blacklist</string>
-    <string name="enable_source_blacklist_summary">Hide extensions/sources that are incompatible with %1$s. Force-restart app after changing.</string>
-    <string name="starting_cleanup">Starting cleanup</string>
-    <string name="clean_up_downloaded_chapters">Clean up downloaded chapters</string>
-    <string name="delete_unused_chapters">Delete non-existent, partially downloaded, and read chapter folders</string>
-    <string name="no_folders_to_cleanup">No folders to cleanup</string>
     <string name="clean_orphaned_downloads">Clean orphaned</string>
     <string name="clean_read_downloads">Clean read</string>
     <string name="clean_read_entries_not_in_library">Clean entries not in library</string>
     <string name="data_saver">Data Saver</string>
-    <string name="data_saver_summary">Compress images before downloading or loading in reader</string>
     <string name="data_saver_downloader">Use data saver in the downloader</string>
-    <string name="data_saver_ignore_jpeg">Ignore Jpeg Images</string>
-    <string name="data_saver_ignore_gif">Ignore Gif Animations</string>
     <string name="data_saver_image_quality">Image Quality</string>
-    <string name="data_saver_image_quality_summary">Higher values mean that a higher percentage of the image quality is saved, but it also means the file size is larger, 80 percent is a good median between file size and image quality</string>
-    <string name="data_saver_image_format">Compress to Jpeg</string>
-    <string name="data_saver_image_format_summary_on">The Jpeg file size is considerably smaller then Webp is(meaning more data is saved), but it makes the images lose more quality as well.\nCurrently compresses to Jpeg</string>
-    <string name="data_saver_image_format_summary_off">The Jpeg file size is considerably smaller then Webp is(meaning more data is saved), but it makes the images lose more quality as well.\nCurrently compresses to Webp</string>
     <string name="data_saver_color_bw">Convert to Black And White</string>
-    <string name="bandwidth_hero">Bandwidth Hero (requires a Bandwidth Hero Proxy server)</string>
     <string name="wsrv">wsrv.nl</string>
-    <string name="bandwidth_data_saver_server">Bandwidth Hero Proxy Server</string>
-    <string name="data_saver_server_summary">Put Bandwidth Hero Proxy server url here</string>
-    <string name="clear_db_exclude_read">Keep entries with read chapters</string>
-    <string name="pref_include_chapter_url_hash">Include chapter URL hash</string>
-    <string name="pref_include_chapter_url_hash_desc">Append the first six characters of the chapter URL's MD5 hash to the chapter file or folder name.</string>
 
     <!-- Log Level -->
     <string name="log_minimal">Minimal</string>
@@ -64,29 +42,16 @@
     <string name="log_extreme_desc">Network inspection mode</string>
 
     <!-- General Settings -->
-    <string name="toggle_expand_search_filters">Expand all search filters by default</string>
-    <string name="put_recommends_in_overflow">Recommendations in overflow</string>
-    <string name="put_recommends_in_overflow_summary">Put the recommendations button in the overflow menu instead of on the entry page</string>
-    <string name="put_merge_in_overflow">Merge in overflow</string>
-    <string name="put_merge_in_overflow_summary">Put the merge button in the overflow menu instead of on the entry page</string>
 
     <!-- Appearance Settings -->
-    <string name="pref_category_navbar">Navbar</string>
     <string name="pref_show_bottom_bar_labels">Always show nav labels</string>
-    <string name="pref_navigation_style">Navigation style</string>
-    <string name="pref_navigation_style_summary">Customize tab bar layout</string>
     <string name="pref_nav_start_screen">Start screen</string>
-    <string name="pref_nav_section_navbar">Navigation bar</string>
-    <string name="pref_nav_section_more">More tab</string>
-    <string name="pref_nav_section_disabled">Disabled</string>
 
     <!-- Tracker settings -->
     <string name="pref_tracker_resolve_using_source_metadata">Select entries using source metadata</string>
     <string name="pref_tracker_resolve_using_source_metadata_summary">Automatically selects the matching title if the source provides links to trackers. Currently supported by MangaDex</string>
 
     <!-- Library settings -->
-    <string name="pref_consolidated_library">Consolidated library</string>
-    <string name="pref_consolidated_library_summary">Combine manga, anime, and novels into a single library tab with a mode selector</string>
     <string name="pref_sorting_settings">Sorting Settings</string>
     <string name="library_group_updates">Library dynamic category updates</string>
     <string name="library_group_updates_global">Always launch global updates</string>
@@ -131,10 +96,6 @@
     <string name="friday">Friday</string>
     <string name="saturday">Saturday</string>
     <string name="encrypt_database">Encrypt database</string>
-    <string name="encrypt_database_subtitle">Requires app restart to take effect</string>
-    <string name="encrypt_database_message">
-        <![CDATA[<font color=\'red\'>ENABLING THIS CREATES A NEW, EMPTY DATABASE. YOUR LIBRARY AND READING PROGRESS ON THIS DEVICE WILL BE LOST.</font>]]>
-    </string>
     <string name="set_cbz_zip_password">Set CBZ archive password</string>
     <string name="password_protect_downloads">Password protect downloads</string>
     <string name="password_protect_downloads_summary">Encrypts CBZ archive downloads with the given password.\nWARNING: DATA INSIDE THE ARCHIVES WILL BE LOST FOREVER IF YOU FORGET THE PASSWORD</string>
