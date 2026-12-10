@@ -4,10 +4,6 @@
         <item quantity="one">Cleanup done. Removed %d folder</item>
         <item quantity="other">Cleanup done. Removed %d folders</item>
     </plurals>
-    <plurals name="num_lock_times">
-        <item quantity="one">%d lock time</item>
-        <item quantity="other">%d lock times</item>
-    </plurals>
     <plurals name="eh_retry_toast">
         <item quantity="zero">Retrying 0 failed pages…</item>
         <item quantity="one">Retrying %1$d failed page…</item>

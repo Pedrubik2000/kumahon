@@ -2,14 +2,6 @@
 <resources>
     <string name="action_toggle_nsfw_only">Alternar solo NSFW</string>
     <string name="action_bulk_select">Modo de selección masiva</string>
-    <string name="download_cache_renew_interval">Descargar el intervalo de renovación de caché</string>
-    <string name="download_cache_renew_interval_manual">Manual</string>
-    <string name="download_cache_renew_interval_1hour">1 hora</string>
-    <string name="download_cache_renew_interval_2hour">2 horas</string>
-    <string name="download_cache_renew_interval_6hour">6 horas</string>
-    <string name="download_cache_renew_interval_12hour">12 horas</string>
-    <string name="download_cache_renew_interval_24hour">1 día</string>
-    <string name="download_cache_renew_interval_info">Si se establece en \"manual\", actualice cada manga individualmente o utilice la acción \"Invalidar índice de descargas\" en \"Avanzado\"</string>
     <string name="action_skip_duplicate_manga">Saltar</string>
     <string name="action_allow_all_duplicate_manga">Permitir todo</string>
     <string name="action_skip_all_duplicate_manga">Saltar todo</string>
@@ -18,7 +10,6 @@
     <string name="current_">Actual: %1$s</string>
     <string name="action_search_for_source">Buscar fuentes</string>
     <string name="action_library_search">Búsqueda de biblioteca</string>
-    <string name="pref_show_updating_progress_banner">Mostrar banner de progreso de actualización</string>
     <string name="saved_searches_feeds">Búsquedas guardadas &amp; Menos</string>
     <string name="onboarding_permission_external_storage">Acceso a archivos multimedia</string>
     <string name="onboarding_permission_external_storage_description">Permitir el uso de portadas personalizadas en la información de edición de la entrada</string>
@@ -49,7 +40,6 @@
     <string name="custom_theme_palette_lcd">LCD</string>
     <string name="custom_theme_palette_pico">PICO-8</string>
     <string name="action_display_comfortable_grid_panorama">Cuadrícula panorámica cómoda</string>
-    <string name="pref_auto_sync_progress_from_trackers">Sincronización automática de rastreadores</string>
     <string name="sync_progress_from_trackers_up_to_chapter">Progreso de sincronización desde los rastreadores hasta el capítulo %d</string>
     <string name="label_to_be_updated">Para actualizar</string>
     <string name="manual_download">Descarga manual</string>
@@ -71,7 +61,6 @@
     <string name="custom_theme_palette_casual">Casual</string>
     <string name="updating">Actualizando</string>
     <string name="pref_show_empty_categories_search">Mostrar categorías vacías durante la búsqueda/filtrado</string>
-    <string name="pref_track_on_add_library">Abrir menú de seguimiento al añadir a la biblioteca</string>
     <string name="downloaded_data">Datos descargados</string>
     <string name="action_manual_install">Instalación manual</string>
     <string name="custom_theme_palette_pop">Pop</string>

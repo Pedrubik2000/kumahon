@@ -52,28 +52,13 @@
     <string name="custom_theme_palette_lcd">LCD</string>
     <string name="custom_theme_palette_pico">PICO-8</string>
     <!-- Library section -->
-    <string name="pref_show_updating_progress_banner">Show updating progress banner</string>
     <string name="updating">Updating</string>
     <string name="pref_show_empty_categories_search">Show empty categories during search/filtering</string>
-    <string name="pref_fetch_manga_metadata_on_add">Fetch metadata when adding to library</string>
-    <string name="pref_fetch_manga_metadata_on_add_description">Automatically fetches the metadata of a new manga when adding it to the library</string>
-    <string name="pref_fetch_manga_chapters_on_add">Fetch chapters when adding to library</string>
-    <string name="pref_fetch_manga_chapters_on_add_description">Automatically fetches the chapter list of a new manga when adding it to the library</string>
     <!-- Extension section -->
     <!-- Extension repos -->
       <!-- Downloads section -->
-    <string name="download_cache_renew_interval">Download cache renew interval</string>
-    <string name="download_cache_renew_interval_manual">Manual</string>
-    <string name="download_cache_renew_interval_1hour">1 hour</string>
-    <string name="download_cache_renew_interval_2hour">2 hours</string>
-    <string name="download_cache_renew_interval_6hour">6 hours</string>
-    <string name="download_cache_renew_interval_12hour">12 hours</string>
-    <string name="download_cache_renew_interval_24hour">1 day</string>
-    <string name="download_cache_renew_interval_info">If set to "manual", either refresh each manga or using the "Reindex downloads" action in "Advanced"</string>
     <!-- Tracking section -->
-    <string name="pref_auto_sync_progress_from_trackers">Auto sync progress from Trackers</string>
     <string name="sync_progress_from_trackers_up_to_chapter">Sync progress from Trackers up to chapter %d</string>
-    <string name="pref_track_on_add_library">Open track menu on adding to library</string>
     <!-- Sync section -->
     <!-- Advanced section -->
     <string name="saved_searches_feeds">Saved Searches &amp; Feeds</string>
@@ -119,8 +104,6 @@
     <!-- Discord RPC Customization -->
     <string name="pref_dict_show_navigation_buttons">Show navigation buttons</string>
     <string name="pref_dict_show_navigation_buttons_summary">Show floating up/down arrows in the dictionary popup</string>
-    <string name="pref_dict_auto_kana_conversion">Auto kana input</string>
-    <string name="pref_dict_auto_kana_conversion_summary">Convert romaji to kana while typing (like Yomitan)</string>
     <string name="pref_dict_group_pitches">Group pitches</string>
     <string name="pref_dict_group_pitches_summary">Deduplicate and merge pitches across dictionaries</string>
     <string name="pref_category_dictionaries_and_audio">Dictionaries and audio</string>

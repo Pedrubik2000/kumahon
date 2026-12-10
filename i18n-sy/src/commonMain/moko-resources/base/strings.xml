@@ -48,15 +48,9 @@
     <string name="pref_nav_start_screen">Start screen</string>
 
     <!-- Tracker settings -->
-    <string name="pref_tracker_resolve_using_source_metadata">Select entries using source metadata</string>
-    <string name="pref_tracker_resolve_using_source_metadata_summary">Automatically selects the matching title if the source provides links to trackers. Currently supported by MangaDex</string>
 
     <!-- Library settings -->
     <string name="pref_sorting_settings">Sorting Settings</string>
-    <string name="library_group_updates">Library dynamic category updates</string>
-    <string name="library_group_updates_global">Always launch global updates</string>
-    <string name="library_group_updates_all_but_ungrouped">Launch global updates only for ungrouped, category updates for others</string>
-    <string name="library_group_updates_all">Launch category updates all the time</string>
     <string name="update_1hour">Every hour</string>
     <string name="update_3hour">Every 3 hours</string>
 
@@ -79,62 +73,21 @@
 
     <!-- Security settings -->
     <string name="biometric_lock_times">Biometric lock times</string>
-    <string name="action_edit_biometric_lock_times">Edit lock times</string>
     <string name="biometric_lock_times_empty">You have no biometric lock times. Tap the plus button to create one.</string>
     <string name="biometric_lock_time_conflicts">A lock time conflicts with one that already exists!</string>
     <string name="biometric_lock_start_time">Enter starting time</string>
     <string name="biometric_lock_end_time">Enter end time</string>
     <string name="delete_time_range">Delete time range</string>
     <string name="delete_time_range_confirmation">Do you wish to delete the time range %s?</string>
-    <string name="biometric_lock_days">Biometric lock days</string>
-    <string name="biometric_lock_days_summary">Days to have the app locked</string>
-    <string name="sunday">Sunday</string>
-    <string name="monday">Monday</string>
-    <string name="tuesday">Tuesday</string>
-    <string name="wednesday">Wednesday</string>
-    <string name="thursday">Thursday</string>
-    <string name="friday">Friday</string>
-    <string name="saturday">Saturday</string>
     <string name="encrypt_database">Encrypt database</string>
-    <string name="set_cbz_zip_password">Set CBZ archive password</string>
-    <string name="password_protect_downloads">Password protect downloads</string>
-    <string name="password_protect_downloads_summary">Encrypts CBZ archive downloads with the given password.\nWARNING: DATA INSIDE THE ARCHIVES WILL BE LOST FOREVER IF YOU FORGET THE PASSWORD</string>
-    <string name="delete_cbz_archive_password">Delete CBZ archive password</string>
-    <string name="cbz_archive_password">CBZ archive password</string>
-    <string name="encryption_type">Encryption type</string>
     <string name="aes_256">AES 256</string>
     <string name="aes_128">AES 128</string>
     <string name="standard_zip_encryption">Standard zip encryption (fast but insecure)</string>
 
     <!-- Reader Settings -->
-    <string name="page_downloading">Page Downloading</string>
-    <string name="download_threads">Download threads</string>
-    <string name="download_threads_summary">Higher values can speed up image downloading significantly, but can also trigger bans. Recommended value is 2 or 3. Current value is: %s</string>
-    <string name="aggressively_load_pages">Aggressively load pages</string>
-    <string name="aggressively_load_pages_summary">Slowly download the entire chapter while reading instead of just loading the pages you are viewing.</string>
-    <string name="skip_queue_on_retry">Skip queue on retry</string>
-    <string name="skip_queue_on_retry_summary">Normally, pressing the retry button on a failed download will wait until the downloader has finished downloading the last page before beginning to re-download the failed page. Enabling this will force the downloader to begin re-downloading the failed page as soon as you press the retry button.</string>
-    <string name="reader_preload_amount">Page Preload amount</string>
-    <string name="reader_preload_amount_4_pages">4 Pages</string>
-    <string name="reader_preload_amount_6_pages">6 Pages</string>
-    <string name="reader_preload_amount_8_pages">8 Pages</string>
-    <string name="reader_preload_amount_10_pages">10 Pages</string>
-    <string name="reader_preload_amount_12_pages">12 Pages</string>
-    <string name="reader_preload_amount_14_pages">14 Pages</string>
-    <string name="reader_preload_amount_16_pages">16 Pages</string>
-    <string name="reader_preload_amount_20_pages">20 Pages</string>
-    <string name="reader_preload_amount_summary">The amount of pages to preload when reading. Higher values will result in a smoother reading experience, at the cost of higher cache usage, it is recommended to increase the amount of cache you allocate when using larger values</string>
-    <string name="reader_cache_size">Reader cache size</string>
-    <string name="reader_cache_size_summary">The amount of images to save on device while reading. Higher values will result in a smoother reading experience, at the cost of higher disk space usage</string>
-    <string name="preserve_reading_position">Preserve reading position on read entries</string>
-    <string name="reader_bottom_buttons">Reader Bottom Buttons</string>
-    <string name="reader_bottom_buttons_summary">Customize what buttons appear at the bottom of the reader</string>
     <string name="pref_show_vert_seekbar_landscape">Show vertical seekbar in landscape</string>
-    <string name="pref_show_vert_seekbar_landscape_summary">Enables vertical seekbar when in landscape</string>
     <string name="pref_left_handed_vertical_seekbar">Left-handed vertical seekbar</string>
-    <string name="pref_left_handed_vertical_seekbar_summary">Switches which side the seekbar is on</string>
     <string name="pref_force_horz_seekbar">Force horizontal seekbar</string>
-    <string name="pref_force_horz_seekbar_summary">Removes vertical seekbar entirely in favour of horizontal</string>
 
     <!-- Reader -->
     <!-- Reader Actions -->
@@ -181,13 +134,11 @@
     <string name="invert_double_pages">Invert double pages</string>
 
     <!-- Center margin -->
-    <string name="center_margin">Center Margin</string>
     <string name="center_margin_none">None</string>
     <string name="center_margin_double_page">Add to double Page</string>
     <string name="center_margin_wide_page">Add to wide Page</string>
     <string name="center_margin_double_and_wide_page">Add to both</string>
     <string name="pref_center_margin">Center margin type</string>
-    <string name="pref_center_margin_summary">Insert spacer to accommodate deadspace on foldable devices.</string>
 
     <!-- Archive reader mode -->
     <string name="archive_mode_load_from_file">Load from file</string>

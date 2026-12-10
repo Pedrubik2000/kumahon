@@ -5,11 +5,6 @@
         <item quantity="many">Limpieza realizada. %d carpetas eliminadas</item>
         <item quantity="other">Limpieza realizada. %d carpetas eliminadas</item>
     </plurals>
-    <plurals name="num_lock_times">
-        <item quantity="one">duración del bloqueo %d</item>
-        <item quantity="many">duración de los bloqueos %d</item>
-        <item quantity="other">duración de los bloqueos %d</item>
-    </plurals>
     <plurals name="eh_retry_toast">
         <item quantity="one">Reintentando %1$d página fallida…</item>
         <item quantity="many">Reintentando %1$d páginas fallidas…</item>

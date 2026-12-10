@@ -20,10 +20,6 @@
         <item quantity="other">%d categories</item>
     </plurals>
 
-    <plurals name="next_unread_chapters">
-        <item quantity="one">Next unread chapter</item>
-        <item quantity="other">Next %d unread chapters</item>
-    </plurals>
 
 
 
