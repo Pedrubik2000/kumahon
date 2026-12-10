@@ -3,7 +3,6 @@ package eu.kanade.domain
 import chimahon.anki.AnkiDroidInventoryProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.sync.SyncPreferences
-import mihon.feature.stats.capture.clearStatsCaptureReconciliationReports
 import mihon.feature.stats.indexing.ImmersionIndexJob
 import mihon.feature.stats.indexing.SqlImmersionIndexExclusionPolicy
 import mihon.feature.stats.legacy.LegacyStatsImporter
@@ -84,11 +83,9 @@ class KMKDomainModule : InjektModule {
                 onAllStatsReset = {
                     get<PreferenceAnkiOperationRepairStore>().clear()
                     get<ImmersionStatsDiagnosticsStore>().clear()
-                    clearStatsCaptureReconciliationReports()
                 },
                 onSessionDeleted = { sessionId ->
                     get<PreferenceAnkiOperationRepairStore>().removeForSession(sessionId)
-                    clearStatsCaptureReconciliationReports()
                 },
             )
         }
