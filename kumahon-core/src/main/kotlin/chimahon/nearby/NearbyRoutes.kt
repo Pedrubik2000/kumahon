@@ -14,6 +14,7 @@ class NearbyLibrary(
     val chardictOf: (work: String) -> File?,
     val cache: File,
     val allowed: (device: String) -> Boolean = { true },
+    val sent: (device: String, series: String, vol: Int, size: Long) -> Unit = { _, _, _, _ -> },
 )
 
 object NearbyRoutes {
@@ -21,7 +22,7 @@ object NearbyRoutes {
     const val OCR_FOLDER = ".ocr_cache.json"
     const val OCR_SUFFIX = ".ocr.json"
 
-    class Volume(val file: File, val name: String, val ocr: File?)
+    class Volume(val file: File, val name: String, val ocr: File?, val series: String = "")
 
     private val lock = Any()
 
@@ -29,7 +30,12 @@ object NearbyRoutes {
         fun guarded(path: String, block: (HubServer.Call) -> HubServer.Reply) =
             server.route(path) { c -> if (lib.allowed(c.device)) block(c) else HubServer.Reply(403, ByteArray(0)) }
         guarded("/have") { c -> HubServer.Reply(200, have(lib, c.query).toString().toByteArray()) }
-        guarded("/vol") { c -> volume(lib, c.query)?.let { HubServer.Reply(200, ByteArray(0), file = it.file) } ?: HubServer.Reply(404, ByteArray(0)) }
+        guarded("/vol") { c ->
+            volume(lib, c.query)?.let {
+                lib.sent(c.device, it.series, c.query["vol"]?.toIntOrNull() ?: 0, it.file.length())
+                HubServer.Reply(200, ByteArray(0), file = it.file)
+            } ?: HubServer.Reply(404, ByteArray(0))
+        }
         guarded("/ocr") { c -> volume(lib, c.query)?.ocr?.let { HubServer.Reply(200, ByteArray(0), file = it) } ?: HubServer.Reply(404, ByteArray(0)) }
         guarded("/chardict") { c ->
             val dir = c.query["work"]?.let(lib.chardictOf)
@@ -54,11 +60,11 @@ object NearbyRoutes {
         } ?: return null
         return if (hit.isDirectory) {
             val zip = zipped(lib.cache, "vol-$anilist-$vol", hit)
-            Volume(zip, hit.name + ".cbz", File(hit, OCR_FOLDER).takeIf { it.length() > 0 })
+            Volume(zip, hit.name + ".cbz", File(hit, OCR_FOLDER).takeIf { it.length() > 0 }, dir.name)
         } else {
             val cbz = hit.extension.equals("cbz", true)
             Volume(hit, hit.nameWithoutExtension.takeIf { hit.extension.lowercase() == "zip" }?.plus(".cbz") ?: hit.name,
-                if (cbz) File(dir, hit.name + OCR_SUFFIX).takeIf { it.length() > 0 } else null)
+                if (cbz) File(dir, hit.name + OCR_SUFFIX).takeIf { it.length() > 0 } else null, dir.name)
         }
     }
 

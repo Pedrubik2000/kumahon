@@ -111,6 +111,11 @@ class NearbyTest {
         assertEquals(403, PeerSync.open(lender.at(), "/have?anilist=42&vol=1", "Stranger", "s1").responseCode)
         allowed = false
         assertEquals(403, PeerSync.open(lender.at(), "/have?anilist=42&vol=1", "PC", "s1").responseCode)
+        allowed = true
+        assertEquals(setOf("PC"), lender.store.peers())
+        lender.store.removePeer("PC")
+        assertEquals(403, PeerSync.open(lender.at(), "/have?anilist=42&vol=1", "PC", "s1").responseCode)
+        assertTrue(lender.store.peers().isEmpty())
     }
 
     @Test fun nearbyIsFirstByDefaultAndWhereTheOrderPutsIt() {
@@ -131,5 +136,36 @@ class NearbyTest {
         assertNull(NearbyOrder.resumeFrom(100, 100))
         assertEquals(0L, NearbyOrder.resumeFrom(101, 100))
         assertEquals(0L, NearbyOrder.resumeFrom(5, 0))
+    }
+}
+
+class NearbyTransfersTest {
+    @TempDir lateinit var dir: File
+
+    @Test fun keepsTheLastTwentyAndSurvivesARestart() {
+        val f = File(dir, "t.json")
+        val t = NearbyTransfers(f)
+        repeat(25) { val id = t.begin("S", it, "Pixel", true, 100, now = 1000L + it); t.progress(id, 50); t.end(id, true, now = 2000L + it) }
+        assertEquals(20, t.recent().size)
+        assertEquals(24, t.recent().first().vol)
+        assertEquals(listOf(24, 23), NearbyTransfers(f).recent(2).map { it.vol })
+        assertEquals(100L, NearbyTransfers(f).recent(1).first().bytes)
+    }
+
+    @Test fun aRunningOneShowsProgressAndAFailedOneVanishes() {
+        val t = NearbyTransfers(File(dir, "t.json"))
+        val a = t.begin("S", 1, "PC", true, 148, now = 5)
+        t.progress(a, 61)
+        assertEquals(61L, t.recent().first().bytes); assertTrue(t.recent().first().running)
+        t.end(a, false)
+        assertTrue(t.recent().isEmpty())
+        assertTrue(NearbyTransfers(File(dir, "t.json")).recent().isEmpty())
+    }
+
+    @Test fun agoReadsInMinutesHoursDays() {
+        assertEquals("just now", NearbyTransfers.ago(0, 30_000))
+        assertEquals("2 min ago", NearbyTransfers.ago(0, 130_000))
+        assertEquals("3 h ago", NearbyTransfers.ago(0, 3 * 3_600_000L + 5))
+        assertEquals("2 d ago", NearbyTransfers.ago(0, 2 * 86_400_000L + 5))
     }
 }

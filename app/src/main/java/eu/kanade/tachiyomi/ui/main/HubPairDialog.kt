@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import chimahon.srs.Cards
+import chimahon.nearby.NearbyHost
 import chimahon.srs.HubHost
 import kotlinx.coroutines.delay
 
@@ -15,20 +16,24 @@ import kotlinx.coroutines.delay
 @Composable
 fun HubPairDialog() {
     val asking by HubHost.asking.collectAsState()
+    val nearbyAsking by NearbyHost.asking.collectAsState()
     // the other device re-asks every few seconds while it waits; one that stopped drops out after 20 s
-    LaunchedEffect(Unit) { while (true) { delay(3_000); HubHost.refresh() } }
-    val ask = asking.firstOrNull() ?: return
+    LaunchedEffect(Unit) { while (true) { delay(3_000); HubHost.refresh(); NearbyHost.refresh() } }
+    val hubAsk = asking.firstOrNull()
+    val nearbyAsk = if (hubAsk == null) nearbyAsking.firstOrNull() else null
+    val ask = hubAsk ?: nearbyAsk?.let { HubHost.Ask(it.device, it.code, it.known) } ?: return
+    val nearby = nearbyAsk != null
     val device = ask.device
     // allow / deny write the pairing file: never on the main thread
-    val allow = { Cards.later { HubHost.allow(device) } }
-    val deny = { Cards.later { HubHost.deny(device) } }
+    val allow = { Cards.later { if (nearby) NearbyHost.allow(device) else HubHost.allow(device) } }
+    val deny = { Cards.later { if (nearby) NearbyHost.deny(device) else HubHost.deny(device) } }
     AlertDialog(
         onDismissRequest = { deny() },
         title = { Text("Allow $device?") },
         text = {
             Text(
                 (if (ask.known) "$device is already paired: Allow replaces its pairing. " else "") +
-                    "It asks to sync with this device. Its screen shows the code ${ask.code}: allow only if the two codes match.",
+                    (if (nearby) "It asks to pair for Nearby device: it can take volumes from this one. " else "It asks to sync with this device. ") + "Its screen shows the code ${ask.code}: allow only if the two codes match.",
             )
         },
         confirmButton = { TextButton(onClick = { allow() }) { Text("Allow") } },

@@ -58,6 +58,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.glass.glassAccent
 import eu.kanade.presentation.reader.glass.GlassReaderTheme
+import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.dictionary.RecommendedDictionaries
 import eu.kanade.tachiyomi.ui.glass.dictionary.GlassDictionaryLicencesScreen
@@ -312,6 +313,10 @@ internal fun SourceOrder() {
         }
         sources.forEachIndexed { i, s ->
             val on = s.id !in off
+            if (s.id == NearbyOrder.NEARBY) {
+                NearbyRow(i + 1, on) { prefs.realDebridSourcesOff().set(GlassDownloads.toggle(off, s.id, it)) }
+                return@forEachIndexed
+            }
             Row(
                 Modifier.fillMaxWidth().height(56.dp).glassCard().padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

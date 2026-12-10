@@ -4,6 +4,7 @@ import android.content.Context
 import chimahon.chardict.CharacterDictionary
 import chimahon.nearby.NearbyClient
 import chimahon.nearby.NearbyDevices
+import chimahon.nearby.NearbyHost
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.ocr.volumeOcrStorage
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,14 @@ internal class NearbyImport(
         val d = offer.device
         val part = File(File(context.cacheDir, "nearby").apply { mkdirs() }, "$mediaId-$vol.part")
         status("Nearby: vol. $vol from ${d.name}")
-        val ok = c.fetch(d.address, d.name, "/vol?anilist=$mediaId&vol=$vol", part, offer.have.size) { progress(it, offer.have.size) }
+        val transfers = NearbyHost.transfers(context)
+        val id = transfers.begin(title, vol, d.name, true, offer.have.size)
+        var shown = 0L
+        val ok = c.fetch(d.address, d.name, "/vol?anilist=$mediaId&vol=$vol", part, offer.have.size) {
+            progress(it, offer.have.size)
+            if (it - shown >= 256 * 1024) { shown = it; transfers.progress(id, it) }
+        }
+        transfers.end(id, ok)
         if (!ok) { log("vol. $vol from ${d.name} did not finish; ${part.length()} of ${offer.have.size} B kept for the next try"); return@withContext false }
         writer.save(to, name) { out -> part.inputStream().use { it.copyTo(out) } }
         part.delete()

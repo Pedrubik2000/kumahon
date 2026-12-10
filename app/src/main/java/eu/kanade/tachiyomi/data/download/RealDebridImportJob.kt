@@ -198,10 +198,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         val link = inputData.getString(KEY_LINK) ?: return Result.success(output("No link"))
         // files the person downloaded by hand (content URIs): no Real-Debrid at all, no fallback links
         val uris = inputData.getStringArray(KEY_URIS)?.toList()
-        if (uris == null && !onDevice && token.isEmpty()) {
-            done("Set the Real-Debrid API token in Settings > Downloads", error = true)
-            return Result.success(output("No Real-Debrid token"))
-        }
+        val tokenMissing = uris == null && !onDevice && token.isEmpty()
         var titleDir: UniFile? = null // chimahon: outside the try: the dead-link catch reads the volumes already here
         return try {
             checkCancelled()
@@ -240,7 +237,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 val (dir, got) = nearby(localDir, mediaId, media, hint, wanted, titleDir)
                 titleDir = dir ?: titleDir
                 if (got.isNotEmpty()) servedBy = NearbyOrder.NEARBY
-                if (dir != null && got.isNotEmpty() && (wanted - volumesIn(dir)).isEmpty()) {
+                val all = dir != null && got.isNotEmpty() && (wanted - volumesIn(dir)).isEmpty()
+                if (dir != null && got.isNotEmpty() && (all || tokenMissing)) {
                     val folder = dir.name.orEmpty()
                     ImportHandler.addMangaToLibrary(folder)
                     media?.let {
@@ -248,9 +246,17 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                         bindAniList(folder, it)
                     }
                     syncSeries(folder)
-                    done("Added $folder from a nearby device")
-                    return Result.success(output(delivered = wanted))
+                    if (all) {
+                        done("Added $folder from a nearby device")
+                        return Result.success(output(delivered = wanted))
+                    }
+                    done("$folder: set the Real-Debrid API token in Settings > Downloads for the rest", error = true)
+                    return Result.success(output("No Real-Debrid token", delivered = got, missing = wanted - got))
                 }
+            }
+            if (tokenMissing) {
+                done("Set the Real-Debrid API token in Settings > Downloads", error = true)
+                return Result.success(output("No Real-Debrid token"))
             }
             val candidates = if (uris != null) emptyList() else candidates(link)
             val fallback = Fallback(candidates, wanted, links(mediaId))

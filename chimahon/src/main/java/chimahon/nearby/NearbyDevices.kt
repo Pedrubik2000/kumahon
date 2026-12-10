@@ -3,7 +3,6 @@ package chimahon.nearby
 import android.content.Context
 import android.util.Log
 import chimahon.chardict.CharacterDictionary
-import chimahon.srs.HubHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -13,35 +12,25 @@ import kotlinx.coroutines.withContext
 import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 
 object NearbyDevices {
     data class Device(val name: String, val address: String, val paired: Boolean)
 
-    private const val SERVICE = "_kumapiesync._tcp."
-    private const val PREFS = "kumahon_nearby"
-    private const val PAIRED = "paired"
     private const val SCAN_MS = 3_000L
     private const val REFRESH_MS = 10_000L
     private const val SWEEP_EVERY = 6
     private val secrets = ConcurrentHashMap<String, String>()
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun paired(context: Context): List<String> {
-        val store = HubHost.store() ?: return emptyList()
-        return prefs(context).getStringSet(PAIRED, emptySet()).orEmpty().filter { store.secretOf(it) != null }.sorted()
-    }
+    fun paired(context: Context): List<String> = NearbyHost.store()?.peers().orEmpty().sorted()
 
     fun isPaired(context: Context, name: String) = name in paired(context)
 
-    fun remember(context: Context, name: String) {
-        prefs(context).edit().putStringSet(PAIRED, prefs(context).getStringSet(PAIRED, emptySet()).orEmpty() + name).apply()
-    }
-
-    fun unpair(context: Context, name: String) {
-        prefs(context).edit().putStringSet(PAIRED, prefs(context).getStringSet(PAIRED, emptySet()).orEmpty() - name).apply()
-    }
+    fun unpair(context: Context, name: String) { NearbyHost.store()?.removePeer(name) }
 
     fun found(context: Context): Flow<List<Device>> = flow {
         var n = 0
@@ -54,25 +43,37 @@ object NearbyDevices {
     suspend fun reachable(context: Context): List<Device> = withContext(Dispatchers.IO) { scan(context, sweep = true).filter { it.paired } }
 
     suspend fun pair(context: Context, device: Device): PeerSync.PairState = withContext(Dispatchers.IO) {
-        val store = HubHost.store() ?: return@withContext PeerSync.PairState.Failed("This device's server is not running")
+        val store = NearbyHost.store() ?: return@withContext PeerSync.PairState.Failed("This device's server is not running")
         val state = PeerSync.pairPeer(device.address, store, secrets.getOrPut(device.address) { PeerSync.newSecret() })
-        if (state is PeerSync.PairState.Paired) { secrets.remove(device.address); remember(context, state.name) }
+        if (state is PeerSync.PairState.Paired) secrets.remove(device.address)
         Log.i("kumahon", "Nearby: pairing ${device.name} at ${device.address}: ${state::class.simpleName}")
+        if (state is PeerSync.PairState.Failed && "this hub's" in state.why) {
+            NearbyHost.rename(context)
+            return@withContext PeerSync.PairState.Failed("Both devices are called ${device.name}: this one is now called ${NearbyHost.name(context)}. Try again.")
+        }
         state
     }
 
-    fun client(): NearbyClient? = HubHost.store()?.let { NearbyClient(it) { m -> Log.i("kumahon", m) } }
+    fun client(): NearbyClient? = NearbyHost.store()?.let { NearbyClient(it) { m -> Log.i("kumahon", m) } }
 
     private suspend fun scan(context: Context, sweep: Boolean): List<Device> {
-        val own = HubHost.store()?.hubName.orEmpty()
+        val own = NearbyHost.store()?.hubName.orEmpty()
         val known = paired(context)
-        val byName = NsdScan.scan(context, SCAN_MS, SERVICE, own).map { Device(it.name, it.address, it.name in known) }
+        val byName = NsdScan.scan(context, SCAN_MS, NearbyHost.SERVICE, own).map { Device(it.name, it.address, it.name in known) }
         if (byName.isNotEmpty() || !sweep) return byName
         val client = client()
-        return HubScan.find().map { address ->
-            val name = client?.let { c -> known.firstOrNull { c.answers(address, it) } }
-            Device(name ?: address, address, name != null)
+        return sweep().mapNotNull { address ->
+            known.firstOrNull { client?.answers(address, it) == true }?.let { Device(it, address, true) }
         }
+    }
+
+    private fun sweep(): List<String> {
+        val pool = Executors.newFixedThreadPool(64) { r -> Thread(r).apply { isDaemon = true } }
+        try {
+            return HubScan.candidates(HubScan.localAddresses()).map { ip ->
+                pool.submit(Callable { ip.takeIf { runCatching { Socket().use { it.connect(InetSocketAddress(ip, NearbyHost.PORT), 600); true } }.getOrDefault(false) } })
+            }.mapNotNull { it.get() }.map { "$it:${NearbyHost.PORT}" }
+        } finally { pool.shutdownNow() }
     }
 
     fun library(
@@ -88,7 +89,14 @@ object NearbyDevices {
             chardict = { id -> titles(id).firstNotNullOfOrNull { w -> CharacterDictionary.ownFolder(app, w)?.let { w to it } } },
             chardictOf = { w -> CharacterDictionary.ownFolder(app, w) },
             cache = File(app.cacheDir, "nearby"),
-            allowed = { isPaired(app, it) },
+            sent = { device, series, vol, size ->
+                val t = NearbyHost.transfers(app)
+                val last = t.recent(1).firstOrNull()
+                val now = System.currentTimeMillis()
+                if (last == null || last.incoming || last.device != device || last.vol != vol || now - last.at > 600_000) {
+                    t.end(t.begin(series, vol, device, false, size, now), true, now)
+                }
+            },
         )
     }
 }

@@ -23,11 +23,8 @@ object HubHost {
     private const val HUB_PREV = "hub_prev"
     private const val HUB_PREV_NAME = "hub_prev_name"
     private const val SERVICE = "_kumapiesync._tcp."
-    private val KUMAPIE_ONLY = setOf("/sync", "/setup")
 
     @Volatile private var server: HubServer? = null
-    @Volatile var routes: ((HubServer) -> Unit)? = null
-    @Volatile private var appContext: Context? = null
     private var nsd: NsdManager.RegistrationListener? = null
     @Volatile private var problem: String? = null
 
@@ -48,18 +45,11 @@ object HubHost {
     /** Makes the server match the setting: call at app start and after a change. Never throws, never blocks the caller. */
     fun apply(context: Context) {
         val app = context.applicationContext
-        appContext = app
-        Cards.later { synchronized(this) { start(app); if (enabled(app)) adopt(app) else release(app) } }
+        Cards.later { synchronized(this) { if (enabled(app)) start(app) else stop(app) } }
     }
 
     /** Writes the pairing file: call off the main thread. */
-    fun allow(device: String) {
-        server?.allow(device)
-        appContext?.let { chimahon.nearby.NearbyDevices.remember(it, device) }
-        refresh()
-    }
-
-    fun store(): HubStore? = server?.store
+    fun allow(device: String) { server?.allow(device); refresh() }
 
     fun deny(device: String) { server?.deny(device); refresh() }
 
@@ -80,13 +70,7 @@ object HubHost {
         val peer = Cards.peer(app)
         val name = peer.deviceName()
         val store = HubStore(File(app.filesDir, "hub/hub.json").also { it.parentFile?.mkdirs() }, name, app = kumahub.srs.SyncProtocol.KUMAHON) { Log.w("kumahon", it) }
-        val s = HubServer(
-            store,
-            onPairRequest = { _, _ -> refresh() },
-            log = { Log.i("kumahon", it) },
-            gate = { path -> if (!enabled(app) && path.substringBefore('?') in KUMAPIE_ONLY) HubServer.Reply(404, ByteArray(0)) else null },
-        )
-        routes?.invoke(s)
+        val s = HubServer(store, onPairRequest = { _, _ -> refresh() }, log = { Log.i("kumahon", it) })
         try {
             s.start()
         } catch (e: Exception) {
@@ -97,13 +81,6 @@ object HubHost {
         problem = null
         server = s
         register(app, name, s.localPort)
-    }
-
-    private fun adopt(app: Context) {
-        val s = server ?: return
-        val peer = Cards.peer(app)
-        val name = s.store.hubName
-        val store = s.store
         // kumahon's own cards sync to its own hub through PeerSync, paired HERE and never over HTTP (the hub's name is public: the server
         // refuses /pair under it). Same secret as before when there is one (kumapie knew it too), else a new one.
         val prefs = AndroidPeerPrefs(app)
@@ -115,7 +92,10 @@ object HubHost {
         prefs.put(PeerSync.PAIRED, "true"); prefs.put(PeerSync.NAME, name)
     }
 
-    private fun release(app: Context) {
+    private fun stop(app: Context) {
+        server?.stop(); server = null; problem = null; asking.value = emptyList()
+        nsd?.let { r -> runCatching { app.getSystemService(NsdManager::class.java).unregisterService(r) } }
+        nsd = null
         // back to the hub kumahon had before (kumapie's address), if it had one
         val prefs = AndroidPeerPrefs(app)
         prefs.get(HUB_PREV)?.let {
