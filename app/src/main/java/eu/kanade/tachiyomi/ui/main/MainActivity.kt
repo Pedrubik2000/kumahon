@@ -294,7 +294,7 @@ class MainActivity : BaseActivity() {
                             syncing = syncing,
                             updating = updating,
                             progress = updatingProgress.takeIf { updating }
-                                ?: syncingProgress.takeIf { syncing }
+                                ?: syncingProgress.takeIf { syncing },
                             // KMK <--
                             modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                         )
