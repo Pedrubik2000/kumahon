@@ -16,7 +16,6 @@ class DictionaryPreferences(
 
     fun popupMode() = preferenceStore.getString("pref_dictionary_popup_mode", "floating")
     fun fontSize() = preferenceStore.getInt("pref_dictionary_font_size", 16)
-    fun fontFamily() = preferenceStore.getString("pref_dictionary_font_family", "")
 
     fun ocrBoxScale() = preferenceStore.getFloat("pref_ocr_box_scale", 1.0f)
 
@@ -30,8 +29,6 @@ class DictionaryPreferences(
     fun ocrEngine() = preferenceStore.getString("pref_ocr_engine", "cloud")
 
     fun parallelOcrLimit() = preferenceStore.getInt("pref_parallel_ocr_limit", 1)
-
-    fun videoOcrSentenceAudioPaddingSeconds() = preferenceStore.getInt("pref_video_ocr_sentence_audio_padding_seconds", 3)
 
     fun showFrequencyHarmonic() = preferenceStore.getBoolean("pref_dict_show_frequency_harmonic", false)
     fun showFrequencyAverage() = preferenceStore.getBoolean("pref_dict_show_frequency_average", false)
@@ -60,8 +57,6 @@ class DictionaryPreferences(
     fun groupPitches() = preferenceStore.getBoolean("pref_dict_group_pitches", false)
     fun showNavigationButtons() = preferenceStore.getBoolean("pref_dict_show_navigation_buttons", true)
 
-    fun autoKanaConversion() = preferenceStore.getBoolean("pref_dict_auto_kana_conversion", true)
-
 
     fun recursiveLookupMode() = preferenceStore.getString("pref_dict_recursive_lookup_mode", "tabs")
 
@@ -89,14 +84,6 @@ class DictionaryPreferences(
     fun customColor() = preferenceStore.getInt("pref_dictionary_custom_color", 0)
 
     fun eInkMode() = preferenceStore.getBoolean("pref_dictionary_eink_mode", false)
-
-    fun paginatedScrolling() = preferenceStore.getBoolean("pref_dictionary_paginated_scrolling", false)
-
-    /** Paginated scroll step size as percentage of viewport height (50-100, default 90). */
-    fun paginatedScrollStepSize() = preferenceStore.getInt("pref_dictionary_paginated_scroll_step_size", 90)
-
-    /** Scroll behavior for floating navigation buttons: "smooth" (default) or "instant". */
-    fun scrollBehavior() = preferenceStore.getString("pref_dictionary_scroll_behavior", SCROLL_SMOOTH)
 
     /** Whether volume keys can be used to navigate between dictionary entries. */
     fun volumeKeyNavigation() = preferenceStore.getBoolean("pref_dictionary_volume_key_navigation", true)
@@ -291,9 +278,6 @@ class DictionaryPreferences(
         const val PITCH_DIAGRAM = "diagram"
         const val PITCH_NUMBER = "number"
         const val PITCH_TEXT = "text"
-
-        const val SCROLL_SMOOTH = "smooth"
-        const val SCROLL_INSTANT = "instant"
     }
 
     // -------------------------------------------------------------------------

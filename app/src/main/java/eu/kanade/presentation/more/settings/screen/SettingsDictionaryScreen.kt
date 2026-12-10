@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,8 +48,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -91,10 +88,8 @@ import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiScreenshotMode
 import chimahon.anki.LapisPreset
 import chimahon.anki.Marker
-import chimahon.dictionary.readDictionaryIndex
 import chimahon.ocr.CropPresets
 import com.canopus.chimareader.data.FontManager
-import com.hippo.unifile.UniFile
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.appearance.AppCustomThemeColorPickerScreen
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
@@ -556,10 +551,6 @@ object SettingsDictionaryScreen : SearchableSettings {
         val popupSwipeThreshold by popupSwipeThresholdPref.collectAsState()
         val popupSwipeToDismiss by dictionaryPreferences.popupSwipeToDismiss().collectAsState()
 
-        val paginatedScrolling by dictionaryPreferences.paginatedScrolling().collectAsState()
-        val paginatedScrollStepSizePref = dictionaryPreferences.paginatedScrollStepSize()
-        val paginatedScrollStepSize by paginatedScrollStepSizePref.collectAsState()
-
         val fontSizePref = dictionaryPreferences.fontSize()
         val fontSize by fontSizePref.collectAsState()
 
@@ -571,9 +562,6 @@ object SettingsDictionaryScreen : SearchableSettings {
 
         val ocrBoxOpacityPref = dictionaryPreferences.ocrBoxOpacity()
         val ocrBoxOpacity by ocrBoxOpacityPref.collectAsState()
-
-        val videoOcrAudioPaddingPref = dictionaryPreferences.videoOcrSentenceAudioPaddingSeconds()
-        val videoOcrAudioPadding by videoOcrAudioPaddingPref.collectAsState()
 
         val parallelOcrLimitPref = dictionaryPreferences.parallelOcrLimit()
         val parallelOcrLimit by parallelOcrLimitPref.collectAsState()
@@ -670,29 +658,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                     ),
                 )
             }
-            if (paginatedScrolling) {
-                add(
-                    Preference.PreferenceItem.SliderPreference(
-                        value = paginatedScrollStepSize,
-                        title = "Paginated scroll step",
-                        subtitle = "$paginatedScrollStepSize% of viewport height",
-                        valueRange = 50..100,
-                        steps = 50,
-                        onValueChanged = { paginatedScrollStepSizePref.set(it) },
-                    ),
-                )
-            }
-            add(
-                Preference.PreferenceItem.ListPreference(
-                    preference = dictionaryPreferences.scrollBehavior(),
-                    entries = persistentListOf(
-                        DictionaryPreferences.SCROLL_SMOOTH to "Smooth",
-                        DictionaryPreferences.SCROLL_INSTANT to "Instant",
-                    ).associate { it.first to it.second }.toPersistentMap(),
-                    title = "Scroll behavior",
-                    subtitle = "Controls how floating navigation buttons scroll between entries",
-                ),
-            )
             add(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = dictionaryPreferences.volumeKeyNavigation(),
@@ -710,124 +675,6 @@ object SettingsDictionaryScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(KMR.strings.pref_dict_typography),
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.CustomPreference(
-                        title = "Font Family",
-                        content = {
-                            val context = LocalContext.current
-                            val scope = rememberCoroutineScope()
-                            var importedFonts by remember { mutableStateOf(FontManager.getImportedFonts(context)) }
-                            val allFonts = remember(importedFonts) { FontManager.defaultFonts + importedFonts }
-                            val fontFamilyPref = dictionaryPreferences.fontFamily()
-                            val selectedFont by fontFamilyPref.collectAsState()
-                            var isImporting by remember { mutableStateOf(false) }
-                            val fontPickerLauncher = rememberLauncherForActivityResult(
-                                contract = ActivityResultContracts.OpenDocument(),
-                            ) { uri: Uri? ->
-                                uri?.let {
-                                    isImporting = true
-                                    scope.launch {
-                                        val success = FontManager.importFont(context, it)
-                                        if (success) {
-                                            importedFonts = FontManager.getImportedFonts(context)
-                                        }
-                                        isImporting = false
-                                    }
-                                }
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = "Font Family",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                var fontExpanded by remember { mutableStateOf(false) }
-                                ExposedDropdownMenuBox(
-                                    expanded = fontExpanded,
-                                    onExpandedChange = { fontExpanded = it },
-                                ) {
-                                    OutlinedTextField(
-                                        value = selectedFont.takeIf { it.isNotBlank() } ?: "Default",
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        trailingIcon = {
-                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = fontExpanded)
-                                        },
-                                        modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = fontExpanded,
-                                        onDismissRequest = { fontExpanded = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Default") },
-                                            onClick = {
-                                                fontFamilyPref.set("")
-                                                fontExpanded = false
-                                            },
-                                        )
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font) },
-                                                onClick = {
-                                                    fontFamilyPref.set(font)
-                                                    fontExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            fontPickerLauncher.launch(
-                                                arrayOf(
-                                                    "application/font-ttf",
-                                                    "application/x-font-ttf",
-                                                    "font/ttf",
-                                                    "application/x-font-otf",
-                                                    "font/otf",
-                                                    "application/octet-stream",
-                                                ),
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !isImporting,
-                                    ) {
-                                        if (isImporting) {
-                                            androidx.compose.material3.CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                        } else {
-                                            Text("Import Font")
-                                        }
-                                    }
-                                    if (importedFonts.contains(selectedFont)) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                FontManager.deleteFont(context, selectedFont)
-                                                importedFonts = FontManager.getImportedFonts(context)
-                                                fontFamilyPref.set("")
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.error,
-                                            ),
-                                        ) {
-                                            Text("Delete Font")
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    ),
                     Preference.PreferenceItem.SliderPreference(
                         value = fontSize,
                         title = stringResource(MR.strings.pref_dict_popup_font_size),
@@ -878,11 +725,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                         preference = dictionaryPreferences.eInkMode(),
                         title = "E-Ink mode",
                         subtitle = "Removes animations, shadows, and rounded corners for better readability on e-ink displays",
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = dictionaryPreferences.paginatedScrolling(),
-                        title = "Paginated scrolling",
-                        subtitle = "Scroll by page-sized steps instead of smooth scrolling",
                     ),
                     Preference.PreferenceItem.CustomPreference(
                         title = stringResource(MR.strings.pref_dict_custom_css),
@@ -1006,11 +848,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                         ).associate { it.first to it.second }.toPersistentMap(),
                         title = stringResource(MR.strings.pref_dict_recursive_mode),
                     ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = dictionaryPreferences.autoKanaConversion(),
-                        title = stringResource(KMR.strings.pref_dict_auto_kana_conversion),
-                        subtitle = stringResource(KMR.strings.pref_dict_auto_kana_conversion_summary),
-                    ),
                 ),
             ),
             Preference.PreferenceGroup(
@@ -1119,14 +956,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                         valueRange = 1..5,
                         steps = 3,
                         onValueChanged = { parallelOcrLimitPref.set(it) },
-                    ),
-                    Preference.PreferenceItem.SliderPreference(
-                        value = videoOcrAudioPadding,
-                        title = "Video OCR sentence audio padding",
-                        subtitle = "${videoOcrAudioPadding}s before and after the current video time",
-                        valueRange = 1..15,
-                        steps = 13,
-                        onValueChanged = { videoOcrAudioPaddingPref.set(it) },
                     ),
                 ),
             ),
