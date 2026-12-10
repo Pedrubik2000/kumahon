@@ -120,9 +120,6 @@ data class Manga(
     }
 
     companion object {
-        // Generic filter that does not filter anything
-        const val SHOW_ALL = 0x00000000L
-
         const val CHAPTER_SORT_DESC = 0x00000000L
         const val CHAPTER_SORT_DIR_MASK = 0x00000001L
 
@@ -144,7 +141,6 @@ data class Manga(
         const val CHAPTER_SORTING_ALPHABET = 0x00000300L
         const val CHAPTER_SORTING_MASK = 0x00000300L
 
-        const val CHAPTER_DISPLAY_NAME = 0x00000000L
         const val CHAPTER_DISPLAY_MASK = 0x00100000L
 
         fun create() = Manga(

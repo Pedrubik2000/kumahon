@@ -178,8 +178,6 @@ private const val Keystore = "AndroidKeyStore"
 private const val AliasCbz = "cbzPw"
 private const val AliasSql = "sqlPw"
 
-private const val SqlPasswordLength = 32
-
 private class ByteArrayOutputStreamPassword : ByteArrayOutputStream() {
     fun clear() {
         this.buf.fill('#'.code.toByte())

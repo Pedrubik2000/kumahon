@@ -44,6 +44,5 @@ class SourcePreferences(
     fun allowLocalSourceHiddenFolders() = preferenceStore.getBoolean("allow_local_source_hidden_folders", false)
 
     companion object {
-        const val PINNED_SOURCES_PREF_KEY = "pinned_catalogues"
     }
 }
