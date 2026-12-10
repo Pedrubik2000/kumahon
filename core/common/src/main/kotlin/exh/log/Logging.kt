@@ -111,7 +111,6 @@ sealed class LogLevel(val int: Int, val androidLevel: Int) {
 
     companion object {
         fun getLevelName(logLevel: LogLevel): String = XLogLevel.getLevelName(logLevel.int)
-        fun getLevelShortName(logLevel: LogLevel): String = XLogLevel.getShortLevelName(logLevel.int)
 
         fun values() = listOf(
             None,

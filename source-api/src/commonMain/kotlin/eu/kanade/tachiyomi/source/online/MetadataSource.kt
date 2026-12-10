@@ -40,42 +40,5 @@ interface MetadataSource<M : RaisedSearchMetadata, I> : Source {
      */
     fun newMetaInstance(): M
 
-    suspend fun parseToManga(manga: SManga, input: I): SManga {
-        val mangaId = manga.id()
-        val metadata = if (mangaId != null) {
-            val flatMetadata = getFlatMetadataById.await(mangaId)
-            flatMetadata?.raise(metaClass) ?: newMetaInstance()
-        } else {
-            newMetaInstance()
-        }
-
-        parseIntoMetadata(metadata, input)
-        if (mangaId != null) {
-            metadata.mangaId = mangaId
-            insertFlatMetadata.await(metadata)
-        }
-
-        return metadata.createMangaInfo(manga)
-    }
-
-    suspend fun fetchOrLoadMetadata(mangaId: Long?, inputProducer: suspend () -> I): M {
-        val meta = if (mangaId != null) {
-            val flatMetadata = getFlatMetadataById.await(mangaId)
-            flatMetadata?.raise(metaClass)
-        } else {
-            null
-        }
-
-        return meta ?: inputProducer().let { input ->
-            val newMeta = newMetaInstance()
-            parseIntoMetadata(newMeta, input)
-            if (mangaId != null) {
-                newMeta.mangaId = mangaId
-                insertFlatMetadata.await(newMeta)
-            }
-            newMeta
-        }
-    }
-
     suspend fun SManga.id() = getMangaId.awaitId(url, id)
 }
