@@ -37,7 +37,6 @@
     <string name="notes_placeholder">Enjoyed the part where…</string>
     <string name="possible_duplicates_title">Possible duplicates</string>
     <string name="possible_duplicates_summary">You have entries in your library with a similar name.\n\nSelect an entry to migrate or add anyway.</string>
-    <string name="clear_database_text">You’re about to remove entries from the database</string>
     <string name="logging_in">Logging in…</string>
     <string name="storage_failed_to_create_download_directory">Failed to create download directory</string>
     <string name="storage_failed_to_create_directory">Failed to create directory: %s</string>

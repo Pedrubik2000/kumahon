@@ -24,8 +24,5 @@
   <string name="notes_placeholder">Disfrutó la parte donde…</string>
   <string name="possible_duplicates_title">Posibles duplicados</string>
   <string name="possible_duplicates_summary">Tiene entradas en su biblioteca con un nombre similar.\n\nSeleccione una entrada para migrar o añadir de todos modos.</string>
-  <string name="clear_database_text">Estás a punto de eliminar las entradas de la base de datos</string>
-  <string name="clear_database_history_warning">Se perderán los episodios y el progreso de las entradas que no sean de la biblioteca</string>
-  <string name="clear_db_exclude_read">Mantener entradas con episodios vistos</string>
   <string name="pref_library_update_show_tab_badge">Mostrar contador no visto en el icono Actualizaciones</string>
 </resources>

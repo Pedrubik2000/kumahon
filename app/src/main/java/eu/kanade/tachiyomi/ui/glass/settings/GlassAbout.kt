@@ -66,7 +66,6 @@ private val checkedAt = mutableLongStateOf(0L)
 
 private fun String.versionLabel() = removePrefix("v")
 
-/** The sidebar / phone-list line: "1.4.8 available" once a check found one, else "1.4.7 · all settings · classic view". */
 @Composable
 internal fun aboutLine(): String {
     val update by knownUpdate
