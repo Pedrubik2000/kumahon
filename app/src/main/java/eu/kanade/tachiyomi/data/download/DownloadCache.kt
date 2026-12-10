@@ -255,23 +255,6 @@ class DownloadCache(
         notifyChanges()
     }
 
-    // SY -->
-    suspend fun removeFolders(folders: List<String>, manga: Manga) {
-        rootDownloadsDirMutex.withLock {
-            val sourceDir = rootDownloadsDir.sourceDirs[manga.source] ?: return
-            val mangaDir = sourceDir.mangaDirs[provider.getMangaDirName(manga.ogTitle)] ?: return
-            folders.forEach { chapter ->
-                if (chapter in mangaDir.chapterDirs) {
-                    mangaDir.chapterDirs -= chapter
-                }
-            }
-        }
-
-        notifyChanges()
-    }
-
-    // SY <--
-
     /**
      * Removes a list of chapters that have been deleted from this cache.
      *

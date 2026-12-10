@@ -1,18 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <plurals name="cleanup_done">
-        <item quantity="one">Cleanup done. Removed %d folder</item>
-        <item quantity="other">Cleanup done. Removed %d folders</item>
-    </plurals>
     <plurals name="eh_retry_toast">
         <item quantity="zero">Retrying 0 failed pages…</item>
         <item quantity="one">Retrying %1$d failed page…</item>
         <item quantity="other">Retrying %1$d failed pages…</item>
-    </plurals>
-    <plurals name="pref_tag_sorting_desc">
-        <item quantity="zero">No tags in sorting list. This adds a option in the library to sort by a priority based tag list, which means entries will be sorted in a way to prioritise the ones with the tags you want</item>
-        <item quantity="one">%1$d tag in sorting list. This adds a option in the library to sort by a priority based tag list, which means entries will be sorted in a way to prioritise the ones with the tags you want</item>
-        <item quantity="other">%1$d tags in sorting list. This adds a option in the library to sort by a priority based tag list, which means entries will be sorted in a way to prioritise the ones with the tags you want</item>
     </plurals>
     <!-- Extra gallery info -->
 

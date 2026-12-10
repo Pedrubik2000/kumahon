@@ -58,12 +58,6 @@ WHERE favorite = 1 AND source = 6969
 AND date_fetch > date_added
 ORDER BY datefetch DESC;
 
-getRecentUpdates:
-SELECT *
-FROM updatesView
-WHERE dateUpload > :after
-LIMIT :limit;
-
 getRecentUpdatesWithFilters:
 SELECT *
 FROM updatesView

@@ -1,22 +1,16 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
@@ -38,42 +31,19 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.launch
-import tachiyomi.domain.history.interactor.DeleteSearchHistory
-import tachiyomi.domain.history.interactor.GetSearchHistory
-import tachiyomi.domain.history.interactor.UpsertSearchHistory
-import tachiyomi.domain.history.model.SearchHistory
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
-import tachiyomi.presentation.core.util.runOnEnterKeyPressed
-import tachiyomi.presentation.core.util.secondaryItemAlpha
-import tachiyomi.presentation.core.util.showSoftKeyboard
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 
 @Composable
 fun AppBar(
@@ -319,213 +289,6 @@ fun AppBarActions(
                     text = { Text(it.title, fontWeight = FontWeight.Normal) },
                 )
             }
-        }
-    }
-}
-
-/**
- * @param searchEnabled Set to false if you don't want to show search action.
- * @param searchQuery If null, use normal toolbar.
- * @param placeholderText If null, [MR.strings.action_search_hint] is used.
- */
-@Composable
-fun SearchToolbar(
-    searchQuery: String?,
-    onChangeSearchQuery: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-    titleContent: @Composable () -> Unit = {},
-    navigateUp: (() -> Unit)? = null,
-    searchEnabled: Boolean = true,
-    placeholderText: String? = null,
-    onSearch: (String) -> Unit = {},
-    onClickCloseSearch: () -> Unit = { onChangeSearchQuery(null) },
-    actions: @Composable RowScope.() -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    searchHistoryScope: String? = null,
-    searchHistoryList: List<SearchHistory>? = null,
-    onSelectSearchHistory: ((String) -> Unit)? = null,
-    onDeleteSearchHistory: ((String) -> Unit)? = null,
-    onClearSearchHistory: (() -> Unit)? = null,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val scope = rememberCoroutineScope()
-
-    val getSearchHistory: GetSearchHistory = remember { Injekt.get() }
-    val upsertSearchHistory: UpsertSearchHistory = remember { Injekt.get() }
-    val deleteSearchHistory: DeleteSearchHistory = remember { Injekt.get() }
-
-    val historyState by produceState<List<SearchHistory>>(
-        initialValue = emptyList(),
-        key1 = searchHistoryScope,
-    ) {
-        if (searchHistoryScope != null) {
-            getSearchHistory.subscribe(searchHistoryScope).collect { value = it }
-        } else {
-            value = emptyList()
-        }
-    }
-
-    val finalHistory = searchHistoryList ?: historyState
-
-    val handleSearch: (String) -> Unit = { query ->
-        val trimmed = query.trim()
-        if (trimmed.isNotBlank()) {
-            if (searchHistoryScope != null) {
-                scope.launch {
-                    upsertSearchHistory.await(searchHistoryScope, trimmed)
-                }
-            }
-            onSearch(trimmed)
-        }
-    }
-
-    Column(modifier = modifier) {
-        AppBar(
-            titleContent = {
-                if (searchQuery == null) return@AppBar titleContent()
-
-                val keyboardController = LocalSoftwareKeyboardController.current
-                val focusManager = LocalFocusManager.current
-
-                val searchAndClearFocus: () -> Unit = f@{
-                    if (searchQuery.isBlank()) return@f
-                    handleSearch(searchQuery)
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    focusManager.moveFocus(FocusDirection.Next)
-                }
-
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onChangeSearchQuery,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .runOnEnterKeyPressed(action = searchAndClearFocus)
-                        .showSoftKeyboard(remember { searchQuery.isEmpty() })
-                        .clearFocusOnSoftKeyboardHide(),
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 18.sp,
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { searchAndClearFocus() }),
-                    singleLine = true,
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-                    visualTransformation = visualTransformation,
-                    interactionSource = interactionSource,
-                    decorationBox = { innerTextField ->
-                        TextFieldDefaults.DecorationBox(
-                            value = searchQuery,
-                            innerTextField = innerTextField,
-                            enabled = true,
-                            singleLine = true,
-                            visualTransformation = visualTransformation,
-                            interactionSource = interactionSource,
-                            placeholder = {
-                                Text(
-                                    modifier = Modifier.secondaryItemAlpha(),
-                                    text = (placeholderText ?: stringResource(MR.strings.action_search_hint)),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Normal,
-                                    ),
-                                )
-                            },
-                            container = {},
-                        )
-                    },
-                )
-            },
-            navigateUp = if (searchQuery == null) navigateUp else onClickCloseSearch,
-            actions = {
-                key("search") {
-                    val onClick = { onChangeSearchQuery("") }
-
-                    if (!searchEnabled) {
-                        // Don't show search action
-                    } else if (searchQuery == null) {
-                        TooltipBox(
-                            positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(MR.strings.action_search))
-                                }
-                            },
-                            state = rememberTooltipState(),
-                            focusable = false,
-                        ) {
-                            IconButton(
-                                onClick = onClick,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    contentDescription = stringResource(MR.strings.action_search),
-                                )
-                            }
-                        }
-                    } else if (searchQuery.isNotEmpty()) {
-                        TooltipBox(
-                            positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                            tooltip = {
-                                PlainTooltip {
-                                    Text(stringResource(MR.strings.action_reset))
-                                }
-                            },
-                            state = rememberTooltipState(),
-                            focusable = false,
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onClick()
-                                    focusRequester.requestFocus()
-                                },
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = stringResource(MR.strings.action_reset),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                key("actions") { actions() }
-            },
-            isActionMode = false,
-            scrollBehavior = scrollBehavior,
-        )
-
-        if (searchQuery != null && finalHistory.isNotEmpty()) {
-            SearchHistoryRow(
-                historyList = finalHistory,
-                onSelectQuery = { query ->
-                    onChangeSearchQuery(query)
-                    handleSearch(query)
-                    onSelectSearchHistory?.invoke(query)
-                },
-                onDeleteQuery = { query ->
-                    if (searchHistoryScope != null) {
-                        scope.launch {
-                            deleteSearchHistory.await(searchHistoryScope, query)
-                        }
-                    }
-                    onDeleteSearchHistory?.invoke(query)
-                },
-                onClearAll = {
-                    if (searchHistoryScope != null) {
-                        scope.launch {
-                            deleteSearchHistory.clearScope(searchHistoryScope)
-                        }
-                    }
-                    onClearSearchHistory?.invoke()
-                },
-            )
         }
     }
 }

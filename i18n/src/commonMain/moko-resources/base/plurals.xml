@@ -15,10 +15,6 @@
         <item quantity="other">In %1$d days</item>
     </plurals>
 
-    <plurals name="num_categories">
-        <item quantity="one">%d category</item>
-        <item quantity="other">%d categories</item>
-    </plurals>
 
 
 
@@ -39,29 +35,13 @@
     </plurals>
 
     <!-- Manga info -->
-    <plurals name="missing_chapters">
-        <item quantity="one">Missing %1$s chapter</item>
-        <item quantity="other">Missing %1$s chapters</item>
-    </plurals>
-
-    <plurals name="manga_num_chapters">
-        <item quantity="one">%1$s chapter</item>
-        <item quantity="other">%1$s chapters</item>
-    </plurals>
-
-    <plurals name="download_amount">
-        <item quantity="one">Next chapter</item>
-        <item quantity="other">Next %d chapters</item>
-    </plurals>
 
 
 
 
 
-    <plurals name="num_trackers">
-        <item quantity="one">%d tracker</item>
-        <item quantity="other">%d trackers</item>
-    </plurals>
+
+
 
     <plurals name="missing_chapters_warning">
         <item quantity="one">Skipping %d chapter, either the source is missing it or it has been filtered out</item>

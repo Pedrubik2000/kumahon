@@ -225,8 +225,6 @@ class NotificationReceiver : BroadcastReceiver() {
 
         private const val ACTION_SHARE_IMAGE = "$ID.$NAME.SHARE_IMAGE"
 
-        private const val ACTION_CANCEL_SYNC = "$ID.$NAME.CANCEL_SYNC"
-
         private const val ACTION_CANCEL_LIBRARY_UPDATE = "$ID.$NAME.CANCEL_LIBRARY_UPDATE"
         private const val ACTION_CANCEL_ANIME_LIBRARY_UPDATE = "$ID.$NAME.CANCEL_ANIME_LIBRARY_UPDATE"
 
@@ -245,8 +243,6 @@ class NotificationReceiver : BroadcastReceiver() {
 
         private const val ACTION_DISMISS_NOTIFICATION = "$ID.$NAME.ACTION_DISMISS_NOTIFICATION"
 
-        // KMK -->
-        private const val ACTION_STOP_DISCORD_RPC = "$ID.$NAME.STOP_DISCORD_RPC"
         // <-- KMK
 
         private const val EXTRA_URI = "$ID.$NAME.URI"

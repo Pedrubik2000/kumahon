@@ -12,7 +12,6 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.nio.CharBuffer
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -119,23 +118,6 @@ object CbzCrypto {
         if (encryptedPassword.isBlank()) error("This archive is encrypted please set a password")
 
         return decrypt(encryptedPassword, AliasCbz)
-    }
-
-    private fun generateAndEncryptSqlPw() {
-        val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-        val passwordArray = CharArray(SqlPasswordLength)
-        for (i in 0..<SqlPasswordLength) {
-            passwordArray[i] = charPool[SecureRandom().nextInt(charPool.size)]
-        }
-        val passwordBuffer = Charsets.UTF_8.encode(CharBuffer.wrap(passwordArray))
-        val passwordBytes = ByteArray(passwordBuffer.limit())
-        passwordBuffer.get(passwordBytes)
-        securityPreferences.sqlPassword().set(encrypt(passwordBytes, encryptionCipherSql))
-            .also {
-                passwordArray.fill('#')
-                passwordBuffer.array().fill('#'.code.toByte())
-                passwordBytes.fill('#'.code.toByte())
-            }
     }
 
     fun isPasswordSet(): Boolean {

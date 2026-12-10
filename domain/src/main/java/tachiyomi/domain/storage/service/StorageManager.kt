@@ -268,13 +268,8 @@ class StorageManager(
 }
 
 private const val DOWNLOADS_PATH = "downloads"
-private const val ANIME_DOWNLOADS_PATH = "downloads"
 private const val LOCAL_SOURCE_PATH = "local"
 
 // SY -->
 private const val LOGS_PATH = "logs"
 // SY <--
-
-const val SCRIPTS_PATH = "scripts"
-const val SCRIPT_OPTS_PATH = "script-opts"
-private const val MPV_CONFIG_PATH = "mpv"

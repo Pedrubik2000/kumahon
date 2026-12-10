@@ -97,27 +97,6 @@ WHERE favorite = 0 AND _id IN (
     WHERE read = 1 OR last_page_read != 0
 );
 
-getAllManga:
-SELECT *
-FROM mangas;
-
-getAllMangaSourceAndUrl:
-SELECT source, url
-FROM mangas;
-
-getMangasWithFavoriteTimestamp:
-SELECT *
-FROM mangas
-WHERE favorite_modified_at IS NOT NULL;
-
-getSourceIdWithFavoriteCount:
-SELECT
-source,
-count(*)
-FROM mangas
-WHERE favorite = 1
-GROUP BY source;
-
 getFavoriteBySourceId:
 SELECT *
 FROM mangas
@@ -171,11 +150,6 @@ WHERE next_update >= :startOfDay
 AND favorite = 1
 AND status IN :statuses
 ORDER BY next_update ASC;
-
-resetIsSyncing:
-UPDATE mangas
-SET is_syncing = 0
-WHERE is_syncing = 1;
 
 insert:
 INSERT INTO mangas(source, url, artist, author, description, genre, title, status, thumbnail_url, favorite, last_update, next_update, initialized, viewer, chapter_flags, cover_last_modified, date_added, update_strategy, calculate_interval, last_modified_at, version, notes, memo)
@@ -272,13 +246,3 @@ SELECT * FROM mangas;
 
 deleteById:
 DELETE FROM mangas WHERE _id = :id;
-
-selectLastInsertRow:
-SELECT *
-FROM mangas
-WHERE _id = last_insert_rowid();
-
-getIdByUrlAndSource:
-SELECT _id
-FROM mangas
-WHERE url = :url AND source = :source;

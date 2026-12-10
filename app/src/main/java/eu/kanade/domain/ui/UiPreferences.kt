@@ -74,8 +74,6 @@ class UiPreferences(
 
     fun usePanoramaCoverAlways() = preferenceStore.getBoolean("use_panorama_cover_grid", true)
 
-    fun useNewSourceNavigation() = preferenceStore.getBoolean("use_new_source_navigation", true)
-
     // SY <--
 
     companion object {

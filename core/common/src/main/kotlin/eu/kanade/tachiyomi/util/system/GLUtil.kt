@@ -44,5 +44,3 @@ object GLUtil {
 
     const val SAFE_TEXTURE_LIMIT: Int = 2048
 }
-
-private const val MULTIPLIER: Int = 1024

@@ -163,62 +163,6 @@ enum class MangaCover(val ratio: Float) {
     }
 }
 
-enum class MangaCoverHide(private val ratio: Float) {
-    Square(1f / 1f),
-    Book(2f / 3f),
-    ;
-
-    @Composable
-    operator fun invoke(
-        modifier: Modifier = Modifier,
-        contentDescription: String = "",
-        shape: Shape = MaterialTheme.shapes.extraSmall,
-        onClick: (() -> Unit)? = null,
-        // KMK -->
-        /** background color, which used for loading/error indicator */
-        bgColor: Color? = CoverPlaceholderColor,
-        /** onBackground color, which used for loading/error indicator */
-        @ColorInt tint: Int? = null,
-        size: Size = Size.Normal,
-    ) {
-        val modifierColored = modifier
-            .aspectRatio(ratio)
-            .clip(shape)
-            .background(bgColor ?: CoverPlaceholderColor)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-
-        Box(
-            modifier = modifierColored,
-        ) {
-            Image(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_baseline_menu_book_24),
-                contentDescription = contentDescription,
-                modifier = Modifier
-                    .size(
-                        when (size) {
-                            Size.Big -> COVER_TEMPLATE_SIZE_BIG
-                            Size.Medium -> COVER_TEMPLATE_SIZE_MEDIUM
-                            else -> COVER_TEMPLATE_SIZE_NORMAL
-                        },
-                    )
-                    .align(Alignment.Center),
-                colorFilter = ColorFilter.tint(
-                    tint?.let { Color(it) } ?: CoverPlaceholderOnBgColor,
-                ),
-            )
-        }
-    }
-}
-
 internal const val RatioSwitchToPanorama = 0.75f
 
 internal val CoverPlaceholderColor = Color(0x1F888888)

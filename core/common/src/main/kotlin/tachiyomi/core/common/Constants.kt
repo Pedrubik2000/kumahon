@@ -2,7 +2,6 @@ package tachiyomi.core.common
 
 object Constants {
     const val MANGA_EXTRA = "manga"
-    const val ANIME_EXTRA = "anime"
 
     // Shortcut actions
     const val SHORTCUT_LIBRARY = "eu.kanade.tachiyomi.SHOW_LIBRARY"

@@ -76,7 +76,4 @@ object LapisPreset {
         val available = modelFields.toSet()
         return defaultFieldMap.filterKeys { it in available }
     }
-
-    fun defaultFieldMapJsonFor(modelFields: List<String>): String =
-        JSONObject(defaultFieldMapFor(modelFields)).toString()
 }

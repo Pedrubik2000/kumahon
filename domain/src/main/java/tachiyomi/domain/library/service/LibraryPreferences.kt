@@ -6,9 +6,6 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.model.LibraryDisplayMode
-import tachiyomi.domain.library.model.LibraryGroup
-import tachiyomi.domain.library.model.LibrarySort
-import tachiyomi.domain.manga.model.Manga
 
 class LibraryPreferences(
     private val preferenceStore: PreferenceStore,
@@ -20,15 +17,6 @@ class LibraryPreferences(
         LibraryDisplayMode.Serializer::serialize,
         LibraryDisplayMode.Serializer::deserialize,
     )
-
-    fun sortingMode() = preferenceStore.getObjectFromString(
-        "library_sorting_mode",
-        LibrarySort.default,
-        LibrarySort.Serializer::serialize,
-        LibrarySort.Serializer::deserialize,
-    )
-
-    fun randomSortSeed() = preferenceStore.getInt("library_random_sort_seed", 0)
 
     fun lastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
     fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 0)
@@ -89,10 +77,6 @@ class LibraryPreferences(
         TriState.DISABLED,
     )
 
-    fun filterCategoriesInclude() = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_INCLUDE_PREF_KEY, emptySet())
-
-    fun filterCategoriesExclude() = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
-
     fun newUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_updates_count"), 0)
 
     // endregion
@@ -101,8 +85,6 @@ class LibraryPreferences(
 
     fun defaultCategory() = preferenceStore.getInt(DEFAULT_CATEGORY_PREF_KEY, -1)
 
-    fun categorizedDisplaySettings() = preferenceStore.getBoolean("categorized_display", false)
-
     fun updateCategories() = preferenceStore.getStringSet(LIBRARY_UPDATE_CATEGORIES_PREF_KEY, emptySet())
 
     fun updateCategoriesExclude() = preferenceStore.getStringSet(LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
@@ -110,37 +92,6 @@ class LibraryPreferences(
     // endregion
 
     // region Chapter
-
-    fun filterChapterByRead() = preferenceStore.getLong(
-        "default_chapter_filter_by_read",
-        Manga.SHOW_ALL,
-    )
-
-    fun filterChapterByDownloaded() = preferenceStore.getLong(
-        "default_chapter_filter_by_downloaded",
-        Manga.SHOW_ALL,
-    )
-
-    fun filterChapterByBookmarked() = preferenceStore.getLong(
-        "default_chapter_filter_by_bookmarked",
-        Manga.SHOW_ALL,
-    )
-
-    // and upload date
-    fun sortChapterBySourceOrNumber() = preferenceStore.getLong(
-        "default_chapter_sort_by_source_or_number",
-        Manga.CHAPTER_SORTING_SOURCE,
-    )
-
-    fun displayChapterByNameOrNumber() = preferenceStore.getLong(
-        "default_chapter_display_by_name_or_number",
-        Manga.CHAPTER_DISPLAY_NAME,
-    )
-
-    fun sortChapterByAscendingOrDescending() = preferenceStore.getLong(
-        "default_chapter_sort_by_ascending_or_descending",
-        Manga.CHAPTER_SORT_DESC,
-    )
 
     fun autoClearChapterCache() = preferenceStore.getBoolean("auto_clear_chapter_cache", false)
 
@@ -183,8 +134,6 @@ class LibraryPreferences(
 
     fun groupLibraryUpdateType() = preferenceStore.getEnum("group_library_update_type", GroupLibraryMode.GLOBAL)
 
-    fun groupLibraryBy() = preferenceStore.getInt("group_library_by", LibraryGroup.BY_DEFAULT)
-
     // SY <--
 
     companion object {
@@ -196,10 +145,6 @@ class LibraryPreferences(
         const val MANGA_HAS_UNREAD = "manga_fully_read"
         const val MANGA_NON_READ = "manga_started"
         const val MANGA_OUTSIDE_RELEASE_PERIOD = "manga_outside_release_period"
-        const val ANIME_NON_COMPLETED = "anime_ongoing"
-        const val ANIME_HAS_UNVIEWED = "anime_fully_viewed"
-        const val ANIME_NON_VIEWED = "anime_started"
-        const val ANIME_OUTSIDE_RELEASE_PERIOD = "anime_outside_release_period"
 
         const val MARK_DUPLICATE_CHAPTER_READ_NEW = "new"
         const val MARK_DUPLICATE_CHAPTER_READ_EXISTING = "existing"
@@ -207,8 +152,6 @@ class LibraryPreferences(
         const val DEFAULT_CATEGORY_PREF_KEY = "default_category"
         private const val LIBRARY_UPDATE_CATEGORIES_PREF_KEY = "library_update_categories"
         private const val LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY = "library_update_categories_exclude"
-        private const val LIBRARY_UPDATE_ANIME_CATEGORIES_PREF_KEY = "animelib_update_categories"
-        private const val LIBRARY_UPDATE_ANIME_CATEGORIES_EXCLUDE_PREF_KEY = "animelib_update_categories_exclude"
 
         // KMK -->
         private const val FILTER_LIBRARY_CATEGORIES_INCLUDE_PREF_KEY = "pref_filter_library_categories_include"

@@ -5,8 +5,6 @@ import android.net.Uri
 import java.io.File
 
 object FontManager {
-    val defaultFonts = listOf("System Serif", "System Sans-Serif")
-
     const val KANJI_STROKE_FONT_NAME = "KanjiStrokeOrders"
     const val KANJI_STROKE_FONT_URL = "https://drive.google.com/uc?export=download&id=1TELymEhF0YMK0Ma-fQlpHNmZLg9Xw3zx"
 
@@ -16,11 +14,6 @@ object FontManager {
             dir.mkdirs()
         }
         return dir
-    }
-
-    fun getFontFile(context: Context, fontName: String): File? {
-        val dir = getFontsDir(context)
-        return dir.listFiles()?.find { it.nameWithoutExtension == fontName }
     }
 
     fun getKanjiStrokeFontFile(context: Context): File {

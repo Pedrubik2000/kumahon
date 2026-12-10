@@ -152,31 +152,6 @@ class DownloadProvider(
         }
     }
 
-    // SY -->
-    /**
-     * Returns a list of all files in manga directory
-     *
-     * @param chapters the chapters to query.
-     * @param manga the manga of the chapter.
-     * @param source the source of the chapter.
-     */
-    fun findUnmatchedChapterDirs(
-        chapters: List<Chapter>,
-        manga: Manga,
-        source: Source,
-    ): List<UniFile> {
-        val mangaDir = findMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source) ?: return emptyList()
-        return mangaDir.listFiles().orEmpty().asList().filter {
-            chapters.find { chp ->
-                getValidChapterDirNames(chp.name, chp.scanlator, chp.url).any { dir ->
-                    mangaDir.findFile(dir) != null
-                }
-            } == null ||
-                it.name?.endsWith(Downloader.TMP_DIR_SUFFIX) == true
-        }
-    }
-    // SY <--
-
     /**
      * Returns the download directory name for a source.
      *

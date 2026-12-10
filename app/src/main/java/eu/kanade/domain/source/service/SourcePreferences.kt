@@ -1,9 +1,6 @@
 package eu.kanade.domain.source.service
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting
-import eu.kanade.tachiyomi.util.system.LocaleHelper
-import mihon.domain.migration.models.MigrationFlag
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 
@@ -11,23 +8,7 @@ class SourcePreferences(
     private val preferenceStore: PreferenceStore,
 ) {
 
-    fun enabledLanguages() = preferenceStore.getStringSet("source_languages", LocaleHelper.getDefaultEnabledLanguages())
-
-    fun disabledSources() = preferenceStore.getStringSet("hidden_catalogues", emptySet())
-
     fun incognitoExtensions() = preferenceStore.getStringSet("incognito_extensions", emptySet())
-
-    fun pinnedSources() = preferenceStore.getStringSet(
-        // KMK -->
-        PINNED_SOURCES_PREF_KEY,
-        // KMK <--
-        emptySet(),
-    )
-
-    fun lastUsedSource() = preferenceStore.getLong(
-        Preference.appStateKey("last_catalogue_source"),
-        -1,
-    )
 
     fun migrationSortingMode() = preferenceStore.getEnum("pref_migration_sorting", SetMigrateSorting.Mode.ALPHABETICAL)
 
@@ -35,17 +16,6 @@ class SourcePreferences(
         "pref_migration_direction",
         SetMigrateSorting.Direction.ASCENDING,
     )
-
-    fun migrationFlags() = preferenceStore.getObjectFromInt(
-        key = "migration_flags",
-        defaultValue = MigrationFlag.entries.toSet(),
-        serializer = { MigrationFlag.toBit(it) },
-        deserializer = { value: Int -> MigrationFlag.fromBit(value) },
-    )
-
-    fun sourcesTabCategoriesFilter() = preferenceStore.getBoolean("sources_tab_categories_filter", false)
-
-    fun sourcesTabSourcesInCategories() = preferenceStore.getStringSet("sources_tab_source_categories", mutableSetOf())
 
     fun dataSaver() = preferenceStore.getEnum("data_saver", DataSaver.NONE)
 

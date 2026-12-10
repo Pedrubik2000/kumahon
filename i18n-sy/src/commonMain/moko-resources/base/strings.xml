@@ -2,26 +2,20 @@
 <resources>
 
     <!-- Actions -->
-    <string name="action_clean_titles">Clean titles</string>
-    <string name="action_edit_info">Edit info</string>
 
     <!-- Entry Type -->
 
     <!-- Preferences -->
     <!-- Subsections -->
-    <string name="pref_category_all_sources">All Sources</string>
     <string name="pref_category_fork">Fork Settings</string>
 
     <!-- About -->
 
     <!-- EH Settings -->
-    <string name="enable_exhentai">Enable ExHentai</string>
 
     <!-- EH Settings Upload Dialogs -->
 
     <!-- EH Settings Login Activity -->
-    <string name="custom_igneous_cookie">Custom igneous cookie</string>
-    <string name="custom_igneous_cookie_message">Some users cannot access ExHentai the normal way, and have to pass in a specific igneous cookie value, this option is for those users.</string>
 
     <!-- Advanced Settings -->
     <string name="clean_orphaned_downloads">Clean orphaned</string>
@@ -44,35 +38,21 @@
     <!-- General Settings -->
 
     <!-- Appearance Settings -->
-    <string name="pref_show_bottom_bar_labels">Always show nav labels</string>
-    <string name="pref_nav_start_screen">Start screen</string>
 
     <!-- Tracker settings -->
 
     <!-- Library settings -->
-    <string name="pref_sorting_settings">Sorting Settings</string>
     <string name="update_1hour">Every hour</string>
-    <string name="update_3hour">Every 3 hours</string>
 
     <!-- Browse settings -->
-    <string name="pref_hide_feed">Hide Feed tab</string>
-    <string name="pref_feed_position">Feed tab position</string>
-    <string name="pref_feed_position_summery">Do you want the feed tab to be the first tab in browse? This will make it the default tab when opening browse, not recommended if you\'re on data or a metered network</string>
-    <string name="pref_source_source_filtering">Filter sources in categories</string>
-    <string name="pref_source_source_filtering_summery">Filter the sources that are in categories, making the sources not get put under the language if they are in a category</string>
-    <string name="pref_source_navigation">Replace latest button</string>
-    <string name="pref_source_navigation_summery">Replace latest button with a custom browse view that includes both latest and browse</string>
     <string name="pref_local_source_hidden_folders">Local source hidden folders</string>
     <string name="pref_local_source_hidden_folders_summery">Allow local source to read hidden folders</string>
 
     <!-- Backup settings -->
-    <string name="custom_entry_info">Custom entry info</string>
 
     <!-- Sync settings -->
-    <string name="sync_library">Sync TTSU</string>
 
     <!-- Security settings -->
-    <string name="encrypt_database">Encrypt database</string>
     <string name="aes_256">AES 256</string>
     <string name="aes_128">AES 128</string>
     <string name="standard_zip_encryption">Standard zip encryption (fast but insecure)</string>
@@ -142,9 +122,7 @@
 
     <!-- Entry Page -->
     <!-- Entry Info -->
-    <string name="az_recommends">See Recommendations</string>
     <string name="merge">Merge</string>
-    <string name="merge_with_another_source">Merge With Another</string>
 
     <!-- Entry Info Edit -->
     <string name="reset_tags">Reset Tags</string>
@@ -162,69 +140,37 @@
 
     <!-- Browse -->
     <!-- Sources Tab -->
-    <string name="find_in_another_source">Find in another source</string>
-    <string name="data_saver_exclude">Exclude from data saver</string>
-    <string name="data_saver_stop_exclude">Stop excluding from data saver</string>
 
     <!-- Smart Search -->
 
     <!-- Saved Searches -->
-    <string name="saved_searches">Saved Searches</string>
-    <string name="save_search">Save current search query?</string>
-    <string name="save_search_hint">My search name</string>
-    <string name="save_search_delete">Delete saved search query?</string>
-    <string name="save_search_delete_message">Are you sure you wish to delete your saved search query: \'%1$s\'?</string>
-    <string name="save_search_invalid">Saved search invalid, filters have changed</string>
-    <string name="save_search_invalid_name">Invalid saved search name</string>
 
     <!-- Source Categories -->
-    <string name="no_source_categories">No source categories available</string>
-    <string name="invalid_category_name">Invalid category name</string>
 
     <!-- Feed Tab -->
     <string name="feed">Feed</string>
-    <string name="feed_delete">Delete feed item?</string>
-    <string name="feed_tab_empty">You don\'t have any sources in your feed, navigate to the top right to add one</string>
-    <string name="feed_add">Add %1$s to feed?</string>
 
     <!-- Sort by tags -->
-    <string name="add_tag">Add Tag</string>
-    <string name="pref_tag_sorting">Tag sorting tags</string>
-    <string name="action_add_tags_message">Read this! Tags must be exact, there are no partial matches, you cannot do netorare to filter out female:netorare or similar!\nThe style for namespace tags is\n\"female: sole female\"\nwithout quotes!\nAdding multiple variants of the same tag is supported, so feel free to do \"tag: netorare\" for NHentai and \"female: netorare\" for E-Hentai!</string>
-    <string name="action_edit_tags">Edit tags</string>
-    <string name="information_empty_tags">You have no tags. Tap the plus button to create one for sorting your library by tags</string>
-    <string name="error_tag_exists">This tag exists!</string>
-    <string name="delete_tag">Delete tag</string>
-    <string name="delete_tag_confirmation">Do you wish to delete the tag %s?</string>
 
     <!-- Extension section -->
 
     <!-- Migration -->
     <string name="migration">Migration</string>
-    <string name="skip_pre_migration">Skip pre-migration</string>
     <string name="latest_">Latest: %1$s</string>
     <string name="action_stop">Stop</string>
 
     <!-- Bulk recommendation search -->
-    <string name="rec_search_short">Find recommendations</string>
 
     <!-- Library -->
     <!-- Library Actions -->
 
     <!-- Library Sheet -->
-    <string name="lewd">Lewd</string>
 
     <!-- Library Grouping -->
-    <string name="tracking_status">Tracking status</string>
     <string name="ungrouped">Ungrouped</string>
     <string name="not_tracked">Not tracked</string>
 
     <!-- Favorites Sync -->
-    <string name="sync_favorites">Sync EH favorites</string>
-    <string name="favorites_sync_notes">IMPORTANT FAVORITES SYNC NOTES</string>
-    <string name="favorites_sync_notes_message">
-        <![CDATA[1. Changes to category names in the app are <b>NOT</b> synced! Please <i>change the category names on ExHentai instead</i>. The category names will be copied from the ExHentai servers every sync.<br><br>2. The favorite categories on ExHentai correspond to the <b>first 10 categories in the app</b> (excluding the \'Default\' category). <i>Galleries in other categories will <b>NOT</b> be synced!</i><br><br>3. <font color=\'red\'><b>ENSURE YOU HAVE A STABLE INTERNET CONNECTION WHEN SYNC IS IN PROGRESS!</b></font> If the internet disconnects while the app is syncing, your favorites may be left in a <i>partially-synced state</i>.<br><br>4. Keep the app open while favorites are syncing. Android will close apps that are in the background sometimes and that could be bad if it happens while the app is syncing.<br><br>5. <b>Do NOT put favorites in multiple categories</b> (the app supports this). This can confuse the sync algorithm as ExHentai only allows each favorite to be in one category.<br><br>This dialog will only popup once. You can read these notes again by going to \'Settings > E-Hentai > Show favorites sync notes\'.]]>
-    </string>
 
     <!-- Gallery Adder -->
     <!-- Batch Add -->
@@ -241,50 +187,34 @@
     <string name="video">Video</string>
 
     <!-- More Info Menu -->
-    <string name="more_info">More info</string>
-    <string name="alt_title">Alt Title</string>
     <string name="id">Id</string>
     <string name="token">Token</string>
-    <string name="is_exhentai_gallery">is Exhentai gallery</string>
     <string name="thumbnail_url">Thumbnail url</string>
     <string name="genre">Genre</string>
-    <string name="date_posted">Date posted</string>
     <string name="page_count">Page count</string>
     <string name="parent">Parent</string>
     <string name="visible">Visible</string>
     <string name="language">Language</string>
-    <string name="gallery_size">Gallery size</string>
-    <string name="total_favorites">Total favorites</string>
-    <string name="total_ratings">Total ratings</string>
-    <string name="average_rating">Average rating</string>
     <string name="aged">Aged</string>
-    <string name="last_update_check">Last update check</string>
     <string name="path">Path</string>
     <string name="artist">Artist</string>
     <string name="characters">Characters</string>
     <string name="group">Group</string>
     <string name="media_id">Media id</string>
-    <string name="japanese_title">Japanese Title</string>
-    <string name="english_title">English Title</string>
-    <string name="short_title">Short Title</string>
     <string name="url">Url</string>
-    <string name="uploader_capital">Uploader Capitalized</string>
     <string name="uploader">Uploader</string>
     <string name="collection">Collection</string>
     <string name="author">Author</string>
     <string name="translated">Translated</string>
     <string name="filename">File name</string>
-    <string name="file_extension">File extension</string>
     <string name="base_url">Base url</string>
 
     <!-- Extra gallery info -->
 
     <!-- Merged entry -->
-    <string name="merge_settings">Merge settings</string>
 
     <!-- MangaDex -->
     <string name="md_follows_unfollowed">Unfollowed</string>
-    <string name="mangadex_add_to_follows">Add to MangaDex follows</string>
     <string name="random">Random</string>
 
     <!-- Scanlator filters -->

@@ -6,7 +6,6 @@ import eu.kanade.domain.sync.SyncPreferences
 import mihon.feature.stats.indexing.ImmersionIndexJob
 import mihon.feature.stats.indexing.SqlImmersionIndexExclusionPolicy
 import mihon.feature.stats.legacy.LegacyStatsImporter
-import mihon.feature.stats.repair.ImmersionRepairJob
 import mihon.feature.stats.rollup.ImmersionRollupJob
 import tachiyomi.data.immersion.SqlDelightImmersionRepository
 import tachiyomi.data.libraryUpdateError.LibraryUpdateErrorRepositoryImpl
@@ -27,13 +26,10 @@ import tachiyomi.domain.immersion.service.AnkiInventoryProvider
 import tachiyomi.domain.immersion.service.AnkiInventorySynchronizer
 import tachiyomi.domain.immersion.service.DefaultSourceTextNormalizer
 import tachiyomi.domain.immersion.service.ImmersionAnalyticsService
-import tachiyomi.domain.immersion.service.ImmersionDeviceIdProvider
-import tachiyomi.domain.immersion.service.ImmersionEventPersistenceObserver
 import tachiyomi.domain.immersion.service.ImmersionExportService
 import tachiyomi.domain.immersion.service.ImmersionIndexExclusionPolicy
 import tachiyomi.domain.immersion.service.ImmersionIndexingEngine
 import tachiyomi.domain.immersion.service.ImmersionReindexController
-import tachiyomi.domain.immersion.service.ImmersionRepairScheduler
 import tachiyomi.domain.immersion.service.ImmersionStatsDiagnosticsStore
 import tachiyomi.domain.immersion.service.ImmersionStatsPreferences
 import tachiyomi.domain.immersion.service.PreferenceImmersionStatsDiagnosticsPersistence

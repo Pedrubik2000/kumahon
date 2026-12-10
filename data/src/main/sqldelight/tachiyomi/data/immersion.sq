@@ -1199,16 +1199,6 @@ SELECT DISTINCT source_unit_id
 FROM immersion_source_exposure
 WHERE session_id IN :sessionIds;
 
-selectImmersionSourceIdsForEvents:
-SELECT DISTINCT source_unit_id
-FROM immersion_source_exposure
-WHERE event_id IN :eventIds;
-
-selectImmersionSourceIdsForTitles:
-SELECT id
-FROM immersion_source_unit
-WHERE title_id IN :titleIds;
-
 deleteImmersionSourceUnitIfUnreferenced:
 DELETE FROM immersion_source_unit
 WHERE
@@ -1218,14 +1208,6 @@ WHERE
         FROM immersion_source_exposure
         WHERE source_unit_id = :sourceUnitId
     );
-
-deleteOrphanImmersionSourceUnits:
-DELETE FROM immersion_source_unit
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM immersion_source_exposure
-    WHERE source_unit_id = immersion_source_unit.id
-);
 
 insertImmersionSourceUnit:
 INSERT INTO immersion_source_unit(
@@ -1909,37 +1891,6 @@ deleteImmersionCharacterOccurrencesForSource:
 DELETE FROM immersion_character_occurrence
 WHERE source_unit_id = :sourceUnitId;
 
-recomputeImmersionSourceSeenTimes:
-UPDATE immersion_source_unit
-SET
-    first_exposed_at = (
-        SELECT min(event.occurred_at)
-        FROM immersion_source_exposure AS exposure
-        JOIN immersion_event AS event ON event.id = exposure.event_id
-        JOIN immersion_session AS session ON session.id = event.session_id
-        WHERE
-            exposure.source_unit_id = immersion_source_unit.id
-            AND session.status != 'DELETED'
-    ),
-    last_exposed_at = (
-        SELECT max(event.occurred_at)
-        FROM immersion_source_exposure AS exposure
-        JOIN immersion_event AS event ON event.id = exposure.event_id
-        JOIN immersion_session AS session ON session.id = event.session_id
-        WHERE
-            exposure.source_unit_id = immersion_source_unit.id
-            AND session.status != 'DELETED'
-    )
-WHERE EXISTS (
-    SELECT 1
-    FROM immersion_source_exposure AS exposure
-    JOIN immersion_event AS event ON event.id = exposure.event_id
-    JOIN immersion_session AS session ON session.id = event.session_id
-    WHERE
-        exposure.source_unit_id = immersion_source_unit.id
-        AND session.status != 'DELETED'
-);
-
 selectImmersionSourceExposureBoundsByIds:
 SELECT
     source.id AS source_unit_id,
@@ -1983,27 +1934,6 @@ SET
     last_exposed_at = :lastExposedAt
 WHERE id = :sourceUnitId;
 
-recomputeImmersionCharacterSeenTimes:
-UPDATE immersion_character
-SET
-    first_seen_at = (
-        SELECT min(source.first_exposed_at)
-        FROM immersion_character_occurrence AS occurrence
-        JOIN immersion_source_unit AS source ON source.id = occurrence.source_unit_id
-        WHERE occurrence.character_code_point = immersion_character.code_point
-    ),
-    last_seen_at = (
-        SELECT max(source.last_exposed_at)
-        FROM immersion_character_occurrence AS occurrence
-        JOIN immersion_source_unit AS source ON source.id = occurrence.source_unit_id
-        WHERE occurrence.character_code_point = immersion_character.code_point
-    )
-WHERE EXISTS (
-    SELECT 1
-    FROM immersion_character_occurrence AS occurrence
-    WHERE occurrence.character_code_point = immersion_character.code_point
-);
-
 recomputeImmersionCharacterSeenTimesByCodePoints:
 UPDATE immersion_character
 SET
@@ -2026,14 +1956,6 @@ WHERE
         FROM immersion_character_occurrence AS occurrence
         WHERE occurrence.character_code_point = immersion_character.code_point
     );
-
-deleteOrphanImmersionCharacters:
-DELETE FROM immersion_character
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM immersion_character_occurrence AS occurrence
-    WHERE occurrence.character_code_point = immersion_character.code_point
-);
 
 deleteOrphanImmersionCharactersByCodePoints:
 DELETE FROM immersion_character
@@ -2784,59 +2706,6 @@ WHERE
     AND event.active_duration_delta_ms <= :maxEventActiveDurationMillis
     AND session.status != 'DELETED'
 ORDER BY event.occurred_at, event.id;
-
-selectImmersionRollupRebuildBounds:
-WITH rollup_instants(epoch_millis, offset_seconds, local_date_override) AS (
-    SELECT started_at, start_offset_seconds, legacy_local_date
-    FROM immersion_session
-    WHERE status != 'DELETED'
-    UNION ALL
-    SELECT ended_at, start_offset_seconds, NULL
-    FROM immersion_session
-    WHERE status != 'DELETED' AND ended_at IS NOT NULL
-    UNION ALL
-    SELECT event.occurred_at, event.timezone_offset_seconds, NULL
-    FROM immersion_event AS event
-    JOIN immersion_session AS session ON session.id = event.session_id
-    WHERE session.status != 'DELETED'
-    UNION ALL
-    SELECT
-        max(
-            0,
-            event.occurred_at -
-                min(event.active_duration_delta_ms, :maxEventActiveDurationMillis)
-        ),
-        event.timezone_offset_seconds,
-        NULL
-    FROM immersion_event AS event
-    JOIN immersion_session AS session ON session.id = event.session_id
-    WHERE session.status != 'DELETED' AND event.active_duration_delta_ms > 0
-),
-rollup_dates(local_date) AS (
-    SELECT
-        coalesce(
-            local_date_override,
-            CASE
-                WHEN epoch_millis + offset_seconds * 1000 >= 0 THEN
-                    CAST(
-                        (epoch_millis + offset_seconds * 1000) / 86400000
-                        AS INTEGER
-                    )
-                ELSE
-                    -CAST(
-                        (
-                            -(epoch_millis + offset_seconds * 1000) + 86399999
-                        ) / 86400000
-                        AS INTEGER
-                    )
-            END
-        )
-    FROM rollup_instants
-)
-SELECT
-    min(local_date) AS first_date,
-    max(local_date) AS last_date
-FROM rollup_dates;
 
 selectImmersionRollupSessions:
 SELECT *

@@ -24,8 +24,6 @@ data class Pins(val code: Int = Pin.Unpinned.code) {
 
     companion object {
         val unpinned = Pins(Pin.Unpinned)
-
-        val pinned = Pins(Pin.Pinned, Pin.Actual)
     }
 
     class PinsBuilder(var code: Int = 0) {

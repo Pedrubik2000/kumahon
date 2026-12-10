@@ -124,7 +124,6 @@ data class Manga(
         const val SHOW_ALL = 0x00000000L
 
         const val CHAPTER_SORT_DESC = 0x00000000L
-        const val CHAPTER_SORT_ASC = 0x00000001L
         const val CHAPTER_SORT_DIR_MASK = 0x00000001L
 
         const val CHAPTER_SHOW_UNREAD = 0x00000002L
@@ -182,11 +181,6 @@ data class Manga(
         // SY -->
         private val getCustomMangaInfo: GetCustomMangaInfo by injectLazy()
         // SY <--
-    }
-
-    @Throws(ObjectStreamException::class)
-    private fun writeReplace(): Any {
-        return JavaToKotlinXSerializable(Json.encodeToString<Manga>(this))
     }
 
     class JavaToKotlinXSerializable(private val data: String) : JavaSerializable {

@@ -21,7 +21,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
-import mihon.core.archive.archiveReader
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
@@ -390,35 +389,6 @@ class OcrCacheManager(
                 fresh.internalData?.pages?.keys?.let(::addAll)
             }
         }
-    }
-
-    /**
-     * Check if OCR data exists for a chapter.
-     */
-    suspend fun hasOcrData(
-        manga: Manga,
-        chapter: Chapter,
-        source: Source,
-    ): Boolean = withContext(Dispatchers.IO) {
-        val chapterLocation = findChapterLocation(manga, chapter, source)
-        val isDownloaded = isChapterDownloaded(manga, chapter, source)
-
-        val hasDownloadCache = if (chapterLocation != null && isDownloaded) {
-            when (chapterLocation) {
-                is ChapterLocation.Directory -> {
-                    chapterLocation.dir.findFile(OCR_CACHE_FILE)?.exists() == true
-                }
-                is ChapterLocation.Cbz -> {
-                    findSidecarFile(chapterLocation.file)?.exists() == true
-                }
-            }
-        } else {
-            false
-        }
-
-        val hasInternalCache = getInternalCacheFile(manga, chapter, source).exists()
-
-        hasDownloadCache || hasInternalCache
     }
 
     /**

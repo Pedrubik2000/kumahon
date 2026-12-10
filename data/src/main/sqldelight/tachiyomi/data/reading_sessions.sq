@@ -21,19 +21,6 @@ read_at,
 duration
 FROM reading_sessions;
 
-getSessionsByChapterId:
-SELECT
-_id,
-chapter_id,
-read_at,
-duration
-FROM reading_sessions
-WHERE chapter_id = :chapterId;
-
-getTotalDuration:
-SELECT coalesce(sum(duration), 0)
-FROM reading_sessions;
-
 getLibrarySessions:
 SELECT
 rs._id,

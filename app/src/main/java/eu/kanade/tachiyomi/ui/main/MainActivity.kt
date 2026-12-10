@@ -118,7 +118,6 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
-import java.util.LinkedList
 
 class MainActivity : BaseActivity() {
 
@@ -146,13 +145,6 @@ class MainActivity : BaseActivity() {
     init {
         registerSecureActivity(this)
     }
-
-    // SY -->
-    // Idle-until-urgent
-    private var firstPaint = false
-    private val iuuQueue = LinkedList<() -> Unit>()
-
-    // SY <--
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val isLaunch = savedInstanceState == null

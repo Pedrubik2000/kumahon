@@ -12,8 +12,6 @@ sealed class Filter<T>(val name: String, var state: T) {
     abstract class TriState(name: String, state: Int = STATE_IGNORE) : Filter<Int>(name, state) {
         companion object {
             const val STATE_IGNORE = 0
-            const val STATE_INCLUDE = 1
-            const val STATE_EXCLUDE = 2
         }
     }
 

@@ -23,12 +23,5 @@ SELECT coalesce(a.gid, f.gid), coalesce(a.token, f.token), f.title, f.category, 
 FROM eh_favorites AS f
 LEFT JOIN eh_favorites_alternatives AS a ON (f.gid = a.gid AND f.token = a.token) OR (f.gid = a.otherGid AND f.token = a.otherToken);
 
-insertEhFavorites:
-INSERT INTO eh_favorites (title, gid, token, category) VALUES (?, ?, ?, ?);
-
 deleteAll:
 DELETE FROM eh_favorites;
-
-addAlternative:
-INSERT INTO eh_favorites_alternatives (gid, token, otherGid, otherToken)
-VALUES (:gid, :token, :otherGid, :otherToken);

@@ -650,7 +650,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         private const val API_URL = "https://graphql.anilist.co/"
         private const val BASE_URL = "https://anilist.co/api/v2/"
         private const val BASE_MANGA_URL = "https://anilist.co/manga/"
-        private const val BASE_ANIME_URL = "https://anilist.co/anime/"
 
         // chimahon: the media fields Discover reads (as in the list query, + isAdult + the viewer's list status)
         private const val DISCOVER_MEDIA = "id title { native romaji english } coverImage { large extraLarge } " +

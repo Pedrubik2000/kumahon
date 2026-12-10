@@ -20,60 +20,11 @@ CREATE TABLE merged(
 
 CREATE INDEX merged_merge_id_index ON merged(merge_id);
 
-selectByMergeId:
-SELECT * FROM merged WHERE merge_id = ?;
-
-selectByMergeUrl:
-SELECT * FROM merged WHERE merge_url = ?;
-
 deleteByMergeId:
 DELETE FROM merged WHERE merge_id = ?;
 
-selectMergedMangasById:
-SELECT mangas.*
-FROM (
-    SELECT manga_id FROM merged WHERE merge_id = ?
-) AS M
-JOIN mangas
-ON mangas._id = M.manga_id;
-
-selectMergedMangasForDownloadingById:
-SELECT mangas.*
-FROM (
-    SELECT manga_id FROM merged WHERE merge_id = ? AND download_chapters = 1
-) AS M
-JOIN mangas
-ON mangas._id = M.manga_id;
-
-selectMergedMangasByUrl:
-SELECT mangas.*
-FROM (
-    SELECT manga_id FROM merged WHERE merge_url = ?
-) AS M
-JOIN mangas
-ON mangas._id = M.manga_id;
-
-selectAllMergedMangas:
-SELECT mangas.*
-FROM (
-    SELECT manga_id FROM merged
-) AS M
-JOIN mangas
-ON mangas._id = M.manga_id;
-
-deleteByMergeUrl:
-DELETE FROM merged WHERE merge_url = ?;
-
 selectAll:
 SELECT * FROM merged;
-
-selectChaptersByMergedId:
-SELECT chapters.*
-FROM (
-    SELECT manga_id FROM merged WHERE merge_id = ?
-) AS M
-JOIN chapters
-ON chapters.manga_id = M.manga_id;
 
 insert:
 INSERT INTO merged(
@@ -100,16 +51,6 @@ VALUES (
     :mangaUrl,
     :mangaSource
 );
-
-updateSettingsById:
-UPDATE merged
-SET
-    get_chapter_updates = coalesce(:getChapterUpdates, get_chapter_updates),
-    download_chapters = coalesce(:downloadChapters, download_chapters),
-    info_manga = coalesce(:infoManga, info_manga),
-    chapter_priority = coalesce(:chapterPriority, chapter_priority),
-    chapter_sort_mode = coalesce(:chapterSortMode, chapter_sort_mode)
-WHERE _id = :id;
 
 deleteById:
 DELETE FROM merged WHERE _id = ?;
