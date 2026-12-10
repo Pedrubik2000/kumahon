@@ -33,7 +33,6 @@ class OcrFilesTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Stands in for [DownloadCache.changes]; tests emit to simulate downloads-index mutations. */
     private val downloadChanges = MutableSharedFlow<Unit>()
 
     private val manga = mockk<Manga>(relaxed = true) {
@@ -71,8 +70,6 @@ class OcrFilesTest {
             downloadManager = downloadManager,
             downloadProvider = downloadProvider,
             downloadCache = downloadCache,
-            // Unconfined so downloadChanges.emit() runs the invalidation collector
-            // inline, keeping the tests deterministic.
             invalidationScope = CoroutineScope(Dispatchers.Unconfined),
         )
     }
@@ -90,14 +87,10 @@ class OcrFilesTest {
         return File(tempDir, "ocr_cache/1/2/$chapterId.json")
     }
 
-    // ========== Internal storage (app-private, single-writer) ==========
-
     @Test
     fun `internal-storage reads after the first are served from the memo without touching disk`() = runTest {
         val chapter = chapter(3L)
 
-        // Build the on-disk fixture with a separate manager so the manager under
-        // test starts with a cold memo.
         newManager().apply {
             savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
             savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("page1")), language = "ja")
@@ -110,16 +103,10 @@ class OcrFilesTest {
 
         assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // Deleting the app-private backing file proves page 1 is answered from the
-        // memo, with no disk read. Internal storage has no writer other than
-        // OcrFiles itself, so this staleness cannot occur in production;
-        // the download side, which can change underneath us, is covered by the
-        // invalidation tests below.
         internalCacheFile(3L).delete()
         assertEquals(listOf(block("page1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 2))
 
-        // The chapter location was resolved once for the whole chapter, not per page.
         verify(exactly = 1) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
     }
 
@@ -131,11 +118,9 @@ class OcrFilesTest {
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v1")), language = "ja")
         assertEquals(listOf(block("v1")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // Overwrite the page; the memoized entry must serve the new data.
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("v2")), language = "ja")
         assertEquals(listOf(block("v2")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // A fresh manager (cold memo) must read the same data back from disk.
         assertEquals(listOf(block("v2")), newManager().loadPage(manga, chapter, source, pageIndex = 0))
     }
 
@@ -165,7 +150,6 @@ class OcrFilesTest {
 
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
 
-        // The save must abort rather than overwrite the unreadable file.
         assertEquals(corruptContent, internalCacheFile(6L).readText())
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
     }
@@ -177,18 +161,14 @@ class OcrFilesTest {
         }
         val manager = newManager(downloadProvider)
 
-        // Load 5 chapters: one more than the memo holds, evicting the first.
         (1L..5L).forEach { manager.loadPage(manga, chapter(it), source, pageIndex = 0) }
         verify(exactly = 5) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
 
-        // Chapter 1 was evicted, so it resolves again; chapter 5 is still memoized.
         manager.loadPage(manga, chapter(1L), source, pageIndex = 0)
         verify(exactly = 6) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
         manager.loadPage(manga, chapter(5L), source, pageIndex = 0)
         verify(exactly = 6) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
     }
-
-    // ========== Downloaded chapters (directory and CBZ sidecar) ==========
 
     private fun downloadedManager(
         findChapterDir: () -> UniFile?,
@@ -212,19 +192,15 @@ class OcrFilesTest {
 
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("dl0")), language = "ja")
 
-        // The write landed in the chapter directory, not internal storage.
         assertTrue(File(chapterDirFile, ".ocr_cache.json").exists())
         assertFalse(internalCacheFile(7L).exists())
 
         assertEquals(listOf(block("dl0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // A second save reuses the memoized parse as its read-modify-write base;
-        // a second read is a memo hit. Resolutions: save, load, save.
         manager.savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("dl1")), language = "ja")
         assertEquals(listOf(block("dl1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
         verify(exactly = 3) { downloadProvider.findChapterDir(any(), any(), any(), any(), any()) }
 
-        // A cold manager reads both pages back from the file itself.
         val (coldManager, _) = downloadedManager({ chapterDir }, { true })
         assertEquals(listOf(block("dl0")), coldManager.loadPage(manga, chapter, source, pageIndex = 0))
         assertEquals(listOf(block("dl1")), coldManager.loadPage(manga, chapter, source, pageIndex = 1))
@@ -244,8 +220,6 @@ class OcrFilesTest {
         assertTrue(sidecar.exists())
         assertEquals(listOf(block("cbz0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // Corrupt the sidecar behind the manager's back and invalidate: reads
-        // fail soft and a save must abort rather than overwrite the file.
         val corruptContent = "not json {{{"
         sidecar.writeText(corruptContent)
         downloadChanges.emit(Unit)
@@ -267,20 +241,14 @@ class OcrFilesTest {
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
         assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // DownloadManager deletes the chapter dir (and the OCR file inside it)
-        // without telling OcrFiles. Until the downloads index reports the
-        // change the memo may still answer - that window is the accepted bound...
         chapterDirFile.deleteRecursively()
         currentDir = null
         downloaded = false
         assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // ...and the DownloadCache change event closes it.
         downloadChanges.emit(Unit)
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // Re-download: fresh chapter dir with no OCR data. No ghost of the old
-        // parse may survive.
         chapterDirFile.mkdirs()
         currentDir = UniFile.fromFile(chapterDirFile)
         downloaded = true
@@ -301,16 +269,11 @@ class OcrFilesTest {
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
         assertEquals(listOf(block("page0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // The chapter dir vanishes with NO invalidation event (mid-window). The
-        // OCR queue's completeness check must still see the truth: if it trusted
-        // the memo it would skip every page and mark the chapter OCR-ready with
-        // no file on disk.
         chapterDirFile.deleteRecursively()
         currentDir = null
         downloaded = false
         assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
 
-        // The fresh parse re-primed the memo, so the reader path agrees now too.
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
     }
 
@@ -325,16 +288,12 @@ class OcrFilesTest {
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("a0")), language = "ja")
         assertEquals(listOf(block("a0")), manager.loadPage(manga, chapter, source, pageIndex = 0))
 
-        // The chapter now resolves to a different location (e.g. storage moved).
-        // The save must base itself on the new file, not the memoized parse of
-        // the old one, so page 0 of the old location must not leak into it.
         currentDir = dirB
         manager.savePage(manga, chapter, source, pageIndex = 1, blocks = listOf(block("b1")), language = "ja")
 
         val dataB = json.decodeFromString<OcrFileData>(File(dirB, ".ocr_cache.json").readText())
         assertEquals(setOf(1), dataB.pages.keys)
 
-        // The refreshed memo describes the new location.
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
         assertEquals(listOf(block("b1")), manager.loadPage(manga, chapter, source, pageIndex = 1))
     }
@@ -342,8 +301,6 @@ class OcrFilesTest {
     @Test
     fun `a save whose atomic write cannot start is not recorded as persisted`() = runTest {
         val chapter = chapter(8L)
-        // A directory chapter whose cache file cannot get a temp sibling: the
-        // atomic write reports failure instead of silently doing nothing.
         val cacheFile = mockk<UniFile> {
             every { openInputStream() } answers { "".byteInputStream() }
             every { name } returns ".ocr_cache.json"
@@ -360,9 +317,6 @@ class OcrFilesTest {
 
         manager.savePage(manga, chapter, source, pageIndex = 0, blocks = listOf(block("page0")), language = "ja")
 
-        // Nothing reached disk, so nothing may be served from memory either:
-        // otherwise the page would read back fine until the process restarts,
-        // and the OCR queue would skip it forever after.
         assertNull(manager.loadPage(manga, chapter, source, pageIndex = 0))
         assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
         assertFalse(internalCacheFile(8L).exists())
