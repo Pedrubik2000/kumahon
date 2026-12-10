@@ -93,45 +93,6 @@ enum class ImmersionMergeDisposition {
 }
 
 @Serializable
-data class ImmersionMergeVerification(
-    val archiveDigest: String,
-    val eligibleRows: Long,
-    val accountedRows: Long,
-    val firstRollupRows: Long,
-    val secondRollupRows: Long,
-    val firstRollupDigest: String,
-    val secondRollupDigest: String,
-    val entityCounts: ImmersionMergeEntityCounts,
-    val integrity: ImmersionIntegrityReport,
-    val evidenceVersion: Int = 0,
-    val databaseRevision: Long? = null,
-) {
-    init {
-        require(archiveDigest.isNotBlank())
-        require(eligibleRows >= 0)
-        require(accountedRows >= 0)
-        require(firstRollupRows >= 0)
-        require(secondRollupRows >= 0)
-        require(firstRollupDigest.isNotBlank())
-        require(secondRollupDigest.isNotBlank())
-        require(evidenceVersion >= 0)
-        require(databaseRevision == null || databaseRevision >= 0)
-    }
-
-    val isHealthy: Boolean
-        get() = evidenceVersion == CURRENT_EVIDENCE_VERSION &&
-            databaseRevision != null &&
-            eligibleRows == accountedRows &&
-            firstRollupRows == secondRollupRows &&
-            firstRollupDigest == secondRollupDigest &&
-            integrity.isFullyHealthy
-
-    companion object {
-        const val CURRENT_EVIDENCE_VERSION = 3
-    }
-}
-
-@Serializable
 data class ImmersionMergeEntityCounts(
     val titles: Long,
     val sessions: Long,

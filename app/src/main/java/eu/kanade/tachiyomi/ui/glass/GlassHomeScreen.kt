@@ -118,7 +118,6 @@ object GlassHomeScreen : Screen() {
             glassReleasesNew.intValue = InboxLogic.band(updatesState.items, InboxSeen.ts.longValue, false, { it.update.dateFetch }, { it.update.read }).size
         }
 
-        // canvas `PhoneHero-2`: on a phone the pages are the phone ones and the rail is a bar
         val phone = !isTabletUi()
         val titlesLoaded = model.titles.collectAsStateWithLifecycle().value != null
         LaunchedEffect(titlesLoaded) {

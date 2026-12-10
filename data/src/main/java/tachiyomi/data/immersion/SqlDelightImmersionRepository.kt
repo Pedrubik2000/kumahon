@@ -71,7 +71,6 @@ import tachiyomi.domain.immersion.model.ImmersionIntegrityReport
 import tachiyomi.domain.immersion.model.ImmersionLocalDate
 import tachiyomi.domain.immersion.model.ImmersionMaintenanceSummary
 import tachiyomi.domain.immersion.model.ImmersionMergeEntityCounts
-import tachiyomi.domain.immersion.model.ImmersionMergeVerification
 import tachiyomi.domain.immersion.model.ImmersionOverview
 import tachiyomi.domain.immersion.model.ImmersionPortableAffinity
 import tachiyomi.domain.immersion.model.ImmersionPortableArchive
@@ -5421,15 +5420,6 @@ private fun app.cash.sqldelight.db.SqlCursor.readPortableRow(
             } ?: ImmersionPortableCell(ImmersionPortableCellKind.NULL)
         },
     )
-
-private fun ImmersionMergeVerification.failureCode(): String? =
-    buildList {
-        if (eligibleRows != accountedRows) add("ROW_ACCOUNTING_MISMATCH")
-        if (firstRollupRows != secondRollupRows || firstRollupDigest != secondRollupDigest) {
-            add("ROLLUP_MISMATCH")
-        }
-        if (!integrity.isFullyHealthy) add("INTEGRITY_FAILURE")
-    }.takeIf { it.isNotEmpty() }?.joinToString("+")
 
 private fun SqlDriver.immersionForeignKeyViolationCount(): Long =
     executeQuery(
