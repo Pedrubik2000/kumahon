@@ -928,6 +928,7 @@
     <string name="card_page_delete">Delete card</string>
     <string name="card_page_delete_confirm">Delete this card? It leaves Review.</string>
     <string name="card_page_keep">Keep</string>
+    <string name="hachidori_restart">A new Hachidori popup is ready. Close and reopen kumahon to use it.</string>
     <string name="hachidori_mine_to">Mined words go to</string>
     <string name="hachidori_mine_kumahon">kumahon</string>
     <string name="hachidori_mine_anki">AnkiDroid / kuma3</string>

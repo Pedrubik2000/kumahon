@@ -18,6 +18,8 @@ object HachidoriMode {
 
     val browsed = MutableStateFlow<Long?>(null)
 
+    @Volatile var restartPending = false
+
     fun get(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = RemoteBackend(context.applicationContext, STORE)
         if (it.appAnki == null) it.appAnki = HachidoriAnki(context) { note -> browsed.value = note }::answer
@@ -44,9 +46,11 @@ object HachidoriMode {
     suspend fun turnOn(context: Context): Problem? = withContext(Dispatchers.IO) {
         if (!storeInstalled(context)) return@withContext Problem.NO_KUMAPIE
         val hachidori = get(context)
-        if (hachidori.extensions.version()?.endsWith(SHA.take(8)) != true) {
+        val old = hachidori.extensions.version()
+        if (old?.endsWith(SHA.take(8)) != true) {
             try {
                 hachidori.extensions.installFromUrl(ZIP, SHA)
+                if (old != null) restartPending = true
             } catch (e: Exception) {
                 Log.e("HachidoriMode", "extension install failed", e)
                 return@withContext Problem.DOWNLOAD

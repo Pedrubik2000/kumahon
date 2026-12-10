@@ -1249,7 +1249,13 @@ class ReaderActivity : BaseActivity() {
             return
         }
         hachidoriAttached = true
-        lifecycleScope.launch { HachidoriMode.turnOn(this@ReaderActivity) }
+        lifecycleScope.launch {
+            HachidoriMode.turnOn(this@ReaderActivity)
+            if (HachidoriMode.restartPending) {
+                HachidoriMode.restartPending = false
+                toast(MR.strings.hachidori_restart, Toast.LENGTH_LONG)
+            }
+        }
         hachidori.onPopupShown = { hachidoriShowing = true }
         hachidori.onPopupHidden = {
             hachidoriShowing = false
