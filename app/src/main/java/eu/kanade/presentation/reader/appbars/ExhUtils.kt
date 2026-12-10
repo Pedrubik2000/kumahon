@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,7 +35,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tachiyomi.i18n.sy.SYMR
@@ -239,27 +237,5 @@ fun ExhUtils(
                 // KMK <--
             )
         }
-    }
-}
-
-@Composable
-@PreviewLightDark
-private fun ExhUtilsPreview() {
-    Surface {
-        ExhUtils(
-            isVisible = true,
-            onSetExhUtilsVisibility = {},
-            backgroundColor = Color.Black,
-            isAutoScroll = true,
-            isAutoScrollEnabled = true,
-            onToggleAutoscroll = {},
-            autoScrollFrequency = "3.0",
-            onSetAutoScrollFrequency = {},
-            onClickAutoScrollHelp = {},
-            onClickBoostPage = {},
-            onClickBoostPageHelp = {},
-            onClickRetryAll = {},
-            onClickRetryAllHelp = {},
-        )
     }
 }

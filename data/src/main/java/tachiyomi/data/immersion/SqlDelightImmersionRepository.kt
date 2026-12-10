@@ -149,7 +149,6 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -7179,19 +7178,6 @@ private fun ImmersionPortableTable.columnIndex(name: String): Int =
         require(index >= 0) { "Portable table ${this.name} is missing column $name" }
     }
 
-private fun ImmersionPortableRow.withInteger(
-    index: Int,
-    value: Long,
-): ImmersionPortableRow =
-    copy(
-        cells = cells.toMutableList().also { cells ->
-            cells[index] = ImmersionPortableCell(
-                kind = ImmersionPortableCellKind.INTEGER,
-                integerValue = value,
-            )
-        },
-    )
-
 private fun Map<String, ImmersionPortableTable>.touchedSourceUnitIds(): Set<String> =
     buildSet {
         this@touchedSourceUnitIds["immersion_source_unit"]?.let { table ->
@@ -7875,7 +7861,6 @@ private const val PORTABLE_ROLLUP_FINGERPRINT_DOMAIN =
     "chimahon:immersion:portable-rollup-semantic:v3"
 private const val IMMERSION_TITLE_EXCLUSION_TYPE = "TITLE"
 private const val IMMERSION_CAPTURE_EXCLUSION_SCOPE = "capture"
-private const val IMMERSION_GLOBAL_EXCLUSION_SCOPE = ""
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val MAX_ZONE_OFFSET_MILLIS = 18L * 60L * 60L * 1_000L
 private const val UTF8 = "UTF-8"

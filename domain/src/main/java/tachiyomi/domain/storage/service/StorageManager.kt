@@ -130,22 +130,6 @@ class StorageManager(
         return baseDir?.createDirectory(LOCAL_SOURCE_PATH)
     }
 
-    fun getAnimeDownloadsDirectory(): UniFile? {
-        return baseDir?.createDirectory(ANIME_DOWNLOADS_PATH)
-    }
-
-    fun getMPVConfigDirectory(): UniFile? {
-        return baseDir?.createDirectory(MPV_CONFIG_PATH)
-    }
-
-    fun getScriptsDirectory(): UniFile? {
-        return baseDir?.createDirectory("$MPV_CONFIG_PATH/$SCRIPTS_PATH")
-    }
-
-    fun getScriptOptsDirectory(): UniFile? {
-        return baseDir?.createDirectory("$MPV_CONFIG_PATH/$SCRIPT_OPTS_PATH")
-    }
-
     // SY -->
     fun getLogsDirectory(): UniFile? {
         return baseDir?.createDirectory(LOGS_PATH)

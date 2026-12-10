@@ -155,7 +155,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
     }
 
-
     /**
      * Method called when user wants to stop a library update
      *
@@ -221,14 +220,10 @@ class NotificationReceiver : BroadcastReceiver() {
         }
     }
 
-
-
     companion object {
         private const val NAME = "NotificationReceiver"
 
         private const val ACTION_SHARE_IMAGE = "$ID.$NAME.SHARE_IMAGE"
-
-
 
         private const val ACTION_CANCEL_SYNC = "$ID.$NAME.CANCEL_SYNC"
 
@@ -239,7 +234,6 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val ACTION_CANCEL_APP_UPDATE_DOWNLOAD = "$ID.$NAME.CANCEL_APP_UPDATE_DOWNLOAD"
 
         private const val ACTION_MARK_AS_READ = "$ID.$NAME.MARK_AS_READ"
-        private const val ACTION_MARK_AS_SEEN = "$ID.$NAME.MARK_AS_SEEN"
         private const val ACTION_OPEN_CHAPTER = "$ID.$NAME.ACTION_OPEN_CHAPTER"
         private const val ACTION_OPEN_EPISODE = "$ID.$NAME.ACTION_OPEN_EPISODE"
         private const val ACTION_DOWNLOAD_CHAPTER = "$ID.$NAME.ACTION_DOWNLOAD_CHAPTER"
@@ -508,26 +502,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
 
         /**
-         * Returns [PendingIntent] that opens the anime info controller
-         *
-         * @param context context of application
-         * @param animeId id of the entry to open
-         */
-        internal fun openAnimeEntryPendingActivity(context: Context, animeId: Long): PendingIntent {
-            val newIntent = Intent(context, MainActivity::class.java).setAction(Constants.SHORTCUT_ANIME)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(Constants.ANIME_EXTRA, animeId)
-                .putExtra("notificationId", animeId.hashCode())
-
-            return PendingIntent.getActivity(
-                context,
-                animeId.hashCode(),
-                newIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
          * Returns [PendingIntent] that starts a service which stops the library update
          *
          * @param context context of application
@@ -536,24 +510,6 @@ class NotificationReceiver : BroadcastReceiver() {
         internal fun cancelLibraryUpdatePendingBroadcast(context: Context): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).apply {
                 action = ACTION_CANCEL_LIBRARY_UPDATE
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
-         * Returns [PendingIntent] that starts a service which stops the anime library update.
-         *
-         * @param context context of application
-         * @return [PendingIntent]
-         */
-        internal fun cancelAnimeLibraryUpdatePendingBroadcast(context: Context): PendingIntent {
-            val intent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_CANCEL_ANIME_LIBRARY_UPDATE
             }
             return PendingIntent.getBroadcast(
                 context,
@@ -603,25 +559,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
 
         /**
-         * Returns [PendingIntent] that opens the extensions controller.
-         *
-         * @param context context of application
-         * @return [PendingIntent]
-         */
-        internal fun openExtensionsPendingActivity(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = Constants.SHORTCUT_EXTENSIONS
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            return PendingIntent.getActivity(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        /**
          * Returns [PendingIntent] that opens the error log file in an external viewer
          *
          * @param context context of application
@@ -658,44 +595,6 @@ class NotificationReceiver : BroadcastReceiver() {
         }
         // KMK <--
 
-        /**
-         * Returns [PendingIntent] that cancels a sync restore job.
-         *
-         * @param context context of application
-         * @param notificationId id of notification
-         * @return [PendingIntent]
-         */
-        internal fun cancelSyncPendingBroadcast(context: Context, notificationId: Int): PendingIntent {
-            val intent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_CANCEL_SYNC
-                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
-        // KMK -->
-        /**
-         * Returns a [PendingIntent] that stops the Discord RPC service
-         *
-         * @param context context of application
-         * @return [PendingIntent]
-         */
-        internal fun stopDiscordRPCService(context: Context): PendingIntent {
-            val intent = Intent(context, NotificationReceiver::class.java).apply {
-                action = ACTION_STOP_DISCORD_RPC
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
         // KMK <--
     }
 }

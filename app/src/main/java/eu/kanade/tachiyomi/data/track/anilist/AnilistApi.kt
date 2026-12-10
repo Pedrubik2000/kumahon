@@ -17,7 +17,6 @@ import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.await
-import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.interceptor.rateLimit
 import eu.kanade.tachiyomi.network.jsonMime
 import eu.kanade.tachiyomi.network.parseAs
@@ -325,9 +324,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         }
     }
 
-
-
-
     suspend fun search(search: String): List<TrackSearch> {
         return withIOContext {
             val query = $$"""
@@ -391,7 +387,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
             }
         }
     }
-
 
     suspend fun findLibManga(track: Track, userid: Int): Track? =
         findLibMangaItem(track, userid)?.toALUserManga()?.toTrack()
@@ -482,11 +477,9 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         }
     }
 
-
     suspend fun getLibManga(track: Track, userId: Int): Track {
         return findLibManga(track, userId) ?: throw Exception("Could not find manga")
     }
-
 
     fun createOAuth(token: String): ALOAuth {
         return ALOAuth(token, "Bearer", System.currentTimeMillis() + 31536000000, 31536000000)
@@ -666,10 +659,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
 
         fun mangaUrl(mediaId: Long): String {
             return BASE_MANGA_URL + mediaId
-        }
-
-        fun animeUrl(mediaId: Long): String {
-            return BASE_ANIME_URL + mediaId
         }
 
         fun authUrl(): Uri = "${BASE_URL}oauth/authorize".toUri().buildUpon()

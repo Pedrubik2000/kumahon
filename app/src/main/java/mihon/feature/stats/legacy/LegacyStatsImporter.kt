@@ -2,7 +2,6 @@ package mihon.feature.stats.legacy
 
 import android.app.Application
 import com.canopus.chimareader.data.AnkiStats
-import com.canopus.chimareader.data.BookStorage
 import com.canopus.chimareader.data.FileNames
 import com.canopus.chimareader.data.MangaStats
 import com.canopus.chimareader.data.Statistics
@@ -58,7 +57,6 @@ class LegacyStatsImporter(
         val expected = mutableListOf<LegacyDailyAggregate>()
         val results = mutableListOf<LegacyImportResult>()
 
-
         loadGlobalDocument(FileNames.MANGA_STATS, LegacyImportSourceKind.MANGA_JSON)?.let { document ->
             val plans = planManga(document)
             plans.forEach { plan ->
@@ -82,11 +80,6 @@ class LegacyStatsImporter(
             issues = issues,
             reconciliation = reconcile(expected, repository.getLegacyAggregates()),
         )
-    }
-
-    fun exportReport(report: LegacyStatsImportReport, destination: File) {
-        destination.parentFile?.mkdirs()
-        destination.writeText(REPORT_JSON.encodeToString(report))
     }
 
     internal suspend fun planNovel(document: LegacySourceDocument): LegacyImportPlan {

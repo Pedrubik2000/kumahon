@@ -75,8 +75,6 @@ import tachiyomi.presentation.core.util.showSoftKeyboard
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-const val SEARCH_DEBOUNCE_MILLIS = 250L
-
 @Composable
 fun AppBar(
     title: String?,

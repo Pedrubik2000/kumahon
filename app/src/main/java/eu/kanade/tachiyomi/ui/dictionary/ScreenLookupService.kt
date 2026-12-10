@@ -22,7 +22,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
@@ -520,7 +519,6 @@ class ScreenLookupService : Service() {
         private const val NOTIFICATION_ID = 320_420
         private const val BUTTON_SIZE_DP = 56
         private const val BUTTON_ALPHA = 0.92f
-        private const val IMAGE_TIMEOUT_MS = 1_500L
 
         fun start(context: Context, resultCode: Int, resultData: Intent) {
             val intent = Intent(context, ScreenLookupService::class.java)
@@ -533,12 +531,6 @@ class ScreenLookupService : Service() {
         fun stop(context: Context) {
             context.startService(
                 Intent(context, ScreenLookupService::class.java).setAction(ACTION_STOP),
-            )
-        }
-
-        fun showButton(context: Context) {
-            context.startService(
-                Intent(context, ScreenLookupService::class.java).setAction(ACTION_SHOW_BUTTON),
             )
         }
 

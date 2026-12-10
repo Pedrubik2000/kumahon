@@ -1,21 +1,17 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.text.Layout
 import android.text.StaticLayout
-import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.annotation.AttrRes
 import androidx.annotation.CallSuper
@@ -23,9 +19,6 @@ import androidx.annotation.StyleRes
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.os.postDelayed
 import androidx.core.view.isVisible
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import chimahon.DictionaryRepository
 import chimahon.ocr.OcrCharacterLine
 import chimahon.ocr.OcrHitTester
 import coil3.BitmapImage
@@ -47,7 +40,6 @@ import com.github.chrisbanes.photoview.PhotoView
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.coil.cropBorders
 import eu.kanade.tachiyomi.data.coil.customDecoder
-import eu.kanade.tachiyomi.ui.dictionary.getDictionaryPaths
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.LandscapeZoomScaleType
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
@@ -145,7 +137,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
     internal var ocrLayoutCache: Pair<OcrTextBlock, StaticLayout>? = null
     internal var ocrPopupLookupString: String? = null
 
-    var onOcrLookup: ((String) -> Unit)? = null
     var onDismissOcrPopup: (() -> Unit)? = null
 
     var onShowOcrPopup: (
@@ -250,7 +241,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
                 val targetScale = /* KMK --> */ when (config.landscapeZoomScaleType) {
                     LandscapeZoomScaleType.DOUBLE -> scale * 2
-                    // KMK <--
                     else -> height.toFloat() / sHeight.toFloat()
                 }
                 if (config.eInkMode) {
@@ -299,42 +289,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
             is AppCompatImageView -> it.dispose()
         }
         it.isVisible = false
-    }
-
-    /**
-     * Captures the currently visible page content as a bitmap at screen resolution.
-     */
-    fun captureVisibleBitmap(): android.graphics.Bitmap? {
-        val view = pageView ?: return null
-        return try {
-            val local = android.graphics.Rect()
-            if (!view.getLocalVisibleRect(local)) return null
-
-            val width = local.width()
-            val height = local.height()
-            if (width <= 0 || height <= 0) return null
-
-            // Cap the bitmap size to double the screen size just in case,
-            // to avoid OOM even with faulty visible rects.
-            val screenMetrics = context.resources.displayMetrics
-            val maxWidth = screenMetrics.widthPixels * 2
-            val maxHeight = screenMetrics.heightPixels * 2
-            val finalWidth = width.coerceAtMost(maxWidth)
-            val finalHeight = height.coerceAtMost(maxHeight)
-
-            val bitmap = android.graphics.Bitmap.createBitmap(finalWidth, finalHeight, android.graphics.Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(bitmap)
-
-            // Translate the canvas so that the top-left of the visible rect
-            // aligns with (0,0) in our new bitmap.
-            canvas.translate(-local.left.toFloat(), -local.top.toFloat())
-
-            view.draw(canvas)
-            bitmap
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to capture visible bitmap" }
-            null
-        }
     }
 
     /**

@@ -105,8 +105,6 @@ class DictionaryRepository(
 
         val tLookupStart = SystemClock.elapsedRealtime()
 
-        val effectiveLang = languageCode.lowercase()
-
         val results = HoshiDicts.lookup(activeSession, query, 20, 25).toList()
 
         val lookupMs = SystemClock.elapsedRealtime() - tLookupStart
@@ -264,11 +262,6 @@ class DictionaryRepository(
                 candidates += it.replace('\\', '/')
             }
         return candidates
-    }
-
-    private fun currentUsedRamMb(): Long {
-        val rt = Runtime.getRuntime()
-        return (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
     }
 
     data class LookupResult2(

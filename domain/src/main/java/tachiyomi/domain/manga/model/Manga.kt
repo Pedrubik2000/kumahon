@@ -146,7 +146,6 @@ data class Manga(
         const val CHAPTER_SORTING_MASK = 0x00000300L
 
         const val CHAPTER_DISPLAY_NAME = 0x00000000L
-        const val CHAPTER_DISPLAY_NUMBER = 0x00100000L
         const val CHAPTER_DISPLAY_MASK = 0x00100000L
 
         fun create() = Manga(
@@ -154,7 +153,6 @@ data class Manga(
             url = "",
             // Sy -->
             ogTitle = "",
-            // SY <--
             source = -1L,
             favorite = false,
             lastUpdate = 0L,

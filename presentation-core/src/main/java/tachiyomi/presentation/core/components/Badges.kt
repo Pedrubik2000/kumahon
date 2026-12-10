@@ -3,8 +3,6 @@ package tachiyomi.presentation.core.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.InlineTextContent
@@ -29,22 +27,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentMapOf
-
-@Composable
-fun BadgeGroup(
-    modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = modifier.clip(shape)
-            // KMK -->
-            .height(18.dp),
-        // KMK <--
-    ) {
-        content()
-    }
-}
 
 @Composable
 fun Badge(

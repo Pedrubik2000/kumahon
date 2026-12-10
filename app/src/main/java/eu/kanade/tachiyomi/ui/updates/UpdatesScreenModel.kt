@@ -17,8 +17,6 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.lang.toLocalDate
-import exh.source.EH_SOURCE_ID
-import exh.source.EXH_SOURCE_ID
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
@@ -495,28 +493,8 @@ class UpdatesScreenModel(
         libraryPreferences.newUpdatesCount().set(0)
     }
 
-    // KMK -->
-    fun toggleExpandedState(key: String) {
-        mutableState.update {
-            it.copy(
-                expandedState = it.expandedState.toMutableSet().apply {
-                    if (it.expandedState.contains(key)) remove(key) else add(key)
-                },
-            )
-        }
-    }
-
     val chapterSwipeStartAction by libraryPreferences.swipeToEndAction().asState(screenModelScope)
     val chapterSwipeEndAction by libraryPreferences.swipeToStartAction().asState(screenModelScope)
-
-    /**
-     * @throws IllegalStateException if the swipe action is [LibraryPreferences.ChapterSwipeAction.Disabled]
-     */
-    fun updateSwipe(updateItem: UpdatesItem, swipeAction: LibraryPreferences.ChapterSwipeAction) {
-        screenModelScope.launch {
-            executeUpdateSwipeAction(updateItem, swipeAction)
-        }
-    }
 
     /**
      * @throws IllegalStateException if the swipe action is [LibraryPreferences.ChapterSwipeAction.Disabled]
@@ -551,7 +529,6 @@ class UpdatesScreenModel(
             LibraryPreferences.ChapterSwipeAction.Disabled -> throw IllegalStateException()
         }
     }
-    // KMK <--
 
     private fun getUpdatesItemPreferenceFlow(): Flow<ItemPreferences> {
         return combine(
@@ -624,14 +601,4 @@ data class UpdatesItem(
     val downloadProgressProvider: () -> Int,
     val selected: Boolean = false,
 ) {
-    // SY -->
-    fun isEhBasedUpdate(): Boolean {
-        return update.sourceId == EH_SOURCE_ID || update.sourceId == EXH_SOURCE_ID
-    }
-    // SY <--
 }
-
-// KMK -->
-/** String to identify which manga's update on which day it is collapsing */
-fun UpdatesWithRelations.groupByDateAndManga() = "${dateFetch.toLocalDate().toEpochDay()}-$mangaId"
-// KMK <--

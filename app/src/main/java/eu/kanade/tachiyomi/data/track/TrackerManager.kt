@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.track
 
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import kotlinx.coroutines.flow.combine
 
 // Trim: only AniList (+ MangaDex's MDList login) are left; other trackers were removed
 class TrackerManager {
@@ -9,11 +8,7 @@ class TrackerManager {
     companion object {
         const val ANILIST = 2L
 
-        // SY --> Mangadex from Neko
-        const val MDLIST = 60L
-        // SY <--
     }
-
 
     val aniList = Anilist(ANILIST)
 
@@ -25,20 +20,6 @@ class TrackerManager {
         (mangaTrackers + animeTrackers).distinctBy { it.id }
 
     fun loggedInTrackers() = mangaTrackers.filter { it.isLoggedIn }
-
-    fun loggedInTrackersFlow() = combine(mangaTrackers.map { it.isLoggedInFlow }) {
-        it.mapIndexedNotNull { index, isLoggedIn ->
-            if (isLoggedIn) mangaTrackers[index] else null
-        }
-    }
-
-    fun loggedInAnimeTrackers() = animeTrackers.filter { it.isLoggedIn }
-
-    fun loggedInAnimeTrackersFlow() = combine(animeTrackers.map { it.isLoggedInFlow }) {
-        it.mapIndexedNotNull { index, isLoggedIn ->
-            if (isLoggedIn) animeTrackers[index] else null
-        }
-    }
 
     fun get(id: Long) = trackers.find { it.id == id }
 

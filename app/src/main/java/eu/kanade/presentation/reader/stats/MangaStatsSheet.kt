@@ -219,8 +219,3 @@ internal fun formatDurationSeconds(seconds: Double): String {
         else -> "${remainingSeconds}s"
     }
 }
-
-private fun secondsRemaining(remainingCharacters: Int, speed: Int): Double {
-    if (speed <= 0) return 0.0
-    return max(remainingCharacters, 0).toDouble() / (speed.toDouble() / 3600.0)
-}

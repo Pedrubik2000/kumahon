@@ -85,20 +85,3 @@ fun SearchHistoryRow(
         }
     }
 }
-
-@Composable
-fun SearchHistoryChips(
-    historyList: List<SearchHistory>,
-    onSelectQuery: (String) -> Unit,
-    onDeleteQuery: (String) -> Unit,
-    onClearAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SearchHistoryRow(
-        historyList = historyList,
-        onSelectQuery = onSelectQuery,
-        onDeleteQuery = onDeleteQuery,
-        onClearAll = onClearAll,
-        modifier = modifier,
-    )
-}

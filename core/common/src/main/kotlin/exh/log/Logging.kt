@@ -36,23 +36,6 @@ private inline fun Any.safeXLog(androidLevel: Int, log: Any?, e: Throwable, bloc
 private fun formatSafely(format: String, args: Array<out Any?>): String =
     runCatching { String.format(format, *args) }.getOrDefault(format)
 
-/**
- * Safe variant of `XLog.tag(tag).build()`, for callers that need to cache a [Logger] instance
- * (e.g. a lazy property on a singleton/worker) instead of using the [xLogE]/[xLogW]/[xLogD]/[xLogI]
- * convenience functions above. Returns null instead of throwing if accessed before [XLog.init],
- * so callers should use `logger?.d(...)` rather than assuming a non-null [Logger].
- */
-fun Any.safeXLogTag(tag: String = (this::class.java.enclosingClass?.simpleName ?: this::class.java.simpleName)): Logger? = try {
-    XLog.tag(tag).build()
-} catch (_: IllegalStateException) {
-    null
-}
-
-fun Any.safeXLogStackTag(tag: String = (this::class.java.enclosingClass?.simpleName ?: this::class.java.simpleName)): Logger? = try {
-    XLog.tag(tag).enableStackTrace(0).build()
-} catch (_: IllegalStateException) {
-    null
-}
 // KMK <--
 
 fun Any.xLogE(log: String) = safeXLog(Log.ERROR, log) { xLog().e(log) }
@@ -63,8 +46,6 @@ fun Any.xLog(logLevel: LogLevel, log: String) {
     if (logLevel is LogLevel.None) return
     safeXLog(logLevel.androidLevel, log) { xLog().log(logLevel.int, log) }
 }
-fun Any.xLogJson(log: String) = safeXLog(Log.DEBUG, log) { xLog().json(log) }
-fun Any.xLogXML(log: String) = safeXLog(Log.DEBUG, log) { xLog().xml(log) }
 
 fun Any.xLogE(log: String, e: Throwable) = safeXLog(Log.ERROR, log, e) { xLogStack().e(log, e) }
 fun Any.xLogW(log: String, e: Throwable) = safeXLog(Log.WARN, log, e) { xLogStack().w(log, e) }
@@ -127,7 +108,6 @@ sealed class LogLevel(val int: Int, val androidLevel: Int) {
     object All : LogLevel(XLogLevel.ALL, Log.VERBOSE)
 
     val name get() = getLevelName(this)
-    val shortName get() = getLevelShortName(this)
 
     companion object {
         fun getLevelName(logLevel: LogLevel): String = XLogLevel.getLevelName(logLevel.int)

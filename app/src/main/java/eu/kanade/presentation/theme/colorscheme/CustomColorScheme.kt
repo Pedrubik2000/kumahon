@@ -2,13 +2,10 @@ package eu.kanade.presentation.theme.colorscheme
 
 import android.content.res.ColorStateList
 import android.os.Build
-import android.widget.EditText
 import androidx.annotation.ColorInt
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.dp
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -115,9 +112,6 @@ class AndroidViewColorScheme(
     val textColor: Int = onSurfaceVariant
 
     @ColorInt
-    val textHighlightColor: Int = inversePrimary
-
-    @ColorInt
     val iconColor: Int = primary
 
     @ColorInt
@@ -138,48 +132,6 @@ class AndroidViewColorScheme(
     @ColorInt
     val dialogBgColor: Int = surfaceContainerHigh
 
-    @ColorInt
-    val surfaceElevation = colorScheme.surfaceColorAtElevation(4.dp).toArgb()
-
-    @ColorInt
-    val ratingBarColor = primary
-
-    @ColorInt
-    val ratingBarSecondaryColor = outlineVariant
-
-    /* MaterialSwitch */
-    val trackTintList = ColorStateList(
-        arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(-android.R.attr.state_checked),
-        ),
-        intArrayOf(
-            primary,
-            surface,
-        ),
-    )
-    val thumbTintList = ColorStateList(
-        arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(-android.R.attr.state_checked),
-        ),
-        intArrayOf(
-            onPrimary,
-            onSurfaceVariant,
-        ),
-    )
-
-    val checkboxTintList = ColorStateList(
-        arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(-android.R.attr.state_checked),
-        ),
-        intArrayOf(
-            primary,
-            onSurfaceVariant,
-        ),
-    )
-
     val editTextBackgroundTintList = ColorStateList(
         arrayOf(
             intArrayOf(android.R.attr.state_focused),
@@ -191,23 +143,6 @@ class AndroidViewColorScheme(
         ),
     )
 
-    val imageButtonTintList = ColorStateList(
-        arrayOf(
-            intArrayOf(android.R.attr.state_pressed), // Pressed state
-            intArrayOf(android.R.attr.state_focused), // Focused state
-            intArrayOf(), // Default state
-        ),
-        intArrayOf(
-            primary, // Pressed color
-            primary, // Focused color
-            primary, // Default color
-        ),
-    )
-
-    /**
-     * Set the color of the [TextInputEditText] or [EditText].
-     * @param editText The EditText to set the color for.
-     */
     fun setEditTextColor(
         editText: TextInputEditText,
     ) {

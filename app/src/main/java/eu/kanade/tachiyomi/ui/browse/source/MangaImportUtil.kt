@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.browse.source
 
-import tachiyomi.core.common.storage.nameWithoutExtension
 import tachiyomi.domain.chapter.service.ChapterRecognition
 import kotlin.math.floor
 
@@ -10,19 +9,6 @@ object MangaImportUtil {
 
     // Illegal characters for filenames on most systems (Android is Linux based but SD cards might be FAT32/exFAT)
     private val illegalCharacters = Regex("""[\\/:*?"<>|]""")
-
-    /**
-     * Extracts the base series title by removing volume/chapter markers.
-     * Example: "One Piece Vol. 1" -> "One Piece"
-     */
-    fun getBaseTitle(fileName: String): String {
-        val nameWithoutExt = fileName.substringBeforeLast(".")
-        return unwanted.replace(nameWithoutExt, "")
-            .trim()
-            .removeSuffix("-")
-            .removeSuffix("_")
-            .trim()
-    }
 
     private val archiveExt = Regex("""\.(cbz|cbr|cb7|zip|rar|7z|epub|pdf)$""", RegexOption.IGNORE_CASE)
     private val tags = Regex("""[\[({【][^\])}】]*[\])}】]""")

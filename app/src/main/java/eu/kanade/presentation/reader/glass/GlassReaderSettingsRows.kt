@@ -1,14 +1,10 @@
 package eu.kanade.presentation.reader.glass
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,12 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,7 +34,6 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassToggle
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -59,22 +49,6 @@ internal fun GlassCap(text: String, modifier: Modifier = Modifier, first: Boolea
         fontSize = Glass.caption,
         letterSpacing = 1.2.sp,
     )
-}
-
-/** Wrapping pills (selected = white); [options] are (label, value) pairs. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun <T> GlassPills(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (label, value) -> GlassChip(label, selected = value == selected, onClick = { onSelect(value) }) }
-    }
-}
-
-/** [GlassPills] bound to a preference. */
-@Composable
-internal fun <T> GlassPrefPills(pref: Preference<T>, options: List<Pair<String, T>>) {
-    val value by pref.collectAsState()
-    GlassPills(options, value) { pref.set(it) }
 }
 
 /** The segmented pill (Single / Double / Auto). */
@@ -104,12 +78,6 @@ internal fun <T> GlassSegmented(options: List<Pair<String, T>>, selected: T, onS
             }
         }
     }
-}
-
-@Composable
-internal fun <T> GlassPrefSegmented(pref: Preference<T>, options: List<Pair<String, T>>) {
-    val value by pref.collectAsState()
-    GlassSegmented(options, value) { pref.set(it) }
 }
 
 /** Label (+ optional 12sp hint) and a Glass toggle on the right. */

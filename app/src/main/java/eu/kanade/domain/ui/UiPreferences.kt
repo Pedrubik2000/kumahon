@@ -1,6 +1,5 @@
 package eu.kanade.domain.ui
 
-import androidx.compose.material3.FabPosition
 import com.materialkolor.PaletteStyle
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.StatusColourSet
@@ -71,50 +70,11 @@ class UiPreferences(
     /** Glass volume status colours: the title grid badges and borders, the legend, the source boxes. */
     fun glassStatusColours() = preferenceStore.getEnum("pref_glass_status_colours", StatusColourSet.DEFAULT)
 
-    fun imagesInDescription() = preferenceStore.getBoolean("pref_render_images_description", true)
-
     // SY -->
-
-    fun expandFilters() = preferenceStore.getBoolean("eh_expand_filters", false)
-
-    fun hideFeedTab() = preferenceStore.getBoolean("hide_latest_tab", false)
-
-    fun feedTabInFront() = preferenceStore.getBoolean("latest_tab_position", false)
-
-    // KMK -->
-    fun expandRelatedMangas() = preferenceStore.getBoolean("expand_related_mangas", true)
-
-    fun relatedMangasInOverflow() = preferenceStore.getBoolean("related_mangas_in_overflow", false)
-
-    fun showHomeOnRelatedMangas() = preferenceStore.getBoolean("show_home_on_related_mangas", true)
-
-    fun readButtonPosition() = preferenceStore.getString("reading_button_position", FabPosition.End.toString())
-
-    fun usePanoramaCoverFlow() = preferenceStore.getBoolean("use_panorama_cover_flow", false)
 
     fun usePanoramaCoverAlways() = preferenceStore.getBoolean("use_panorama_cover_grid", true)
 
-    fun usePanoramaCoverMangaInfo() = preferenceStore.getBoolean("use_panorama_cover_manga_info", false)
-
-    fun topAlignCover() = preferenceStore.getBoolean("top_align_cover", false)
-    // KMK <--
-
-    fun recommendsInOverflow() = preferenceStore.getBoolean("recommends_in_overflow", false)
-
-    fun mergeInOverflow() = preferenceStore.getBoolean("merge_in_overflow", true)
-
-
     fun useNewSourceNavigation() = preferenceStore.getBoolean("use_new_source_navigation", true)
-
-    fun bottomBarLabels() = preferenceStore.getBoolean("pref_show_bottom_bar_labels", true)
-
-    fun showNavUpdates() = preferenceStore.getBoolean("pref_show_updates_button", false)
-
-    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", true)
-
-    fun lastUsedBrowseMode() = preferenceStore.getInt("browse_last_used_mode", 0)
-
-    fun useConsolidatedLibrary() = preferenceStore.getBoolean("use_consolidated_library", true)
 
     // SY <--
 

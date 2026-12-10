@@ -34,8 +34,6 @@ class LensEngine(private val context: Context) : chimahon.ocr.OcrEngine {
     private val nativeApi = OnDeviceEngineNativeApi()
     private val registry = LodeSplitRegistry()
     private var initialized = false
-    private var lastPrepareMs = 0L
-    private var lastNativeInitMs = 0L
     private var lastInitMs = 0L
 
     private val assetRoot: File

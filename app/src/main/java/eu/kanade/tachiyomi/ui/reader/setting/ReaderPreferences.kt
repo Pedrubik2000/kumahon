@@ -45,16 +45,10 @@ class ReaderPreferences(
 
     fun keepScreenOn() = preferenceStore.getBoolean("pref_keep_screen_on_key", false)
 
-    fun defaultReadingMode() = preferenceStore.getInt(
-        "pref_default_reading_mode_key",
-        ReadingMode.RIGHT_TO_LEFT.flagValue,
-    )
-
     fun defaultOrientationType() = preferenceStore.getInt(
         "pref_default_orientation_type_key",
         ReaderOrientation.FREE.flagValue,
     )
-
 
     // KMK -->
     fun pagedDoubleTapZoomEnabled() = preferenceStore.getBoolean("pref_enable_double_tap_zoom_paged", true)
@@ -62,9 +56,6 @@ class ReaderPreferences(
     // KMK <--
 
     fun imageScaleType() = preferenceStore.getInt("pref_image_scale_type_key", 1)
-
-    // KMK -->
-    // KMK <--
 
     fun zoomStart() = preferenceStore.getInt("pref_zoom_start_key", 1)
 
@@ -98,10 +89,6 @@ class ReaderPreferences(
     fun landscapeZoomType() = preferenceStore.getEnum("landscape_zoom_type", LandscapeZoomScaleType.FIT)
     // KMK <--
 
-
-
-    fun readerHideThreshold() = preferenceStore.getEnum("reader_hide_threshold", ReaderHideThreshold.LOW)
-
     fun folderPerManga() = preferenceStore.getBoolean("create_folder_per_manga", false)
 
     fun skipRead() = preferenceStore.getBoolean("skip_read", false)
@@ -109,7 +96,6 @@ class ReaderPreferences(
     fun skipFiltered() = preferenceStore.getBoolean("skip_filtered", true)
 
     fun skipDupe() = preferenceStore.getBoolean("skip_dupe", false)
-
 
     // KMK -->
     fun pagedDisableZoomIn() = preferenceStore.getBoolean("paged_disable_zoom_in", false)
@@ -147,13 +133,9 @@ class ReaderPreferences(
 
     fun dualPageInvertPaged() = preferenceStore.getBoolean("pref_dual_page_invert", false)
 
-
-
     fun dualPageRotateToFit() = preferenceStore.getBoolean("pref_dual_page_rotate", false)
 
     fun dualPageRotateToFitInvert() = preferenceStore.getBoolean("pref_dual_page_rotate_invert", false)
-
-
 
     // endregion
 
@@ -185,9 +167,7 @@ class ReaderPreferences(
 
     fun navigationModePager() = preferenceStore.getInt("reader_navigation_mode_pager", 5)
 
-
     fun pagerNavInverted() = preferenceStore.getEnum("reader_tapping_inverted", TappingInvertMode.NONE)
-
 
     fun showNavigationOverlayNewUser() = preferenceStore.getBoolean("reader_navigation_overlay_new_user", true)
 
@@ -211,14 +191,9 @@ class ReaderPreferences(
 
     fun autoscrollInterval() = preferenceStore.getFloat("eh_util_autoscroll_interval", 3f)
 
-    fun smoothAutoScroll() = preferenceStore.getBoolean("smooth_auto_scroll", true)
-
     fun preserveReadingPosition() = preferenceStore.getBoolean("eh_preserve_reading_position", false)
 
     fun preloadSize() = preferenceStore.getInt("eh_preload_size", 10)
-
-
-
 
     fun forceHorizontalSeekbar() = preferenceStore.getBoolean("pref_force_horz_seekbar", false)
 
@@ -291,9 +266,6 @@ class ReaderPreferences(
     }
 
     companion object {
-        const val WEBTOON_PADDING_MIN = 0
-        const val WEBTOON_PADDING_MAX = 25
-
         const val MILLI_CONVERSION = 100
 
         val TapZones = listOf(

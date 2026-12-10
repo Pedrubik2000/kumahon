@@ -1,47 +1,15 @@
 package eu.kanade.presentation.more.stats
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.tachiyomi.ui.stats.SOURCE_UNITS_GOAL_METRIC
 import eu.kanade.tachiyomi.ui.stats.StatsGoalDisplayKind
 import eu.kanade.tachiyomi.ui.stats.StatsTitleLinkState
 import eu.kanade.tachiyomi.ui.stats.durationMillis
-import eu.kanade.tachiyomi.ui.stats.sessionRelinkTargets
 import eu.kanade.tachiyomi.ui.stats.statsDurationParts
 import eu.kanade.tachiyomi.ui.stats.statsGoalDisplayValue
-import eu.kanade.tachiyomi.ui.stats.titleMutationBlockerLabel
 import tachiyomi.domain.immersion.model.AnalyticsActivityTotals
 import tachiyomi.domain.immersion.model.AnalyticsAnkiCapabilityReason
 import tachiyomi.domain.immersion.model.AnalyticsAnkiReport
@@ -54,7 +22,6 @@ import tachiyomi.domain.immersion.model.AnalyticsEstimateUnit
 import tachiyomi.domain.immersion.model.AnalyticsSort
 import tachiyomi.domain.immersion.model.AnalyticsTitleCoverageFilter
 import tachiyomi.domain.immersion.model.AnalyticsTitleEstimate
-import tachiyomi.domain.immersion.model.AnalyticsTitleRow
 import tachiyomi.domain.immersion.model.AnalyticsTitleSeriesSelection
 import tachiyomi.domain.immersion.model.AnalyticsTitleSort
 import tachiyomi.domain.immersion.model.AnalyticsTitleStateFilter
@@ -63,14 +30,12 @@ import tachiyomi.domain.immersion.model.CapabilityState
 import tachiyomi.domain.immersion.model.CharacterMetric
 import tachiyomi.domain.immersion.model.ImmersionLocalDate
 import tachiyomi.domain.immersion.model.ImmersionSession
-import tachiyomi.domain.immersion.model.ImmersionTitleMutationPreview
 import tachiyomi.domain.immersion.model.MaturityTier
 import tachiyomi.domain.immersion.model.MediaKind
 import tachiyomi.domain.immersion.model.ProvenanceState
 import tachiyomi.domain.immersion.model.ReadingMetrics
 import tachiyomi.domain.immersion.model.SessionStatus
 import tachiyomi.domain.immersion.model.SourceKind
-import tachiyomi.domain.immersion.model.TitleId
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -147,167 +112,6 @@ internal fun estimateConfidenceLabel(confidence: AnalyticsEstimateConfidence): S
 internal fun StatsScreenState.Success.sessionTitleName(session: ImmersionSession): String? =
     titleMetadata[session.titleId]?.localDisplayTitle
         ?: titleOptions.firstOrNull { it.titleId == session.titleId }?.displayTitle
-
-@Composable
-internal fun SessionTitleCorrectionDialog(
-    session: ImmersionSession,
-    titleOptions: List<AnalyticsTitleRow>,
-    preview: StatsLoadable<ImmersionTitleMutationPreview>,
-    onDismiss: () -> Unit,
-    onPreview: (TitleId) -> Unit,
-    onApply: () -> Unit,
-    onClearPreview: () -> Unit,
-) {
-    var query by remember(session.id) { mutableStateOf("") }
-    var target by remember(session.id) { mutableStateOf<AnalyticsTitleRow?>(null) }
-    val targets = remember(session, titleOptions, query) {
-        sessionRelinkTargets(session, titleOptions, query, SESSION_RELINK_TARGET_LIMIT)
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(KMR.strings.stats_session_correct_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(KMR.strings.stats_session_correct_title_summary))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = {
-                        query = it
-                        target = null
-                        onClearPreview()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    label = { Text(stringResource(KMR.strings.stats_title_choose_target)) },
-                )
-                if (target == null) {
-                    targets.forEach { option ->
-                        TextButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                target = option
-                                query = option.displayTitle
-                                onClearPreview()
-                            },
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    option.displayTitle,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    option.sourceKey,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-                when {
-                    preview.value != null -> SessionRelinkPreview(preview.value)
-                    preview.error -> Text(
-                        stringResource(KMR.strings.stats_title_mutation_failed),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    preview.refreshing -> Text(stringResource(KMR.strings.stats_loading_section))
-                }
-            }
-        },
-        confirmButton = {
-            val exactPreview = preview.value
-            Button(
-                enabled = !preview.refreshing &&
-                    if (exactPreview == null) target != null else exactPreview.canApply,
-                onClick = {
-                    if (exactPreview == null) {
-                        target?.let { onPreview(it.titleId) }
-                    } else {
-                        onApply()
-                    }
-                },
-            ) {
-                Text(
-                    stringResource(
-                        if (exactPreview == null) {
-                            KMR.strings.stats_title_preview_change
-                        } else {
-                            KMR.strings.stats_title_apply_change
-                        },
-                    ),
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(KMR.strings.stats_close))
-            }
-        },
-    )
-}
-
-@Composable
-internal fun GoalCheckInDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String?) -> Unit,
-) {
-    var note by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(KMR.strings.stats_goal_check_in)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it.take(MAX_GOAL_CHECK_IN_NOTE_LENGTH) },
-                    label = { Text(stringResource(KMR.strings.stats_goal_check_in_note)) },
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                KMR.strings.stats_goal_check_in_note_count,
-                                note.length,
-                                MAX_GOAL_CHECK_IN_NOTE_LENGTH,
-                            ),
-                        )
-                    },
-                    minLines = 2,
-                    maxLines = 4,
-                )
-                NoteText(stringResource(KMR.strings.stats_goal_check_in_privacy))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(note.trim().takeIf(String::isNotEmpty)) }) {
-                Text(stringResource(KMR.strings.stats_goal_check_in))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(KMR.strings.stats_close))
-            }
-        },
-    )
-}
-
-
-@Composable
-private fun NoteText(text: String, attached: Boolean = false) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = if (attached) Modifier.padding(start = 16.dp) else Modifier,
-    )
-}
 
 @Composable
 internal fun characterMetricLabel(value: CharacterMetric): String = when (value) {
@@ -719,47 +523,3 @@ internal fun formatLocalDate(date: ImmersionLocalDate): String =
 
 internal const val DEFAULT_GOAL_WINDOW_DAYS = 30L
 internal const val MAX_GOAL_CHECK_IN_NOTE_LENGTH = 500
-private const val SESSION_RELINK_TARGET_LIMIT = 20
-@Composable
-private fun SessionRelinkPreview(preview: ImmersionTitleMutationPreview) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(KMR.strings.stats_title_mutation_preview),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        MetricLine(stringResource(KMR.strings.stats_sessions), formatCount(preview.sessions))
-        MetricLine(stringResource(KMR.strings.stats_title_mutation_events), formatCount(preview.events))
-        MetricLine(stringResource(KMR.strings.stats_source_units), formatCount(preview.sourceUnits))
-        MetricLine(
-            stringResource(KMR.strings.stats_title_mutation_anki_operations),
-            formatCount(preview.ankiOperations),
-        )
-        Text(
-            stringResource(
-                if (preview.canApply) {
-                    KMR.strings.stats_title_mutation_ready
-                } else {
-                    KMR.strings.stats_title_mutation_blocked
-                },
-            ),
-            color = if (preview.canApply) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.error
-            },
-        )
-        preview.blockers.forEach { blocker ->
-            Text(titleMutationBlockerLabel(blocker), color = MaterialTheme.colorScheme.error)
-        }
-    }
-}
-
-@Composable
-private fun MetricLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(12.dp))
-        Text(value, fontWeight = FontWeight.SemiBold)
-    }
-}
-

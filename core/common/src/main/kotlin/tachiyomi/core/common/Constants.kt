@@ -1,16 +1,8 @@
 package tachiyomi.core.common
 
 object Constants {
-    const val GITHUB_PROJECT = "https://github.com/sohilsayed/chimahon"
-    const val GITHUB_SPONSOR = "https://github.com/sponsors/cuong-tran"
-
-    const val URL_HELP = "https://komikku-app.github.io/docs/guides/troubleshooting/"
-    const val URL_HELP_UPCOMING = "https://komikku-app.github.io/docs/faq/updates/upcoming"
-
     const val MANGA_EXTRA = "manga"
     const val ANIME_EXTRA = "anime"
-
-    const val MAIN_ACTIVITY = "eu.kanade.tachiyomi.ui.main.MainActivity"
 
     // Shortcut actions
     const val SHORTCUT_LIBRARY = "eu.kanade.tachiyomi.SHOW_LIBRARY"

@@ -32,8 +32,6 @@ interface EnhancedTracker {
      */
     fun getAcceptedSources(): List<String>
 
-    fun loginNoop()
-
     /**
      * Similar to [Tracker].search, but only returns zero or one match.
      */

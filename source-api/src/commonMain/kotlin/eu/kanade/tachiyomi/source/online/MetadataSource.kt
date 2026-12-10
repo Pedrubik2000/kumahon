@@ -4,10 +4,6 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
 import exh.metadata.metadata.RaisedSearchMetadata
 import exh.metadata.metadata.base.FlatMetadata
-import rx.Completable
-import rx.Single
-import tachiyomi.core.common.util.lang.awaitSingle
-import tachiyomi.core.common.util.lang.runAsObservable
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.reflect.KClass
@@ -44,17 +40,6 @@ interface MetadataSource<M : RaisedSearchMetadata, I> : Source {
      */
     fun newMetaInstance(): M
 
-    /**
-     * Parses metadata from the input and then copies it into the manga
-     *
-     * Will also save the metadata to the DB if possible
-     */
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated("Use the MangaInfo variant")
-    fun parseToMangaCompletable(manga: SManga, input: I): Completable = runAsObservable {
-        parseToManga(manga, input)
-    }.toCompletable()
-
     suspend fun parseToManga(manga: SManga, input: I): SManga {
         val mangaId = manga.id()
         val metadata = if (mangaId != null) {
@@ -73,27 +58,6 @@ interface MetadataSource<M : RaisedSearchMetadata, I> : Source {
         return metadata.createMangaInfo(manga)
     }
 
-    /**
-     * Try to first get the metadata from the DB. If the metadata is not in the DB, calls the input
-     * producer and parses the metadata from the input
-     *
-     * If the metadata needs to be parsed from the input producer, the resulting parsed metadata will
-     * also be saved to the DB.
-     */
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated("use fetchOrLoadMetadata made for MangaInfo")
-    fun getOrLoadMetadata(mangaId: Long?, inputProducer: () -> Single<I>): Single<M> =
-        runAsObservable {
-            fetchOrLoadMetadata(mangaId) { inputProducer().toObservable().awaitSingle() }
-        }.toSingle()
-
-    /**
-     * Try to first get the metadata from the DB. If the metadata is not in the DB, calls the input
-     * producer and parses the metadata from the input
-     *
-     * If the metadata needs to be parsed from the input producer, the resulting parsed metadata will
-     * also be saved to the DB.
-     */
     suspend fun fetchOrLoadMetadata(mangaId: Long?, inputProducer: suspend () -> I): M {
         val meta = if (mangaId != null) {
             val flatMetadata = getFlatMetadataById.await(mangaId)

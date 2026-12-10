@@ -30,12 +30,6 @@ class LibraryPreferences(
 
     fun randomSortSeed() = preferenceStore.getInt("library_random_sort_seed", 0)
 
-    fun portraitColumns() = preferenceStore.getInt("pref_library_columns_portrait_key", 0)
-    fun landscapeColumns() = preferenceStore.getInt("pref_library_columns_landscape_key", 0)
-
-    fun animePortraitColumns() = preferenceStore.getInt("pref_anime_library_columns_portrait_key", 0)
-    fun animeLandscapeColumns() = preferenceStore.getInt("pref_anime_library_columns_landscape_key", 0)
-
     fun lastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
     fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 0)
 
@@ -55,7 +49,6 @@ class LibraryPreferences(
         Preference.appStateKey("pref_library_cover_colors_key"),
         emptySet(),
     )
-    // KMK <--
 
     fun autoUpdateDeviceRestrictions() = preferenceStore.getStringSet(
         "library_update_restriction",
@@ -73,28 +66,7 @@ class LibraryPreferences(
         ),
     )
 
-    fun autoUpdateAnimeRestrictions() = preferenceStore.getStringSet(
-        "library_update_anime_restriction",
-        setOf(
-            ANIME_HAS_UNVIEWED,
-            ANIME_NON_COMPLETED,
-            ANIME_NON_VIEWED,
-            ANIME_OUTSIDE_RELEASE_PERIOD,
-        ),
-    )
-
-    fun animeUpdateCategories() = preferenceStore.getStringSet(LIBRARY_UPDATE_ANIME_CATEGORIES_PREF_KEY, emptySet())
-
-    fun animeUpdateCategoriesExclude() =
-        preferenceStore.getStringSet(LIBRARY_UPDATE_ANIME_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
-
     fun autoUpdateMetadata() = preferenceStore.getBoolean("auto_update_metadata", false)
-
-
-    fun showContinueReadingButton() = preferenceStore.getBoolean(
-        "display_continue_reading_button",
-        false,
-    )
 
     fun markDuplicateReadChapterAsRead() = preferenceStore.getStringSet("mark_duplicate_read_chapter_read", emptySet())
 
@@ -117,59 +89,11 @@ class LibraryPreferences(
         TriState.DISABLED,
     )
 
-    fun filterCompleted() = preferenceStore.getEnum(
-        "pref_filter_library_completed_v2",
-        TriState.DISABLED,
-    )
-
-    fun filterIntervalCustom() = preferenceStore.getEnum(
-        "pref_filter_library_interval_custom",
-        TriState.DISABLED,
-    )
-
-    // SY -->
-    fun filterLewd() = preferenceStore.getEnum(
-        "pref_filter_library_lewd_v2",
-        TriState.DISABLED,
-    )
-    // SY <--
-
-    // KMK -->
-    fun filterCategories() = preferenceStore.getBoolean(
-        "pref_filter_library_categories",
-        false,
-    )
-
     fun filterCategoriesInclude() = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_INCLUDE_PREF_KEY, emptySet())
 
     fun filterCategoriesExclude() = preferenceStore.getStringSet(FILTER_LIBRARY_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
-    // KMK <--
-
-    fun filterTracking(id: Int) = preferenceStore.getEnum(
-        "pref_filter_library_tracked_${id}_v2",
-        TriState.DISABLED,
-    )
-
-    // endregion
-
-    // region Badges
-
-    fun downloadBadge() = preferenceStore.getBoolean("display_download_badge", false)
-
-    fun unreadBadge() = preferenceStore.getBoolean("display_unread_badge", true)
-
-    fun localBadge() = preferenceStore.getBoolean("display_local_badge", true)
-
-    fun languageBadge() = preferenceStore.getBoolean("display_language_badge", true)
-
-    // KMK -->
-    fun sourceBadge() = preferenceStore.getBoolean("display_source_badge", true)
-
-    fun useLangIcon() = preferenceStore.getBoolean("display_language_text", true)
-    // KMK <--
 
     fun newUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_updates_count"), 0)
-    fun newAnimeUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_anime_updates_count"), 0)
 
     // endregion
 
@@ -177,21 +101,7 @@ class LibraryPreferences(
 
     fun defaultCategory() = preferenceStore.getInt(DEFAULT_CATEGORY_PREF_KEY, -1)
 
-    fun defaultAnimeCategory() = preferenceStore.getInt("default_anime_category", 0)
-
-    fun lastUsedCategory() = preferenceStore.getInt(Preference.appStateKey("last_used_category"), 0)
-
-    fun lastUsedLibraryMode() = preferenceStore.getInt("library_last_used_mode", 0)
-
-    fun categoryTabs() = preferenceStore.getBoolean("display_category_tabs", true)
-
-    fun categoryNumberOfItems() = preferenceStore.getBoolean("display_number_of_items", false)
-
     fun categorizedDisplaySettings() = preferenceStore.getBoolean("categorized_display", false)
-
-    // KMK -->
-    fun showHiddenCategories() = preferenceStore.getBoolean("hide_hidden_categories", false)
-    // KMK <--
 
     fun updateCategories() = preferenceStore.getStringSet(LIBRARY_UPDATE_CATEGORIES_PREF_KEY, emptySet())
 
@@ -232,24 +142,7 @@ class LibraryPreferences(
         Manga.CHAPTER_SORT_DESC,
     )
 
-    fun setChapterSettingsDefault(manga: Manga) {
-        filterChapterByRead().set(manga.unreadFilterRaw)
-        filterChapterByDownloaded().set(manga.downloadedFilterRaw)
-        filterChapterByBookmarked().set(manga.bookmarkedFilterRaw)
-        sortChapterBySourceOrNumber().set(manga.sorting)
-        displayChapterByNameOrNumber().set(manga.displayMode)
-        sortChapterByAscendingOrDescending().set(
-            if (manga.sortDescending()) Manga.CHAPTER_SORT_DESC else Manga.CHAPTER_SORT_ASC,
-        )
-    }
-
     fun autoClearChapterCache() = preferenceStore.getBoolean("auto_clear_chapter_cache", false)
-
-    fun hideMissingChapters() = preferenceStore.getBoolean("pref_hide_missing_chapter_indicators", false)
-
-    // KMK -->
-    fun showEmptyCategoriesSearch() = preferenceStore.getBoolean("show_empty_categories_search", false)
-    // KMK <--
 
     // endregion
 
@@ -287,7 +180,6 @@ class LibraryPreferences(
     }
 
     // SY -->
-
 
     fun groupLibraryUpdateType() = preferenceStore.getEnum("group_library_update_type", GroupLibraryMode.GLOBAL)
 

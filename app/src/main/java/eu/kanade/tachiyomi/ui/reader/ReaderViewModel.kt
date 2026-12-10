@@ -60,7 +60,6 @@ import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.chapter.withCurrent
 import eu.kanade.tachiyomi.util.editCover
 import eu.kanade.tachiyomi.util.lang.byteSize
-import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.DiskUtil.MAX_FILE_NAME_BYTES
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
@@ -93,9 +92,6 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
-import mihon.core.archive.archiveReader
-import mihon.core.archive.epubReader
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.storage.UniFileTempFileManager
 import tachiyomi.core.common.util.lang.launchIO
@@ -124,15 +120,12 @@ import tachiyomi.domain.manga.interactor.GetMergedMangaById
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
-import tachiyomi.source.local.io.Archive
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.io.File
 import java.time.Instant
 import java.util.Collections.emptyList
 import java.util.Date
-import java.util.LinkedHashMap
 import kotlin.math.min
 
 /**
@@ -182,12 +175,10 @@ class ReaderViewModel @JvmOverloads constructor(
         val ocrSource: ReaderOcrSource,
     )
 
-
     private val ocrCache = OcrPageCache<OcrCacheKey, List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock>>(120)
     private val ocrDispatcher = Dispatchers.IO.limitedParallelism(2)
     private var ocrScanJob: Job? = null
     private val ocrDiagLoggedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
-
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
@@ -1377,7 +1368,6 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun getOcrBoxOpacity(): Float = dictionaryPreferences.ocrBoxOpacity().get()
 
-
     fun setOcrSource(source: ReaderOcrSource): Boolean {
         val manga = manga ?: return false
         if (state.value.ocrSource == source) return false
@@ -1921,36 +1911,6 @@ class ReaderViewModel @JvmOverloads constructor(
         val baseDir: com.hippo.unifile.UniFile,
         val chapterName: String,
     )
-
-    private fun resolveChapterFile(chapter: Chapter, source: Source): ChapterFileInfo? {
-        return if (source.isLocal()) {
-            val parts = chapter.url.split('/', limit = 2)
-            if (parts.size != 2) return null
-            val (mangaDirName, chapterName) = parts
-
-            val baseDir = localFileSystem.getBaseDirectory()
-                ?.findFile(mangaDirName) ?: return null
-
-            val chapterFile = baseDir.findFile(chapterName) ?: return null
-
-            ChapterFileInfo(chapterFile, baseDir, chapterName)
-        } else {
-            val manga = state.value.manga ?: return null
-            val chapterFile = downloadProvider.findChapterDir(
-                chapter.name,
-                chapter.scanlator,
-                chapter.url,
-                manga.ogTitle,
-                source,
-            ) ?: return null
-
-            ChapterFileInfo(
-                chapterFile,
-                chapterFile.parentFile ?: return null,
-                chapterFile.name ?: return null,
-            )
-        }
-    }
 
     private suspend fun fetchOcrBlocks(
         page: ReaderPage,

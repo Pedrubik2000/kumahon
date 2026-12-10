@@ -1,10 +1,8 @@
 package eu.kanade.tachiyomi.ui.dictionary
 
-import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiProfileStore
 import chimahon.audio.WordAudioPreferences
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.core.common.preference.getEnum
 
 class DictionaryPreferences(
     private val preferenceStore: PreferenceStore,
@@ -56,7 +54,6 @@ class DictionaryPreferences(
     )
     fun groupPitches() = preferenceStore.getBoolean("pref_dict_group_pitches", false)
     fun showNavigationButtons() = preferenceStore.getBoolean("pref_dict_show_navigation_buttons", true)
-
 
     fun recursiveLookupMode() = preferenceStore.getString("pref_dict_recursive_lookup_mode", "tabs")
 
@@ -136,13 +133,6 @@ class DictionaryPreferences(
     // -------------------------------------------------------------------------
     // Per-manga / per-source profile overrides
     // -------------------------------------------------------------------------
-
-    /**
-     * Returns a raw [tachiyomi.core.common.preference.Preference] for the given
-     * dynamic override key.  Callers use [chimahon.dictionary.DictionaryProfileResolver.mangaOverrideKey]
-     * or [chimahon.dictionary.DictionaryProfileResolver.sourceOverrideKey] to build the key.
-     */
-    fun rawProfileOverride(key: String) = preferenceStore.getString(key, "")
 
     /**
      * The single [chimahon.dictionary.DictionaryProfileResolver] instance.
@@ -270,7 +260,6 @@ class DictionaryPreferences(
     fun autoUpdateEnabled() = preferenceStore.getBoolean("pref_dict_auto_update", false)
     fun autoUpdateInterval() = preferenceStore.getInt("pref_dict_auto_update_interval", 24)
     fun lastDictUpdateCheck() = preferenceStore.getLong("pref_last_dict_update_check", 0L)
-    fun dictUpdateCheckState() = preferenceStore.getString("pref_dict_update_check_state", "idle")
 
     companion object {
         const val FREQ_HARMONIC = "harmonic"

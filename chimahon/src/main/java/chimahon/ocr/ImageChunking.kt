@@ -21,40 +21,6 @@ data class ImageChunk(
     val fullHeight: Int,
 )
 
-fun splitImageIntoChunks(
-    data: ByteArray,
-    chunkHeightLimit: Int = 3000,
-): List<ImageChunk> {
-    val bitmap = decodeBitmap(data)
-    val fullWidth = bitmap.width
-    val fullHeight = bitmap.height
-    val chunks = mutableListOf<ImageChunk>()
-
-    try {
-        var currentY = 0
-        while (currentY < fullHeight) {
-            val currentChunkHeight = min(chunkHeightLimit, fullHeight - currentY)
-            if (currentChunkHeight == 0) break
-
-            val chunkBitmap = Bitmap.createBitmap(bitmap, 0, currentY, fullWidth, currentChunkHeight)
-            chunks += ImageChunk(
-                bitmap = chunkBitmap,
-                width = fullWidth,
-                height = currentChunkHeight,
-                globalY = currentY,
-                fullWidth = fullWidth,
-                fullHeight = fullHeight,
-            )
-
-            currentY += chunkHeightLimit
-        }
-    } finally {
-        bitmap.recycle()
-    }
-
-    return chunks
-}
-
 private fun decodeBitmap(data: ByteArray): Bitmap {
     return OcrBitmapDecoder.decode(data)
 }

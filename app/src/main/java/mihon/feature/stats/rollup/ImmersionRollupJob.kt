@@ -101,10 +101,6 @@ class ImmersionRollupJob(
             enqueue(context, MANUAL_WORK_NAME, input, ExistingWorkPolicy.REPLACE)
         }
 
-        fun cancelManual(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(MANUAL_WORK_NAME)
-        }
-
         private fun enqueue(
             context: Context,
             name: String,

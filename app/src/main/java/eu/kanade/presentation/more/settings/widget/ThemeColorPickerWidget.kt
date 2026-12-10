@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.skydoves.colorpicker.compose.AlphaTile
 import com.github.skydoves.colorpicker.compose.BrightnessSlider
@@ -336,15 +335,5 @@ internal fun ThemeColorPickerWidget(
                 }
             }
         },
-    )
-}
-
-@Preview
-@Composable
-fun ThemeColorPickerWidgetPreview() {
-    ThemeColorPickerWidget(
-        initialColor = Color(0xFFDF0090),
-        controller = ColorPickerController(),
-        onItemClick = { _, _ -> },
     )
 }

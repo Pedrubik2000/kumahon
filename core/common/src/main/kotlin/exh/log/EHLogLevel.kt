@@ -19,8 +19,6 @@ enum class EHLogLevel(val nameRes: StringResource, val description: StringResour
 
         fun defaultLogLevel(isDebugBuildType: Boolean) = if (isDebugBuildType) EXTRA.ordinal else MINIMAL.ordinal
 
-        val currentLogLevel get() = entries.getOrNull(curLogLevel) ?: MINIMAL
-
         fun init(
             context: Context,
             isDebugBuildType: Boolean = false,

@@ -1,12 +1,10 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
-import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.ocr.OcrManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
-import exh.log.xLogE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.drop
@@ -359,70 +357,6 @@ class DownloadManager(
         }
     }
 
-    // SY -->
-    /**
-     * return the list of all manga folders
-     */
-    fun getMangaFolders(source: Source): List<UniFile> {
-        return provider.findSourceDir(source)?.listFiles()?.toList().orEmpty()
-    }
-
-    /**
-     * Deletes the directories of chapters that were read or have no match
-     *
-     * @param allChapters the list of chapters to delete.
-     * @param manga the manga of the chapters.
-     * @param source the source of the chapters.
-     */
-    suspend fun cleanupChapters(
-        allChapters: List<Chapter>,
-        manga: Manga,
-        source: Source,
-        removeRead: Boolean,
-        removeNonFavorite: Boolean,
-    ): Int {
-        var cleaned = 0
-
-        if (removeNonFavorite && !manga.favorite) {
-            val mangaFolder = provider.getMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source).getOrElse { e ->
-                logcat(LogPriority.ERROR, e) { "Manga download folder doesn't exist." }
-                return 0
-            }
-            cleaned += 1 + mangaFolder.listFiles().orEmpty().size
-            mangaFolder.delete()
-            cache.removeManga(manga)
-            return cleaned
-        }
-
-        val filesWithNoChapter = provider.findUnmatchedChapterDirs(allChapters, manga, source)
-        cleaned += filesWithNoChapter.size
-        cache.removeFolders(filesWithNoChapter.mapNotNull { it.name }, manga)
-        filesWithNoChapter.forEach { it.delete() }
-
-        if (removeRead) {
-            val readChapters = allChapters.filter { it.read }
-            val readChapterDirs = provider.findChapterDirs(readChapters, manga, source)
-            readChapterDirs.second.forEach { it.delete() }
-            cleaned += readChapterDirs.second.size
-            cache.removeChapters(readChapters, manga)
-        }
-
-        if (cache.getDownloadCount(manga) == 0) {
-            val mangaFolder = provider.getMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source).getOrElse { e ->
-                logcat(LogPriority.ERROR, e) { "Manga download folder doesn't exist." }
-                return cleaned
-            }
-            if (!mangaFolder.listFiles().isNullOrEmpty()) {
-                mangaFolder.delete()
-                cache.removeManga(manga)
-            } else {
-                xLogE("Cache and download folder doesn't match for " + /* SY --> */ manga.ogTitle /* SY <-- */)
-            }
-        }
-        return cleaned
-    }
-    // SY <--
-
     /**
      * Adds a list of chapters to be deleted later.
      *
@@ -441,32 +375,6 @@ class DownloadManager(
         for ((manga, chapters) in pendingChapters) {
             val source = sourceManager.get(manga.source) ?: continue
             deleteChapters(chapters, manga, source)
-        }
-    }
-
-    /**
-     * Renames source download folder
-     *
-     * @param oldSource the old source.
-     * @param newSource the new source.
-     */
-    fun renameSource(oldSource: Source, newSource: Source) {
-        val oldFolder = provider.findSourceDir(oldSource) ?: return
-        val newName = provider.getSourceDirName(newSource)
-
-        if (oldFolder.name == newName) return
-
-        val capitalizationChanged = oldFolder.name.equals(newName, ignoreCase = true)
-        if (capitalizationChanged) {
-            val tempName = newName + Downloader.TMP_DIR_SUFFIX
-            if (!oldFolder.renameTo(tempName)) {
-                logcat(LogPriority.ERROR) { "Failed to rename source download folder: ${oldFolder.name}" }
-                return
-            }
-        }
-
-        if (!oldFolder.renameTo(newName)) {
-            logcat(LogPriority.ERROR) { "Failed to rename source download folder: ${oldFolder.name}" }
         }
     }
 

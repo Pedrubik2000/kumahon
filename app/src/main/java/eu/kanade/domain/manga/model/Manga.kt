@@ -30,11 +30,6 @@ val Manga.downloadedFilter: TriState
             else -> TriState.DISABLED
         }
     }
-fun Manga.chaptersFiltered(): Boolean {
-    return unreadFilter != TriState.DISABLED ||
-        downloadedFilter != TriState.DISABLED ||
-        bookmarkedFilter != TriState.DISABLED
-}
 
 fun Manga.toSManga(): SManga = SManga.create().also {
     it.url = url

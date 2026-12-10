@@ -66,8 +66,6 @@ object KumapieColours {
     private val dictionaryReady = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
     /** [listener] runs when colours may have changed (a sync, a rating, a mark, the dictionary): a page view invalidates itself. Returns the remover. */
     fun onRedraw(listener: () -> Unit): () -> Unit { redraws += listener; return { redraws -= listener } }
-    /** [listener] runs once the dictionary has been downloaded (the page words list loads again). Returns the remover. */
-    fun onDictionary(listener: () -> Unit): () -> Unit { dictionaryReady += listener; return { dictionaryReady -= listener } }
 
     private fun metered(context: Context): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.isActiveNetworkMetered != false

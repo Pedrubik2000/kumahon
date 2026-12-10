@@ -7,10 +7,6 @@ class NetworkPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
 
-    fun verboseLogging(): Preference<Boolean> {
-        return preferenceStore.getBoolean("verbose_logging", false)
-    }
-
     fun dohProvider(): Preference<Int> {
         return preferenceStore.getInt("doh_provider", -1)
     }

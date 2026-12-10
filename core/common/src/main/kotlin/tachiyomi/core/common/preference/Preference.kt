@@ -23,12 +23,6 @@ interface Preference<T> {
     fun stateIn(scope: CoroutineScope): StateFlow<T>
 
     companion object {
-        /**
-         * A preference that should not be exposed in places like backups without user consent.
-         */
-        fun isPrivate(key: String): Boolean {
-            return key.startsWith(PRIVATE_PREFIX)
-        }
         fun privateKey(key: String): String {
             return "$PRIVATE_PREFIX$key"
         }
@@ -67,10 +61,5 @@ operator fun <T> Preference<Set<T>>.minusAssign(item: T) {
 
 fun Preference<Boolean>.toggle(): Boolean {
     set(!get())
-    return get()
-}
-
-inline fun <reified T> Preference<T>.deleteAndGet(): T {
-    delete()
     return get()
 }

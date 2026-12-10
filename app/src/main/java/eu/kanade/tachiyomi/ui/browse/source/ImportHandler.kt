@@ -3,68 +3,15 @@ package eu.kanade.tachiyomi.ui.browse.source
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.hippo.unifile.UniFile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.repository.MangaRepository
-import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.source.local.LocalSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 object ImportHandler {
-
-    suspend fun importMangaFiles(context: Context, uris: List<Uri>, folderName: String) = withContext(Dispatchers.IO) {
-        val mangaRepository: MangaRepository = Injekt.get()
-        val storageManager: StorageManager = Injekt.get()
-        val libraryPreferences: LibraryPreferences = Injekt.get()
-
-        val localSourceDir = storageManager.getLocalSourceDirectory() ?: return@withContext
-        val safeFolderName = MangaImportUtil.getSafeFolderName(folderName)
-        val mangaDir = localSourceDir.createDirectory(safeFolderName) ?: return@withContext
-
-        uris.forEach { uri ->
-            val fileName = getFileName(context, uri) ?: return@forEach
-            val file = mangaDir.createFile(fileName) ?: return@forEach
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                file.openOutputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-        }
-
-        addMangaToLibrary(safeFolderName, mangaRepository, libraryPreferences)
-    }
-
-    suspend fun importMangaFolder(context: Context, uri: Uri, folderName: String) = withContext(Dispatchers.IO) {
-        val mangaRepository: MangaRepository = Injekt.get()
-        val storageManager: StorageManager = Injekt.get()
-        val libraryPreferences: LibraryPreferences = Injekt.get()
-
-        val localSourceDir = storageManager.getLocalSourceDirectory() ?: return@withContext
-        val safeFolderName = MangaImportUtil.getSafeFolderName(folderName)
-        val mangaDir = localSourceDir.createDirectory(safeFolderName) ?: return@withContext
-
-        val sourceDir = UniFile.fromUri(context, uri) ?: return@withContext
-        val destChapterDir = mangaDir.createDirectory(sourceDir.name ?: "Imported Folder") ?: return@withContext
-
-        sourceDir.listFiles()?.forEach { file ->
-            if (!file.isDirectory) {
-                val destFile = destChapterDir.createFile(file.name) ?: return@forEach
-                file.openInputStream().use { input ->
-                    destFile.openOutputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-            }
-        }
-
-        addMangaToLibrary(safeFolderName, mangaRepository, libraryPreferences)
-    }
 
     suspend fun addMangaToLibrary(safeFolderName: String) =
         addMangaToLibrary(safeFolderName, Injekt.get(), Injekt.get())

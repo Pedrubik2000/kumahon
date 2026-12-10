@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
@@ -27,14 +26,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.DotSeparatorText
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverHide
 import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
-import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import exh.debug.DebugToggles
@@ -226,34 +222,6 @@ fun HistoryItem(
                 imageVector = Icons.Outlined.Delete,
                 contentDescription = stringResource(MR.strings.action_delete),
                 tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
-@PreviewLightDark
-@Composable
-private fun HistoryItemPreviews(
-    @PreviewParameter(HistoryWithRelationsProvider::class)
-    historyWithRelations: HistoryWithRelations,
-) {
-    TachiyomiPreviewTheme {
-        Surface {
-            HistoryItem(
-                history = historyWithRelations,
-                onClickCover = {},
-                // KMK -->
-                onClick = {},
-                onLongClick = {},
-                // KMK <--
-                onClickDelete = {},
-                onClickFavorite = {},
-                readProgress = "Page 5",
-                // KMK -->
-                hasUnread = true,
-                selected = true,
-                usePanoramaCover = false,
-                // KMK <--
             )
         }
     }

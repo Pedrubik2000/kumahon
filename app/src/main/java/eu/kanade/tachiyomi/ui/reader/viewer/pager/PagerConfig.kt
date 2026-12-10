@@ -251,7 +251,6 @@ class PagerConfig(
         const val NONE = 0
         const val DOUBLE_PAGE_CENTER_MARGIN = 1
         const val WIDE_PAGE_CENTER_MARGIN = 2
-        const val DOUBLE_AND_WIDE_CENTER_MARGIN = 3
     }
 
     object PageLayout {

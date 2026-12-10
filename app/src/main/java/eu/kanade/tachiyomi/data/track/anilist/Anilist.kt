@@ -24,14 +24,11 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
 
     companion object {
         const val READING = 1L
-        const val WATCHING = 11L
         const val COMPLETED = 2L
         const val ON_HOLD = 3L
         const val DROPPED = 4L
         const val PLAN_TO_READ = 5L
-        const val PLAN_TO_WATCH = 15L
         const val REREADING = 6L
-        const val REWATCHING = 16L
 
         const val POINT_100 = "POINT_100"
         const val POINT_10 = "POINT_10"
@@ -68,7 +65,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         return listOf(READING, COMPLETED, ON_HOLD, DROPPED, PLAN_TO_READ, REREADING)
     }
 
-
     override fun getStatus(status: Long): StringResource? = when (status) {
         READING -> MR.strings.reading
         PLAN_TO_READ -> MR.strings.plan_to_read
@@ -79,12 +75,9 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         else -> null
     }
 
-
     override fun getReadingStatus(): Long = READING
 
-
     override fun getRereadingStatus(): Long = REREADING
-
 
     override fun getCompletionStatus(): Long = COMPLETED
 
@@ -108,7 +101,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         // Score is stored in 100 point format
         return track.score / 10.0
     }
-
 
     override fun indexToScore(index: Int): Double {
         return when (scorePreference.get()) {
@@ -152,11 +144,9 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         }
     }
 
-
     private suspend fun add(track: Track): Track {
         return api.addLibManga(track)
     }
-
 
     override suspend fun update(track: Track, didReadChapter: Boolean): Track {
         // If user was using API v1 fetch library_id
@@ -197,7 +187,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         return api.updateLibManga(track)
     }
 
-
     override suspend fun delete(track: DomainTrack) {
         if (track.libraryId == null || track.libraryId == 0L) {
             val libManga = api.findLibManga(track.toDbTrack(), getUsername().toInt()) ?: return
@@ -206,7 +195,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
 
         api.deleteLibManga(track)
     }
-
 
     override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
         // chimahon -->
@@ -238,11 +226,9 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         }
     }
 
-
     override suspend fun search(query: String): List<TrackSearch> {
         return api.search(query)
     }
-
 
     override suspend fun refresh(track: Track): Track {
         // chimahon -->
@@ -258,7 +244,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         track.total_chapters = remoteTrack.total_chapters
         return track
     }
-
 
     override suspend fun login(username: String, password: String) = login(password)
 

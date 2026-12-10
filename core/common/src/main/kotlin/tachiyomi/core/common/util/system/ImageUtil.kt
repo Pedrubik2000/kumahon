@@ -22,7 +22,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.get
 import androidx.core.graphics.green
 import androidx.core.graphics.red
-import androidx.exifinterface.media.ExifInterface
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.system.GLUtil
 import logcat.LogPriority
@@ -32,7 +31,6 @@ import tachiyomi.decoder.Format
 import tachiyomi.decoder.ImageDecoder
 import java.io.File
 import java.io.InputStream
-import java.security.SecureRandom
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -167,38 +165,6 @@ object ImageUtil {
     private fun rotateBitMap(bitmap: Bitmap, degrees: Float): Bitmap {
         val matrix = Matrix().apply { postRotate(degrees) }
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-    }
-
-    /**
-     * Split the image into left and right parts, then merge them into a
-     * new vertically-aligned image.
-     */
-    fun splitAndMerge(imageSource: BufferedSource, upperSide: Side): BufferedSource {
-        val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
-        val height = imageBitmap.height
-        val width = imageBitmap.width
-
-        val result = createBitmap(width / 2, height * 2)
-        result.applyCanvas {
-            // right -> upper
-            val rightPart = when (upperSide) {
-                Side.RIGHT -> Rect(width - width / 2, 0, width, height)
-                Side.LEFT -> Rect(0, 0, width / 2, height)
-            }
-            val upperPart = Rect(0, 0, width / 2, height)
-            drawBitmap(imageBitmap, rightPart, upperPart, null)
-            // left -> bottom
-            val leftPart = when (upperSide) {
-                Side.LEFT -> Rect(width - width / 2, 0, width, height)
-                Side.RIGHT -> Rect(0, 0, width / 2, height)
-            }
-            val bottomPart = Rect(0, height, width / 2, height * 2)
-            drawBitmap(imageBitmap, leftPart, bottomPart, null)
-        }
-
-        val output = Buffer()
-        result.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
-        return output
     }
 
     enum class Side {
@@ -615,23 +581,6 @@ object ImageUtil {
         BitmapFactory.decodeStream(imageSource.peek().inputStream(), null, options)
         return options
     }
-
-    /**
-     * Creates random exif metadata used as padding to make
-     * the size of files inside  CBZ archives unique
-     */
-    fun addPaddingToImageExif(imageFile: File) {
-        try {
-            val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-            val padding = List(SecureRandom().nextInt(16384) + 16384) { charPool.random() }.joinToString("")
-            val exif = ExifInterface(imageFile.absolutePath)
-            exif.setAttribute("UserComment", padding)
-            exif.saveAttributes()
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-        }
-    }
-    // SY <--
 
     private fun getBitmapRegionDecoder(imageStream: InputStream): BitmapRegionDecoder? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

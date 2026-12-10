@@ -14,9 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.manga.components.MarkdownRender
-import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
@@ -60,26 +58,5 @@ fun NewUpdateScreen(
                 Icon(imageVector = Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
             }
         }
-    }
-}
-
-@PreviewLightDark
-@Composable
-private fun NewUpdateScreenPreview() {
-    TachiyomiPreviewTheme {
-        NewUpdateScreen(
-            versionName = "v0.99.9",
-            changelogInfo = """
-                ## Yay
-                Foobar
-
-                ### More info
-                - Hello
-                - World
-            """.trimIndent(),
-            onOpenInBrowser = {},
-            onRejectUpdate = {},
-            onAcceptUpdate = {},
-        )
     }
 }

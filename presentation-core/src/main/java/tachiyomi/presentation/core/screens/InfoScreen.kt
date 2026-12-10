@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -123,21 +120,5 @@ fun InfoScreen(
 
             content()
         }
-    }
-}
-
-@PreviewLightDark
-@Composable
-private fun InfoScaffoldPreview() {
-    InfoScreen(
-        icon = Icons.Outlined.Newspaper,
-        headingText = "Heading",
-        subtitleText = "Subtitle",
-        acceptText = "Accept",
-        onAcceptClick = {},
-        rejectText = "Reject",
-        onRejectClick = {},
-    ) {
-        Text("Hello world")
     }
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrCacheManager
 import chimahon.ocr.OcrLanguage
-import chimahon.ocr.OcrResult
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -97,14 +96,6 @@ class OcrManager(
 
     val isRunning: Boolean
         get() = _queueState.value.any { it.status.isActionable() }
-
-    fun isChapterRunning(chapterId: Long): Boolean {
-        return _queueState.value.any {
-            it.chapter.id == chapterId && it.status == OcrQueueStatus.PROCESSING
-        }
-    }
-
-    fun isChapterQueued(chapterId: Long): Boolean = ocrStore.get(chapterId) != null
 
     fun queueChapters(manga: Manga, chapters: List<Chapter>, waitForDownload: Boolean = true) {
         if (chapters.isEmpty()) return
@@ -206,38 +197,6 @@ class OcrManager(
         ocrCacheManager.deleteOcrForManga(manga, source)
         // Note: Individual chapter isOcrReady flags will be stale but will be
         // corrected when chapters are re-fetched or when OCR is run again
-    }
-
-    suspend fun reindexDownloadedOcrStatus(
-        manga: Manga,
-        source: Source,
-        chapters: List<Chapter>,
-    ): Set<Long> {
-        val readyChapterIds = mutableSetOf<Long>()
-        chapters
-            .filterNot { it.isOcrReady }
-            .forEach { chapter ->
-                val isDownloaded = downloadManager.isChapterDownloaded(
-                    chapter.name,
-                    chapter.scanlator,
-                    chapter.url,
-                    manga.ogTitle,
-                    source.id,
-                )
-                if (isDownloaded && ocrCacheManager.hasOcrData(manga, chapter, source)) {
-                    readyChapterIds += chapter.id
-                }
-            }
-
-        if (readyChapterIds.isNotEmpty()) {
-            chapterRepository.updateAll(
-                readyChapterIds.map { chapterId ->
-                    ChapterUpdate(id = chapterId, isOcrReady = true)
-                },
-            )
-        }
-
-        return readyChapterIds
     }
 
     suspend fun getStorageSize(): String = ocrCacheManager.getReadableSize()

@@ -3,14 +3,11 @@ package eu.kanade.tachiyomi.ui.main
 import android.animation.ValueAnimator
 import android.app.SearchManager
 import android.app.assist.AssistContent
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Looper
 import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -97,15 +94,10 @@ import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import eu.kanade.tachiyomi.util.system.updaterEnabled
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.debug.DebugToggles
-import exh.source.ExhPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -133,9 +125,6 @@ class MainActivity : BaseActivity() {
     private val libraryPreferences: LibraryPreferences by injectLazy()
     private val preferences: BasePreferences by injectLazy()
 
-    // SY -->
-    // SY <--
-
     // KMK -->
     private val syncStatus: SyncStatus by injectLazy()
     private val libraryUpdateStatus: LibraryUpdateStatus by injectLazy()
@@ -162,19 +151,6 @@ class MainActivity : BaseActivity() {
     // Idle-until-urgent
     private var firstPaint = false
     private val iuuQueue = LinkedList<() -> Unit>()
-
-    private fun initWhenIdle(task: () -> Unit) {
-        // Avoid sync issues by enforcing main thread
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            throw IllegalStateException("Can only be called on main thread!")
-        }
-
-        if (firstPaint) {
-            task()
-        } else {
-            iuuQueue += task
-        }
-    }
 
     // SY <--
 
@@ -275,8 +251,6 @@ class MainActivity : BaseActivity() {
                         // Reset Incognito Mode on relaunch
                         preferences.incognitoMode().set(false)
 
-                        // SY -->
-                        // SY <--
                     }
                 }
                 LaunchedEffect(Unit) {
@@ -401,8 +375,6 @@ class MainActivity : BaseActivity() {
             previewLastVersion.set(previewCurrentVersion)
             // KMK <--
 
-            // SY -->
-            // SY <--
         }
 
         val startTime = System.currentTimeMillis()
@@ -623,19 +595,7 @@ class MainActivity : BaseActivity() {
         return true
     }
 
-
-
     companion object {
-        const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
-        const val INTENT_SEARCH_QUERY = "query"
-        const val INTENT_SEARCH_FILTER = "filter"
-
-        private val INTENT_URI_GRANT_FLAGS =
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-
-
     }
 }
 

@@ -1,9 +1,6 @@
 package eu.kanade.tachiyomi.util.system
 
-import android.content.Context
 import androidx.core.os.LocaleListCompat
-import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.i18n.MR
 import java.util.Locale
 
 /**
@@ -24,22 +21,6 @@ object LocaleHelper {
         }
     }
 
-    /**
-     * Returns display name of a string language code.
-     */
-    fun getSourceDisplayName(lang: String?, context: Context): String {
-        // SY -->
-        if (lang != null && lang.contains("custom|")) {
-            return lang.split("|")[1]
-        }
-        // SY <--
-        return when (lang) {
-            "other" -> context.stringResource(MR.strings.other_source)
-            "all" -> context.stringResource(MR.strings.multi_lang)
-            else -> getLocalizedDisplayName(lang)
-        }
-    }
-
     fun getDisplayName(lang: String): String {
         val normalizedLang = when (lang) {
             "zh-CN" -> "zh-Hans"
@@ -48,16 +29,6 @@ object LocaleHelper {
         }
 
         return Locale.forLanguageTag(normalizedLang).displayName
-    }
-
-    fun getShortDisplayName(lang: String?): String {
-        return when (lang) {
-            null -> ""
-            "es-419" -> "es-la"
-            "zh-CN" -> "zh-hans"
-            "zh-TW" -> "zh-hant"
-            else -> lang
-        }
     }
 
     /**
@@ -77,13 +48,6 @@ object LocaleHelper {
             else -> Locale.forLanguageTag(lang)
         }
         return locale!!.getDisplayName(locale).replaceFirstChar { it.uppercase(locale) }
-    }
-
-    /**
-     * Returns the simple display name of the device locale
-     */
-    fun getSimpleLocaleDisplayName(): String {
-        return Locale.getDefault().displayName.split(" ").first()
     }
 
     /**

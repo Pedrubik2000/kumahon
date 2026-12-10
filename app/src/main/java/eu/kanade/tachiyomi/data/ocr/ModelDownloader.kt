@@ -1,10 +1,7 @@
 package eu.kanade.tachiyomi.data.ocr
 
 import android.content.Context
-import android.net.Uri
 import android.os.Build
-import androidx.core.app.NotificationCompat
-import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.notify
 import kotlinx.coroutines.CoroutineScope
@@ -115,17 +112,6 @@ class ModelDownloader(
             return@withContext Result.success(Unit)
         } catch (e: Exception) {
             return@withContext Result.failure(e)
-        }
-    }
-
-    suspend fun importFromUri(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val source = UniFile.fromUri(context, uri)
-                ?: return@withContext Result.failure(RuntimeException("Could not open file"))
-            source.openInputStream().use { extractZip(it) }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 

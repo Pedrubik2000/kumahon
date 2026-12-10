@@ -18,16 +18,12 @@ class AppUpdateChecker {
 
     private val getApplicationRelease: GetApplicationRelease by injectLazy()
 
-    // KMK -->
     private val exhPreferences by lazy { Injekt.get<ExhPreferences>() }
-    // KMK <--
 
     suspend fun checkForUpdate(
         context: Context,
         forceCheck: Boolean = false,
-        // KMK -->
         autoUpdate: Boolean = AppUpdatePolicy.DISABLE_AUTO_DOWNLOAD !in exhPreferences.appShouldAutoUpdate().get(),
-        // KMK <--
     ): GetApplicationRelease.Result {
         return withIOContext {
             val result = getApplicationRelease.await(

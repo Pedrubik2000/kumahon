@@ -378,7 +378,6 @@ internal object LensMerger {
                 }
             }
 
-            val useSpaceSeparator = config.addSpaceOnMerge ?: !config.language.prefersNoSpace
             val textContent = StringBuilder()
             for ((idx, line) in groupLines.withIndex()) {
                 if (idx > 0) {

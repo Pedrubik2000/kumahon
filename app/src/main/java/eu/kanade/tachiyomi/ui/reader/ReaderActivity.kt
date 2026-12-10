@@ -22,7 +22,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.LAYER_TYPE_HARDWARE
 import android.view.ViewConfiguration
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -195,7 +194,6 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
-import tachiyomi.core.common.util.system.UrlUtils
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.manga.model.asMangaCover
@@ -2277,7 +2275,6 @@ class ReaderActivity : BaseActivity() {
                     },
                 )
             } else {
-                // SY <--
                 stringResource(MR.strings.share_page_info, manga.title, chapter.name, page.number)
             },
         )
@@ -2356,7 +2353,6 @@ class ReaderActivity : BaseActivity() {
             ?: Insets.NONE
         setPadding(insets.left, insets.top, insets.right, insets.bottom)
     }
-
 
     /**
      * Class that handles the user preferences of the reader.
@@ -2550,9 +2546,6 @@ class ReaderActivity : BaseActivity() {
             binding.viewerContainer.setLayerType(LAYER_TYPE_HARDWARE, paint)
         }
     }
-
-    // KMK -->
-    // KMK <--
 
     private fun captureCurrentVisibleBitmap(): Bitmap? {
         return viewModel.getCurrentPageBitmap(lookup.popup?.sourcePage)

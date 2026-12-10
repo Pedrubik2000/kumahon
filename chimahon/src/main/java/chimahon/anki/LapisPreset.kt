@@ -71,11 +71,6 @@ object LapisPreset {
         return listOf("expression", "maindefinition", "sentence").all { it in names }
     }
 
-    fun hasAllFields(modelFields: List<String>): Boolean {
-        val names = modelFields.map { it.lowercase() }.toSet()
-        return fields.all { it.lowercase() in names }
-    }
-
     fun defaultFieldMapFor(modelFields: List<String>): Map<String, String> {
         if (modelFields.isEmpty()) return defaultFieldMap
         val available = modelFields.toSet()
@@ -84,17 +79,4 @@ object LapisPreset {
 
     fun defaultFieldMapJsonFor(modelFields: List<String>): String =
         JSONObject(defaultFieldMapFor(modelFields)).toString()
-
-    fun applyDefaults(
-        modelName: String,
-        modelFields: List<String>,
-        currentFieldMapJson: String,
-    ): String {
-        if (!isLapisLikeModel(modelName, modelFields)) return currentFieldMapJson
-        if (isBlankFieldMap(currentFieldMapJson)) return defaultFieldMapJsonFor(modelFields)
-
-        val current = AnkiCardCreator.parseFieldMap(currentFieldMapJson)
-        val merged = defaultFieldMapFor(modelFields) + current
-        return JSONObject(merged).toString()
-    }
 }

@@ -42,8 +42,6 @@ object Notifications {
     const val CHANNEL_LIBRARY_ERROR = "library_errors_channel"
     const val ID_LIBRARY_ERROR = -102
     const val CHANNEL_LIBRARY_EHENTAI = "library_ehentai_channel"
-    const val ID_EHENTAI_PROGRESS = -199
-    const val ID_EHENTAI_ERROR = -198
 
     /**
      * Notification channel and ids used by the downloader.
@@ -67,13 +65,9 @@ object Notifications {
     const val CHANNEL_NEW_CHAPTERS = "new_chapters_channel"
     const val CHANNEL_NEW_EPISODES = "new_episodes_channel"
     const val ID_NEW_CHAPTERS = -301
-    const val ID_NEW_EPISODES = -302
     const val GROUP_NEW_CHAPTERS = "eu.kanade.tachiyomi.NEW_CHAPTERS"
-    const val GROUP_NEW_EPISODES = "eu.kanade.tachiyomi.NEW_EPISODES"
 
     const val CHANNEL_SYNC_LIBRARY = "syncing_library_channel"
-    const val ID_SYNC_PROGRESS = -505
-    const val ID_SYNC_COMPLETE = -506
 
     /**
      * Notification channel used for Incognito Mode
@@ -96,18 +90,12 @@ object Notifications {
     // KMK <--
 
     const val CHANNEL_EXTENSIONS_UPDATE = "ext_apk_update_channel"
-    const val ID_UPDATES_TO_EXTS = -401
-    const val ID_EXTENSION_INSTALLER = -402
 
     const val CHANNEL_ANIME_EXTENSIONS_UPDATE = "anime_ext_apk_update_channel"
-    const val ID_UPDATES_TO_ANIME_EXTS = -904
 
     private const val GROUP_ANIME_DOWNLOADER = "group_anime_downloader"
     const val CHANNEL_ANIME_DOWNLOADER_PROGRESS = "anime_downloader_progress_channel"
     const val CHANNEL_ANIME_DOWNLOADER_ERROR = "anime_downloader_error_channel"
-    const val ID_ANIME_DOWNLOAD_PROGRESS = -901
-    const val ID_ANIME_DOWNLOAD_PAUSED = -902
-    const val ID_ANIME_DOWNLOAD_ERROR = -903
     /**
      * Notification channel and ids used for dictionary auto-updates.
      */

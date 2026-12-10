@@ -6,11 +6,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.util.system.ImageUtil
 import uy.kohesive.injekt.injectLazy
 import java.io.BufferedInputStream
@@ -32,7 +27,6 @@ import javax.crypto.spec.IvParameterSpec
  * them in Shared Preferences
  */
 object CbzCrypto {
-    const val DATABASE_NAME = "tachiyomiEncrypted.db"
     private const val DEFAULT_COVER_NAME = "cover.jpg"
     private val securityPreferences: SecurityPreferences by injectLazy()
     private val keyStore = KeyStore.getInstance(Keystore).apply {
@@ -120,15 +114,6 @@ object CbzCrypto {
         }
     }
 
-    fun deleteKeyCbz() {
-        keyStore.deleteEntry(AliasCbz)
-        generateKey(AliasCbz)
-    }
-
-    fun encryptCbz(password: String): String {
-        return encrypt(password.toByteArray(), encryptionCipherCbz)
-    }
-
     fun getDecryptedPasswordCbz(): ByteArray {
         val encryptedPassword = securityPreferences.cbzPassword().get()
         if (encryptedPassword.isBlank()) error("This archive is encrypted please set a password")
@@ -153,19 +138,8 @@ object CbzCrypto {
             }
     }
 
-    fun getDecryptedPasswordSql(): ByteArray {
-        if (securityPreferences.sqlPassword().get().isBlank()) generateAndEncryptSqlPw()
-        return decrypt(securityPreferences.sqlPassword().get(), AliasSql)
-    }
-
     fun isPasswordSet(): Boolean {
         return securityPreferences.cbzPassword().get().isNotEmpty()
-    }
-
-    fun isPasswordSetState(scope: CoroutineScope): StateFlow<Boolean> {
-        return securityPreferences.cbzPassword().changes()
-            .map { it.isNotEmpty() }
-            .stateIn(scope, SharingStarted.Eagerly, false)
     }
 
     fun getPasswordProtectDlPref(): Boolean {

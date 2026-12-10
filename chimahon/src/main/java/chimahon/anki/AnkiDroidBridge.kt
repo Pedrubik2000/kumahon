@@ -6,16 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Base64
 import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigInteger
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
@@ -341,43 +337,6 @@ class AnkiDroidBridge(private val context: Context) {
                     )
                 }
             }
-        }
-
-    suspend fun storeMediaFromBase64(filename: String, base64: String): String =
-        storeMedia(filename, Base64.decode(base64, Base64.NO_WRAP))
-
-    suspend fun storeMediaFromUrl(filename: String, urlString: String): String =
-        withContext(Dispatchers.IO) {
-            val url = URL(urlString)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 30_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-            }
-            try {
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                    throw Exception("HTTP ${conn.responseCode}")
-                }
-                val buffer = ByteArrayOutputStream()
-                conn.inputStream.use { input ->
-                    val buf = ByteArray(8192)
-                    var r: Int
-                    while (input.read(buf).also { r = it } != -1) {
-                        buffer.write(buf, 0, r)
-                    }
-                }
-                saveMediaBytes(filename, buffer.toByteArray())
-            } finally {
-                conn.disconnect()
-            }
-        }
-
-    suspend fun storeMediaFromFile(filename: String, filePath: String): String =
-        withContext(Dispatchers.IO) {
-            val file = File(filePath)
-            if (!file.exists()) throw Exception("File not found: $filePath")
-            saveMediaBytes(filename, file.readBytes())
         }
 
     fun triggerSync() {
@@ -707,7 +666,6 @@ class AnkiDroidBridge(private val context: Context) {
     private val scriptPattern = Regex("(?s)<script.*?>.*?</script>")
     private val tagPattern = Regex("<.*?>")
     private val imgPattern = Regex("<img src=[\"']?([^\"'>]+)[\"']? ?/?>")
-    private val htmlEntitiesPattern = Regex("&#?\\w+;")
 
     private fun entsToTxt(htmlText: String): String {
         val htmlReplaced = htmlText.replace("&nbsp;", " ")

@@ -1,7 +1,6 @@
 package chimahon.anki
 
 import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Manages a list of [AnkiProfile]s backed by two plain String preference
@@ -39,8 +38,6 @@ class AnkiProfileStore(
         val activeId = readActiveId()
         return profiles.firstOrNull { it.id == activeId } ?: profiles.first()
     }
-
-    fun getActiveId(): String = readActiveId()
 
     // -------------------------------------------------------------------------
     // Write

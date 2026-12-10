@@ -119,12 +119,4 @@ data class LegacyAggregateRow(
     val recordCount: NonNegativeCounter,
 )
 
-@Serializable
-data class LegacyAggregateTotals(
-    val activeDuration: MillisecondDuration = MillisecondDuration(0),
-    val characters: NonNegativeCounter = NonNegativeCounter.ZERO,
-    val cardsTotal: NonNegativeCounter = NonNegativeCounter.ZERO,
-    val records: NonNegativeCounter = NonNegativeCounter.ZERO,
-)
-
 private val SHA_256_HEX = Regex("[0-9a-f]{64}")

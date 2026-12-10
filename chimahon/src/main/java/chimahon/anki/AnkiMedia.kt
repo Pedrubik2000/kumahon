@@ -18,8 +18,6 @@ enum class AnkiScreenshotMode(val storageValue: String) {
     ;
 
     companion object {
-        fun fromStorageValue(value: String): AnkiScreenshotMode =
-            entries.firstOrNull { it.storageValue == value } ?: FULL
     }
 }
 
@@ -146,15 +144,6 @@ internal class AnkiScreenshotMediaCommitter(
 }
 
 object AnkiMediaNaming {
-    suspend fun sceneFileSource(file: File): AnkiMediaSource.FileSource {
-        val digest = sha256(file)
-        return AnkiMediaSource.FileSource(
-            file = file,
-            preferredBaseName = "chimahon_scene_$digest",
-            extension = "avif",
-        )
-    }
-
     suspend fun sha256(file: File): String = withContext(Dispatchers.IO) {
         require(file.isFile && file.canRead()) { "Media file is not readable" }
         val digest = MessageDigest.getInstance("SHA-256")

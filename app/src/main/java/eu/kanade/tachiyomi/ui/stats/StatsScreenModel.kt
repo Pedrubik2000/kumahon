@@ -34,7 +34,6 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.immersion.model.AnalyticsBucketScale
 import tachiyomi.domain.immersion.model.AnalyticsCharacterFilter
-import tachiyomi.domain.immersion.model.AnalyticsCharacterPriorityMode
 import tachiyomi.domain.immersion.model.AnalyticsCharacterRange
 import tachiyomi.domain.immersion.model.AnalyticsCharacterScript
 import tachiyomi.domain.immersion.model.AnalyticsPage
@@ -47,7 +46,6 @@ import tachiyomi.domain.immersion.model.AnalyticsTitleSeriesSelection
 import tachiyomi.domain.immersion.model.AnalyticsTitleSort
 import tachiyomi.domain.immersion.model.AnalyticsTrends
 import tachiyomi.domain.immersion.model.AnkiMaturityAggregation
-import tachiyomi.domain.immersion.model.CharacterMetric
 import tachiyomi.domain.immersion.model.ImmersionGoal
 import tachiyomi.domain.immersion.model.ImmersionLocalDate
 import tachiyomi.domain.immersion.model.ImmersionSession
@@ -100,7 +98,6 @@ class StatsScreenModel(
     private val titleUnitPagingRequests = StatsPagingRequestTracker()
     private val titleSourcePagingRequests = StatsPagingRequestTracker()
     private var refreshJob: Job? = null
-    private var vocabularySearchJob: Job? = null
     private var titleSearchJob: Job? = null
     private var characterSearchJob: Job? = null
     private var sourceSearchJob: Job? = null
@@ -378,25 +375,6 @@ class StatsScreenModel(
         updateFilter { it.copy(periodOffset = periodOffset) }
     }
 
-    fun setCustomRange(start: String, end: String): Boolean {
-        val parsedStart = runCatching { ImmersionLocalDate.from(LocalDate.parse(start.trim())) }.getOrNull()
-        val parsedEnd = runCatching { ImmersionLocalDate.from(LocalDate.parse(end.trim())) }.getOrNull()
-        if (parsedStart == null || parsedEnd == null || parsedStart > parsedEnd) return false
-        preferences.dashboardRangePreset().set(StatsRangePreset.CUSTOM.name)
-        preferences.dashboardPeriodOffset().set(0)
-        preferences.dashboardCustomStart().set(parsedStart.toString())
-        preferences.dashboardCustomEnd().set(parsedEnd.toString())
-        updateFilter {
-            it.copy(
-                rangePreset = StatsRangePreset.CUSTOM,
-                periodOffset = 0,
-                customStart = parsedStart,
-                customEnd = parsedEnd,
-            )
-        }
-        return true
-    }
-
     fun selectMedia(mediaKind: MediaKind?) {
         preferences.dashboardMediaKind().set(mediaKind?.name.orEmpty())
         updateFilter { it.copy(mediaKind = mediaKind) }
@@ -414,11 +392,6 @@ class StatsScreenModel(
     fun selectProfile(profileId: String?) {
         preferences.dashboardProfileId().set(profileId.orEmpty())
         updateFilter { it.copy(profileId = profileId) }
-    }
-
-    fun selectCharacterMetric(metric: CharacterMetric) {
-        preferences.dashboardCharacterMetric().set(metric)
-        updateFilter { it.copy(characterMetric = metric) }
     }
 
     fun setIncludeLegacy(include: Boolean) {
@@ -1993,8 +1966,6 @@ private inline fun <reified T : Enum<T>> Set<String>.decodeEnums(): Set<T> =
     mapNotNullTo(linkedSetOf()) { value ->
         runCatching { enumValueOf<T>(value) }.getOrNull()
     }
-
-private fun Long.positiveOrNull(): Long? = takeIf { it > 0 }
 
 private data class TitleDetailQueryResults(
     val captureExcluded: Result<Boolean>,

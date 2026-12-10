@@ -13,8 +13,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,11 +22,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,8 +71,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import chimahon.DictionaryRepository
-import chimahon.KanjiEntry
-import chimahon.KanjiResult
 import chimahon.LookupResult
 import chimahon.MediaInfo
 import chimahon.anki.AnkiCardCreator
@@ -85,8 +79,6 @@ import chimahon.anki.AnkiMediaWarning
 import chimahon.anki.AnkiResult
 import chimahon.util.ImageEncoder
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.domain.ui.model.ThemeMode
-import eu.kanade.presentation.theme.colorscheme.CustomColorScheme
 import eu.kanade.tachiyomi.ui.dictionary.NativeDictionaryEntries
 import eu.kanade.tachiyomi.ui.dictionary.NativeEntriesController
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
@@ -99,7 +91,6 @@ import eu.kanade.tachiyomi.ui.glass.popup.AltGroup
 import eu.kanade.tachiyomi.ui.glass.popup.AltRow
 import eu.kanade.tachiyomi.ui.glass.popup.GlassLookupCard
 import eu.kanade.tachiyomi.ui.glass.popup.QuickAlts
-import eu.kanade.tachiyomi.ui.glass.popup.QuickModel
 import eu.kanade.tachiyomi.ui.glass.popup.WordCardLogic
 import eu.kanade.tachiyomi.ui.glass.popup.quickModel
 import eu.kanade.tachiyomi.util.system.toast
@@ -109,7 +100,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.util.collectAsState
@@ -768,7 +758,6 @@ fun OcrLookupPopup(
         session.back()
     }
 
-    val outsideTapInteraction = remember { MutableInteractionSource() }
     val recursiveTabs = lookupStackState.buildTabs()
     val showRecursiveChrome = when (recursiveNavMode) {
         "stack" -> lookupStackState.activeIndex > 0

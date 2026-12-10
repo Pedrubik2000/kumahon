@@ -136,11 +136,6 @@ private enum class OcrScaleAxis(val label: String) {
     Y("Y"),
 }
 
-private enum class PopupSizeAxis(val label: String) {
-    WIDTH("W"),
-    HEIGHT("H"),
-}
-
 private val dictionaryNamesState = MutableStateFlow<List<String>>(emptyList())
 private val dictionaryNames = dictionaryNamesState.asStateFlow()
 
@@ -2779,7 +2774,6 @@ internal suspend fun importDictionaryFromStream(
                 )
             }
 
-            val typeHints = targets.joinToString(", ") { it.type }
             Pair(
                 context.stringResource(
                     MR.strings.pref_import_dictionary_success,

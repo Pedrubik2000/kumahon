@@ -33,7 +33,6 @@ import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
@@ -139,10 +138,6 @@ class HistoryScreenModel(
         // KMK <--
     }
 
-    suspend fun getNextChapter(): Chapter? {
-        return withIOContext { getNextChapters.await(onlyUnread = false).firstOrNull() }
-    }
-
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {
         screenModelScope.launchIO {
             sendNextChapterEvent(getNextChapters.await(mangaId, chapterId, onlyUnread = false))
@@ -207,15 +202,6 @@ class HistoryScreenModel(
         }
     }
 
-    fun moveMangaToCategoriesAndAddToLibrary(manga: Manga, categories: List<Long>) {
-        moveMangaToCategory(manga.id, categories)
-        if (manga.favorite) return
-
-        screenModelScope.launchIO {
-            updateManga.awaitUpdateFavorite(manga.id, true)
-        }
-    }
-
     private suspend fun getMangaCategoryIds(manga: Manga): List<Long> {
         return getCategories.await(manga.id)
             .map { it.id }
@@ -263,12 +249,6 @@ class HistoryScreenModel(
 
             // Sync with tracking services if applicable
             addTracks.bindEnhancedTrackers(manga, sourceManager.getOrStub(manga.source))
-        }
-    }
-
-    fun showMigrateDialog(target: Manga, current: Manga) {
-        mutableState.update { currentState ->
-            currentState.copy(dialog = Dialog.Migrate(target = target, current = current))
         }
     }
 
@@ -419,7 +399,6 @@ class HistoryScreenModel(
         val filterUnfinishedChapter: TriState,
         val filterNonLibraryManga: TriState,
     )
-    // KMK <--
 
     @Immutable
     data class State(
@@ -448,7 +427,6 @@ class HistoryScreenModel(
                 }
             }
     }
-    // KMK <--
 
     sealed interface Dialog {
         data object DeleteAll : Dialog

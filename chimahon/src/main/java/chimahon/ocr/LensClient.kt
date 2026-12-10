@@ -70,17 +70,6 @@ class LensClient(
             sendRequest(processed, lang)
         }
 
-    /**
-     * decode → Lens API → flatten paragraphs→lines → filter + merge → normalize 0..1
-     */
-    suspend fun processAndMerge(
-        bytes: ByteArray,
-        language: OcrLanguage = OcrLanguage.JAPANESE,
-        addSpaceOnMerge: Boolean? = null,
-    ): List<OcrResult> = withContext(Dispatchers.IO) {
-        getDebugOcrData(bytes, language, addSpaceOnMerge).mergedResults
-    }
-
     suspend fun getRawOcrData(
         bytes: ByteArray,
         language: OcrLanguage = OcrLanguage.JAPANESE,

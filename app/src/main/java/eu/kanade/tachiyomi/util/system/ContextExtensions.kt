@@ -8,12 +8,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
-import com.hippo.unifile.UniFile
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.R
@@ -51,9 +48,6 @@ fun Context.copyToClipboard(label: String, content: String) {
         toast(MR.strings.clipboard_copy_error)
     }
 }
-
-val Context.powerManager: PowerManager
-    get() = getSystemService()!!
 
 fun Context.openInBrowser(url: String, forceDefaultBrowser: Boolean = false) {
     this.openInBrowser(url.toUri(), forceDefaultBrowser)
@@ -131,15 +125,6 @@ fun Context.createReaderThemeContext(): Context {
 }
 
 /**
- * Gets document size of provided [Uri]
- *
- * @return document size of [uri] or null if size can't be obtained
- */
-fun Context.getUriSize(uri: Uri): Long? {
-    return UniFile.fromUri(this, uri)?.length()?.takeIf { it >= 0 }
-}
-
-/**
  * Returns true if [packageName] is installed.
  */
 fun Context.isPackageInstalled(packageName: String): Boolean {
@@ -152,10 +137,3 @@ fun Context.isPackageInstalled(packageName: String): Boolean {
 }
 
 val Context.hasMiuiPackageInstaller get() = isPackageInstalled("com.miui.packageinstaller")
-
-fun Context.launchRequestPackageInstallsPermission() {
-    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-        data = "package:$packageName".toUri()
-        startActivity(this)
-    }
-}

@@ -9,10 +9,8 @@ import chimahon.HoshiDicts
 import chimahon.LookupResult
 import chimahon.MediaInfo
 import chimahon.PitchEntry
-import chimahon.audio.WordAudioResult
 import chimahon.audio.WordAudioService
 import chimahon.srs.Cards
-import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,7 +20,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import uy.kohesive.injekt.Injekt
@@ -32,25 +29,6 @@ import uy.kohesive.injekt.api.get
 // Legacy FieldType enum for UI backwards compatibility
 // TODO: Migrate UI to use Marker strings
 // =============================================================================
-
-enum class FieldType {
-    NONE,
-    TARGET_WORD,
-    READING,
-    FURIGANA,
-    DEFINITION,
-    SENTENCE,
-    FREQUENCY,
-    PITCH_ACCENT,
-    ;
-
-    companion object {
-        val DISPLAY_VALUES = entries.filter { it != NONE }
-
-        fun fromKey(key: String): FieldType =
-            entries.find { it.name == key } ?: NONE
-    }
-}
 
 // =============================================================================
 // Marker constants — mirrors Yomitan's getStandardFieldMarkers("term")
@@ -85,8 +63,6 @@ object Marker {
     const val FREQUENCY_LOWEST = "frequency-lowest"
     const val FREQUENCY_HARMONIC_RANK = "frequency-harmonic-rank"
     const val FREQUENCY_AVERAGE_RANK = "frequency-average-rank"
-    const val SINGLE_FREQUENCY = "single-frequency"
-    const val SINGLE_FREQUENCY_NUMBER = "single-frequency-number"
     const val PITCH_ACCENTS = "pitch-accents"
     const val PITCH_ACCENT_POSITIONS = "pitch-accent-positions"
     const val PITCH_ACCENT_CATEGORIES = "pitch-accent-categories"
@@ -103,8 +79,6 @@ object Marker {
     const val SENTENCE_FURIGANA = "sentence-furigana"
     const val SENTENCE_FURIGANA_PLAIN = "sentence-furigana-plain"
     const val SENTENCE_TRANSLATION = "sentence-translation"
-    const val SELECTION_TEXT = "selection-text"
-    const val MISC_INFO = "misc-info"
     const val POPUP_SELECTION_TEXT = "popup-selection-text"
     const val SELECTED_GLOSSARY = "selected-glossary"
     const val MEDIA_NAME = "media-name"
@@ -750,16 +724,6 @@ object AnkiCardCreator {
         } else {
             replace(placeholder, filename)
         }
-
-    private fun filterToSingleGlossary(result: LookupResult, glossaryIndex: Int): LookupResult {
-        val glossary = result.term.glossaries.getOrNull(glossaryIndex) ?: return result
-        val filteredGlossaries = arrayOf(glossary)
-        return result.copy(
-            term = result.term.copy(
-                glossaries = filteredGlossaries,
-            ),
-        )
-    }
 
     suspend fun checkExistingCards(
         context: Context,

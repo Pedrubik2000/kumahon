@@ -7,7 +7,3 @@ private val formatter = DecimalFormat(
     "#.###",
     DecimalFormatSymbols().apply { decimalSeparator = '.' },
 )
-
-fun formatEpisodeNumber(episodeNumber: Double): String {
-    return formatter.format(episodeNumber)
-}
