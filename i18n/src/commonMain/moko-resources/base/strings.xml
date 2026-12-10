@@ -2092,7 +2092,7 @@
     <string name="glass_stats_g_err_title">First pick a title (filter at the top), then make this goal.</string>
     <string name="glass_stats_g_err_invalid">Check the amount and the dates, and keep at least one day that is not a rest day.</string>
     <string name="glass_stats_g_note_label">Private note (you can leave it empty)</string>
-    <string name="glass_stats_g_note_privacy">Stays on this device; only in a backup if you include private text.</string>
+    <string name="glass_stats_g_note_privacy">Stays on this device; only in an export if you include private text.</string>
     <string name="glass_stats_new_chars_over_time">New characters, over time</string>
     <string name="glass_stats_m_active">Active time</string>
     <string name="glass_stats_m_chars">Characters read</string>

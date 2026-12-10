@@ -86,7 +86,7 @@
     <string name="encrypt_database">Cifrar base de datos</string>
     <string name="friday">Viernes</string>
     <string name="encrypt_database_subtitle">Es necesario reiniciar la aplicación para que surta efecto</string>
-    <string name="encrypt_database_message"><![CDATA[<font color=\'red\'>ACTIVAR ESTO CREARÁ UNA NUEVA BASE DE DATOS. USA ESTOS PASOS PARA MANTENER TUS DATOS<br>1. AJUSTES -> COPIA DE SEGURIDAD -> CREAR<br>2. AJUSTES DEL SISTEMA -> BORRAR LOS DATOS DE LA APLICACIÓN<br>3. ABRIR LA APLICACIÓN Y ACTIVAR ESTO<br>4. AJUSTES DEL SISTEMA -> FORZAR REINICIO<br>5. AJUSTES -> COPIA DE SEGURIDAD -> RESTAURAR</font>]]></string>
+    <string name="encrypt_database_message"><![CDATA[<font color=\'red\'>ACTIVAR ESTO CREA UNA BASE DE DATOS NUEVA Y VACÍA. SE PERDERÁN TU BIBLIOTECA Y TU PROGRESO DE LECTURA EN ESTE DISPOSITIVO.</font>]]></string>
     <string name="password_protect_downloads">Descargas protegidas por contraseña</string>
     <string name="password_protect_downloads_summary">Encripta las descargas de archivos CBZ con la contraseña dada.\nADVERTENCIA: LOS DATOS DE LOS ARCHIVOS SE PERDERÁN PARA SIEMPRE SI SE OLVIDA LA CONTRASEÑA</string>
     <string name="delete_cbz_archive_password">Eliminar contraseña de archivo CBZ</string>

@@ -329,7 +329,7 @@
     <string name="stats_delete_profile_id">Profile ID (optional)</string>
     <string name="stats_delete_raw_text">Delete retained source text</string>
     <string name="stats_delete_raw_text_summary">Keep aggregate totals and stable source hashes while removing searchable excerpts.</string>
-    <string name="stats_delete_raw_text_warning">Delete %1$s? Aggregate statistics will remain. This cannot be undone without a full-text backup.</string>
+    <string name="stats_delete_raw_text_warning">Delete %1$s? Aggregate statistics will remain. This cannot be undone.</string>
     <string name="stats_delete_scoped">Delete selected statistics</string>
     <string name="stats_delete_scoped_preview">Preview: %1$s · %2$s active · %3$s · %4$s · %5$s · %6$s. Confirm only if this matches your intended scope.</string>
     <string name="stats_delete_scoped_summary">Delete matching sessions by date, title, media, profile, or language while retaining all other statistics.</string>
@@ -523,7 +523,7 @@
     <string name="stats_removed">Removed</string>
     <string name="stats_reset_all">Reset all immersion statistics</string>
     <string name="stats_reset_all_summary">Erase sessions, source text, characters, Anki cache, goals, and derived totals. Deletion tombstones remain for sync safety.</string>
-    <string name="stats_reset_all_warning">Erase %1$s and %2$s? Export a backup first if you may want this data later. This action cannot be undone and tombstones will prevent old synced copies from restoring it.</string>
+    <string name="stats_reset_all_warning">Erase %1$s and %2$s? Export your stats first if you may want this data later. This action cannot be undone and tombstones will prevent old synced copies from restoring it.</string>
     <string name="stats_retention_never">Do not retain source text</string>
     <string name="stats_retention_one_year">Keep for one year</string>
     <string name="stats_retention_policy">Raw-text retention</string>

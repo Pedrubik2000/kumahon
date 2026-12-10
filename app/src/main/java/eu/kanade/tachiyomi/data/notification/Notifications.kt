@@ -71,9 +71,6 @@ object Notifications {
     const val GROUP_NEW_CHAPTERS = "eu.kanade.tachiyomi.NEW_CHAPTERS"
     const val GROUP_NEW_EPISODES = "eu.kanade.tachiyomi.NEW_EPISODES"
 
-    /**
-     * Notification channel and ids used by the sync system.
-     */
     const val CHANNEL_SYNC_LIBRARY = "syncing_library_channel"
     const val ID_SYNC_PROGRESS = -505
     const val ID_SYNC_COMPLETE = -506
@@ -147,6 +144,7 @@ object Notifications {
 
         // Delete old notification channels
         deprecatedChannels.forEach(notificationManager::deleteNotificationChannel)
+        notificationManager.deleteNotificationChannelGroup("group_backup_restore")
 
         notificationManager.createNotificationChannelGroupsCompat(
             listOf(
