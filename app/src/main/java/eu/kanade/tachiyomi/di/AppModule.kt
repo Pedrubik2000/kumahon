@@ -50,7 +50,6 @@ import tachiyomi.data.Chapters
 import tachiyomi.data.Database
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.DateColumnAdapter
-import tachiyomi.data.FetchTypeColumnAdapter
 import tachiyomi.data.History
 import tachiyomi.data.MangaUpdateStrategyColumnAdapter
 import tachiyomi.data.Mangas
