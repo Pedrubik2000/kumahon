@@ -88,14 +88,8 @@ class LibraryPreferences(
     fun animeUpdateCategoriesExclude() =
         preferenceStore.getStringSet(LIBRARY_UPDATE_ANIME_CATEGORIES_EXCLUDE_PREF_KEY, emptySet())
 
-    fun updateSeasonOnLibraryUpdate() = preferenceStore.getBoolean("update_season_on_animelib_update", false)
-
     fun autoUpdateMetadata() = preferenceStore.getBoolean("auto_update_metadata", false)
 
-    // KMK -->
-    fun fetchMetadataOnAdd() = preferenceStore.getBoolean("fetch_metadata_on_add", false)
-    fun fetchChaptersOnAdd() = preferenceStore.getBoolean("fetch_chapters_on_add", false)
-    // KMK <--
 
     fun showContinueReadingButton() = preferenceStore.getBoolean(
         "display_continue_reading_button",
@@ -174,7 +168,6 @@ class LibraryPreferences(
     fun useLangIcon() = preferenceStore.getBoolean("display_language_text", true)
     // KMK <--
 
-    fun newShowUpdatesCount() = preferenceStore.getBoolean("library_show_updates_count", true)
     fun newUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_updates_count"), 0)
     fun newAnimeUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_anime_updates_count"), 0)
 

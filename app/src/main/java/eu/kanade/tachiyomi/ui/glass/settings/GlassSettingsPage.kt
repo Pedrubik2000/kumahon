@@ -53,7 +53,6 @@ import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDictionaryPopupScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDictionaryScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDownloadScreen
-import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
@@ -224,7 +223,7 @@ internal fun sectionItems(id: String, navigator: Navigator): List<Preference> = 
             SettingsDictionaryPopupScreen.getPreferences()
     }
     "mining" -> SettingsAnkiScreen.getPreferences()
-    "library" -> SettingsLibraryScreen.getPreferences() + statusColoursGroup() + SettingsDataScreen.getPreferences()
+    "library" -> listOf<Preference>(statusColoursGroup()) + SettingsDataScreen.getPreferences()
     "privacy" -> SettingsSecurityScreen.getPreferences()
     else -> {
         val dl = splitDownloads()
