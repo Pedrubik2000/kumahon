@@ -185,7 +185,7 @@ internal fun sourceOrderLine(): String {
     val order by prefs.realDebridSourceOrder().collectAsState()
     val off by prefs.realDebridSourcesOff().collectAsState()
     return remember(order, off) {
-        coverage.sources().map { it.name }.let { n -> n.take(3).joinToString(" → ") + if (n.size > 3) " → …" else "" }
+        coverage.ordered().map { it.name }.let { n -> n.take(3).joinToString(" → ") + if (n.size > 3) " → …" else "" }
     }
 }
 
@@ -303,7 +303,7 @@ internal fun SourceOrder() {
     val coverage = remember { Injekt.get<SourceCoverage>() }
     val order by prefs.realDebridSourceOrder().collectAsState()
     val off by prefs.realDebridSourcesOff().collectAsState()
-    val sources = remember(order) { coverage.sources(includeOff = true) }
+    val sources = remember(order) { coverage.ordered(includeOff = true) }
     val ids = sources.map { it.id }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

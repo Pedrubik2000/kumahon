@@ -29,7 +29,7 @@ fun firstGoodInterval(): Int {
 /** One store and one sync per process, in [dir] (`srs\ja.db`, `peer.properties`); [model] = this computer's name. */
 class Backend(dir: File, model: String) {
     val srs = Srs(JdbcSqlDb(File(dir, "srs/ja.db").also { it.parentFile.mkdirs() }), model)
-    val sync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { srs }, model) { System.err.println(it) }
+    val sync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { srs }, model, log = { System.err.println(it) })
 }
 
 fun main() {

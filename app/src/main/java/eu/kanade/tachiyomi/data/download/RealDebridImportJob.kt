@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.hippo.unifile.UniFile
+import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -235,6 +236,22 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             // chimahon <--
             val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
+            if (mediaId > 0 && uris == null && wanted.isNotEmpty() && nearbyFirst()) {
+                val (dir, got) = nearby(localDir, mediaId, media, hint, wanted, titleDir)
+                titleDir = dir ?: titleDir
+                if (got.isNotEmpty()) servedBy = NearbyOrder.NEARBY
+                if (dir != null && got.isNotEmpty() && (wanted - volumesIn(dir)).isEmpty()) {
+                    val folder = dir.name.orEmpty()
+                    ImportHandler.addMangaToLibrary(folder)
+                    media?.let {
+                        runCatching { writeMetadata(dir, it, exactId = mediaId) }
+                        bindAniList(folder, it)
+                    }
+                    syncSeries(folder)
+                    done("Added $folder from a nearby device")
+                    return Result.success(output(delivered = wanted))
+                }
+            }
             val candidates = if (uris != null) emptyList() else candidates(link)
             val fallback = Fallback(candidates, wanted, links(mediaId))
             val first: Int
@@ -385,6 +402,46 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         } finally {
             stopDeviceTorrent()
         }
+    }
+
+    private fun nearbyFirst(): Boolean {
+        val prefs = Injekt.get<DownloadPreferences>()
+        return NearbyOrder.triedFirst(prefs.realDebridSourceOrder().get(), prefs.realDebridSourcesOff().get().toSet(), inputData.getLong(KEY_SOURCE, NO_SOURCE))
+    }
+
+    private suspend fun nearby(
+        localDir: UniFile,
+        mediaId: Long,
+        media: AniListEntry?,
+        hint: String?,
+        wanted: Set<Int>,
+        known: UniFile?,
+    ): Pair<UniFile?, Set<Int>> {
+        val missing = wanted - (known?.let(::volumesIn).orEmpty())
+        if (missing.isEmpty()) return known to emptySet()
+        fetching = NearbyOrder.NEARBY
+        status("Nearby device")
+        val nearby = NearbyImport(applicationContext, writer, ::status) { bytes, total -> progress(STEP_DOWNLOADING, bytes, total) }
+        val offers = nearby.offers(mediaId, missing)
+        if (offers.isEmpty()) return known to emptySet()
+        val title = MangaImportUtil.getSafeFolderName(
+            media?.romaji ?: Injekt.get<AniListLibrary>().get(mediaId)?.romaji ?: hint?.let { MangaImportUtil.seriesTitle(it) }.orEmpty(),
+        )
+        val dir = known ?: titleFolder(localDir, mediaId, titleNames(media, mediaId) + listOfNotNull(hint, title.ifBlank { null }))
+            ?: title.takeIf { it.isNotBlank() }?.let { newSeriesFolder(localDir, it) }
+            ?: return null to emptySet()
+        val names = chapterNames(dir)
+        writer.shelf = Shelf(
+            seriesTitle = dir.name ?: title,
+            japanese = MangaImportUtil.japaneseStyle(names),
+            present = MangaImportUtil.volumeNumbers(dir.name.orEmpty(), names),
+        )
+        val got = mutableSetOf<Int>()
+        for ((vol, offer) in offers.toSortedMap()) {
+            checkCancelled()
+            if (nearby.place(mediaId, vol, offer, dir, title)) got += vol
+        }
+        return dir to got
     }
 
     private fun candidates(link: String): List<Candidate> {
@@ -621,26 +678,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     /** native, romaji, english of [media] (this job's AniList answer) and of the cached list entry. */
     private fun titleNames(media: AniListEntry?, mediaId: Long): List<String> =
         media?.names.orEmpty() + Injekt.get<AniListLibrary>().get(mediaId)?.titles.orEmpty()
-
-    /**
-     * The folder of AniList title [mediaId]: the one of a local series with its AniList track (the one with most
-     * chapters first), else an existing folder named like one of [names]; null = none yet.
-     */
-    private suspend fun titleFolder(localDir: UniFile, mediaId: Long, names: List<String>): UniFile? {
-        val folders = localDir.listFiles().orEmpty().filter { it.isDirectory }
-        val linked = runCatching {
-            val getManga = Injekt.get<GetManga>()
-            val chapters = Injekt.get<ChapterRepository>()
-            Injekt.get<TrackRepository>().getTracks()
-                .filter { it.trackerId == TrackerManager.ANILIST && it.remoteId == mediaId }
-                .mapNotNull { t -> getManga.await(t.mangaId)?.takeIf { it.source == LocalSource.ID } }
-                .map { it.url to chapters.getChapterByMangaId(it.id).size }
-                .sortedByDescending { it.second }
-                .map { it.first }
-        }.onFailure { logcat(LogPriority.WARN, it) { "Linked series lookup failed: $mediaId" } }.getOrDefault(emptyList())
-        val name = MangaImportUtil.chooseFolder(linked, folders.mapNotNull { it.name }, names) ?: return null
-        return folders.firstOrNull { it.name == name }
-    }
 
     /** Chapter rows of the local series in [folder] = its files (the new screens read rows, not the folder). */
     private suspend fun syncSeries(folder: String) {
@@ -908,6 +945,26 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
 
         private val coverFolders = setOf("表紙", "カバー", "cover", "covers")
+
+        /**
+         * The folder of AniList title [mediaId]: the one of a local series with its AniList track (the one with most
+         * chapters first), else an existing folder named like one of [names]; null = none yet.
+         */
+        internal suspend fun titleFolder(localDir: UniFile, mediaId: Long, names: List<String>): UniFile? {
+            val folders = localDir.listFiles().orEmpty().filter { it.isDirectory }
+            val linked = runCatching {
+                val getManga = Injekt.get<GetManga>()
+                val chapters = Injekt.get<ChapterRepository>()
+                Injekt.get<TrackRepository>().getTracks()
+                    .filter { it.trackerId == TrackerManager.ANILIST && it.remoteId == mediaId }
+                    .mapNotNull { t -> getManga.await(t.mangaId)?.takeIf { it.source == LocalSource.ID } }
+                    .map { it.url to chapters.getChapterByMangaId(it.id).size }
+                    .sortedByDescending { it.second }
+                    .map { it.first }
+            }.onFailure { logcat(LogPriority.WARN, it) { "Linked series lookup failed: $mediaId" } }.getOrDefault(emptyList())
+            val name = MangaImportUtil.chooseFolder(linked, folders.mapNotNull { it.name }, names) ?: return null
+            return folders.firstOrNull { it.name == name }
+        }
 
         // chimahon --> pure parts, for RealDebridImportJobTest
         /** [promised] volumes neither [written] nor [skipped] by this job, nor in the folder now ([present]). */

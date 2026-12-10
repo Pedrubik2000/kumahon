@@ -143,7 +143,7 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
     val here by produceState(emptyMap<Long, Set<Int>>(), mediaIds, finished) { value = GlassDownloads.volumesHere(mediaIds) }
     val markedUnread by produceState(emptyMap<Long, Set<Int>>(), mediaIds, finished) { value = GlassDownloads.markedUnreadHere(mediaIds) }
     val groups = remember(rows, here) { GlassDownloads.group(rows, here) }
-    val sourceNames = remember { Injekt.get<SourceCoverage>().sources(includeOff = true).associate { it.id to it.name } }
+    val sourceNames = remember { Injekt.get<SourceCoverage>().ordered(includeOff = true).associate { it.id to it.name } }
 
     fun titleOf(id: Long?): GlassTitle? = id?.let { byId[it] ?: aniList.get(it)?.let(::GlassTitle) }
     fun groupKey(g: TitleGroup) = g.mediaId?.toString() ?: "shared"

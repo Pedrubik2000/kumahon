@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.coverage
 
 import android.app.Application
+import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.anilist.VolumeCounts
 import eu.kanade.tachiyomi.data.download.FileSize
@@ -88,6 +89,17 @@ class SourceCoverage(private val app: Application) {
                 order.indexOf(s.id).takeIf { it >= 0 }
                     ?: (order.size + DEFAULT_ORDER.indexOf(s.name).let { if (it < 0) DEFAULT_ORDER.size else it })
             }
+    }
+
+    class SourceRef(val id: Long, val name: String)
+
+    /** [sources] with the Nearby device in its place of the order (first until the person moves it), for the Settings list. */
+    fun ordered(includeOff: Boolean = false): List<SourceRef> {
+        val found = sources(includeOff)
+        val names = found.associate { it.id to it.name }
+        val ids = NearbyOrder.merge(prefs.realDebridSourceOrder().get(), found.map { it.id })
+            .filter { includeOff || it != NearbyOrder.NEARBY || it !in prefs.realDebridSourcesOff().get() }
+        return ids.map { SourceRef(it, names[it] ?: NearbyOrder.NAME) }
     }
 
     /** Every enabled source's coverage, emitted as each answers (cache first unless [force]). */

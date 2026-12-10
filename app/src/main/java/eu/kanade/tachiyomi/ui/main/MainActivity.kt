@@ -173,6 +173,7 @@ class MainActivity : BaseActivity() {
         val hasDebugOverlay = (isDebugBuildType || BuildConfig.BUILD_TYPE == "releaseTest")
         // SY <--
 
+        eu.kanade.tachiyomi.data.download.NearbyHost.install(this)
         chimahon.srs.HubHost.apply(this)
         setComposeContent {
             val context = LocalContext.current
