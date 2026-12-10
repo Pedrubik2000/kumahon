@@ -46,15 +46,6 @@ object SettingsReaderScreen : SearchableSettings {
         val ocrManager = remember { Injekt.get<OcrManager>() }
 
         return listOf(
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.doubleTapAnimSpeed(),
-                entries = persistentMapOf(
-                    1 to stringResource(MR.strings.double_tap_anim_speed_0),
-                    500 to stringResource(MR.strings.double_tap_anim_speed_normal),
-                    250 to stringResource(MR.strings.double_tap_anim_speed_fast),
-                ),
-                title = stringResource(MR.strings.pref_double_tap_anim_speed),
-            ),
             /* SY -->
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.pageTransitions(),
@@ -108,6 +99,15 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber(),
                     title = stringResource(MR.strings.pref_show_page_number),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.doubleTapAnimSpeed(),
+                    entries = persistentMapOf(
+                        1 to stringResource(MR.strings.double_tap_anim_speed_0),
+                        500 to stringResource(MR.strings.double_tap_anim_speed_normal),
+                        250 to stringResource(MR.strings.double_tap_anim_speed_fast),
+                    ),
+                    title = stringResource(MR.strings.pref_double_tap_anim_speed),
                 ),
             ),
         )
