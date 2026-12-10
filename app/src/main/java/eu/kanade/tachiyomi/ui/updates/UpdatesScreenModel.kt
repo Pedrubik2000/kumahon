@@ -11,7 +11,6 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
-import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -597,38 +596,6 @@ class UpdatesScreenModel(
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
-
-        fun getUiModel(): List<UpdatesUiModel> {
-            // KMK -->
-            return items
-                .groupBy { it.update.dateFetch.toLocalDate() }
-                .flatMap { (date, mangas) ->
-                    val header = UpdatesUiModel.Header(date, mangas.size)
-                    val mangaItems = mangas
-                        .groupBy { it.update.mangaId }
-                        .values
-                        .flatMap { mangaChapters ->
-                            val isExpandable = mangaChapters.size > 1
-                            var lastMangaId = -1L
-                            mangaChapters.map { chapter ->
-                                if (chapter.update.mangaId != lastMangaId) {
-                                    lastMangaId = chapter.update.mangaId
-                                    UpdatesUiModel.Leader(chapter, isExpandable)
-                                } else {
-                                    UpdatesUiModel.Item(chapter, isExpandable)
-                                }
-                            }
-                        }
-                    listOf(header) + mangaItems
-                }
-                .distinctBy {
-                    when (it) {
-                        is UpdatesUiModel.Header -> it.hashCode()
-                        is UpdatesUiModel.Item -> "${it.item.update.mangaId}-${it.item.update.chapterId}"
-                    }
-                }
-            // KMK <--
-        }
     }
 
     sealed interface Dialog {

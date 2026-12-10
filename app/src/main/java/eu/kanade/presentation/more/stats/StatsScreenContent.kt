@@ -298,34 +298,6 @@ internal fun GoalCheckInDialog(
     )
 }
 
-@Composable
-private fun NoticeCard(lines: List<String>) {
-    if (lines.isEmpty()) return
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                lines.forEach { line ->
-                    Text(
-                        text = line,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun NoteText(text: String, attached: Boolean = false) {
@@ -783,19 +755,11 @@ private fun SessionRelinkPreview(preview: ImmersionTitleMutationPreview) {
 }
 
 @Composable
-private fun NoticeCard(text: String) = NoticeCard(listOf(text))
-
-@Composable
 private fun MetricLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(value, fontWeight = FontWeight.SemiBold)
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
