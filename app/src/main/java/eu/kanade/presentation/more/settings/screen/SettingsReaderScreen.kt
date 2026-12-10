@@ -3,30 +3,23 @@ package eu.kanade.presentation.more.settings.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.data.ocr.OcrManager
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderBottomButton
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.Companion.zoomWideImagesAllowedList
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.WebtoonScaleType
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
-import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -37,7 +30,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.text.NumberFormat
 
 @Suppress("unused")
 object SettingsReaderScreen : SearchableSettings {
@@ -50,9 +42,6 @@ object SettingsReaderScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val readerPref = remember { Injekt.get<ReaderPreferences>() }
-        // SY -->
-        val forceHorizontalSeekbar by readerPref.forceHorizontalSeekbar().collectAsState()
-        // SY <--
         // Chimahon: OCR manager
         val ocrManager = remember { Injekt.get<OcrManager>() }
 
@@ -66,41 +55,6 @@ object SettingsReaderScreen : SearchableSettings {
                 ),
                 title = stringResource(MR.strings.pref_double_tap_anim_speed),
             ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.showReadingMode(),
-                title = stringResource(MR.strings.pref_show_reading_mode),
-                subtitle = stringResource(MR.strings.pref_show_reading_mode_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.showNavigationOverlayOnStart(),
-                title = stringResource(MR.strings.pref_show_navigation_mode),
-                subtitle = stringResource(MR.strings.pref_show_navigation_mode_summary),
-            ),
-            // KMK -->
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.smallerTapZone(),
-                title = stringResource(KMR.strings.pref_viewer_nav_smaller_tap_zone),
-            ),
-            // KMK <--
-            // SY -->
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.forceHorizontalSeekbar(),
-                title = stringResource(SYMR.strings.pref_force_horz_seekbar),
-                subtitle = stringResource(SYMR.strings.pref_force_horz_seekbar_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.landscapeVerticalSeekbar(),
-                title = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape),
-                subtitle = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape_summary),
-                enabled = !forceHorizontalSeekbar,
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.leftVerticalSeekbar(),
-                title = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar),
-                subtitle = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar_summary),
-                enabled = !forceHorizontalSeekbar,
-            ),
-            // SY <--
             /* SY -->
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.pageTransitions(),
@@ -111,10 +65,7 @@ object SettingsReaderScreen : SearchableSettings {
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
             getPagedGroup(readerPreferences = readerPref),
-            getNavigationGroup(readerPreferences = readerPref),
-            getActionsGroup(readerPreferences = readerPref),
             // SY -->
-            getPageDownloadingGroup(readerPreferences = readerPref),
             getForkSettingsGroup(readerPreferences = readerPref),
             // SY <--
             // Chimahon: OCR settings
@@ -151,17 +102,8 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_fullscreen),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.drawUnderCutout(),
-                    title = stringResource(MR.strings.pref_cutout_short),
-                    enabled = LocalView.current.hasDisplayCutout() && fullscreen,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.keepScreenOn(),
                     title = stringResource(MR.strings.pref_keep_screen_on),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.readerStartupDelay(),
-                    title = stringResource(MR.strings.pref_reader_startup_delay),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber(),
@@ -233,18 +175,6 @@ object SettingsReaderScreen : SearchableSettings {
             title = stringResource(MR.strings.pref_category_reading),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.skipRead(),
-                    title = stringResource(MR.strings.pref_skip_read_chapters),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.skipFiltered(),
-                    title = stringResource(MR.strings.pref_skip_filtered_chapters),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.skipDupe(),
-                    title = stringResource(MR.strings.pref_skip_dupe_chapters),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.alwaysShowChapterTransition(),
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),
                 ),
@@ -262,12 +192,10 @@ object SettingsReaderScreen : SearchableSettings {
         val navMode by navModePref.collectAsState()
         val imageScaleType by imageScaleTypePref.collectAsState()
         val dualPageSplit by dualPageSplitPref.collectAsState()
-        val rotateToFit by rotateToFitPref.collectAsState()
 
         // KMK -->
-        val pagedDisableZoomInPref = readerPreferences.pagedDisableZoomIn()
         val landscapeZoomPref = readerPreferences.landscapeZoom()
-        val pagedDisableZoomIn by pagedDisableZoomInPref.collectAsState()
+        val pagedDisableZoomIn by readerPreferences.pagedDisableZoomIn().collectAsState()
         val landscapeZoom by landscapeZoomPref.collectAsState()
         // KMK <--
 
@@ -338,20 +266,11 @@ object SettingsReaderScreen : SearchableSettings {
                     enabled = landscapeZoom && imageScaleType in zoomWideImagesAllowedList,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = pagedDisableZoomInPref,
-                    title = stringResource(KMR.strings.pref_paged_disable_zoom_in),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.pagedDoubleTapZoomEnabled(),
                     title = stringResource(MR.strings.pref_double_tap_zoom),
                     enabled = !pagedDisableZoomIn,
                 ),
                 // KMK <--
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.navigateToPan(),
-                    title = stringResource(MR.strings.pref_navigate_pan),
-                    enabled = navMode != 5,
-                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = dualPageSplitPref,
                     title = stringResource(MR.strings.pref_dual_page_split),
@@ -365,116 +284,6 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_dual_page_invert),
                     subtitle = stringResource(MR.strings.pref_dual_page_invert_summary),
                     enabled = dualPageSplit,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = rotateToFitPref,
-                    title = stringResource(MR.strings.pref_page_rotate),
-                    onValueChanged = {
-                        dualPageSplitPref.set(false)
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.dualPageRotateToFitInvert(),
-                    title = stringResource(MR.strings.pref_page_rotate_invert),
-                    enabled = rotateToFit,
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getNavigationGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        val readWithVolumeKeysPref = readerPreferences.readWithVolumeKeys()
-        val readWithVolumeKeys by readWithVolumeKeysPref.collectAsState()
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_reader_navigation),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readWithVolumeKeysPref,
-                    title = stringResource(MR.strings.pref_read_with_volume_keys),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.readWithVolumeKeysInverted(),
-                    title = stringResource(MR.strings.pref_read_with_volume_keys_inverted),
-                    enabled = readWithVolumeKeys,
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getActionsGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_reader_actions),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.readWithLongTap(),
-                    title = stringResource(MR.strings.pref_read_with_long_tap),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.folderPerManga(),
-                    title = stringResource(MR.strings.pref_create_folder_per_manga),
-                    subtitle = stringResource(MR.strings.pref_create_folder_per_manga_summary),
-                ),
-            ),
-        )
-    }
-
-    // SY -->
-    @Composable
-    private fun getPageDownloadingGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(SYMR.strings.page_downloading),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.preloadSize(),
-                    entries = persistentMapOf(
-                        4 to stringResource(SYMR.strings.reader_preload_amount_4_pages),
-                        6 to stringResource(SYMR.strings.reader_preload_amount_6_pages),
-                        8 to stringResource(SYMR.strings.reader_preload_amount_8_pages),
-                        10 to stringResource(SYMR.strings.reader_preload_amount_10_pages),
-                        12 to stringResource(SYMR.strings.reader_preload_amount_12_pages),
-                        14 to stringResource(SYMR.strings.reader_preload_amount_14_pages),
-                        16 to stringResource(SYMR.strings.reader_preload_amount_16_pages),
-                        20 to stringResource(SYMR.strings.reader_preload_amount_20_pages),
-                    ),
-                    title = stringResource(SYMR.strings.reader_preload_amount),
-                    subtitle = stringResource(SYMR.strings.reader_preload_amount_summary),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.readerThreads(),
-                    title = stringResource(SYMR.strings.download_threads),
-                    subtitle = stringResource(SYMR.strings.download_threads_summary),
-                    entries = List(5) { it }.associateWith { it.toString() }.toImmutableMap(),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.cacheSize(),
-                    title = stringResource(SYMR.strings.reader_cache_size),
-                    subtitle = stringResource(SYMR.strings.reader_cache_size_summary),
-                    entries = persistentMapOf(
-                        "50" to "50 MB",
-                        "75" to "75 MB",
-                        "100" to "100 MB",
-                        "150" to "150 MB",
-                        "250" to "250 MB",
-                        "500" to "500 MB",
-                        "750" to "750 MB",
-                        "1000" to "1 GB",
-                        "1500" to "1.5 GB",
-                        "2000" to "2 GB",
-                        "2500" to "2.5 GB",
-                        "3000" to "3 GB",
-                        "3500" to "3.5 GB",
-                        "4000" to "4 GB",
-                        "4500" to "4.5 GB",
-                        "5000" to "5 GB",
-                    ),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.aggressivePageLoading(),
-                    title = stringResource(SYMR.strings.aggressively_load_pages),
-                    subtitle = stringResource(SYMR.strings.aggressively_load_pages_summary),
                 ),
             ),
         )
@@ -546,23 +355,6 @@ object SettingsReaderScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(SYMR.strings.pref_category_fork),
             preferenceItems = persistentListOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.readerInstantRetry(),
-                    title = stringResource(SYMR.strings.skip_queue_on_retry),
-                    subtitle = stringResource(SYMR.strings.skip_queue_on_retry_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.preserveReadingPosition(),
-                    title = stringResource(SYMR.strings.preserve_reading_position),
-                ),
-                Preference.PreferenceItem.MultiSelectListPreference(
-                    preference = readerPreferences.readerBottomButtons(),
-                    entries = ReaderBottomButton.entries
-                        .associate { it.value to stringResource(it.stringRes) }
-                        .toImmutableMap(),
-                    title = stringResource(SYMR.strings.reader_bottom_buttons),
-                    subtitle = stringResource(SYMR.strings.reader_bottom_buttons_summary),
-                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.pageLayout(),
                     entries = ReaderPreferences.PageLayouts
@@ -576,15 +368,6 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.invertDoublePages(),
                     title = stringResource(SYMR.strings.invert_double_pages),
                     enabled = pageLayout != PagerConfig.PageLayout.SINGLE_PAGE,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.centerMarginType(),
-                    entries = ReaderPreferences.CenterMarginTypes
-                        .mapIndexed { index, it -> index + 1 to stringResource(it) }
-                        .toMap()
-                        .toImmutableMap(),
-                    title = stringResource(SYMR.strings.center_margin),
-                    subtitle = stringResource(SYMR.strings.pref_center_margin_summary),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.archiveReaderMode(),
