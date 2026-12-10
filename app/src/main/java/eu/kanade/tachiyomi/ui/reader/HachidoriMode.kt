@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
 import android.util.Log
+import io.github.pedrubik2000.hachidori.AnkiTarget
 import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.hachidori.RemoteBackend
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,18 @@ object HachidoriMode {
 
     fun get(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = RemoteBackend(context.applicationContext, STORE)
+        if (it.appAnki == null) it.appAnki = HachidoriAnki(context)::answer
+    }
+
+    fun minesToKumahon(context: Context) = get(context).ankiTarget == AnkiTarget.APP
+
+    suspend fun mineTo(context: Context, kumahon: Boolean): Boolean = withContext(Dispatchers.Main) {
+        val hachidori = get(context)
+        val before = hachidori.ankiTarget
+        hachidori.ankiTarget = if (kumahon) AnkiTarget.APP else AnkiTarget.ANKICONNECT
+        if (!kumahon || hachidori.presetAnki(HachidoriAnki.NAME, HachidoriAnki.NAME, HachidoriAnki.PRESET)) return@withContext true
+        hachidori.ankiTarget = before
+        false
     }
 
     fun storeInstalled(context: Context) = context.packageManager.resolveContentProvider(STORE, 0) != null

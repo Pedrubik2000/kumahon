@@ -915,6 +915,12 @@
     <string name="hachidori_no_kumapie">Install kumapie first: Hachidori uses its dictionaries.</string>
     <string name="hachidori_download_failed">Could not download Hachidori. Check the connection and try again.</string>
     <string name="hachidori_open">Open Hachidori settings</string>
+    <string name="hachidori_mine_to">Mined words go to</string>
+    <string name="hachidori_mine_kumahon">kumahon</string>
+    <string name="hachidori_mine_anki">AnkiDroid / kuma3</string>
+    <string name="hachidori_mine_kumahon_sub">kumahon\'s own cards, reviewed in kumahon and synced with kumapie.</string>
+    <string name="hachidori_mine_anki_sub">AnkiDroid or kuma3 through the AnkiConnect app. Start its service, then pick the deck and note type in Hachidori settings > Anki.</string>
+    <string name="hachidori_mine_failed">Could not switch. Turn Hachidori off and on, then try again.</string>
     <string name="glass_setup_popup">Popup</string>
     <string name="glass_setup_popup_title">Popup: native or Hachidori</string>
     <string name="glass_setup_popup_why">The native popup is kumahon's own. Hachidori's popup needs kumapie; in its settings you can link a computer or import dictionaries.</string>

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
+import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassToggle
 import eu.kanade.tachiyomi.ui.glass.setup.SetupButton
 import eu.kanade.tachiyomi.ui.reader.HachidoriMode
@@ -66,6 +67,33 @@ internal fun HachidoriSettings(modifier: Modifier = Modifier) {
             })
         }
         if (on) {
+            var toKumahon by remember { mutableStateOf(HachidoriMode.minesToKumahon(context)) }
+            var targetFailed by remember { mutableStateOf(false) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(MR.strings.hachidori_mine_to), fontSize = Glass.label)
+                Row {
+                    for ((kumahon, label) in listOf(true to MR.strings.hachidori_mine_kumahon, false to MR.strings.hachidori_mine_anki)) {
+                        GlassChip(stringResource(label), selected = toKumahon == kumahon, onClick = {
+                            if (toKumahon == kumahon) return@GlassChip
+                            scope.launch {
+                                targetFailed = !HachidoriMode.mineTo(context, kumahon)
+                                toKumahon = HachidoriMode.minesToKumahon(context)
+                            }
+                        })
+                    }
+                }
+                Text(
+                    stringResource(
+                        when {
+                            targetFailed -> MR.strings.hachidori_mine_failed
+                            toKumahon -> MR.strings.hachidori_mine_kumahon_sub
+                            else -> MR.strings.hachidori_mine_anki_sub
+                        },
+                    ),
+                    color = Glass.secondary,
+                    fontSize = Glass.body,
+                )
+            }
             SetupButton(
                 stringResource(MR.strings.hachidori_open),
                 {
