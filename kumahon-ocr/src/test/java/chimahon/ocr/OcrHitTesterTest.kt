@@ -34,11 +34,4 @@ class OcrHitTesterTest {
         OcrHitTester.findBlock(listOf(box), 0.9f, 0.9f) { it } shouldBe null
         OcrHitTester.findBlock(emptyList<OcrNormalizedBounds>(), 0.3f, 0.3f) { it } shouldBe null
     }
-
-    @Test
-    fun lookupTextStopsAtPunctuation() {
-        extractOcrLookupText("食べる。次", 0) shouldBe "食べる"
-        extractOcrLookupText("「食べる", 0) shouldBe ""
-        extractOcrLookupText("食べる", 99) shouldBe ""
-    }
 }

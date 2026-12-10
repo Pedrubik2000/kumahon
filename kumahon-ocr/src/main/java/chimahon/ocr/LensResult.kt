@@ -32,4 +32,3 @@ data class GeometryData(
     val rotationZ: Float,
     val angleDeg: Float,
 )
-
