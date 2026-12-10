@@ -72,13 +72,6 @@
     <string name="sync_library">Sync TTSU</string>
 
     <!-- Security settings -->
-    <string name="biometric_lock_times">Biometric lock times</string>
-    <string name="biometric_lock_times_empty">You have no biometric lock times. Tap the plus button to create one.</string>
-    <string name="biometric_lock_time_conflicts">A lock time conflicts with one that already exists!</string>
-    <string name="biometric_lock_start_time">Enter starting time</string>
-    <string name="biometric_lock_end_time">Enter end time</string>
-    <string name="delete_time_range">Delete time range</string>
-    <string name="delete_time_range_confirmation">Do you wish to delete the time range %s?</string>
     <string name="encrypt_database">Encrypt database</string>
     <string name="aes_256">AES 256</string>
     <string name="aes_128">AES 128</string>

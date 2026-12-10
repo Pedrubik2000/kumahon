@@ -385,7 +385,6 @@
     <string name="description_placeholder">Sin descripción</string>
     <string name="delete_category">Borrar categoría</string>
     <string name="delete_category_confirmation">¿Quieres borrar la categoría «%s»?</string>
-    <string name="internal_error">InternalError: Mira el registro de depuración para más información</string>
     <string name="action_remove_everything">Quitar todo</string>
     <string name="update_already_running">Ya se está actualizando</string>
     <string name="download_ahead_info">Solo funciona si el capítulo actual y el que va después ya están descargados.</string>

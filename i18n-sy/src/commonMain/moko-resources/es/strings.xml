@@ -36,13 +36,6 @@
     <string name="pref_local_source_hidden_folders_summery">Permite a la fuente local leer carpetas ocultas</string>
     <string name="custom_entry_info">Información de entrada personalizada</string>
     <string name="sync_library">Sincronizar biblioteca</string>
-    <string name="biometric_lock_times">Horario de bloqueo biométrico</string>
-    <string name="biometric_lock_times_empty">No tienes horarios de bloqueo biométrico. Pulsa el botón «+» para añadir uno.</string>
-    <string name="biometric_lock_time_conflicts">¡Una hora de bloqueo entra en conflicto con otra existente!</string>
-    <string name="biometric_lock_start_time">Introduce una hora de inicio</string>
-    <string name="biometric_lock_end_time">Introduce una hora de finalización</string>
-    <string name="delete_time_range">Eliminar intervalo de tiempo</string>
-    <string name="delete_time_range_confirmation">¿Quieres borrar el intervalo de tiempo %s?</string>
     <string name="encrypt_database">Cifrar base de datos</string>
     <string name="aes_256">AES 256</string>
     <string name="aes_128">AES 128</string>
