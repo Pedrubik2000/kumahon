@@ -129,7 +129,6 @@ import eu.kanade.tachiyomi.ui.glass.manual.GlassManualScreen
 import eu.kanade.tachiyomi.ui.glass.manual.GlassTorrentScreen
 import eu.kanade.tachiyomi.ui.glass.statusLabel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
-import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import tachiyomi.core.common.i18n.stringResource
 import eu.kanade.domain.ui.UiPreferences
@@ -706,12 +705,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             if (!phone) GlassRail(
                 active = "none",
                 onSelect = {
-                    if (it == "settings") {
-                        navigator.push(SettingsScreen())
-                    } else {
-                        eu.kanade.tachiyomi.ui.glass.GlassHomeScreen.show(it)
-                        navigator.popUntilRoot()
-                    }
+                    eu.kanade.tachiyomi.ui.glass.GlassHomeScreen.show(it)
+                    navigator.popUntilRoot()
                 },
                 modifier = Modifier.padding(start = 20.dp, top = 24.dp),
             )
