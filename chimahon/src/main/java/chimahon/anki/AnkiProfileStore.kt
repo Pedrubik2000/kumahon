@@ -57,13 +57,13 @@ class AnkiProfileStore(
     // CRUD helpers
     // -------------------------------------------------------------------------
 
-    fun addProfile(profile: AnkiProfile) {
-        val updated = getProfiles() + profile
-        saveProfiles(updated)
-        // Auto-select the new profile
-        writeActiveId(profile.id)
+    @Synchronized
+    fun addProfile(profile: AnkiProfile, select: Boolean = true) {
+        saveProfiles(getProfiles() + profile)
+        if (select) writeActiveId(profile.id)
     }
 
+    @Synchronized
     fun updateProfile(profile: AnkiProfile) {
         val profiles = getProfiles()
         if (profiles.isEmpty()) {
@@ -80,6 +80,7 @@ class AnkiProfileStore(
      * Returns false (and does nothing) if it is the last profile, so the
      * caller can show the user an appropriate message.
      */
+    @Synchronized
     fun deleteProfile(id: String): Boolean {
         val profiles = getProfiles()
         if (profiles.size <= 1 || profiles.first().id == id) return false

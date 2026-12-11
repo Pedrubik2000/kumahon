@@ -71,6 +71,10 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     var active by mutableStateOf(store.activeId())
         private set
 
+    init {
+        store.onSync = ::refresh
+    }
+
     fun refresh() {
         entries = store.entries()
         profiles = store.profiles()

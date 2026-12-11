@@ -991,6 +991,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                 val newProfile = activeProfile.copy(
                                     id = java.util.UUID.randomUUID().toString(),
                                     name = newName.trim(),
+                                    syncId = "",
                                 )
                                 profileStore.addProfile(newProfile)
                                 showNewDialog = false

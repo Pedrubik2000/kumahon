@@ -133,7 +133,7 @@ class AppSettingsTest {
         assertEquals("aaaaaaaaaaaa", made.syncId)
         assertEquals(listOf("C", "A", "B"), made.dictionaryOrder)
         assertEquals(setOf("C", "B"), made.enabledDictionaries)
-        assertEquals("", made.ankiDeck)
+        assertEquals("Mine", made.ankiDeck)
         assertEquals("Mine", store.getProfiles()[0].ankiDeck)
         store.setActiveProfile(made.id)
         AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to v1.replace("Anime", "Series")))
@@ -160,5 +160,57 @@ class AppSettingsTest {
         val after = AppSettings.profilesOut(store, disk3, noHidden, out)
         assertEquals(true, after.contains("\"gone\":true"))
         assertEquals(1, DictProfiles.live(after).size)
+    }
+
+    @Test
+    fun `a profile that arrives by sync never becomes the active one and keeps the anki fields`() {
+        val (store, active) = storeOf(AnkiProfile(id = "m", name = "Default", dictionaryOrder = listOf("A", "B", "C"), ankiDeck = "Mine", ankiTags = "t"), active = "m")
+        val before = AppSettings.ankiOf(store.getActiveProfile())
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Anime","order":[]}]"""))
+        assertEquals(2, store.getProfiles().size)
+        assertEquals("m", active())
+        assertEquals("m", store.getActiveProfile().id)
+        assertEquals(before, AppSettings.ankiOf(store.getActiveProfile()))
+        assertEquals(before, AppSettings.ankiOf(store.getProfiles()[1]))
+    }
+
+    @Test
+    fun `a delete that arrives by sync goes through the given delete`() {
+        val (store, _) = storeOf(AnkiProfile(id = "m", name = "Default"), AnkiProfile(id = "o", name = "Novels", syncId = "aaaaaaaaaaaa"))
+        val deleted = mutableListOf<String>()
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","gone":true}]"""), { deleted += it; store.deleteProfile(it) })
+        assertEquals(listOf("o"), deleted)
+        assertEquals(listOf("m"), store.getProfiles().map { it.id })
+    }
+
+    @Test
+    fun `a cloned profile has no sync id so it travels as its own profile`() {
+        val orig = AnkiProfile(id = "o", name = "Novels", syncId = "aaaaaaaaaaaa")
+        val clone = orig.copy(id = "c", name = "Copy", syncId = "")
+        val (store, _) = storeOf(AnkiProfile(id = "m", name = "Default"), orig, clone)
+        AppSettings.profilesOut(store, disk3, noHidden, null)
+        val ids = store.getProfiles().map { it.syncId }
+        assertEquals("aaaaaaaaaaaa", ids[1])
+        assertEquals(12, ids[2].length)
+        assertEquals(false, ids[1] == ids[2])
+    }
+
+    @Test
+    fun `an unreadable profile list takes nothing and is not overwritten`() {
+        var raw = "{broken"
+        val store = chimahon.anki.AnkiProfileStore({ raw }, { raw = it }, { "m" }, { })
+        val failed = runCatching { AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Anime","order":[]}]""")) }.isFailure
+        assertEquals(true, failed)
+        assertEquals("{broken", raw)
+    }
+
+    @Test
+    fun `dict order still reaches main when the profiles list has no main entry`() {
+        val (store, _) = storeOf(AnkiProfile(id = "m", name = "Default", dictionaryOrder = listOf("A", "B", "C")))
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(
+            DictProfiles.KEY to """[{"id":"aaaaaaaaaaaa","name":"Anime","order":[]}]""",
+            DictOrder.KEY to """[{"t":"C","l":"ja","on":true},{"t":"B","l":"ja","on":false}]""",
+        ))
+        assertEquals(listOf("A", "C", "B"), store.getProfiles()[0].dictionaryOrder)
     }
 }

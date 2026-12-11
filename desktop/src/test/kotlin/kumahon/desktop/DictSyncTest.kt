@@ -178,4 +178,25 @@ class DictSyncTest {
         assertEquals(listOf("main", "aaaaaaaaaaaa"), (0 until list.length()).map { list.getJSONObject(it).getString("id") })
         assertEquals("""[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true}]""", st.getJSONObject("shared.dict_order").getString("v"))
     }
+
+    @Test fun anUnreadableOrderFileSendsNothingNewAndTakesNothing() {
+        val s = store("A", "B")
+        val d = settings(s)
+        d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""))
+        val first = JSONObject().also { d.put(it) }.getJSONObject("settings").getJSONObject("shared.dict_profiles").getString("v")
+        File(dir, "dictionaries/order.json").writeText("{broken")
+        val sent = JSONObject().also { d.put(it) }.getJSONObject("settings")
+        assertEquals(first, sent.getJSONObject("shared.dict_profiles").getString("v"))
+        assertFalse(sent.getJSONObject("shared.dict_profiles").getString("v").contains("gone"))
+        assertTrue(d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"bbbbbbbbbbbb","name":"New","order":[]}]""", t = 9)).isEmpty())
+        assertEquals("{broken", File(dir, "dictionaries/order.json").readText())
+    }
+
+    @Test fun theOpenPickerFollowsAProfileThatArrivesBySync(): Unit = kotlinx.coroutines.runBlocking {
+        val s = store("A", "B")
+        val m = DictionariesModel(s, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
+        assertEquals(1, m.profiles.size)
+        settings(s).take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""))
+        assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Novels"), m.profiles)
+    }
 }

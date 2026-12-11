@@ -22,6 +22,10 @@ class DictionaryStore(private val root: File) : LookupSource {
     private var configured = DictionaryPaths()
     private val orderFile = File(root, "order.json")
 
+    @Volatile var onSync: () -> Unit = {}
+
+    fun readable(): Boolean = !orderFile.exists() || runCatching { JSONObject(orderFile.readText()) }.isSuccess
+
     @Synchronized
     fun import(zip: File): String {
         closeSession()
