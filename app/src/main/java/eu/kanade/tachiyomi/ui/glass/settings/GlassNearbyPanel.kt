@@ -107,7 +107,6 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
                 description = "Nearby device",
                 iconSize = 20.dp,
             )
-            Box(Modifier.width(48.dp))
         }
         if (open) {
             Column(Modifier.padding(start = 36.dp, end = 16.dp, bottom = 10.dp)) {
@@ -154,13 +153,14 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Send in the background", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
+                            Text("Send in the background", Modifier.weight(1f, fill = false), color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
                             Text(
                                 "LATER",
                                 Modifier.padding(start = 8.dp).background(Glass.soft).padding(horizontal = 6.dp, vertical = 3.dp),
                                 color = Glass.secondary,
                                 fontSize = 11.sp,
                                 letterSpacing = 0.1.em,
+                                softWrap = false,
                             )
                         }
                         Text("Paired devices can take volumes from this one while kumahon is closed", color = Glass.secondary, fontSize = Glass.body)
