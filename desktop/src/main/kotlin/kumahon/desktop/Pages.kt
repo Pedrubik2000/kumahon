@@ -7,7 +7,7 @@ import java.nio.charset.Charset
 import java.nio.file.Files
 import java.util.zip.ZipFile
 
-class Pages(val names: List<String>, private val read: (Int) -> ByteArray, private val onClose: () -> Unit = {}) : VolumePages {
+class Pages(val names: List<String>, private val read: (Int) -> ByteArray, val damaged: String? = null, private val onClose: () -> Unit = {}) : VolumePages {
     override val count get() = names.size
     override fun bytes(n: Int) = read(n)
     override fun close() = onClose()
@@ -21,9 +21,19 @@ private const val HEAD = 32
 
 fun openVolume(f: File, cache: File): Pages? = when {
     f.isDirectory -> folderPages(f)
-    f.extension.lowercase() in setOf("cbz", "zip") -> zipPages(f)
-    f.extension.lowercase() in setOf("rar", "cbr") -> rarPages(f, cache)
+    f.extension.lowercase() in setOf("cbz", "zip") -> firstThatOpens({ zipPages(f) }, { rarPages(f, cache) })
+    f.extension.lowercase() in setOf("rar", "cbr") -> firstThatOpens({ rarPages(f, cache) }, { zipPages(f) })
     else -> null
+}
+
+private fun firstThatOpens(first: () -> Pages, second: () -> Pages): Pages = try {
+    first()
+} catch (e: Exception) {
+    try {
+        second()
+    } catch (_: Exception) {
+        throw e
+    }
 }
 
 private fun folderPages(dir: File): Pages {
@@ -45,7 +55,7 @@ private fun zipPages(f: File): Pages {
         val entries = PageNames.order(
             zip.entries().asSequence().filter { e -> !e.isDirectory && PageNames.isPage(e.name) { zip.getInputStream(e).use { it.readNBytes(HEAD) } } }.toList(),
         ) { it.name }
-        Pages(entries.map { it.name }, { n -> zip.getInputStream(entries[n]).use { it.readBytes() } }, zip::close)
+        Pages(entries.map { it.name }, { n -> zip.getInputStream(entries[n]).use { it.readBytes() } }, onClose = zip::close)
     } catch (e: Throwable) {
         zip.close()
         throw e
@@ -56,9 +66,14 @@ private fun rarPages(f: File, cache: File): Pages {
     cache.mkdirs()
     val dir = Files.createTempDirectory(cache.toPath(), "rar").toFile()
     try {
-        val found = LibArchive.extract(f, dir)
-        val pages = PageNames.order(found.filter { (name, file) -> PageNames.isPage(name) { file.inputStream().use { it.readNBytes(HEAD) } } }) { it.first }
-        return Pages(pages.map { it.first }, { pages[it].second.readBytes() }, { dir.deleteRecursively() })
+        val got = LibArchive.extract(f, dir) { name, head -> PageNames.isPage(name) { head } }
+        val order = PageNames.order(got.files.indices.toList()) { got.files[it].first }
+        val damaged = when {
+            got.cut -> "cut short: ${order.size} pages"
+            got.failed.isNotEmpty() -> "damaged page ${order.indexOf(got.failed.first()) + 1}"
+            else -> null
+        }
+        return Pages(order.map { got.files[it].first }, { got.files[order[it]].second.readBytes() }, damaged, { dir.deleteRecursively() })
     } catch (e: Throwable) {
         dir.deleteRecursively()
         throw e

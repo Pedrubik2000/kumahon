@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import chimahon.volume.VolumePages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -130,7 +129,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: VolumePages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0) {
     var page by remember { mutableStateOf(initialPage) }
     var view by remember { mutableStateOf(1) }
     val count = pages.count
@@ -157,7 +156,7 @@ fun ReaderView(pages: VolumePages, title: String, volume: String, onBack: () -> 
                 k != null
             },
         ) {
-            TopBar(title, volume, view, onBack) { view = it; page = spreadStart(page, it) }
+            TopBar(title, volume, pages.damaged, view, onBack) { view = it; page = spreadStart(page, it) }
             Box(
                 Modifier.weight(1f).fillMaxWidth()
                     .onPointerEvent(PointerEventType.Scroll) { apply(wheel.feed(it.changes.first().scrollDelta.y, System.currentTimeMillis())) }
@@ -190,11 +189,12 @@ private fun IconBtn(name: String, enabled: Boolean = true, onClick: () -> Unit =
     Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) { Ic(name, size = 24) }
 
 @Composable
-private fun TopBar(title: String, volume: String, view: Int, onBack: () -> Unit, setView: (Int) -> Unit) {
+private fun TopBar(title: String, volume: String, damaged: String?, view: Int, onBack: () -> Unit, setView: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().height(56.dp).background(Look.bar).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn("chevLeft", onClick = onBack)
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, end = 10.dp).widthIn(max = 420.dp))
         Text(volume, color = Look.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 360.dp))
+        damaged?.let { Text(it, color = Look.accent, maxLines = 1, modifier = Modifier.padding(start = 14.dp)) }
         Box(Modifier.weight(1f))
         ViewChip("page1", "1", view == 1) { setView(1) }
         ViewChip("page2", "2", view == 2) { setView(2) }

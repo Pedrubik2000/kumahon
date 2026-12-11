@@ -2,6 +2,7 @@ package kumahon.desktop
 
 import androidx.compose.ui.input.key.Key
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -73,6 +74,7 @@ class ReaderTest {
         assumeTrue(f.isFile)
         openVolume(f, File(dir, "cache"))!!.use { p ->
             assertEquals(184, p.count)
+            assertNull(p.damaged)
             assertTrue(p.names[0].endsWith("!cover.jpeg"))
             assertTrue(p.names[1].endsWith("000.jpeg"))
             assertEquals(0xFF.toByte(), p.bytes(5)[0])
@@ -87,7 +89,27 @@ class ReaderTest {
         openVolume(f, File(dir, "cache"))!!.use { p ->
             assertTrue(p.count > 100)
             assertEquals(listOf(0xFF.toByte(), 0xD8.toByte()), p.bytes(3).take(2))
+            assertEquals("cut short: ${p.count} pages", p.damaged)
+            assertTrue(p.bytes(p.count - 1).isNotEmpty())
         }
+    }
+
+    @Test fun rar5ChecksumErrorIsMarkedDamaged(@TempDir dir: File): Unit {
+        val f = File("C:/dojo/work/kumahon/rd-test/ChenSaman_24.rar")
+        assumeTrue(f.isFile)
+        openVolume(f, File(dir, "cache"))!!.use { p ->
+            assertTrue(p.count > 5)
+            assertNotNull(p.damaged)
+        }
+    }
+
+    @Test fun misnamedArchivesStillOpen(@TempDir dir: File): Unit {
+        val z = zip(File(dir, "a.rar"), "p1.jpg", "p2.jpg")
+        openVolume(z, File(dir, "cache"))!!.use { assertEquals(2, it.count) }
+        val rar = File("C:/dojo/work/kumahon/v26/v26.rar")
+        assumeTrue(rar.isFile)
+        val wrong = rar.copyTo(File(dir, "b.cbz"))
+        openVolume(wrong, File(dir, "cache"))!!.use { assertTrue(it.count > 100) }
     }
 
     @Test fun libraryListsSeriesAndVolumesInOrder(@TempDir dir: File): Unit {

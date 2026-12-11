@@ -21,6 +21,14 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") }.configureEach {
+    doFirst {
+        listOf("archive.dll", "hoshidicts_jni.dll").forEach {
+            check(file("src/main/resources/native/$it").isFile) { "$it is missing: run desktop/native/build.bat and libarchive.bat" }
+        }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     System.getProperty("kumahon.shots")?.let { systemProperty("kumahon.shots", it) }

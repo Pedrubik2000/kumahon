@@ -36,6 +36,9 @@ class Backend(dir: File, model: String) {
 fun main() {
     val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
     val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
+    data.mkdirs()
+    val lock = java.nio.channels.FileChannel.open(File(data, "kumahon.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE).tryLock() ?: return
+    Runtime.getRuntime().addShutdownHook(Thread { runCatching { lock.release() } })
     HoshiLoader.install(data)
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
