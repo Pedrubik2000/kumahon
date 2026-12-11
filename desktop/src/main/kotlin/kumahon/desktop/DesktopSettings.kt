@@ -19,15 +19,15 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     val anilistToken: String? get() = values()?.get("anilist_token") as? String
     val realDebridToken: String? get() = values()?.get("rd_token") as? String
 
-    private fun dictValues(): Map<String, Any?> = dictionaries?.let { mapOf(DictOrder.KEY to DictOrder.of(it.entries().map { e -> DictOrder.Dict(e.name, enabled = e.enabled) })) }.orEmpty()
+    private fun dictValues(): Map<String, Any?> = dictionaries?.let { mapOf(DictOrder.KEY to DictOrder.outgoing(sync.recorded(DictOrder.KEY) as? String, it.entries().filter { e -> !e.missing }.map { e -> DictOrder.Dict(e.title, enabled = e.enabled, id = e.name) })) }.orEmpty()
 
     @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it + dictValues())) } }
 
     private fun applyOrder(order: String?) {
         val store = dictionaries ?: return
-        val here = store.entries().map { DictOrder.Dict(it.name, enabled = it.enabled) }
-        val all = DictOrder.apply(here + DictOrder.missingFrom(here, order), order)
-        store.setState(all.map { it.title }, all.filter { !it.enabled }.map { it.title }.toSet())
+        val here = store.entries().map { DictOrder.Dict(it.title, enabled = it.enabled, id = it.name) }
+        val all = DictOrder.keepOneOn(DictOrder.apply(here + DictOrder.missingFrom(here, order), order)) { d -> store.entries().any { it.name == d.id && !it.missing } }
+        store.setState(all.map { it.id }, all.filter { !it.enabled }.map { it.id }.toSet())
     }
 
     @Synchronized fun take(answer: JSONObject): Set<String> {

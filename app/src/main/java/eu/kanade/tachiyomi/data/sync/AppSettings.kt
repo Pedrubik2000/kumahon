@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.sync
 import chimahon.anki.AnkiProfile
 import chimahon.chardict.CharacterDictionary
 import chimahon.settings.DictOrder
+import chimahon.settings.DictTitles
 import chimahon.settings.SettingsSync
 import chimahon.srs.Cards
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -30,22 +31,25 @@ object AppSettings {
         ankiDupAction = c["anki_dup_action"] as? String ?: p.ankiDupAction,
     )
 
-    fun dictsOf(p: AnkiProfile, disk: List<String>): List<DictOrder.Dict> =
-        (p.dictionaryOrder + disk.filter { it !in p.dictionaryOrder }).distinct().map { t ->
-            DictOrder.Dict(t, enabled = p.enabledDictionaries.isEmpty() || t in p.enabledDictionaries, hidden = t == CharacterDictionary.TITLE)
+    fun dictsOf(p: AnkiProfile, disk: Map<String, String>, hidden: Set<String>): List<DictOrder.Dict> =
+        (p.dictionaryOrder + disk.keys.filter { it !in p.dictionaryOrder }).distinct().map { id ->
+            DictOrder.Dict(disk[id] ?: id, enabled = p.enabledDictionaries.isEmpty() || id in p.enabledDictionaries, hidden = id in hidden, id = id)
         }
 
-    fun dictOrderOf(p: AnkiProfile, disk: List<String>): String = DictOrder.of(dictsOf(p, disk).filter { it.title in disk })
+    fun dictOrderOf(p: AnkiProfile, disk: Map<String, String>, hidden: Set<String>, recorded: String?): String =
+        DictOrder.outgoing(recorded, dictsOf(p, disk, hidden).filter { it.id in disk && !it.hidden })
 
-    fun withDictOrder(p: AnkiProfile, disk: List<String>, order: String): AnkiProfile {
-        val all = DictOrder.apply(dictsOf(p, disk), order)
-        return p.copy(dictionaryOrder = all.map { it.title }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.title }.toSet())
+    fun withDictOrder(p: AnkiProfile, disk: Map<String, String>, hidden: Set<String>, order: String): AnkiProfile {
+        val all = DictOrder.keepOneOn(DictOrder.apply(dictsOf(p, disk, hidden), order)) { it.id in disk && !it.hidden }
+        return p.copy(dictionaryOrder = all.map { it.id }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.id }.toSet())
     }
 
-    private fun disk(app: android.content.Context): List<String> {
-        val root = File(app.getExternalFilesDir(null), "dictionaries")
-        return listOf("term", "frequency", "pitch", "kanji").flatMap { t -> File(root, t).listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() }.distinct()
+    private fun disk(app: android.content.Context): Map<String, String> {
+        val types = listOf("term", "frequency", "pitch", "kanji").map { File(File(app.getExternalFilesDir(null), "dictionaries"), it) }
+        return types.flatMap { t -> t.listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() }.distinct().associateWith { DictTitles.of(types, it) ?: it }
     }
+
+    private fun hidden(app: android.content.Context): Set<String> = CharacterDictionary.seriesNames(app) + CharacterDictionary.TITLE
 
     fun longs(v: Any?): List<Long>? = (v as? List<*>)?.map { (it as Number).toLong() }
 
@@ -59,7 +63,7 @@ object AppSettings {
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
         fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + mapOf(
-            DictOrder.KEY to dictOrderOf(profiles.getActiveProfile(), disk(app)),
+            DictOrder.KEY to dictOrderOf(profiles.getActiveProfile(), disk(app), hidden(app), settings.recorded(DictOrder.KEY) as? String),
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
@@ -75,7 +79,7 @@ object AppSettings {
                             "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
                             "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                             "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
-                            DictOrder.KEY -> if (v is String) profiles.updateProfile(withDictOrder(profiles.getActiveProfile(), disk(app), v))
+                            DictOrder.KEY -> if (v is String) profiles.updateProfile(withDictOrder(profiles.getActiveProfile(), disk(app), hidden(app), v))
                             "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
                         }
                     }.onFailure { failed += k }

@@ -24,6 +24,8 @@ class SettingsSync(
 
     fun name(key: String): String? = if (key in keys) SHARED[key] ?: (APP + key) else null
 
+    fun recorded(key: String): Any? = name(key)?.let { read()?.optJSONObject(it)?.opt("v") }
+
     fun key(name: String): String? = keys.firstOrNull { name(it) == name }
 
     fun outgoing(values: Map<String, Any?>): JSONObject {

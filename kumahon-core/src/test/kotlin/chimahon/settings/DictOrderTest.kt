@@ -9,7 +9,7 @@ import java.io.File
 class DictOrderTest {
     @TempDir lateinit var dir: File
 
-    private fun d(t: String, on: Boolean = true, hidden: Boolean = false, lang: String = "ja") = DictOrder.Dict(t, lang, on, hidden)
+    private fun d(t: String, on: Boolean = true, hidden: Boolean = false, lang: String = "ja", id: String = t) = DictOrder.Dict(t, lang, on, hidden, id)
     private fun titles(l: List<DictOrder.Dict>) = l.map { it.title + if (it.enabled) "" else "-" }
 
     @Test
@@ -54,6 +54,64 @@ class DictOrderTest {
     @Test
     fun `an empty list is the string brackets`() {
         DictOrder.of(emptyList()) shouldBe "[]"
+    }
+
+
+    @Test
+    fun `an updated dictionary keeps its place and switch`() {
+        val tablet = listOf(d("JMdict [2026-12-09]"), d("Jitendex.org [2026-11-23]", on = false))
+        val pc = listOf(d("Jitendex.org [2026-10-03]"), d("JMdict [2026-12-08]"))
+        titles(DictOrder.apply(pc, DictOrder.of(tablet))) shouldBe listOf("JMdict [2026-12-08]", "Jitendex.org [2026-10-03]-")
+        dictKey("A [x] [2026-01-01] ") shouldBe "A [x]"
+        dictKey("Plain") shouldBe "Plain"
+        DictOrder.missingFrom(pc, DictOrder.of(tablet)) shouldBe emptyList()
+    }
+
+    private val k = """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true},{"t":"C","l":"ja","on":true},{"t":"D","l":"ja","on":true}]"""
+
+    @Test
+    fun `devices holding different sets never re-stamp an unchanged list`() {
+        val tablet = listOf(d("A"), d("B"))
+        val pc = listOf(d("B"), d("C"))
+        DictOrder.outgoing(k, tablet) shouldBe k
+        DictOrder.outgoing(k, pc) shouldBe k
+        val moved = DictOrder.outgoing(k, listOf(d("B"), d("A")))
+        moved shouldBe """[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":true},{"t":"C","l":"ja","on":true},{"t":"D","l":"ja","on":true}]"""
+        DictOrder.outgoing(moved, pc) shouldBe moved
+        DictOrder.outgoing(moved, listOf(d("B"), d("A"))) shouldBe moved
+        val off = DictOrder.outgoing(moved, listOf(d("B", on = false), d("C")))
+        off shouldBe """[{"t":"B","l":"ja","on":false},{"t":"A","l":"ja","on":true},{"t":"C","l":"ja","on":true},{"t":"D","l":"ja","on":true}]"""
+        DictOrder.outgoing(off, listOf(d("A"), d("D"))) shouldBe off
+    }
+
+    @Test
+    fun `a text that means the same is returned as it came and a new local dictionary is appended`() {
+        val other = """[{"on":true,"l":"ja","t":"A"},{"on":true,"l":"ja","t":"B"}]"""
+        DictOrder.outgoing(other, listOf(d("A"), d("B"))) shouldBe other
+        DictOrder.outgoing(other, listOf(d("A"), d("Z"), d("B"))) shouldBe """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true},{"t":"Z","l":"ja","on":true}]"""
+        DictOrder.outgoing(null, listOf(d("A"))) shouldBe """[{"t":"A","l":"ja","on":true}]"""
+        DictOrder.outgoing("[]", listOf(d("A"))) shouldBe """[{"t":"A","l":"ja","on":true}]"""
+    }
+
+    @Test
+    fun `an order that would leave nothing on keeps the first present one on`() {
+        val list = listOf(d("X", on = false), d("A", on = false), d("B", on = false))
+        titles(DictOrder.keepOneOn(list) { it.title != "X" }) shouldBe listOf("X-", "A", "B-")
+        titles(DictOrder.keepOneOn(listOf(d("A", on = false), d("B")), { true })) shouldBe listOf("A-", "B")
+        DictOrder.keepOneOn(emptyList()) { true } shouldBe emptyList()
+    }
+
+    @Test
+    fun `the title comes from index json and the folder stays the id`() {
+        val a = File(dir, "term/Jitendex [old]").apply { mkdirs() }
+        File(a, "index.json").writeText("""{"title":"Jitendex [new]","revision":"1"}""")
+        DictTitles.of(listOf(File(dir, "frequency"), File(dir, "term")), "Jitendex [old]") shouldBe "Jitendex [new]"
+        DictTitles.of(listOf(File(dir, "term")), "None") shouldBe null
+        val here = listOf(d("Jitendex [new]", id = "Jitendex [old]"), d("B"))
+        val out = DictOrder.apply(here, """[{"t":"B","l":"ja","on":true},{"t":"Jitendex [new]","l":"ja","on":false}]""")
+        out.map { it.id } shouldBe listOf("B", "Jitendex [old]")
+        out.map { it.enabled } shouldBe listOf(true, false)
+        dictKey("Jitendex [new]") shouldBe "Jitendex"
     }
 
     private fun entry(v: Any?, t: Long, by: String) = JSONObject().put("v", v).put("t", t).put("by", by)

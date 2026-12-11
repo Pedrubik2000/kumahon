@@ -75,14 +75,60 @@ class DictSyncTest {
         assertEquals(listOf("A", "B"), view(s))
     }
 
+    private fun sentValue(d: DesktopSettings): Pair<String, Long> {
+        val req = JSONObject()
+        d.put(req)
+        val e = req.getJSONObject("settings").getJSONObject("shared.dict_order")
+        return e.getString("v") to e.getLong("t")
+    }
+
     @Test fun aRemovedDictionaryFreesOnlyThisDevice() {
         val s = store("A", "B")
         val d = settings(s)
+        val k = """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true}]"""
+        d.take(answer(k))
         s.remove("A")
         assertEquals(listOf("B"), view(s))
-        val req = JSONObject()
-        d.put(req)
-        assertEquals("""[{"t":"B","l":"ja","on":true}]""", req.getJSONObject("settings").getJSONObject("shared.dict_order").getString("v"))
-        assertEquals(DictOrder.EMPTY, DictOrder.of(emptyList()))
+        assertEquals(k, sentValue(d).first)
+    }
+
+    @Test fun devicesWithDifferentSetsSettleAfterOneExchange() {
+        val s = store("B", "C")
+        var now = 100L
+        val d = DesktopSettings(File(dir, "data").apply { mkdirs() }, { "pc" }, { now }, s)
+        val k = """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true},{"t":"C","l":"ja","on":true},{"t":"D","l":"ja","on":true}]"""
+        d.take(answer(k, t = 50))
+        val first = sentValue(d)
+        now = 900
+        d.take(answer(k, t = 50))
+        d.take(answer(k, t = 50))
+        assertEquals(first, sentValue(d))
+        assertEquals(k, first.first)
+        assertEquals(listOf("A?", "B", "C", "D?"), view(s))
+    }
+
+    @Test fun theIndexTitleNotTheFolderTravels() {
+        val s = store("Jit [old]", "B")
+        File(dir, "dictionaries/term/Jit [old]/index.json").writeText("""{"title":"Jit [new]"}""")
+        val d = settings(s)
+        assertEquals("""[{"t":"Jit [new]","l":"ja","on":true},{"t":"B","l":"ja","on":true}]""", sentValue(d).first)
+        d.take(answer("""[{"t":"B","l":"ja","on":true},{"t":"Jit [new]","l":"ja","on":false}]"""))
+        assertEquals(listOf("B", "Jit [old]-"), view(s))
+    }
+
+    @Test fun anAllOffListKeepsTheFirstPresentOneOn() {
+        val s = store("A", "B")
+        val d = settings(s)
+        d.take(answer("""[{"t":"X","l":"ja","on":false},{"t":"B","l":"ja","on":false},{"t":"A","l":"ja","on":false}]"""))
+        assertEquals(listOf("X?-", "B", "A-"), view(s))
+    }
+
+    @Test fun theLastEnabledOneCannotBeSwitchedOff() {
+        val s = store("A", "B")
+        assertTrue(s.setEnabled("A", false))
+        assertFalse(s.setEnabled("B", false))
+        assertEquals(listOf("A-", "B"), view(s))
+        s.remove("B")
+        assertEquals(listOf("A"), view(s))
     }
 }
