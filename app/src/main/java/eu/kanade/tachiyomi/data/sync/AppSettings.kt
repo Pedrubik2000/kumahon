@@ -1,0 +1,67 @@
+package eu.kanade.tachiyomi.data.sync
+
+import chimahon.anki.AnkiProfile
+import chimahon.settings.SettingsSync
+import chimahon.srs.Cards
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
+import kotlinx.coroutines.runBlocking
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.download.service.DownloadPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import java.io.File
+
+object AppSettings {
+    fun ankiOf(p: AnkiProfile): Map<String, Any?> = mapOf(
+        "anki_deck" to p.ankiDeck, "anki_model" to p.ankiModel, "anki_field_map" to p.ankiFieldMap, "anki_tags" to p.ankiTags,
+        "anki_dup_check" to p.ankiDupCheck, "anki_dup_scope" to p.ankiDupScope, "anki_dup_action" to p.ankiDupAction,
+    )
+
+    fun withAnki(p: AnkiProfile, c: Map<String, Any?>) = p.copy(
+        ankiDeck = c["anki_deck"] as? String ?: p.ankiDeck,
+        ankiModel = c["anki_model"] as? String ?: p.ankiModel,
+        ankiFieldMap = c["anki_field_map"] as? String ?: p.ankiFieldMap,
+        ankiTags = c["anki_tags"] as? String ?: p.ankiTags,
+        ankiDupCheck = c["anki_dup_check"] as? Boolean ?: p.ankiDupCheck,
+        ankiDupScope = c["anki_dup_scope"] as? String ?: p.ankiDupScope,
+        ankiDupAction = c["anki_dup_action"] as? String ?: p.ankiDupAction,
+    )
+
+    fun longs(v: Any?): List<Long>? = (v as? List<*>)?.map { (it as Number).toLong() }
+
+    private fun <T> Preference<T>.ifSet(): T? = if (isSet()) get() else null
+
+    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() })
+
+    fun install(app: android.content.Context) {
+        val dl by lazy { Injekt.get<DownloadPreferences>() }
+        val profiles by lazy { Injekt.get<DictionaryPreferences>().profileStore }
+        val al by lazy { Injekt.get<TrackerManager>().aniList }
+        val settings = sync(app)
+        fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + mapOf(
+            "rd_token" to dl.realDebridToken().ifSet(),
+            "anilist_token" to al.loadOAuth()?.accessToken,
+            "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
+            "rd_sources_off" to dl.realDebridSourcesOff().ifSet(),
+        )
+        Cards.settingsOut = { req -> req.put(SettingsSync.PART, settings.outgoing(values())) }
+        Cards.settingsIn = { answer ->
+            settings.incoming(answer.optJSONObject(SettingsSync.PART), values()) { changes ->
+                val failed = mutableSetOf<String>()
+                for ((k, v) in changes) {
+                    runCatching {
+                        when (k) {
+                            "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
+                            "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
+                            "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
+                            "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
+                        }
+                    }.onFailure { failed += k }
+                }
+                if (changes.keys.any { it in SettingsSync.ANKI }) profiles.updateProfile(withAnki(profiles.getActiveProfile(), changes))
+                failed
+            }
+        }
+    }
+}

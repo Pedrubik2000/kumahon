@@ -14,4 +14,8 @@ data class ALOAuth(
     val expiresIn: Long,
 )
 
+const val AL_YEAR_MS = 31536000000
+
+fun aloAuthOf(token: String, now: Long = System.currentTimeMillis()) = ALOAuth(token, "Bearer", now + AL_YEAR_MS, AL_YEAR_MS)
+
 fun ALOAuth.isExpired() = System.currentTimeMillis() > expires

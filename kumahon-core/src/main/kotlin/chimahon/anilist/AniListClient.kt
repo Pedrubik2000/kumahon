@@ -8,9 +8,13 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -383,6 +387,25 @@ class AniListClient(
                 .use { json.decodeFromString<ALSearchResult>(it.body.string()) }
                 .data.page.media
                 .map { it.toALManga() }
+        }
+    }
+
+    suspend fun searchTitles(search: String): List<SeriesLinker.Found> {
+        val body = rawQuery(
+            $$"""
+            |query ($search: String) {
+                |Page(perPage: 10) { media(search: $search, type: MANGA, format_not_in: [NOVEL]) { id title { romaji english native } } }
+            |}
+            |
+            """.trimMargin(),
+            buildJsonObject { put("search", search) },
+        )
+        val media = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("Page")?.jsonObject?.get("media") as? JsonArray
+        return media.orEmpty().mapNotNull { m ->
+            val o = m.jsonObject
+            val id = o["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            val title = o["title"] as? JsonObject
+            SeriesLinker.Found(id, listOf("native", "romaji", "english").mapNotNull { (title?.get(it) as? JsonPrimitive)?.contentOrNull })
         }
     }
 
