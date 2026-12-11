@@ -1,16 +1,9 @@
 package chimahon.ocr
 
 import android.graphics.Bitmap
-import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-const val MAX_TOTAL_PIXELS = 3_000_000
-const val CHUNK_HEIGHT_LIMIT = 3000
-const val CHUNK_OVERLAP_PX = 96
-const val TALL_IMAGE_CHUNK_THRESHOLD = 2500
-const val WEBTOON_ASPECT_RATIO = 3.0
 
 data class ImageChunk(
     val bitmap: Bitmap,
@@ -140,68 +133,6 @@ fun EngineLine.normalizeFromChunk(chunk: ImageChunk): EngineLine {
             rotation = bbox.rotation,
         ),
     )
-}
-
-fun dedupeChunkBoundaryResults(results: List<OcrResult>): List<OcrResult> {
-    if (results.size < 2) return results
-
-    val sorted = results.sortedBy { it.tightBoundingBox.y }
-    val kept = mutableListOf<OcrResult>()
-
-    for (candidate in sorted) {
-        var isDuplicate = false
-        for (i in kept.size - 1 downTo 0) {
-            val existing = kept[i]
-
-            if (candidate.tightBoundingBox.y - existing.tightBoundingBox.y > 0.005) break
-
-            if (sameOrientation(existing, candidate) &&
-                sameText(existing.text, candidate.text) &&
-                (
-                    iou(existing.tightBoundingBox, candidate.tightBoundingBox) >= 0.55 ||
-                        closeCenters(existing.tightBoundingBox, candidate.tightBoundingBox)
-                    )
-            ) {
-                isDuplicate = true
-                break
-            }
-        }
-
-        if (!isDuplicate) {
-            kept.add(candidate)
-        }
-    }
-    return kept
-}
-
-private fun sameText(a: String, b: String): Boolean = a.trim() == b.trim()
-
-private fun sameOrientation(a: OcrResult, b: OcrResult): Boolean =
-    (a.forcedOrientation ?: "") == (b.forcedOrientation ?: "")
-
-private fun closeCenters(a: BoundingBox, b: BoundingBox): Boolean {
-    val ax = a.x + a.width / 2.0
-    val ay = a.y + a.height / 2.0
-    val bx = b.x + b.width / 2.0
-    val by = b.y + b.height / 2.0
-    return hypot(ax - bx, ay - by) <= 0.01
-}
-
-private fun iou(a: BoundingBox, b: BoundingBox): Double {
-    val ax2 = a.x + a.width
-    val ay2 = a.y + a.height
-    val bx2 = b.x + b.width
-    val by2 = b.y + b.height
-
-    val interW = max(0.0, min(ax2, bx2) - max(a.x, b.x))
-    val interH = max(0.0, min(ay2, by2) - max(a.y, b.y))
-    val interArea = interW * interH
-    if (interArea <= 0.0) return 0.0
-
-    val aArea = a.width * a.height
-    val bArea = b.width * b.height
-    val union = aArea + bArea - interArea
-    return if (union <= 0.0) 0.0 else interArea / union
 }
 
 suspend fun processImageWithChunks(
