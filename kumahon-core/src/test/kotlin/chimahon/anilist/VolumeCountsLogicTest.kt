@@ -83,4 +83,22 @@ class VolumeCountsLogicTest {
     fun `counts leave out asked-only titles`() {
         VolumeCountsLogic.countsOf(mapOf(1L to Known(8), 2L to Known(null, "mangadex", 5))) shouldBe mapOf(1L to 8)
     }
+
+    @Test
+    fun `the one-time reset drops what coverage said and keeps the rest`() {
+        val known = mapOf(
+            1L to Known(30, "coverage", 5),
+            2L to Known(30, "coverage", 5, mu = 13, muAt = 4),
+            3L to Known(12, "mangadex", 5),
+            4L to Known(13, "mangaupdates", 5, mu = 13, muAt = 4),
+        )
+        VolumeCountsLogic.withoutCoverage(known) shouldBe mapOf(
+            1L to Known(null, "", 0),
+            2L to Known(13, "mangaupdates", 5, mu = 13, muAt = 4),
+            3L to known[3L],
+            4L to known[4L],
+        )
+        VolumeCountsLogic.shouldAsk(VolumeCountsLogic.withoutCoverage(known)[1L], 31 * day) shouldBe true
+        VolumeCountsLogic.withoutCoverage(VolumeCountsLogic.withoutCoverage(known)) shouldBe VolumeCountsLogic.withoutCoverage(known)
+    }
 }

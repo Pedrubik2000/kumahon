@@ -96,4 +96,40 @@ class VolumeLabelsTest {
         v("Daimajin Kanon | 大魔神カノン") shouldBe emptySet()
         v("[Hatakeyama_Tohya]_Koyoi,_Hitozuma_no_Yawahada_no_Naka_de") shouldBe emptySet()
     }
+
+    private fun strays(vararg labels: String) = VolumeLabels.dropStrays(labels.toList()) { it }
+
+    @Test
+    fun `a file of another series in a post is dropped`() {
+        val tengoku = (1..13).map { "Tengoku_Daimakyou_v%02d.rar".format(it) } + "Tengoku_Daimakyou_v14.rar – 120 MB"
+        val kept = VolumeLabels.dropStrays(tengoku + "Fragile_Byourii_v30.rar – 79.6 MB") { it }
+        kept shouldBe tengoku
+        kept.flatMap { v(it) }.max() shouldBe 14
+    }
+
+    @Test
+    fun `nothing is dropped without a clear majority or a stem`() {
+        strays("Fragile_Byourii_v30.rar").size shouldBe 1
+        strays("Tengoku_v01", "Fragile_v02").size shouldBe 2
+        strays("第01巻.rar", "01.zip", "02.zip", "Vol 03.rar").size shouldBe 4
+        strays("Title_v01", "Title_v02", "Title_v03", "").size shouldBe 4
+    }
+
+    @Test
+    fun `a Japanese and a romaji stem in one post both stay`() {
+        val labels = listOf("Tengoku_Daimakyou_v01", "Tengoku_Daimakyou_v02", "Tengoku_Daimakyou_v03", "天国大魔境 第04巻")
+        VolumeLabels.dropStrays(labels) { it } shouldBe labels
+        val spelled = listOf("Tengoku_Daimakyou_v01", "Tengoku_Daimakyou_v02", "Tengoku_Daimakyo_v03", "Tengoku_Daimakyo_v04", "Tengoku_Daimakyou_v05")
+        VolumeLabels.dropStrays(spelled) { it } shouldBe spelled
+    }
+
+    @Test
+    fun `the saved posts lose nothing`() {
+        val wp = mapOf(11 to WpRaw.MANGA_ZONE, 16 to WpRaw.BSZIP, 9 to WpRaw.RAWXT, 3 to WpRaw.A_ZMANGA, 4 to WpRaw.MANGA_ZIP)
+        val labels = wp.map { (n, site) -> WpRawParser.parsePost(site, fixture("wpraw/p$n.html")).volumes.map { it.label } } +
+            listOf(ExcnnParser.parsePost(fixture("excnn/post.html")).volumes.map { it.label }) +
+            listOf("post.html", "post2.html", "post3.html").map { X3dlParser.parsePost(fixture("x3dl/$it")).volumes.map { v -> v.label } }
+        labels.sumOf { it.size } shouldBe labels.sumOf { VolumeLabels.dropStrays(it) { l -> l }.size }
+        (labels.sumOf { it.size } > 20) shouldBe true
+    }
 }

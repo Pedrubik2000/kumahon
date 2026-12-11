@@ -39,6 +39,14 @@ object VolumeCountsLogic {
         }
     }
 
+    fun withoutCoverage(known: Map<Long, Known>): Map<Long, Known> = known.mapValues { (_, k) ->
+        when {
+            k.source != SOURCE_COVERAGE -> k
+            k.mu != null -> k.copy(count = k.mu, source = SOURCE_MANGAUPDATES)
+            else -> k.copy(count = null, source = "", at = 0)
+        }
+    }
+
     fun askMangaUpdates(k: Known?, releasing: Boolean, now: Long): Boolean = when {
         k == null || k.muAt == 0L -> true
         k.muDone -> false

@@ -129,9 +129,12 @@ class SourceCoverage(private val app: Application) {
                     .ifEmpty { null }
             } ?: return base
             val chapters = posts.take(MAX_POSTS).flatMap { post ->
-                (source as? RealDebridSource)?.files(post)
+                val all = (source as? RealDebridSource)?.files(post)
                     ?: source.getMangaUpdate(post, emptyList(), fetchDetails = false, fetchChapters = true).chapters
                         .map { RealDebridSource.PostFile(it.name, listOf(it.url)) }
+                VolumeLabels.dropStrays(all) { it.label }.also { kept ->
+                    (all - kept.toSet()).forEach { logcat(LogPriority.INFO) { "Coverage: ${source.name} ${post.title}: dropped stray file ${it.label}" } }
+                }
             }.filter { it.links.isNotEmpty() }
             val corrections = corrections()
             base.copy(
@@ -192,6 +195,11 @@ class SourceCoverage(private val app: Application) {
         check(tmp.renameTo(file)) { "Can't write ${file.name}" }
     }
     // chimahon <--
+
+    fun clearCache() {
+        File(app.filesDir, "coverage").listFiles { f -> f.name.endsWith(".json") && f.name.removeSuffix(".json").toLongOrNull() != null }
+            .orEmpty().forEach { it.delete() }
+    }
 
     /** Media id → highest volume any cached FOUND coverage has (any age), for seeding [VolumeCounts]. */
     fun cachedMaxVolumes(): Map<Long, Int> =
