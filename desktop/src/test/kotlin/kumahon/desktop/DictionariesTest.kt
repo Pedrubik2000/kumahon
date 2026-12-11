@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -25,22 +24,18 @@ class DictionariesTest {
     private var store: DictionaryStore? = null
 
     @BeforeEach fun setUp() {
-        root = File(dir, "dictionaries")
+        root = File(dir, "hachidori/dicts")
     }
 
     @AfterEach fun tearDown() {
         store?.close()
     }
 
-    private fun native() {
-        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built")
-        HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
-    }
+    private fun native() = HdTest.native()
 
-    private fun model(): DictionariesModel {
-        store?.close()
-        store = DictionaryStore(root)
-        return DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { emptyList() }
+    private fun model(fake: List<Pair<String, List<String>>> = emptyList()): DictionariesModel {
+        store = HdTest.store(dir, fake)
+        return DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { emptyList() }.also { it.refresh() }
     }
 
     private fun zip(name: String) = File(dir, name).apply { writeBytes(DictionariesTest::class.java.getResourceAsStream("/$name")!!.use { it.readBytes() }) }
@@ -54,7 +49,7 @@ class DictionariesTest {
         assertNull(m.error)
         assertEquals(listOf("Tiny"), m.entries.map { it.name })
         assertEquals(listOf("term"), m.entries.single().types)
-        assertEquals("食べる", store!!.lookup("食べた").results.first().deinflected)
+        assertEquals("食べる", store!!.lookup("食べさせられなかった").results.first().deinflected)
     }
 
     @Test fun aBrokenFileSaysWhichOneAndWhyAndKeepsTheRest(): Unit = runBlocking {
@@ -62,7 +57,7 @@ class DictionariesTest {
         val m = model()
         val bad = File(dir, "broken.zip").apply { writeText("not a zip") }
         m.importAll(listOf(bad, zip("tiny-yomitan.zip")))
-        assertEquals("Could not import broken.zip: it is not a zip file.", m.error)
+        assertEquals("Could not import broken.zip: failed to open zip.", m.error)
         assertEquals(listOf("Tiny"), m.entries.map { it.name })
     }
 
@@ -74,7 +69,7 @@ class DictionariesTest {
         m.remove("Tiny")
         assertNull(m.confirm)
         assertTrue(m.entries.isEmpty())
-        assertFalse(File(root, "term/Tiny").exists())
+        assertFalse(File(root, "Tiny").exists())
         assertTrue(store!!.lookup("食べた").results.isEmpty())
     }
 
@@ -86,13 +81,13 @@ class DictionariesTest {
         assertEquals(2, names.size)
         m.move(0, 1)
         assertEquals(names.reversed(), m.entries.map { it.name })
-        assertEquals(names.reversed(), DictionaryStore(root).entries().map { it.name })
+        assertEquals(names.reversed(), store!!.entries().map { it.name })
         val first = names.reversed().first()
         val before = store!!.lookup("食べた").results.size
         m.toggle(first)
         assertFalse(m.entries.first { it.name == first }.enabled)
         assertFalse(first in store!!.list())
-        assertEquals(1, DictionaryStore(root).list().size)
+        assertEquals(1, store!!.list().size)
         m.toggle(names.reversed().last())
         assertEquals(1, m.entries.count { it.enabled })
         assertTrue(m.entries.first { it.name == names.reversed().last() }.enabled)
@@ -117,10 +112,9 @@ class DictionariesTest {
     }
 
     @Test fun aMissingOneKeepsItsOnOffAndItsPlace(): Unit = runBlocking {
-        File(root, "term/A").mkdirs()
-        File(root, "term/B").mkdirs()
-        File(root, "order.json").writeText("{\"dictionaryOrder\":[\"A\",\"Gone\",\"B\"],\"disabled\":[\"Gone\"]}")
-        val m = model()
+        File(dir, "hachidori").mkdirs()
+        File(dir, "hachidori/profiles.json").writeText("{\"dictionaryOrder\":[\"A\",\"Gone\",\"B\"],\"disabled\":[\"Gone\"]}")
+        val m = model(HdTest.names("A", "B"))
         m.toggle("B")
         assertEquals(listOf("A", "Gone", "B"), m.entries.map { it.name })
         assertFalse(m.entries.first { it.name == "Gone" }.enabled)
@@ -130,15 +124,16 @@ class DictionariesTest {
         assertFalse(m.entries.first { it.name == "Gone" }.enabled)
         m.move(0, 1)
         assertEquals(listOf("Gone", "B", "A"), m.entries.map { it.name })
-        val reread = DictionaryStore(root).entries()
+        val reread = store!!.entries()
         assertEquals(listOf("Gone", "B", "A"), reread.map { it.name })
         assertEquals(listOf(false, false, true), reread.map { it.enabled })
     }
 
     @Test fun twoAddsAtOnceOpenOneChooser(): Unit = runBlocking {
+        native()
         val latch = java.util.concurrent.CountDownLatch(1)
         var picks = 0
-        store = DictionaryStore(root)
+        store = HdTest.store(dir)
         val m = DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { picks++; latch.await(); emptyList() }
         m.add()
         Thread.sleep(200)
@@ -151,10 +146,7 @@ class DictionariesTest {
         assertFalse(m.busy)
     }
 
-    private fun fake(vararg d: Pair<String, List<String>>) {
-        for ((n, types) in d) for (t in types) File(root, "$t/$n").mkdirs()
-        File(root, "order.json").writeText("""{"dictionaryOrder":${d.map { "\"${it.first}\"" } + "\"Gone dictionary\""},"disabled":[]}""")
-    }
+    private fun fake(vararg d: Pair<String, List<String>>) = model(d.toList())
 
     private fun shot(m: DictionariesModel, name: String) {
         val scene = ImageComposeScene(1280, 800, Density(1f)) { DictionariesScreen(m) }
@@ -172,9 +164,9 @@ class DictionariesTest {
     }
 
     @Test fun listImportingAndErrorRender() {
-        fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "Innocent Corpus" to listOf("frequency"), "NHK Accent" to listOf("pitch"), "KANJIDIC" to listOf("kanji"), "Sankoku 8" to listOf("term", "frequency"))
-        File(root, "order.json").writeText("""{"dictionaryOrder":["Jitendex","JMdict (English)","Innocent Corpus","NHK Accent","KANJIDIC","Sankoku 8","Gone dictionary"],"disabled":["KANJIDIC"]}""")
-        val m = model()
+        val m = fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "Innocent Corpus" to listOf("frequency"), "NHK Accent" to listOf("pitch"), "KANJIDIC" to listOf("kanji"), "Sankoku 8" to listOf("term", "frequency"))
+        store!!.setState(listOf("Jitendex", "JMdict (English)", "Innocent Corpus", "NHK Accent", "KANJIDIC", "Sankoku 8", "Gone dictionary"), setOf("KANJIDIC"))
+        m.refresh()
         assertEquals(7, m.entries.size)
         assertTrue(m.entries.last().missing)
         assertFalse(m.entries.first { it.name == "KANJIDIC" }.enabled)
@@ -188,36 +180,36 @@ class DictionariesTest {
         assertNotNull(m.error)
     }
 
-    private fun threeProfiles() {
-        fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "NHK Accent" to listOf("pitch"))
-        File(root, "order.json").writeText("""{"dictionaryOrder":["JMdict (English)","Jitendex","NHK Accent"],"disabled":[]}""")
-        DictionaryStore(root).apply {
+    private fun threeProfiles(): DictionariesModel {
+        val m = fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "NHK Accent" to listOf("pitch"))
+        store!!.apply {
+            setState(listOf("JMdict (English)", "Jitendex", "NHK Accent"), emptySet())
             createProfile("aaaaaaaaaaaa", "Novels")
             setProfileState("aaaaaaaaaaaa", listOf("Jitendex", "JMdict (English)", "NHK Accent"), emptySet())
             createProfile("bbbbbbbbbbbb", "Anime")
             setProfileState("bbbbbbbbbbbb", listOf("NHK Accent", "Jitendex", "JMdict (English)"), setOf("JMdict (English)"))
         }
+        m.refresh()
+        return m
     }
 
     @Test fun theActiveProfilePersistsAndSwitchingChangesTheLookupOrder(): Unit = runBlocking {
-        threeProfiles()
-        val m = model()
+        val m = threeProfiles()
         assertEquals(listOf("main", "aaaaaaaaaaaa", "bbbbbbbbbbbb"), m.profiles.map { it.first })
         assertEquals("main", m.active)
         assertEquals(listOf("JMdict (English)", "Jitendex", "NHK Accent"), store!!.list())
         m.use("aaaaaaaaaaaa")
         assertEquals("aaaaaaaaaaaa", m.active)
         assertEquals(listOf("Jitendex", "JMdict (English)", "NHK Accent"), store!!.list())
-        assertEquals("aaaaaaaaaaaa", DictionaryStore(root).activeId())
+        assertEquals("aaaaaaaaaaaa", store!!.activeId())
         m.use("bbbbbbbbbbbb")
         assertEquals(listOf("NHK Accent", "Jitendex"), store!!.list())
         assertEquals(listOf("NHK Accent", "Jitendex", "JMdict (English)"), m.entries.map { it.name })
-        assertEquals("bbbbbbbbbbbb", DictionaryStore(root).activeId())
+        assertEquals("bbbbbbbbbbbb", store!!.activeId())
     }
 
     @Test fun pickerWithThreeProfilesRenders() {
-        threeProfiles()
-        val m = model()
+        val m = threeProfiles()
         assertEquals(3, m.profiles.size)
         shot(m, "pc-profiles.png")
     }

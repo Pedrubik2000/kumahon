@@ -25,7 +25,7 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     private fun dictValues(): Map<String, Any?> = dictionaries?.let { store ->
         val order = sync.recorded(DictOrder.KEY) as? String
         val list = sync.recorded(DictProfiles.KEY) as? String
-        if (!store.readable()) listOfNotNull(order?.let { DictOrder.KEY to it }, list?.let { DictProfiles.KEY to it }).toMap()
+        if (!store.usable()) listOfNotNull(order?.let { DictOrder.KEY to it }, list?.let { DictProfiles.KEY to it }).toMap()
         else mapOf(
             DictOrder.KEY to DictOrder.outgoing(order, dictsOf(DictionaryStore.MAIN)),
             DictProfiles.KEY to DictProfiles.outgoing(list, store.profiles().associate { (id, name) -> id to DictProfiles.Local(name, dictsOf(id)) }),
@@ -56,7 +56,7 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
         return sync.incoming(answer.optJSONObject(SettingsSync.PART), have + dictValues()) { changes ->
             val o = JSONObject(have)
             val profiles = changes[DictProfiles.KEY] as? String
-            val locked = dictionaries?.readable() == false
+            val locked = dictionaries?.usable() == false
             if (!locked) {
                 if (profiles != null) applyProfiles(profiles)
                 if (profiles == null || DictProfiles.order(profiles, DictionaryStore.MAIN) == null) (changes[DictOrder.KEY] as? String)?.let { applyOrder(DictionaryStore.MAIN, it) }

@@ -343,10 +343,10 @@ class PcReadOcrTest {
         assertNull(h.bounds)
     }
 
-    private fun shotScene(w: Int, h: Int, pageW: Int, pageH: Int, block: OcrTextBlock, dir: File): Triple<ImageComposeScene, LookupHost, Pages> {
+    private fun shotScene(w: Int, h: Int, pageW: Int, pageH: Int, block: OcrTextBlock, dir: File, src: LookupSource = Fake()): Triple<ImageComposeScene, LookupHost, Pages> {
         val bytes = png(pageW, pageH)
         val pages = Pages(listOf("1.png"), { bytes })
-        val (host, _) = host(dir)
+        val (host, _) = host(dir, src)
         val ocr = PageOcr(null, { bytes }, { emptyList() }, bg)
         ocr.blocks[0] = listOf(block)
         val scene = ImageComposeScene(w, h, Density(1f)) { ReaderView(pages, "hanako", "v1", {}, {}, 0, ocr, host) }
@@ -394,6 +394,22 @@ class PcReadOcrTest {
             host.word("本当に")
             await("2 levels") { host.session.stack.stack.size == 2 }
             save(scene, "pc-ocr-popup-stack2.png", 300)
+        } finally { scene.close(); pages.close() }
+    }
+
+    @Test
+    fun popupFromARealLookupInTheHachidoriEngine(@TempDir dir: File) {
+        val store = HdTest.store(File(dir, "hd"))
+        store.import(File(dir, "tiny.zip").apply { writeBytes(PcReadOcrTest::class.java.getResourceAsStream("/tiny-yomitan.zip")!!.use { it.readBytes() }) })
+        val block = OcrTextBlock(0.55f, 0.1f, 0.7f, 0.45f, listOf("食べさせられなかった"), vertical = true, lineGeometries = listOf(OcrLineGeometry(0.55f, 0.1f, 0.7f, 0.45f)))
+        val (scene, host, pages) = shotScene(1280, 800, 800, 1200, block, dir, store)
+        try {
+            frames(scene)
+            val r = pageRects(Size(1280f, 800f - 56f - 59f), listOf(Size(800f, 1200f)))[0]!!
+            click(scene, Offset(r.left + 0.62f * r.width, 56f + r.top + 0.1f * r.height + 1f), t = 1000)
+            await("popup") { host.session.stack.currentFrame != null }
+            assertEquals("食べる", host.session.stack.currentFrame!!.results.first().deinflected)
+            save(scene, "pc-engine-popup.png")
         } finally { scene.close(); pages.close() }
     }
 
