@@ -30,13 +30,14 @@ object OldDictionaries {
 
     private fun size(dir: File): Pair<Int, Long> = dir.walkTopDown().filter { it.isFile }.fold(0 to 0L) { (n, b), f -> n + 1 to b + f.length() }
 
-    private fun move(from: File, to: File) {
+    private fun move(from: File, to: File, oldName: String) {
         if (from.renameTo(to)) return
         from.copyRecursively(to, true)
         if (size(from) != size(to)) {
             to.deleteRecursively()
             error("the copy of ${from.name} is incomplete")
         }
+        File(to, FROM).writeText(oldName)
         check(from.deleteRecursively()) { "could not remove ${from.path}" }
     }
 
@@ -74,7 +75,8 @@ object OldDictionaries {
         if (File(own, MARKER).exists()) return 0
         own.listFiles { f -> f.isDirectory && f.name.startsWith(".migrate-") }?.forEach { stage ->
             val oldName = stage.name.removePrefix(".migrate-")
-            if (TYPES.any { File(old, "$it/$oldName").isDirectory }) {
+            val complete = from(stage) == oldName
+            if (!complete && TYPES.any { File(old, "$it/$oldName").isDirectory }) {
                 stage.deleteRecursively()
             } else {
                 val (dest, done) = target(own, folderName(index(stage)?.optString("title")?.takeIf { it.isNotBlank() } ?: oldName), oldName)
@@ -84,6 +86,7 @@ object OldDictionaries {
                     File(stage, FROM).writeText(oldName)
                     stage.renameTo(dest)
                 }
+                if (complete) TYPES.forEach { File(old, "$it/$oldName").deleteRecursively() }
             }
         }
         val types = HashMap<String, MutableSet<String>>()
@@ -96,7 +99,7 @@ object OldDictionaries {
             if (!done) {
                 val stage = File(own, ".migrate-$name")
                 stage.deleteRecursively()
-                move(src, stage)
+                move(src, stage, name)
                 File(stage, FROM).writeText(name)
                 check(stage.renameTo(dest)) { "could not place ${dest.name}" }
                 moved++

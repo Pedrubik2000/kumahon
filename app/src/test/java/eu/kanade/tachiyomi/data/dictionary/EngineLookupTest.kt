@@ -346,4 +346,20 @@ class EngineLookupTest {
         assertEquals(listOf("B"), after.dictionaryOrder)
         assertEquals(setOf("B"), after.enabledDictionaries)
     }
+
+    @Test
+    fun `a complete stage wins over a half-deleted old folder`(@TempDir dir: File) {
+        val old = File(dir, "dictionaries")
+        val own = File(dir, "hachidori")
+        oldDictionary(old, "term", "Jitendex")
+        File(old, "term/Jitendex/blobs.bin").delete()
+        File(own, ".migrate-Jitendex").mkdirs()
+        File(own, ".migrate-Jitendex/index.json").writeText("""{"title":"Jitendex"}""")
+        File(own, ".migrate-Jitendex/blobs.bin").writeBytes(ByteArray(10))
+        File(own, ".migrate-Jitendex/.kumahon-from").writeText("Jitendex")
+        OldDictionaries.migrate(old, own, emptyList(), emptySet())
+        assertEquals(10L, File(own, "Jitendex/blobs.bin").length())
+        assertFalse(File(old, "term/Jitendex").exists())
+        assertEquals(1, org.json.JSONArray(File(own, "dictionaries.json").readText()).length())
+    }
 }
