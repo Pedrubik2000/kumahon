@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.data.pace
+package chimahon.anilist
 
 import kotlinx.serialization.Serializable
 import java.text.Normalizer

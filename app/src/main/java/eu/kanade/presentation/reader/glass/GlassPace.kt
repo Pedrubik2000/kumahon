@@ -45,8 +45,8 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.pace.Pace
-import eu.kanade.tachiyomi.data.pace.PaceLogic
-import eu.kanade.tachiyomi.data.pace.PaceState
+import chimahon.anilist.PaceLogic
+import chimahon.anilist.PaceState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner

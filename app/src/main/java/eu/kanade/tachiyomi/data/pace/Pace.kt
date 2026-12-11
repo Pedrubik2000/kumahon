@@ -2,6 +2,11 @@ package eu.kanade.tachiyomi.data.pace
 
 import android.app.Application
 import android.content.Context
+import chimahon.anilist.Cadence
+import chimahon.anilist.Magazines
+import chimahon.anilist.PaceLogic
+import chimahon.anilist.PaceNote
+import chimahon.anilist.PaceState
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.mangaupdates.MangaUpdates
 import kotlinx.coroutines.CompletableDeferred

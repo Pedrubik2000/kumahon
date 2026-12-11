@@ -846,7 +846,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val chapter = page.chapter.chapter
         val volume = chapter.toDomainChapter()?.let { eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(it) }
         val id = chapter.id ?: -1L
-        return eu.kanade.tachiyomi.data.pace.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), id, volume, paceOrderOf(id), state.value.manga?.id ?: 0L, page.number)
+        return chimahon.anilist.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), id, volume, paceOrderOf(id), state.value.manga?.id ?: 0L, page.number)
     }
 
     fun paceTarget(): Pair<Long, Int?>? {
