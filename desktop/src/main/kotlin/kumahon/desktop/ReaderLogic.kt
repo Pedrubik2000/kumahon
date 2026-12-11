@@ -20,10 +20,22 @@ fun tapKey(x: Float, width: Float): ReaderKey? = when {
     else -> null
 }
 
-fun wheelKey(dy: Float): ReaderKey? = when {
-    dy > 0f -> ReaderKey.Forward
-    dy < 0f -> ReaderKey.Back
-    else -> null
+class WheelGate(private val gapMs: Long = 250) {
+    private var acc = 0f
+    private var fired = -1_000_000L
+    private var seen = -1_000_000L
+
+    fun feed(dy: Float, nowMs: Long): ReaderKey? {
+        if (nowMs - seen > 300) acc = 0f
+        seen = nowMs
+        if (nowMs - fired < gapMs) return null
+        acc += dy
+        if (kotlin.math.abs(acc) < 1f) return null
+        val key = if (acc > 0f) ReaderKey.Forward else ReaderKey.Back
+        acc = 0f
+        fired = nowMs
+        return key
+    }
 }
 
 fun spreadStart(p: Int, view: Int) = if (view == 2 && p > 0 && p % 2 == 0) p - 1 else p

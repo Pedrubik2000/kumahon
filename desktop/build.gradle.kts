@@ -14,7 +14,7 @@ dependencies {
     implementation(projects.kumahonCore)
     implementation(libs.org.json)
     implementation(libs.sqlite.jdbc)
-    implementation(libs.junrar)
+    implementation(libs.jna)
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     testImplementation(libs.junit.jupiter)
@@ -23,6 +23,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    System.getProperty("kumahon.shots")?.let { systemProperty("kumahon.shots", it) }
 }
 
 compose.desktop {

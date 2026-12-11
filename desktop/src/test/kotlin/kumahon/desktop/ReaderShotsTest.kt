@@ -10,10 +10,10 @@ import java.io.File
 
 class ReaderShotsTest {
     private val rar = File("C:/dojo/work/kumahon/hanako/v1.rar")
-    private val out = File("C:/dojo/state/oficina/files/ramon")
+    private val out = System.getProperty("kumahon.shots")?.takeIf { it.isNotBlank() }?.let { File(it) }
 
     private fun shot(name: String, page: Int) {
-        openVolume(rar)!!.use { pages ->
+        openVolume(rar, File(System.getProperty("java.io.tmpdir"), "kumahon-shots-cache"))!!.use { pages ->
             val scene = ImageComposeScene(1920, 1080, Density(1f)) {
                 ReaderView(pages, "hanako", "v1", {}, {}, initialPage = page)
             }
@@ -21,8 +21,7 @@ class ReaderShotsTest {
                 var image = scene.render(0)
                 for (i in 1..40) { Thread.sleep(100); image = scene.render(i * 100_000_000L) }
                 val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
-                out.mkdirs()
-                File(out, name).writeBytes(bytes)
+                out?.let { it.mkdirs(); File(it, name).writeBytes(bytes) }
                 assertTrue(bytes.size > 20_000)
             } finally { scene.close() }
         }

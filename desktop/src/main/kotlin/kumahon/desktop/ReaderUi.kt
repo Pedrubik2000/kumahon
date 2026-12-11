@@ -51,6 +51,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import chimahon.volume.VolumePages
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -71,28 +74,30 @@ object Look {
     val quiet = Color(0xFFA6A6A6)
     val track = Color.White.copy(alpha = 0.17f)
     val accent = Color(0xFF9CC9FF)
-    val inter = FontFamily(Font("inter", Look::class.java.getResourceAsStream("/fonts/Inter.ttf")!!.readBytes(), FontWeight.Normal))
+    val inter = FontFamily(
+        Font("fonts/Inter.ttf", FontWeight.Normal),
+        Font("fonts/Inter.ttf", FontWeight.Bold, variationSettings = FontVariation.Settings(FontWeight.Bold, FontStyle.Normal)),
+    )
     val base = TextStyle(fontFamily = inter, color = text, fontSize = 14.sp, fontFeatureSettings = "tnum")
 }
 
 @Composable
-fun LibraryScreen(root: File, open: (Series, File) -> Unit) {
+fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open: (Series, File) -> Unit) {
     val all = remember(root) { listLibrary(root) }
-    var sel by remember { mutableStateOf<Series?>(null) }
+    val s = all.find { it.name == selected }
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp)) {
             Text("LIBRARY", color = Look.quiet, fontSize = 12.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(bottom = 18.dp))
-            val s = sel
             if (all.isEmpty()) {
                 Text("No volumes yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("Folders, .cbz, .zip and .rar volumes in ${root.path}\\<series>\\ show here.", color = Look.quiet, modifier = Modifier.padding(top = 8.dp))
             } else if (s == null) {
-                for (x in all) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { sel = x }, verticalAlignment = Alignment.CenterVertically) {
+                for (x in all) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { select(x.name) }, verticalAlignment = Alignment.CenterVertically) {
                     Text(x.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("${x.volumes.size}", color = Look.accent)
                 }
             } else {
-                Text(s.name, color = Look.quiet, modifier = Modifier.heightIn(min = 48.dp).clickable { sel = null }.padding(bottom = 8.dp))
+                Text(s.name, color = Look.quiet, modifier = Modifier.heightIn(min = 48.dp).clickable { select(null) }.padding(bottom = 8.dp))
                 for (v in s.volumes) Text(volumeLabel(v), fontSize = 16.sp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(s, v) })
             }
         }
@@ -100,9 +105,9 @@ fun LibraryScreen(root: File, open: (Series, File) -> Unit) {
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, onBack: () -> Unit, onFullscreen: () -> Unit) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit) {
     val opened by produceState<Result<Pages?>?>(null, volume) {
-        val r = withContext(Dispatchers.IO) { runCatching { openVolume(volume) } }
+        val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
         value = r
         try { awaitCancellation() } finally { r.getOrNull()?.close() }
     }
@@ -131,7 +136,7 @@ fun ReaderView(pages: VolumePages, title: String, volume: String, onBack: () -> 
     val count = pages.count
     val shown by produceState<List<ImageBitmap?>>(emptyList(), page, view) {
         val ids = listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
-        value = withContext(Dispatchers.IO) { ids.map { decode(pages.bytes(it)) } }
+        value = withContext(Dispatchers.IO) { ids.map { runCatching { decode(pages.bytes(it)) }.getOrNull() } }
     }
     fun apply(k: ReaderKey?) {
         when (k) {
@@ -142,7 +147,8 @@ fun ReaderView(pages: VolumePages, title: String, volume: String, onBack: () -> 
         }
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val wheel = remember { WheelGate() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     ProvideTextStyle(Look.base) {
         Column(
             Modifier.fillMaxSize().background(Look.page).focusRequester(focus).focusable().onPreviewKeyEvent { e ->
@@ -154,7 +160,7 @@ fun ReaderView(pages: VolumePages, title: String, volume: String, onBack: () -> 
             TopBar(title, volume, view, onBack) { view = it; page = spreadStart(page, it) }
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .onPointerEvent(PointerEventType.Scroll) { apply(wheelKey(it.changes.first().scrollDelta.y)) }
+                    .onPointerEvent(PointerEventType.Scroll) { apply(wheel.feed(it.changes.first().scrollDelta.y, System.currentTimeMillis())) }
                     .pointerInput(Unit) { detectTapGestures { apply(tapKey(it.x, size.width.toFloat())) } },
                 contentAlignment = Alignment.Center,
             ) {
@@ -219,8 +225,8 @@ private fun Kbd(content: @Composable () -> Unit) =
     Box(Modifier.widthIn(min = 26.dp).height(24.dp).background(Look.soft).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) { content() }
 
 @Composable
-private fun Hint(keys: @Composable () -> Unit, label: String) =
-    Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Hint(keys: @Composable () -> Unit, label: String, enabled: Boolean = true) =
+    Row(Modifier.padding(start = 14.dp).alpha(if (enabled) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         keys()
         Text(label, color = Look.quiet, fontSize = 13.sp, maxLines = 1)
     }
@@ -242,8 +248,8 @@ private fun BottomBar(page: Int, count: Int) {
             Box(Modifier.padding(start = 4.dp).alpha(0.4f).height(40.dp).background(Look.soft).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("+1", fontWeight = FontWeight.Bold) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
             Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
-            Hint({ KbdText("Shift") }, "Look up")
-            Hint({ KbdText("O") }, "OCR")
+            Hint({ KbdText("Shift") }, "Look up", enabled = false)
+            Hint({ KbdText("O") }, "OCR", enabled = false)
         }
     }
 }

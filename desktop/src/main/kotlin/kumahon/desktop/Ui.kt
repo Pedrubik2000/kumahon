@@ -88,16 +88,17 @@ private val jp: FontFamily = run {
 enum class Tab { Read, Review, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), onFullscreen: () -> Unit = {}) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }) {
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
-    reading?.let { (s, v) -> ReaderScreen(s.name, v, { reading = null }, onFullscreen); return }
+    var openSeries by remember { mutableStateOf<String?>(null) }
+    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen); return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
             Rail(tab, review.session.queue.size) { tab = it }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (tab) {
-                    Tab.Read -> LibraryScreen(library) { s, v -> reading = s to v }
+                    Tab.Read -> LibraryScreen(library, openSeries, { openSeries = it }) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Settings -> SettingsScreen(sync, syncNow, scan)
                 }
@@ -108,14 +109,13 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
 
 @Composable
 private fun Rail(tab: Tab, due: Int, pick: (Tab) -> Unit) {
-    Column(Modifier.width(200.dp).fillMaxHeight().background(Color(0xFF0B0D12)).border(BorderStroke(1.dp, K.line)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.width(200.dp).fillMaxHeight().background(Color(0xFF0B0D12)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("kumahon", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 20.dp))
         for ((t, label) in listOf(Tab.Read to "Read", Tab.Review to "Review", Tab.Settings to "Settings")) {
             val on = t == tab
-            val shape = RoundedCornerShape(14.dp)
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(shape)
-                    .then(if (on) Modifier.background(Color.White) else Modifier.border(1.dp, K.line, shape))
+                Modifier.fillMaxWidth().height(48.dp)
+                    .then(if (on) Modifier.background(Color.White) else Modifier)
                     .clickable { pick(t) }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

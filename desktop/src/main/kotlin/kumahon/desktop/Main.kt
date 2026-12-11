@@ -37,6 +37,8 @@ fun main() {
     val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
     val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
     HoshiLoader.install(data)
+    LibArchive.home = data
+    File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     application {
         val scope = rememberCoroutineScope()
@@ -62,6 +64,6 @@ fun main() {
             visible = !closing,
             title = "kumahon",
             state = win,
-        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
+        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
     }
 }

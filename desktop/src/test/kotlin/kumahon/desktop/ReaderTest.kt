@@ -2,7 +2,6 @@ package kumahon.desktop
 
 import androidx.compose.ui.input.key.Key
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -13,21 +12,22 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class ReaderTest {
-    private val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1)
+    private val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1)
+    private val junk = byteArrayOf(0, 5, 0x16, 7, 0, 0, 0, 0, 0x4D, 0x61, 0x63)
 
     private fun zip(f: File, vararg names: String): File {
         ZipOutputStream(f.outputStream()).use { z ->
-            for (n in names) { z.putNextEntry(ZipEntry(n)); if (!n.endsWith("/")) z.write(jpg); z.closeEntry() }
+            for (n in names) { z.putNextEntry(ZipEntry(n)); if (!n.endsWith("/")) z.write(if (n.endsWith(".xml")) junk else jpg); z.closeEntry() }
         }
         return f
     }
 
     @Test fun folderOrderAndCoverFirst(@TempDir dir: File): Unit {
-        for (n in listOf("10.png", "2.png", "1.png", "00.jpg", "cover.jpg", "notes.txt", "Scan.JPEG")) File(dir, n).writeBytes(jpg)
+        for (n in listOf("10.png", "2.png", "1.png", "00.jpg", "cover.jpg", "notes.txt", "Scan.JPEG", "plain", "Junk.JPEG", "._x.jpeg")) File(dir, n).writeBytes(if (n.startsWith("Junk") || n.startsWith("._") || n == "notes.txt") junk else jpg)
         File(dir, "sub").mkdir()
-        openVolume(dir)!!.use { p ->
-            assertEquals(listOf("cover.jpg", "00.jpg", "1.png", "2.png", "10.png", "Scan.JPEG"), p.names)
-            assertEquals(6, p.count)
+        openVolume(dir, File(dir, "cache"))!!.use { p ->
+            assertEquals(listOf("cover.jpg", "00.jpg", "1.png", "2.png", "10.png", "plain", "Scan.JPEG"), p.names)
+            assertEquals(7, p.count)
             assertEquals(jpg.toList(), p.bytes(0).toList())
         }
     }
@@ -35,34 +35,56 @@ class ReaderTest {
     @Test fun zipAndCbzSameOrderAndSkipDirectories(@TempDir dir: File): Unit {
         val names = arrayOf("v1/", "v1/p10.jpg", "v1/p2.jpg", "v1/!cover.jpg", "v1/p1.JPG", "v1/info.xml")
         for (ext in listOf("cbz", "zip")) {
-            openVolume(zip(File(dir, "a.$ext"), *names))!!.use { p ->
+            openVolume(zip(File(dir, "a.$ext"), *names), File(dir, "cache"))!!.use { p ->
                 assertEquals(listOf("v1/!cover.jpg", "v1/p1.JPG", "v1/p2.jpg", "v1/p10.jpg"), p.names)
                 assertEquals(jpg.toList(), p.bytes(3).toList())
             }
         }
     }
 
+    @Test fun zipKeepsExtensionlessImagesAndDropsMacJunk(@TempDir dir: File): Unit {
+        val f = File(dir, "m.cbz")
+        ZipOutputStream(f.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("__MACOSX/._001.jpeg")); z.write(junk); z.closeEntry()
+            z.putNextEntry(ZipEntry("001.jpeg")); z.write(jpg); z.closeEntry()
+            z.putNextEntry(ZipEntry("page2")); z.write(jpg); z.closeEntry()
+            z.putNextEntry(ZipEntry("Scan.JPEG")); z.write(junk); z.closeEntry()
+        }
+        openVolume(f, File(dir, "cache"))!!.use { assertEquals(listOf("001.jpeg", "page2"), it.names) }
+    }
+
+    @Test fun shiftJisZipNames(@TempDir dir: File): Unit {
+        val f = File(dir, "j.zip")
+        ZipOutputStream(f.outputStream(), java.nio.charset.Charset.forName("MS932")).use { z ->
+            z.putNextEntry(ZipEntry("ページ02.jpg")); z.write(jpg); z.closeEntry()
+            z.putNextEntry(ZipEntry("ページ01.jpg")); z.write(jpg); z.closeEntry()
+        }
+        openVolume(f, File(dir, "cache"))!!.use { assertEquals(listOf("ページ01.jpg", "ページ02.jpg"), it.names) }
+    }
+
     @Test fun unknownFileIsNotAVolume(@TempDir dir: File): Unit {
         val f = File(dir, "a.pdf").also { it.writeBytes(jpg) }
-        assertNull(openVolume(f))
+        assertNull(openVolume(f, File(dir, "cache")))
         assertTrue(!isVolume(f))
     }
 
-    @Test fun rar4SampleReadsInOrder(): Unit {
+    @Test fun rar4SampleReadsInOrder(@TempDir dir: File): Unit {
         val f = File("C:/dojo/work/kumahon/hanako/v1.rar")
         assumeTrue(f.isFile)
-        openVolume(f)!!.use { p ->
+        openVolume(f, File(dir, "cache"))!!.use { p ->
             assertEquals(184, p.count)
             assertTrue(p.names[0].endsWith("!cover.jpeg"))
             assertTrue(p.names[1].endsWith("000.jpeg"))
             assertEquals(0xFF.toByte(), p.bytes(5)[0])
+            assertTrue(p.names.zipWithNext().all { (a, b) -> a.substringBeforeLast('/') == b.substringBeforeLast('/') })
         }
+        assertEquals(0, File(dir, "cache").listFiles().orEmpty().size)
     }
 
-    @Test fun rar5SampleReads(): Unit {
+    @Test fun rar5SampleReads(@TempDir dir: File): Unit {
         val f = File("C:/dojo/work/kumahon/v26/v26.rar")
         assumeTrue(f.isFile)
-        openVolume(f)!!.use { p ->
+        openVolume(f, File(dir, "cache"))!!.use { p ->
             assertTrue(p.count > 100)
             assertEquals(listOf(0xFF.toByte(), 0xD8.toByte()), p.bytes(3).take(2))
         }
@@ -89,8 +111,19 @@ class ReaderTest {
         assertEquals(ReaderKey.Exit, readerKey(Key.Escape))
         assertEquals(ReaderKey.Fullscreen, readerKey(Key.F11))
         assertNull(readerKey(Key.A))
-        assertNotNull(wheelKey(1f)); assertEquals(ReaderKey.Forward, wheelKey(1f)); assertEquals(ReaderKey.Back, wheelKey(-1f)); assertNull(wheelKey(0f))
         assertEquals(ReaderKey.Forward, tapKey(10f, 300f)); assertEquals(ReaderKey.Back, tapKey(290f, 300f)); assertNull(tapKey(150f, 300f))
+    }
+
+    @Test fun wheelTurnsOnePagePerGesture(): Unit {
+        val w = WheelGate()
+        assertEquals(ReaderKey.Forward, w.feed(1f, 0))
+        assertNull(w.feed(1f, 100))
+        assertNull(w.feed(1f, 200))
+        assertEquals(ReaderKey.Forward, w.feed(1f, 600))
+        assertNull(w.feed(0.4f, 5000)); assertNull(w.feed(0.4f, 5050))
+        assertEquals(ReaderKey.Forward, w.feed(0.4f, 5100))
+        assertNull(w.feed(-1f, 5150))
+        assertEquals(ReaderKey.Back, w.feed(-1f, 9000))
     }
 
     @Test fun onePageMoves(): Unit {
