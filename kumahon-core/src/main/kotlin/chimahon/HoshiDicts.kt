@@ -25,9 +25,14 @@ data class KanjiResult(
     val entries: Array<KanjiEntry>,
 )
 
+object HoshiNativeLoader {
+    @Volatile
+    var load: () -> Unit = { System.loadLibrary("hoshidicts_jni") }
+}
+
 object HoshiDicts {
     init {
-        System.loadLibrary("hoshidicts_jni")
+        HoshiNativeLoader.load()
     }
 
     external fun importDictionary(zipPath: String, outputDir: String): ImportResult

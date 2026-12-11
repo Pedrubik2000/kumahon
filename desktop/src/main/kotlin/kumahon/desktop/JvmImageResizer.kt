@@ -1,8 +1,8 @@
 package kumahon.desktop
 
-import chimahon.chardict.ImageResizer
-import chimahon.chardict.ImageSizes
-import chimahon.chardict.ResizedImage
+import kumahub.chardict.ImageResizer
+import kumahub.chardict.ImageSizes
+import kumahub.chardict.ResizedImage
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
