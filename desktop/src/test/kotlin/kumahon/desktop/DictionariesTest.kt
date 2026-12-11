@@ -35,7 +35,7 @@ class DictionariesTest {
 
     private fun model(fake: List<Pair<String, List<String>>> = emptyList()): DictionariesModel {
         store = HdTest.store(dir, fake)
-        return DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { emptyList() }
+        return DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { emptyList() }.also { it.refresh() }
     }
 
     private fun zip(name: String) = File(dir, name).apply { writeBytes(DictionariesTest::class.java.getResourceAsStream("/$name")!!.use { it.readBytes() }) }

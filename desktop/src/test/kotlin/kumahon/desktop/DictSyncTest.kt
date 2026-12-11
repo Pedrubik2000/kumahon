@@ -183,6 +183,8 @@ class DictSyncTest {
         val m = DictionariesModel(s, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
         assertEquals(1, m.profiles.size)
         settings(s).take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""))
+        val end = System.currentTimeMillis() + 10_000
+        while (m.profiles.size < 2 && System.currentTimeMillis() < end) Thread.sleep(20)
         assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Novels"), m.profiles)
     }
 }

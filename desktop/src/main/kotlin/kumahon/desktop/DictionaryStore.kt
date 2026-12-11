@@ -27,18 +27,18 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
             File(root, MOVED).writeText("1")
             for (type in DictionaryLayout.TYPES) File(legacy, type).deleteRecursively()
         }
-        host.whenReady { onSync() }
+        host.changed = { onSync() }
     }
 
     fun moved(): Boolean = File(root, MOVED).exists()
 
-    private fun hosting() = host.engine?.hosting == true
+    fun hosting() = host.engine?.hosting == true
 
     private fun engine(): Engine = host.engine ?: throw EngineDown(if (host.ready) NOT_RUNNING else STARTING)
 
     fun engineMessage(): String? = when {
         !host.ready -> STARTING
-        host.engine?.client?.alive() != true -> NOT_RUNNING
+        host.engine?.client?.alive() != true -> NOT_RUNNING.also { host.retry() }
         else -> null
     }
 
@@ -157,12 +157,13 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
 
     @Synchronized
     override fun lookup(query: String): LookupResult2 {
-        val e = host.engine ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), if (host.ready) NOT_RUNNING else STARTING)
+        val e = host.engine ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), if (host.ready) NOT_RUNNING.also { host.retry() } else STARTING)
         val c = e.client
         return try {
             if (e.hosting) prepare(c)
             HachidoriJson.lookup(c.call("hdw_lookup", query, MAX_RESULTS.toString(), SCAN_LENGTH.toString(), LANGUAGE), c.call("hdw_styles"))
         } catch (x: java.io.IOException) {
+            host.retry()
             LookupResult2(emptyList(), emptyList(), emptyMap(), NOT_RUNNING)
         } catch (x: Exception) {
             LookupResult2(emptyList(), emptyList(), emptyMap(), x.message ?: x.toString())

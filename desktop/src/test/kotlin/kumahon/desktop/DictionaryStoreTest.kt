@@ -156,6 +156,7 @@ class DictionaryStoreTest {
         assertEquals(DictionaryStore.NOT_RUNNING, store.lookup("食べる").error)
         assertEquals(DictionaryStore.NOT_RUNNING, org.junit.jupiter.api.Assertions.assertThrows(EngineDown::class.java) { store.entries() }.message)
         val m = DictionariesModel(store, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
+        m.refresh()
         assertEquals(DictionaryStore.NOT_RUNNING, m.engine)
         assertTrue(m.entries.isEmpty())
         val none = DictionaryStore(File(dir, "hachidori2"), EngineHost.of(null))
@@ -186,5 +187,56 @@ class DictionaryStoreTest {
         assertTrue(File(dir, "dictionaries/keep.txt").exists())
         store.import(zip("tiny-yomitan.zip"))
         assertTrue(!store.moved())
+    }
+
+    @Test fun aProbeThatGetsNoAnswerGivesUpInAboutTwoSeconds(): Unit {
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress()).use { silent ->
+            val t = System.currentTimeMillis()
+            assertTrue(!HdClient(silent.localPort).alive())
+            assertTrue(System.currentTimeMillis() - t < 5000)
+        }
+    }
+
+    @Test fun ifAnotherAppBindsThePortFirstWeBecomeItsClient(): Unit {
+        HdTest.native()
+        val native = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test")
+        val free = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        val e = HachidoriHost.engineFor(free) {
+            io.github.pedrubik2000.hachidori.PcStore(File(dir, "other/dicts"), HachidoriHost.dll(native)).serve(free)
+            throw java.net.BindException("Address already in use")
+        }
+        assertTrue(!e.hosting)
+        assertTrue(e.client.alive())
+    }
+
+    @Test fun aDownEngineIsProbedAgainOnTheNextLookup(): Unit {
+        HdTest.native()
+        val native = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test")
+        val free = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        var tries = 0
+        val host = EngineHost.start({}) {
+            if (tries++ == 0) throw java.io.IOException("not yet")
+            HachidoriHost.engineFor(free) { io.github.pedrubik2000.hachidori.PcStore(File(dir, "own/dicts"), HachidoriHost.dll(native)).serve(free) }
+        }
+        waitReady(host)
+        val store = DictionaryStore(File(dir, "hachidori"), host)
+        assertEquals(null, host.engine)
+        assertEquals(DictionaryStore.NOT_RUNNING, store.lookup("食べる").error)
+        val end = System.currentTimeMillis() + 20_000
+        while (host.engine == null && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertTrue(host.engine!!.hosting)
+        assertEquals(null, store.lookup("食べる").error)
+    }
+
+    @Test fun whenAnotherAppHostsTheScreenSaysSoAndOrderAndSwitchesAreFrozen(): Unit = kotlinx.coroutines.runBlocking {
+        val store = HdTest.store(dir, HdTest.names("A", "B"), hosting = false)
+        val m = DictionariesModel(store, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
+        m.refresh()
+        assertTrue(m.shared)
+        assertTrue(m.frozen)
+        m.move(0, 1)
+        m.toggle("A")
+        assertEquals(listOf("A", "B"), m.entries.map { it.name })
+        assertTrue(m.entries.all { it.enabled })
     }
 }

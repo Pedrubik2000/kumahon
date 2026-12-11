@@ -57,9 +57,11 @@ import kotlin.math.roundToInt
 class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val pick: () -> List<File> = ::chooseZips) {
     var entries by mutableStateOf(emptyList<DictionaryStore.Entry>())
         private set
-    var engine by mutableStateOf<String?>(null)
+    var engine by mutableStateOf<String?>(DictionaryStore.STARTING)
         private set
     var moved by mutableStateOf(store.moved())
+        private set
+    var shared by mutableStateOf(false)
         private set
     var importing by mutableStateOf<String?>(null)
         internal set
@@ -69,6 +71,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     var picking by mutableStateOf(false)
         private set
     val busy get() = picking || importing != null
+    val frozen get() = busy || shared
 
     var profiles by mutableStateOf(store.profiles())
         private set
@@ -79,6 +82,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         engine = store.engineMessage()
         entries = if (engine != null) emptyList() else try { store.entries() } catch (e: EngineDown) { engine = e.message; emptyList() }
         moved = store.moved()
+        shared = engine == null && !store.hosting()
         profiles = store.profiles()
         active = store.activeId()
     }
@@ -88,9 +92,13 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         guarded { store.setActive(id) }
     }
 
+    fun refreshLater() {
+        scope.launch(Dispatchers.IO) { refresh() }
+    }
+
     init {
-        store.onSync = ::refresh
-        refresh()
+        store.onSync = ::refreshLater
+        refreshLater()
     }
 
     private suspend fun guarded(block: () -> Unit) {
@@ -99,7 +107,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         } catch (e: Exception) {
             error = e.message ?: "Something went wrong."
         }
-        refresh()
+        withContext(Dispatchers.IO) { refresh() }
     }
 
     fun add() {
@@ -141,14 +149,14 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         val names = entries.map { it.name }.toMutableList()
         val last = entries.indexOfLast { !it.missing }
         val target = to.coerceIn(0, last)
-        if (busy || from !in names.indices || entries[from].missing || from == target) return
+        if (frozen || from !in names.indices || entries[from].missing || from == target) return
         names.add(target, names.removeAt(from))
         guarded { store.setOrder(names) }
     }
 
     suspend fun toggle(name: String) {
         val e = entries.firstOrNull { it.name == name } ?: return
-        if (busy) return
+        if (frozen) return
         guarded { store.setEnabled(name, !e.enabled) }
     }
 
@@ -203,14 +211,14 @@ fun DictionariesScreen(m: DictionariesModel) {
             val busy = m.importing
             m.engine?.let { Text(it, color = Look.quiet, modifier = Modifier.padding(bottom = 14.dp)) }
             if (m.moved) Text("Dictionaries moved to a new engine: add them again.", color = Look.quiet, modifier = Modifier.padding(bottom = 14.dp))
-            if (m.engine != null) {
-            } else if (m.entries.isEmpty() && busy == null) {
+            if (m.shared) Text("kumapie keeps your dictionaries: change their order there.", color = Look.quiet, modifier = Modifier.padding(bottom = 14.dp))
+            if (m.engine == null && m.entries.isEmpty() && busy == null) {
                 Text("No dictionaries yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("Add a Yomitan dictionary (.zip) to look up words while you read.", color = Look.quiet, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
                 Button("Add dictionaries", primary = true, click = m::add)
-            } else {
+            } else if (m.engine == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button("Add dictionaries", primary = true, enabled = !m.busy, click = m::add)
+                    Button("Add dictionaries", primary = true, enabled = !m.frozen, click = m::add)
                     Box(Modifier.weight(1f))
                     for ((k, label) in listOf<Pair<String?, String>>(null to "All", "term" to "Term", "frequency" to "Frequency", "pitch" to "Pitch", "kanji" to "Kanji")) Chip(label, m.filter == k) { m.filter = k }
                 }
@@ -234,7 +242,7 @@ fun DictionariesScreen(m: DictionariesModel) {
                     Text("Remove $name?", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("This deletes its files from this PC. You can add it again later.", color = Look.quiet, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("Remove", primary = true, enabled = !m.busy) { sc.launch { m.remove(name) } }
+                        Button("Remove", primary = true, enabled = !m.frozen) { sc.launch { m.remove(name) } }
                         Button("Keep") { m.confirm = null }
                     }
                 }
@@ -248,8 +256,8 @@ fun DictionariesScreen(m: DictionariesModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(ROW).alpha(if (m.filter == null && !e.missing && !m.busy) 1f else 0.2f).pointerInput(m.filter, e.name, list.size, m.busy) {
-                                if (m.filter != null || e.missing || m.busy) return@pointerInput
+                            Modifier.size(ROW).alpha(if (m.filter == null && !e.missing && !m.frozen) 1f else 0.2f).pointerInput(m.filter, e.name, list.size, m.frozen) {
+                                if (m.filter != null || e.missing || m.frozen) return@pointerInput
                                 detectDragGestures(onDragEnd = {
                                     val to = (i + (drag / ROW.toPx()).roundToInt()).coerceIn(0, list.indexOfLast { !it.missing })
                                     drag = 0f
@@ -262,8 +270,8 @@ fun DictionariesScreen(m: DictionariesModel) {
                             Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = if (e.missing) Look.quiet else Look.text)
                             Text(if (e.missing) "Files missing. Remove it and add it again." else e.types.joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                         }
-                        if (!e.missing) Switch(e.enabled, enabled = !m.busy && !(e.enabled && m.entries.count { it.enabled && !it.missing } == 1)) { sc.launch { m.toggle(e.name) } }
-                        Box(Modifier.size(ROW).alpha(if (m.busy) 0.4f else 1f).clickable(enabled = !m.busy) { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
+                        if (!e.missing) Switch(e.enabled, enabled = !m.frozen && !(e.enabled && m.entries.count { it.enabled && !it.missing } == 1)) { sc.launch { m.toggle(e.name) } }
+                        Box(Modifier.size(ROW).alpha(if (m.frozen) 0.4f else 1f).clickable(enabled = !m.frozen) { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
                     }
                 }
             }

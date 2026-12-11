@@ -12,10 +12,10 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 class HdClient(private val port: Int = PcStore.PC_PORT) {
-    private fun post(body: JSONObject): String {
+    private fun post(body: JSONObject, readTimeout: Int = 300_000): String {
         val c = URL("http://127.0.0.1:$port/hd/call").openConnection() as HttpURLConnection
         c.connectTimeout = 2000
-        c.readTimeout = 300_000
+        c.readTimeout = readTimeout
         c.requestMethod = "POST"
         c.doOutput = true
         c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -32,7 +32,7 @@ class HdClient(private val port: Int = PcStore.PC_PORT) {
 
     fun fs(op: String, a: String, b: String = "", c: String = ""): String = post(JSONObject().put("m", "fs").put("op", op).put("a", a).put("b", b).put("c", c))
 
-    fun alive(): Boolean = runCatching { call("hdw_last_error"); true }.getOrDefault(false)
+    fun alive(): Boolean = runCatching { post(JSONObject().put("m", "fs").put("op", "stat").put("a", "/dicts").put("b", "").put("c", ""), 2000).startsWith("ok:") }.getOrDefault(false)
 
     fun stage(zip: File, name: String) {
         zip.inputStream().use { input ->
@@ -54,36 +54,40 @@ class Engine(val client: HdClient, val hosting: Boolean)
 
 class EngineDown(message: String) : IOException(message)
 
-class EngineHost private constructor() {
+class EngineHost private constructor(private val run: (() -> Engine)?, private val log: (String) -> Unit) {
     @Volatile var engine: Engine? = null
         private set
     @Volatile var ready = false
         private set
+    @Volatile var changed: () -> Unit = {}
     private val waiting = ArrayList<() -> Unit>()
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun whenReady(f: () -> Unit) {
         val now = synchronized(this) { if (!ready) waiting += f; ready }
         if (now) f()
     }
 
-    private fun finish() {
-        val todo = synchronized(this) { ready = true; waiting.toList().also { waiting.clear() } }
-        todo.forEach { it() }
+    fun retry() {
+        val r = run ?: return
+        if (!running.compareAndSet(false, true)) return
+        Thread {
+            try {
+                engine = r()
+            } catch (e: Throwable) {
+                log("hachidori store: $e")
+            }
+            running.set(false)
+            val todo = synchronized(this) { ready = true; waiting.toList().also { waiting.clear() } }
+            todo.forEach { it() }
+            if (engine != null) changed()
+        }.apply { isDaemon = true; name = "hachidori-start"; start() }
     }
 
     companion object {
-        fun of(engine: Engine?) = EngineHost().also { it.engine = engine; it.ready = true }
+        fun of(engine: Engine?) = EngineHost(null) {}.also { it.engine = engine; it.ready = true }
 
-        fun start(log: (String) -> Unit, run: () -> Engine): EngineHost = EngineHost().also { h ->
-            Thread {
-                try {
-                    h.engine = run()
-                } catch (e: Throwable) {
-                    log("hachidori store: $e")
-                }
-                h.finish()
-            }.apply { isDaemon = true; name = "hachidori-start"; start() }
-        }
+        fun start(log: (String) -> Unit, run: () -> Engine): EngineHost = EngineHost(run, log).also { it.retry() }
     }
 }
 
@@ -94,14 +98,20 @@ object HachidoriHost {
 
     fun dll(dir: File): File = extractNative(dir, RESOURCE, "hachidori_native", "copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win")
 
-    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data): EngineHost = EngineHost.start(log) {
+    fun engineFor(port: Int, hostIt: () -> Unit): Engine {
         val client = HdClient(port)
-        if (client.alive()) Engine(client, hosting = false)
-        else {
-            PcStore(File(data, "hachidori/dicts"), dll(nativeDir)).serve(port)
-            Engine(client, hosting = true)
+        if (client.alive()) return Engine(client, hosting = false)
+        try {
+            hostIt()
+        } catch (e: Exception) {
+            if (client.alive()) return Engine(client, hosting = false)
+            throw e
         }
+        return Engine(client, hosting = true)
     }
+
+    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data): EngineHost =
+        EngineHost.start(log) { engineFor(port) { PcStore(File(data, "hachidori/dicts"), dll(nativeDir)).serve(port) } }
 
     fun language(code: String): Pair<String, String> {
         fun text(name: String) = checkNotNull(HachidoriHost::class.java.getResourceAsStream("/hachidori/$code/$name")) { "language pack $code is missing" }.use { it.readBytes().toString(Charsets.UTF_8) }
