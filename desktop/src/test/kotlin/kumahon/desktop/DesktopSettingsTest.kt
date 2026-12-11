@@ -25,6 +25,17 @@ class DesktopSettingsTest {
         assertEquals("rd", DesktopSettings(dir, { "pc" }).realDebridToken)
     }
 
+    @Test fun anUnreadableSettingsFileSendsAndTakesNothing(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        s.take(answer("shared.rd_token" to entry("rd", 5)))
+        File(dir, "settings.json").writeText("{\"rd_tok")
+        val req = JSONObject()
+        s.put(req)
+        assertFalse(req.has("settings"))
+        assertEquals(emptySet<String>(), s.take(answer("shared.anilist_token" to entry("al", 9))))
+        assertEquals("{\"rd_tok", File(dir, "settings.json").readText())
+    }
+
     @Test fun kumahonOnlyKeysAreIgnoredOnThePc(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         assertEquals(emptySet<String>(), s.take(answer("kumahon.anki_deck" to entry("D", 5), "kumapie.dict_order" to entry("[]", 5))))

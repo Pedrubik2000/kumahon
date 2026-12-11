@@ -268,7 +268,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
         }
     }
 
-    /** A token that arrived by KumaHub settings sync: stored like a login, but a failure (offline) leaves the old login as it was. */
     suspend fun adopt(token: String) {
         val before = loadOAuth()
         val oauth = api.createOAuth(token)
@@ -279,7 +278,7 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
             trackPreferences.anilistName().set(name) // chimahon
             saveCredentials(username.toString(), oauth.accessToken)
         } catch (e: Throwable) {
-            interceptor.setAuth(before)
+            if (before == null) trackPreferences.trackToken(this).delete() else interceptor.setAuth(before)
             throw e
         }
     }

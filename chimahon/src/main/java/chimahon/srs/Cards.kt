@@ -50,7 +50,6 @@ object Cards {
         }
     }.also { peer = it }
 
-    /** KumaHub settings: the app fills the request's `settings` part and takes the answer's. Blocking: called on the sync thread. */
     @Volatile var settingsOut: ((JSONObject) -> Unit)? = null
     @Volatile var settingsIn: ((JSONObject) -> Unit)? = null
 

@@ -12,17 +12,18 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     private val file = File(dir, "settings.json")
     private val sync = SettingsSync(SettingsSync.DESKTOP, File(dir, "settings-sync.json"), device, now)
 
-    @Synchronized fun values(): Map<String, Any?> =
-        runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrDefault(emptyMap())
+    @Synchronized fun values(): Map<String, Any?>? = if (!file.exists()) emptyMap() else
+        runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrNull()
 
-    val anilistToken: String? get() = values()["anilist_token"] as? String
-    val realDebridToken: String? get() = values()["rd_token"] as? String
+    val anilistToken: String? get() = values()?.get("anilist_token") as? String
+    val realDebridToken: String? get() = values()?.get("rd_token") as? String
 
-    @Synchronized fun put(req: JSONObject) { req.put(SettingsSync.PART, sync.outgoing(values())) }
+    @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it)) } }
 
     @Synchronized fun take(answer: JSONObject): Set<String> {
-        return sync.incoming(answer.optJSONObject(SettingsSync.PART), values()) { changes ->
-            val o = JSONObject(values())
+        val have = values() ?: return emptySet()
+        return sync.incoming(answer.optJSONObject(SettingsSync.PART), have) { changes ->
+            val o = JSONObject(have)
             for ((k, v) in changes) if (v == null) o.remove(k) else o.put(k, v)
             val part = File(file.path + ".part")
             part.writeText(o.toString())

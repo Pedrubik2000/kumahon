@@ -18,6 +18,14 @@ class SeriesLinkerTest {
     @Test
     fun `a volume or bracket suffix on the folder name does not matter`(): Unit = runBlocking {
         linker(SeriesLinker.Found(7, listOf("Frieren"))).idFor("Frieren (Digital)") shouldBe 7L
+        var asked = ""
+        SeriesLinker { asked = it; listOf(SeriesLinker.Found(7, listOf("Frieren"))) }.idFor("[Group] Frieren (Digital)") shouldBe 7L
+        asked shouldBe "Frieren"
+    }
+
+    @Test
+    fun `an AniList edition in brackets is not the plain series`(): Unit = runBlocking {
+        linker(SeriesLinker.Found(9, listOf("Frieren (Colored)"))).idFor("Frieren") shouldBe null
     }
 
     @Test

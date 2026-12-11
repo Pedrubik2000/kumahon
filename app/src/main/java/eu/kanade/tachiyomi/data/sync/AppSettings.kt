@@ -59,7 +59,11 @@ object AppSettings {
                         }
                     }.onFailure { failed += k }
                 }
-                if (changes.keys.any { it in SettingsSync.ANKI }) profiles.updateProfile(withAnki(profiles.getActiveProfile(), changes))
+                val anki = changes.filterKeys { it in SettingsSync.ANKI }
+                failed += anki.filterValues { it == null }.keys
+                if (anki.any { it.value != null }) {
+                    runCatching { profiles.updateProfile(withAnki(profiles.getActiveProfile(), anki)) }.onFailure { failed += anki.keys }
+                }
                 failed
             }
         }

@@ -96,6 +96,25 @@ class SettingsSyncTest {
     }
 
     @Test
+    fun `a reinstalled device's time zero blanks never beat time zero values`() {
+        val phone = sync("phone", "Pixel 8a")
+        phone.outgoing(mapOf("rd_token" to "real", "anki_deck" to "Mining"))
+        val fresh = wire(sync("fresh", "SM-T970").outgoing(mapOf("rd_token" to null, "anki_deck" to "")))
+        var applied = emptyMap<String, Any?>()
+        phone.incoming(fresh, mapOf("rd_token" to "real", "anki_deck" to "Mining")) { applied = it; emptySet() } shouldBe emptySet()
+        applied shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a broken state file counts as a first run`() {
+        val s = sync("a", "tab")
+        s.outgoing(mapOf("rd_token" to "k"))
+        File(dir, "a.json").writeText("{\"shared.rd_tok")
+        clock = 9_000
+        s.outgoing(mapOf("rd_token" to "stale")).getJSONObject("shared.rd_token").getLong("t") shouldBe 0L
+    }
+
+    @Test
     fun `a value equal to ours is recorded but not applied`() {
         val s = sync("a", "tab")
         var called = false

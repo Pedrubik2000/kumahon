@@ -59,7 +59,7 @@ fun main() {
         var closing by remember { mutableStateOf(false) }
         val review = remember { ReviewModel(backend.srs, scope) } // the application's scope outlives every screen
         // a sync may bring cards: read the queue again (only happens while nothing was answered)
-        val sync = remember { SyncControl(scope, backend.sync, afterSync = { review.load(); scope.launch(Dispatchers.IO) { backend.link() } }).also { c -> review.onAnswer = { c.later() } } }
+        val sync = remember { SyncControl(scope, backend.sync, afterSync = { review.load(); scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }).also { c -> review.onAnswer = { c.later() } } }
         LaunchedEffect(Unit) {
             review.load()
             if (backend.sync.paired()) sync.now()

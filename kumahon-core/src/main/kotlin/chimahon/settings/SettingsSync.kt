@@ -3,6 +3,8 @@ package chimahon.settings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 class SettingsSync(
     private val keys: Set<String>,
@@ -24,8 +26,9 @@ class SettingsSync(
     fun key(name: String): String? = keys.firstOrNull { name(it) == name }
 
     fun outgoing(values: Map<String, Any?>): JSONObject {
-        val first = !state.exists()
-        val old = read()
+        val saved = read()
+        val first = saved == null
+        val old = saved ?: JSONObject()
         val names = (old.keys().asSequence().toList() + values.keys.mapNotNull(::name)).toSet().filter { key(it) != null }
         val out = JSONObject()
         for (n in names) {
@@ -39,7 +42,7 @@ class SettingsSync(
 
     fun incoming(theirs: JSONObject?, values: Map<String, Any?>, apply: (Map<String, Any?>) -> Set<String> = { emptySet() }): Set<String> {
         if (theirs == null || theirs.length() == 0) return emptySet()
-        val mine = read()
+        val mine = read() ?: JSONObject()
         val changes = LinkedHashMap<String, Any?>()
         val taken = LinkedHashMap<String, JSONObject>()
         for (n in theirs.keys()) {
@@ -61,14 +64,16 @@ class SettingsSync(
         return changes.keys - failed
     }
 
-    private fun read() = runCatching { JSONObject(state.readText()) }.getOrDefault(JSONObject())
+    private fun read() = runCatching { JSONObject(state.readText()) }.getOrNull()
 
     private fun write(o: JSONObject) {
         state.parentFile?.mkdirs()
-        state.writeText(o.toString())
+        val part = File(state.path + ".part")
+        part.writeText(o.toString())
+        Files.move(part.toPath(), state.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    private fun newer(a: JSONObject, b: JSONObject) = a.optLong("t").let { t -> t > b.optLong("t") || (t == b.optLong("t") && a.optString("by") > b.optString("by")) }
+    private fun newer(a: JSONObject, b: JSONObject) = a.optLong("t").let { t -> t > b.optLong("t") || (t > 0 && t == b.optLong("t") && a.optString("by") > b.optString("by")) }
 
     private fun json(v: Any?): Any = when (v) {
         null, JSONObject.NULL -> JSONObject.NULL
