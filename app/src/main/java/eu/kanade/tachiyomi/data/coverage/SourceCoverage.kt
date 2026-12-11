@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.coverage
 import android.app.Application
 import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
+import chimahon.anilist.VolumeCountsLogic
 import eu.kanade.tachiyomi.data.anilist.VolumeCounts
 import eu.kanade.tachiyomi.data.download.FileSize
 import eu.kanade.tachiyomi.network.HttpException
@@ -112,7 +113,7 @@ class SourceCoverage(private val app: Application) {
                 val hit = cached[source.id]
                     ?.takeIf { now - it.fetchedAt < TTL && !(it.volumes.isNotEmpty() && it.files.isEmpty()) }
                 val c = hit ?: gate.withPermit { fetch(entry, source) }.also { save(entry.mediaId, it) }
-                maxVolume(c)?.let { volumeCounts.put(entry.mediaId, it, VolumeCounts.SOURCE_COVERAGE) }
+                maxVolume(c)?.let { volumeCounts.put(entry.mediaId, it, VolumeCountsLogic.SOURCE_COVERAGE) }
                 send(c)
             }
         }
