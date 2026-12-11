@@ -1237,18 +1237,15 @@ object SettingsDictionaryScreen : SearchableSettings {
             AlertDialog(
                 onDismissRequest = { dictToDelete = null },
                 title = { Text(stringResource(MR.strings.pref_dict_delete)) },
-                text = { Text("Delete \"$dictName\"? This cannot be undone.") },
+                text = { Text(if (HachidoriStores.readOnly(HachidoriStores.owner(context))) HachidoriStores.READ_ONLY else "Delete \"$dictName\"? This cannot be undone.") },
                 confirmButton = {
                     TextButton(
+                        enabled = !HachidoriStores.readOnly(HachidoriStores.owner(context)),
                         onClick = {
                             Log.d(TAG, "deleting dictionary: $dictName")
-                            val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
-                            val typeSubdirs = listOf("term", "frequency", "pitch", "kanji").map { File(dictionariesDir, it) }.filter { it.isDirectory }
-                            for (typeDir in typeSubdirs) {
-                                val dictDir = File(typeDir, dictName)
-                                if (dictDir.exists()) {
-                                    dictDir.deleteRecursively()
-                                }
+                            listScope.launch {
+                                runCatching { HachidoriStores.remove(context, dictName) }.onFailure { Log.e(TAG, "delete failed", it) }
+                                loadDictionaryList(context)
                             }
                             val newOrder = orderedDicts.filter { d -> d != dictName }
                             val newEnabled = enabledDicts - dictName
@@ -1260,7 +1257,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                                     dictionaryDisplayModes = newDisplayModes,
                                 )
                             }
-                            loadDictionaryList(context)
                             dictToDelete = null
                         },
                     ) {
@@ -1351,12 +1347,12 @@ object SettingsDictionaryScreen : SearchableSettings {
                                 )
                             }
                             if (HachidoriStores.canFreeOld(storeOwner, oldBytes)) {
-                                TextButton(onClick = { confirmFree = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(HachidoriStores.FREE_LABEL) }
+                                TextButton(onClick = { confirmFree = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(HachidoriStores.freeLabel(oldBytes)) }
                             }
                             if (confirmFree) {
                                 AlertDialog(
                                     onDismissRequest = { confirmFree = false },
-                                    title = { Text(HachidoriStores.FREE_LABEL) },
+                                    title = { Text(HachidoriStores.freeLabel(oldBytes)) },
                                     text = { Text("This deletes kumahon's old copy of your dictionaries from this device. kumapie keeps the ones you use.") },
                                     confirmButton = {
                                         TextButton(onClick = {
@@ -2694,7 +2690,7 @@ internal suspend fun importDictionaryFromStream(
         val tempZip = File(context.cacheDir, "chimahon_import_${System.currentTimeMillis()}.zip")
         try {
             inputStream.use { input -> tempZip.outputStream().use { input.copyTo(it) } }
-            Pair("Imported ${HachidoriStores.importZip(context, tempZip)}.", true)
+            Pair("Imported ${HachidoriStores.importZip(context, tempZip).title}.", true)
         } catch (e: Throwable) {
             Log.e(TAG, "importDictionaryFromStream: exception", e)
             Pair(e.message ?: context.stringResource(MR.strings.unknown_error), false)

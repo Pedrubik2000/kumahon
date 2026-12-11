@@ -81,7 +81,7 @@ class DictionaryRepository(
     /** One prefetch lookup, only on the engine a real lookup set up: false = not warmed or other paths (never rebuild). */
     @Synchronized
     private fun prefetchOne(query: String, paths: DictionaryPaths, languageCode: String): Boolean {
-        engine?.let { e -> runCatching { e.lookup(query, languageCode) }; return true }
+        if (engine != null) return false
         if (session == null || paths != configuredPaths) return false
         runCatching { lookupLocked(query, paths, languageCode, log = false) }
         return true

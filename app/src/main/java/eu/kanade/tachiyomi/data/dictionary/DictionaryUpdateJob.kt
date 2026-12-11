@@ -113,9 +113,9 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
             Log.d(TAG, "Downloading $dictName from $downloadUrl")
             downloadFile(downloadUrl, tempZip)
             val oldRevision = readDictionaryIndex(File(dictionariesDir, dictName))?.revision
-            val title = HachidoriStores.importZip(applicationContext, tempZip)
-            val newRevision = readDictionaryIndex(File(dictionariesDir, title))?.revision
-            Log.d(TAG, "Successfully updated $title (${oldRevision ?: "?"} → ${newRevision ?: "?"})")
+            val imported = HachidoriStores.importZip(applicationContext, tempZip)
+            val newRevision = readDictionaryIndex(File(dictionariesDir, imported.folder))?.revision
+            Log.d(TAG, "Successfully updated ${imported.title} (${oldRevision ?: "?"} → ${newRevision ?: "?"})")
             UpdateResult(true, oldRevision, newRevision)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update $dictName", e)

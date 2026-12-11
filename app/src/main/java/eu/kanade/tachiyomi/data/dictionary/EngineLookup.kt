@@ -16,6 +16,7 @@ class EngineLookup(
 ) : LookupEngine {
     private var ready = false
     private var loaded: String? = null
+    private var seen: Pair<List<String>, Set<String>>? = null
 
     private class Row(val path: String, val enabled: Boolean, val counts: List<Long>)
 
@@ -41,7 +42,20 @@ class EngineLookup(
         loaded = null
     }
 
+    @Synchronized
+    fun <T> exclusive(block: () -> T): T {
+        if (hosting) for (r in rows()) backend.call("hdw_remove_dict", args(r.path))
+        loaded = null
+        try {
+            return block()
+        } finally {
+            loaded = null
+        }
+    }
+
     private fun prepare() {
+        val wanted = profile?.invoke()
+        if (ready && loaded != null && wanted == seen) return
         if (!ready) {
             check(backend.call("hdw_init_storage", args("0")) == "1") { "engine storage did not start" }
             val (language, transforms) = pack()
@@ -56,6 +70,7 @@ class EngineLookup(
         for (r in all) backend.call("hdw_remove_dict", args(r.path))
         for (r in on) r.counts.forEachIndexed { kind, count -> if (count > 0) backend.call("hdw_add_dict", args(r.path, kind.toString(), "0", "0")) }
         loaded = signature
+        seen = wanted
     }
 
     private fun failed(message: String?) = LookupResult2(emptyList(), emptyList(), emptyMap(), message ?: "Lookup failed.")
@@ -79,6 +94,7 @@ class EngineLookup(
         return if (json.startsWith(ERROR)) null else HachidoriJson.kanji(json)
     }
 
+    @Synchronized
     override fun mediaFile(dictName: String, path: String): ByteArray? {
         val size = backend.call("hdw_media", args(dictName, path)).toIntOrNull() ?: 0
         return if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
@@ -138,6 +154,22 @@ object EngineImport {
             .put("termCount", report.optLong("termCount")).put("frequencyCount", report.optLong("frequencyCount"))
             .put("pitchCount", report.optLong("pitchCount")).put("kanjiCount", report.optLong("kanjiCount")).put("isUpdatable", false).put("enabled", true)
         checkNotNull(backend.apply(state.put("dictionaries", JSONArray(listed.filter { it.optString("path") != "/dicts/$folder" } + fresh)))) { "the dictionary list was not saved" }
-        return report
+        return report.put("folder", folder)
+    }
+
+    private fun wipe(backend: DictionaryBackend, path: String) {
+        val kids = runCatching { JSONArray(backend.fs("readdir", path, "", "").removePrefix("ok:")) }.getOrNull()
+        if (kids != null) for (i in 0 until kids.length()) wipe(backend, "$path/${kids.getString(i)}")
+        if (!backend.fs("unlink", path, "", "").startsWith("ok:")) backend.fs("rmdir", path, "", "")
+    }
+
+    fun remove(backend: DictionaryBackend, folder: String) {
+        backend.call("hdw_remove_dict", JSONArray(listOf("/dicts/$folder")).toString())
+        val state = backend.state(null)
+        val rows = state?.optJSONArray("dictionaries")
+        if (state != null && rows != null) {
+            checkNotNull(backend.apply(state.put("dictionaries", JSONArray((0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$folder" })))) { "the dictionary list was not saved" }
+        }
+        wipe(backend, "/dicts/$folder")
     }
 }

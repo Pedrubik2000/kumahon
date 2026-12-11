@@ -17,11 +17,37 @@ object HachidoriStores {
     enum class Owner { KUMAPIE, OWN }
 
     const val READ_ONLY = "kumapie keeps your dictionaries: change them there."
-    const val FREE_LABEL = "Free 1.9 GB (old dictionaries)"
+
+    fun freeLabel(bytes: Long) = if (bytes >= 1_000_000_000) "Free %.1f GB (old dictionaries)".format(bytes / 1e9) else "Free ${maxOf(1, bytes / 1_000_000)} MB (old dictionaries)"
+
+    class OwnerCache(private val probe: () -> Boolean) {
+        @Volatile private var value: Boolean? = null
+        fun get(): Boolean = value ?: probe().also { value = it }
+        fun invalidate() { value = null }
+    }
+
+    private var cache: OwnerCache? = null
+    private var watching = false
 
     fun owner(kumapieInstalled: Boolean) = if (kumapieInstalled) Owner.KUMAPIE else Owner.OWN
 
-    fun owner(context: Context) = owner(HachidoriMode.storeInstalled(context))
+    @Synchronized
+    fun owner(context: Context): Owner {
+        val c = cache ?: OwnerCache { HachidoriMode.storeInstalled(context) }.also { cache = it }
+        if (!watching) {
+            watching = true
+            val filter = android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
+                addAction(android.content.Intent.ACTION_PACKAGE_REMOVED)
+                addAction(android.content.Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            }
+            context.applicationContext.registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(c2: Context, intent: android.content.Intent) { cache?.invalidate() }
+            }, filter)
+        }
+        return owner(c.get())
+    }
 
     fun readOnly(owner: Owner) = owner == Owner.KUMAPIE
 
@@ -35,8 +61,17 @@ object HachidoriStores {
 
     private fun files(context: Context): File = context.getExternalFilesDir(null) ?: context.filesDir
 
-    fun backend(context: Context): DictionaryBackend =
-        if (owner(context) == Owner.KUMAPIE) checkNotNull(HachidoriMode.get(context).backend) else LocalBackend.get(context, ownDir(files(context)))
+    fun backend(context: Context): DictionaryBackend {
+        if (owner(context) == Owner.KUMAPIE) return checkNotNull(HachidoriMode.get(context).backend)
+        migrate(context)
+        return LocalBackend.get(context, ownDir(files(context)))
+    }
+
+    @Synchronized
+    private fun migrate(context: Context) {
+        val (order, enabled) = activeProfile()
+        OldDictionaries.migrate(oldDir(files(context)), ownDir(files(context)), order, enabled)
+    }
 
     fun oldBytes(context: Context) = bytes(oldDir(files(context)))
 
@@ -85,21 +120,27 @@ object HachidoriStores {
 
     fun ownDir(context: Context) = ownDir(files(context))
 
-    suspend fun importZip(context: Context, zip: File): String {
+    data class Imported(val title: String, val folder: String)
+
+    suspend fun importZip(context: Context, zip: File): Imported {
         check(owner(context) == Owner.OWN) { READ_ONLY }
-        val report = EngineImport.import(backend(context), zip)
-        lookupEngine(context).invalidate()
-        val title = report.getString("title")
-        runCatching {
-            Injekt.get<DictionaryPreferences>().profileStore.edit {
-                copy(
-                    dictionaryOrder = if (title in dictionaryOrder) dictionaryOrder else dictionaryOrder + title,
-                    enabledDictionaries = if (enabledDictionaries.isNotEmpty()) enabledDictionaries + title else enabledDictionaries,
-                )
-            }
+        val backend = backend(context)
+        val report = lookupEngine(context).exclusive { EngineImport.import(backend, zip) }
+        val folder = report.getString("folder")
+        Injekt.get<DictionaryPreferences>().profileStore.edit {
+            copy(
+                dictionaryOrder = if (folder in dictionaryOrder) dictionaryOrder else dictionaryOrder + folder,
+                enabledDictionaries = if (enabledDictionaries.isNotEmpty()) enabledDictionaries + folder else enabledDictionaries,
+            )
         }
         if (report.optLong("kanjiCount") > 0 && !FontManager.hasKanjiStrokeFont(context)) kanjiFont(context)
-        return title
+        return Imported(report.getString("title"), folder)
+    }
+
+    fun remove(context: Context, folder: String) {
+        check(owner(context) == Owner.OWN) { READ_ONLY }
+        val backend = backend(context)
+        lookupEngine(context).exclusive { EngineImport.remove(backend, folder) }
     }
 
     private suspend fun kanjiFont(context: Context) {
