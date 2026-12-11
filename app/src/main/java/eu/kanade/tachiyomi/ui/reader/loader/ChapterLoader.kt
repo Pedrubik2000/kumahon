@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.content.Context
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.tachiyomi.data.download.DownloadProvider
+import eu.kanade.tachiyomi.data.sync.HubPlaces
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
@@ -12,6 +14,10 @@ import mihon.core.archive.epubReader
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.interactor.UpdateChapter
+import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.history.interactor.UpsertHistory
+import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergedMangaReference
 import tachiyomi.domain.source.model.StubSource
@@ -19,6 +25,9 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.LocalSource
 import tachiyomi.source.local.io.Format
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import java.util.Date
 
 /**
  * Loader used to retrieve the [PageLoader] for a given chapter.
@@ -72,6 +81,7 @@ class ChapterLoader(
                 ) {
                     chapter.requestedPage = /* SY --> */ page ?: /* SY <-- */ chapter.chapter.last_page_read
                 }
+                if (page == null) applyHub(chapter, pages.size)
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
             } catch (e: Throwable) {
@@ -79,6 +89,19 @@ class ChapterLoader(
                 throw e
             }
         }
+    }
+
+    private suspend fun applyHub(chapter: ReaderChapter, pages: Int) {
+        val id = chapter.chapter.id ?: return
+        val anilist = HubPlaces.anilistId(manga.id)
+        val local = HubPlaces.readAt(manga.id)[id] ?: 0L
+        val hub = HubPlaces.page(manga.title, anilist, chapter.chapter.chapter_number.toDouble(), pages, local) ?: return
+        chapter.chapter.last_page_read = hub
+        chapter.requestedPage = hub
+        chapter.fromHub = hub
+        if (Injekt.get<GetIncognitoState>().await(manga.source)) return
+        Injekt.get<UpdateChapter>().await(ChapterUpdate(id = id, lastPageRead = hub.toLong()))
+        Injekt.get<UpsertHistory>().await(HistoryUpdate(id, Date(HubPlaces.at(manga.title, anilist)), 0))
     }
 
     /**

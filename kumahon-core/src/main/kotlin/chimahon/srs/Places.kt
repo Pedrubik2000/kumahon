@@ -30,4 +30,15 @@ object Places {
                 val r = rs.maxBy { SyncProtocol.toMs(it.at) }
                 SyncProtocol.bookPlace(r.pos, r.len?.takeIf { it > 0 }, r.at)
             }
+
+    fun resume(places: List<JSONObject?>, vol: Double, pages: Int?): Int? {
+        val p = places.filterNotNull()
+            .filter { it.optDouble("vol", -1.0) == vol }
+            .maxByOrNull { SyncProtocol.toMs(it.optLong("at")) } ?: return null
+        val page = p.optInt("page", -1)
+        return page.takeIf { it >= 0 && (pages == null || (it < pages && p.optInt("pages", pages) == pages)) }
+    }
+
+    fun fromHub(hub: JSONObject?, vol: Double, pages: Int?, localAt: Long): Int? =
+        hub?.takeIf { SyncProtocol.toMs(it.optLong("at")) > SyncProtocol.toMs(localAt) }?.let { resume(listOf(it), vol, pages) }
 }
