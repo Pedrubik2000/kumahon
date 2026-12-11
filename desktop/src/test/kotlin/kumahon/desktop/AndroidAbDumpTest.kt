@@ -19,18 +19,20 @@ class AndroidAbDumpTest {
         HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
         val zips = File(base, "zips.txt").readLines().filter { it.isNotBlank() }
         val words = File(base, "words.txt").readLines().filter { it.isNotBlank() }
-        val folders = zips.map { zip ->
+        val folders = zips.map { line ->
+            val zip = line.removePrefix("freq:")
             val target = File(tmp, "in-${File(zip).nameWithoutExtension}").apply { mkdirs() }
             check(HoshiDicts.importDictionary(File(base, zip).absolutePath, target.absolutePath).success) { zip }
-            target.listFiles()!!.first { it.isDirectory }.absolutePath
+            line.startsWith("freq:") to target.listFiles()!!.first { it.isDirectory }.absolutePath
         }
         val session = HoshiDicts.createLookupObject()
         val desktop = try {
-            HoshiDicts.rebuildQuery(session, folders.toTypedArray(), emptyArray(), emptyArray(), emptyArray())
+            HoshiDicts.rebuildQuery(session, folders.filter { !it.first }.map { it.second }.toTypedArray(), folders.filter { it.first }.map { it.second }.toTypedArray(), emptyArray(), emptyArray())
             JSONArray(words.map { LookupDump.json(it, HoshiDicts.lookup(session, it, 20, 25).toList()) })
         } finally {
             HoshiDicts.destroyLookupObject(session)
         }
+        System.getenv("KUMAHON_AB_OUT")?.let { File(it).writeText(desktop.toString()) }
         val android = File(base, "android/lookups.json")
         assumeTrue(android.isFile, "no android\\lookups.json: pull it from the emulator first")
         val theirs = JSONArray(android.readText())

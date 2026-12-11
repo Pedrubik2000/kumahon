@@ -21,13 +21,14 @@ class DictAbDebugReceiver : BroadcastReceiver() {
                 val words = File(base, "words.txt").readLines().filter { it.isNotBlank() }
                 out.deleteRecursively()
                 out.mkdirs()
-                val folders = zips.map { zip ->
+                val folders = zips.map { line ->
+                    val zip = line.removePrefix("freq:")
                     val target = File(out, "in-${File(zip).nameWithoutExtension}").apply { mkdirs() }
                     check(HoshiDicts.importDictionary(File(base, zip).absolutePath, target.absolutePath).success) { zip }
-                    target.listFiles()!!.first { it.isDirectory }.absolutePath
+                    line.startsWith("freq:") to target.listFiles()!!.first { it.isDirectory }.absolutePath
                 }
                 session = HoshiDicts.createLookupObject()
-                HoshiDicts.rebuildQuery(session, folders.toTypedArray(), emptyArray(), emptyArray(), emptyArray())
+                HoshiDicts.rebuildQuery(session, folders.filter { !it.first }.map { it.second }.toTypedArray(), folders.filter { it.first }.map { it.second }.toTypedArray(), emptyArray(), emptyArray())
                 File(out, "lookups.json").writeText(JSONArray(words.map { LookupDump.json(it, HoshiDicts.lookup(session, it, 20, 25).toList()) }).toString())
                 File(out, "DONE").writeText("ok")
             } catch (e: Throwable) {
