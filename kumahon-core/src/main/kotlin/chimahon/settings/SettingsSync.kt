@@ -16,7 +16,7 @@ class SettingsSync(
     companion object {
         const val PART = "settings"
         private const val APP = "kumahon."
-        val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order")
+        val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order", DictProfiles.KEY to "shared.dict_profiles")
         val ANKI = setOf("anki_deck", "anki_model", "anki_field_map", "anki_tags", "anki_dup_check", "anki_dup_scope", "anki_dup_action")
         val ANDROID = SHARED.keys + ANKI + setOf("rd_sources_order", "rd_sources_off")
         val DESKTOP = SHARED.keys
@@ -54,8 +54,8 @@ class SettingsSync(
             val e = theirs.optJSONObject(n) ?: continue
             val m = mine.optJSONObject(n)
             if (m != null && !newer(e, m, n)) continue
-            val v = decode(e.opt("v"))
             val have = values[k]
+            val v = decode(e.opt("v")).let { if (k == DictProfiles.KEY && it is String) DictProfiles.merge(have as? String, it) else it }
             if (!same(json(have), json(v))) {
                 if (!fits(have, v)) continue
                 changes[k] = v

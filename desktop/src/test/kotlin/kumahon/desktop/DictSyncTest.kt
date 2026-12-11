@@ -131,4 +131,51 @@ class DictSyncTest {
         s.remove("B")
         assertEquals(listOf("A"), view(s))
     }
+
+    private fun profilesAnswer(text: String, t: Long = 5) =
+        JSONObject().put("settings", JSONObject().put("shared.dict_profiles", JSONObject().put("v", text).put("t", t).put("by", "tablet")))
+
+    @Test fun profilesCreateRenameAndDeleteTravelAndTheActiveOneIsKept() {
+        val s = store("A", "B")
+        val d = settings(s)
+        d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true}]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":false}]}]"""))
+        assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Novels"), s.profiles())
+        assertEquals(listOf("B", "A-"), s.entriesOf("aaaaaaaaaaaa").map { it.name + (if (it.enabled) "" else "-") })
+        s.setActive("aaaaaaaaaaaa")
+        assertEquals("aaaaaaaaaaaa", DictionaryStore(File(dir, "dictionaries")).activeId())
+        assertEquals(listOf("B", "A-"), view(s))
+        d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Series","order":[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":true}]}]""", t = 9))
+        assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Series"), s.profiles())
+        assertEquals("aaaaaaaaaaaa", s.activeId())
+        d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","gone":true}]""", t = 12))
+        assertEquals(listOf("main" to "Main"), s.profiles())
+        assertEquals("main", s.activeId())
+        val req = JSONObject()
+        d.put(req)
+        assertFalse(req.getJSONObject("settings").keys().asSequence().any { it.contains("active") })
+    }
+
+    @Test fun anOldClientDictOrderGoesToMainOnly() {
+        val s = store("A", "B")
+        s.createProfile("aaaaaaaaaaaa", "Novels")
+        s.setProfileState("aaaaaaaaaaaa", listOf("A", "B"), emptySet())
+        s.setActive("aaaaaaaaaaaa")
+        val d = settings(s)
+        d.take(answer("""[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":false}]"""))
+        assertEquals(listOf("B", "A-"), s.entriesOf("main").map { it.name + (if (it.enabled) "" else "-") })
+        assertEquals(listOf("A", "B"), s.entriesOf("aaaaaaaaaaaa").map { it.name })
+        assertEquals("aaaaaaaaaaaa", s.activeId())
+    }
+
+    @Test fun theSentProfilesListHoldsEveryProfileAndMainStaysShared() {
+        val s = store("A", "B")
+        s.createProfile("aaaaaaaaaaaa", "Novels")
+        s.setProfileState("aaaaaaaaaaaa", listOf("B", "A"), emptySet())
+        val req = JSONObject()
+        settings(s).put(req)
+        val st = req.getJSONObject("settings")
+        val list = org.json.JSONArray(st.getJSONObject("shared.dict_profiles").getString("v"))
+        assertEquals(listOf("main", "aaaaaaaaaaaa"), (0 until list.length()).map { list.getJSONObject(it).getString("id") })
+        assertEquals("""[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true}]""", st.getJSONObject("shared.dict_order").getString("v"))
+    }
 }

@@ -17,6 +17,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 class DictionaryStore(private val root: File) : LookupSource {
+
     private var session: Long? = null
     private var configured = DictionaryPaths()
     private val orderFile = File(root, "order.json")
@@ -78,8 +79,9 @@ class DictionaryStore(private val root: File) : LookupSource {
 
     class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean, val title: String = name)
 
-    fun entries(): List<Entry> {
-        val (order, disabled) = readOrder()
+    fun entries(): List<Entry> = readOrder().let { (order, disabled) -> entries(order, disabled) }
+
+    private fun entries(order: List<String>, disabled: Set<String>): List<Entry> {
         val all = DictionaryLayout.names(root)
         val titles = readTitles()
         val dirs = DictionaryLayout.TYPES.map { File(root, it) }
@@ -129,16 +131,29 @@ class DictionaryStore(private val root: File) : LookupSource {
 
     private fun ordered(o: Pair<List<String>, Set<String>>) = DictionaryLayout.finalNames(DictionaryLayout.names(root), o.first, emptySet()).filter { it !in o.second }
 
-    private fun readOrder(): Pair<List<String>, Set<String>> = runCatching {
-        val j = JSONObject(orderFile.readText())
-        fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
-        strings(j.optJSONArray("dictionaryOrder")) to strings(j.optJSONArray("disabled")).toSet()
-    }.getOrDefault(emptyList<String>() to emptySet())
+    private fun raw(): JSONObject = runCatching { JSONObject(orderFile.readText()) }.getOrDefault(JSONObject())
 
-    private fun writeOrder(order: List<String>, disabled: Set<String>) {
+    private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+
+    private fun slots(j: JSONObject): List<JSONObject> = (0 until (j.optJSONArray("profiles")?.length() ?: 0)).mapNotNull { j.optJSONArray("profiles")!!.optJSONObject(it) }
+
+    fun profiles(): List<Pair<String, String>> = listOf(MAIN to "Main") + slots(raw()).map { it.optString("id") to it.optString("name") }
+
+    fun activeId(): String = raw().optString("active").takeIf { id -> profiles().any { it.first == id } } ?: MAIN
+
+    private fun readState(j: JSONObject, id: String): Pair<List<String>, Set<String>> {
+        val o = if (id == MAIN) j else slots(j).firstOrNull { it.optString("id") == id } ?: JSONObject()
+        return strings(o.optJSONArray("dictionaryOrder")) to strings(o.optJSONArray("disabled")).toSet()
+    }
+
+    private fun readOrder(): Pair<List<String>, Set<String>> = raw().let { readState(it, activeIdOf(it)) }
+
+    private fun activeIdOf(j: JSONObject) = j.optString("active").takeIf { id -> id == MAIN || slots(j).any { it.optString("id") == id } } ?: MAIN
+
+    private fun save(j: JSONObject) {
         root.mkdirs()
         val part = File.createTempFile("order-", ".part", root)
-        part.writeText(JSONObject().put("dictionaryOrder", JSONArray(order)).put("disabled", JSONArray(disabled.toList())).toString())
+        part.writeText(j.toString())
         try {
             Files.move(part.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Exception) {
@@ -146,6 +161,51 @@ class DictionaryStore(private val root: File) : LookupSource {
             throw e
         }
     }
+
+    private fun writeState(id: String, order: List<String>, disabled: Set<String>) {
+        val j = raw()
+        val target = if (id == MAIN) j else slots(j).firstOrNull { it.optString("id") == id } ?: return
+        target.put("dictionaryOrder", JSONArray(order)).put("disabled", JSONArray(disabled.toList()))
+        save(j)
+    }
+
+    private fun writeOrder(order: List<String>, disabled: Set<String>) = writeState(activeIdOf(raw()), order, disabled)
+
+    @Synchronized
+    fun setActive(id: String) {
+        if (profiles().none { it.first == id }) return
+        save(raw().put("active", id))
+    }
+
+    @Synchronized
+    fun createProfile(id: String, name: String) {
+        val j = raw()
+        if (id == MAIN || slots(j).any { it.optString("id") == id }) return
+        val arr = j.optJSONArray("profiles") ?: JSONArray().also { j.put("profiles", it) }
+        arr.put(JSONObject().put("id", id).put("name", name).put("dictionaryOrder", JSONArray()).put("disabled", JSONArray()))
+        save(j)
+    }
+
+    @Synchronized
+    fun renameProfile(id: String, name: String) {
+        val j = raw()
+        slots(j).firstOrNull { it.optString("id") == id }?.let { it.put("name", name); save(j) }
+    }
+
+    @Synchronized
+    fun deleteProfile(id: String) {
+        val j = raw()
+        if (id == MAIN) return
+        val keep = slots(j).filter { it.optString("id") != id }
+        j.put("profiles", JSONArray(keep))
+        if (j.optString("active") == id) j.put("active", MAIN)
+        save(j)
+    }
+
+    @Synchronized
+    fun setProfileState(id: String, names: List<String>, disabled: Set<String>) = writeState(id, names, disabled)
+
+    fun entriesOf(id: String): List<Entry> = readState(raw(), id).let { (order, disabled) -> entries(order, disabled) }
 
     private val titlesFile get() = File(root, "titles.json")
 
@@ -188,6 +248,7 @@ class DictionaryStore(private val root: File) : LookupSource {
     }
 
     companion object {
+        const val MAIN = "main"
         const val MAX_RESULTS = 20
         const val SCAN_LENGTH = 25
     }

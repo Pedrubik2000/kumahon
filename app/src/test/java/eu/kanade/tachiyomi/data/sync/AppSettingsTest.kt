@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.sync
 
 import chimahon.anki.AnkiProfile
+import chimahon.settings.DictOrder
+import chimahon.settings.DictProfiles
 import eu.kanade.tachiyomi.data.track.anilist.dto.AL_YEAR_MS
 import eu.kanade.tachiyomi.data.track.anilist.dto.aloAuthOf
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -93,5 +95,70 @@ class AppSettingsTest {
         assertEquals(listOf("C", "A", "B"), profiles.first { it.id == "m" }.dictionaryOrder)
         assertEquals(setOf("C", "B"), profiles.first { it.id == "m" }.enabledDictionaries)
         assertEquals("o", store.getActiveProfile().id)
+    }
+
+    private fun storeOf(vararg ps: AnkiProfile, active: String = ps.first().id): Pair<chimahon.anki.AnkiProfileStore, () -> String> {
+        var raw = org.json.JSONArray(ps.map { it.toJson() }).toString()
+        var act = active
+        return chimahon.anki.AnkiProfileStore({ raw }, { raw = it }, { act }, { act = it }) to { act }
+    }
+
+    private val disk3 = mapOf("A" to "A", "B" to "B", "C" to "C")
+
+    @Test
+    fun `every tablet profile travels with a stable id and the active one does not`() {
+        val (store, active) = storeOf(
+            AnkiProfile(id = "m", name = "Default", dictionaryOrder = listOf("A", "B", "C")),
+            AnkiProfile(id = "o", name = "Novels", dictionaryOrder = listOf("C", "B", "A"), enabledDictionaries = setOf("C")),
+            active = "o",
+        )
+        val out = AppSettings.profilesOut(store, disk3, noHidden, null)
+        val list = org.json.JSONArray(out)
+        assertEquals(listOf("main", store.getProfiles()[1].syncId), (0 until list.length()).map { list.getJSONObject(it).getString("id") })
+        assertEquals(12, store.getProfiles()[1].syncId.length)
+        assertEquals("Novels", list.getJSONObject(1).getString("name"))
+        assertEquals(out, AppSettings.profilesOut(store, disk3, noHidden, out))
+        assertEquals("o", active())
+        store.setActiveProfile("m")
+        assertEquals(out, AppSettings.profilesOut(store, disk3, noHidden, out))
+    }
+
+    @Test
+    fun `new renamed and deleted profiles arrive and the active one falls back to main`() {
+        val (store, active) = storeOf(AnkiProfile(id = "m", name = "Default", dictionaryOrder = listOf("A", "B", "C"), ankiDeck = "Mine"), active = "m")
+        val v1 = """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Anime","order":[{"t":"C","l":"ja","on":true},{"t":"A","l":"ja","on":false},{"t":"B","l":"ja","on":true}]}]"""
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to v1))
+        val made = store.getProfiles()[1]
+        assertEquals("Anime", made.name)
+        assertEquals("aaaaaaaaaaaa", made.syncId)
+        assertEquals(listOf("C", "A", "B"), made.dictionaryOrder)
+        assertEquals(setOf("C", "B"), made.enabledDictionaries)
+        assertEquals("", made.ankiDeck)
+        assertEquals("Mine", store.getProfiles()[0].ankiDeck)
+        store.setActiveProfile(made.id)
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to v1.replace("Anime", "Series")))
+        assertEquals("Series", store.getProfiles()[1].name)
+        assertEquals(made.id, active())
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","gone":true}]"""))
+        assertEquals(listOf("m"), store.getProfiles().map { it.id })
+        assertEquals("m", store.getActiveProfile().id)
+    }
+
+    @Test
+    fun `an old client dict order changes main only and a local delete leaves a tombstone`() {
+        val (store, active) = storeOf(
+            AnkiProfile(id = "m", name = "Default", dictionaryOrder = listOf("A", "B", "C")),
+            AnkiProfile(id = "o", name = "Novels", dictionaryOrder = listOf("A", "B", "C"), syncId = "aaaaaaaaaaaa"),
+            active = "o",
+        )
+        AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictOrder.KEY to """[{"t":"C","l":"ja","on":true},{"t":"B","l":"ja","on":false}]"""))
+        assertEquals(listOf("C", "B", "A"), store.getProfiles()[0].dictionaryOrder)
+        assertEquals(listOf("A", "B", "C"), store.getProfiles()[1].dictionaryOrder)
+        assertEquals("o", active())
+        val out = AppSettings.profilesOut(store, disk3, noHidden, null)
+        store.deleteProfile("o")
+        val after = AppSettings.profilesOut(store, disk3, noHidden, out)
+        assertEquals(true, after.contains("\"gone\":true"))
+        assertEquals(1, DictProfiles.live(after).size)
     }
 }

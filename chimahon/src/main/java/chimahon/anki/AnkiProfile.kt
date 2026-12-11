@@ -47,6 +47,7 @@ data class AnkiProfile(
      * Empty string means "any / not language-specific".
      */
     val languageCode: String = "",
+    val syncId: String = "",
 ) {
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -73,6 +74,7 @@ data class AnkiProfile(
         put("dictionaryCollapseMode", dictionaryCollapseMode)
         put("dictionaryDisplayModes", JSONObject(dictionaryDisplayModes))
         put("languageCode", languageCode)
+        put("syncId", syncId)
     }
 
     companion object {
@@ -134,6 +136,7 @@ data class AnkiProfile(
                 }
                 ?: emptyMap(),
             languageCode = json.optString("languageCode", ""),
+            syncId = json.optString("syncId", ""),
         )
 
         /**
