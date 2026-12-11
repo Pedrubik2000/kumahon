@@ -105,29 +105,33 @@ class DictionaryPreferences(
             writeProfiles = { rawProfiles().set(it) },
             readActiveId = { rawActiveProfileId().get() },
             writeActiveId = { rawActiveProfileId().set(it) },
-        ).apply {
-            if (getProfiles().isEmpty()) {
-                val legacyDicts = dictionaryOrder().get()
-                    .split(",")
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
+        ).also { migrate(it) }
+    }
 
-                migrateIfEmpty(
-                    defaultName = "Default",
-                    legacyValues = AnkiProfileStore.LegacyAnkiValues(
-                        deck = legacyAnkiDeck().get(),
-                        model = legacyAnkiModel().get(),
-                        fieldMap = legacyAnkiFieldMap().get(),
-                        tags = legacyAnkiDefaultTags().get(),
-                        dupCheck = legacyAnkiDuplicateCheck().get(),
-                        dupScope = legacyAnkiDuplicateScope().get(),
-                        dupAction = legacyAnkiDuplicateAction().get(),
-                        cropMode = legacyAnkiCropMode().get(),
-                    ),
-                    allDictNames = legacyDicts,
-                )
-            }
+    private fun migrate(store: AnkiProfileStore) {
+        if (store.getProfiles().isEmpty() && !store.isCorrupt()) {
+            store.migrateIfEmpty(
+                defaultName = "Default",
+                legacyValues = AnkiProfileStore.LegacyAnkiValues(
+                    deck = legacyAnkiDeck().get(),
+                    model = legacyAnkiModel().get(),
+                    fieldMap = legacyAnkiFieldMap().get(),
+                    tags = legacyAnkiDefaultTags().get(),
+                    dupCheck = legacyAnkiDuplicateCheck().get(),
+                    dupScope = legacyAnkiDuplicateScope().get(),
+                    dupAction = legacyAnkiDuplicateAction().get(),
+                    cropMode = legacyAnkiCropMode().get(),
+                ),
+                allDictNames = dictionaryOrder().get().split(",").map { it.trim() }.filter { it.isNotBlank() },
+            )
         }
+    }
+
+    fun resetBrokenProfiles(): Boolean {
+        val raw = profileStore.resetCorrupt() ?: return false
+        preferenceStore.getString("pref_anki_profiles_broken", "").set(raw)
+        migrate(profileStore)
+        return true
     }
 
     // -------------------------------------------------------------------------

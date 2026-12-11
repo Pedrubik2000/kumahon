@@ -4,6 +4,7 @@ import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiProfileStore
 import chimahon.chardict.CharacterDictionary
 import chimahon.settings.DictOrder
+import chimahon.settings.DictProfiles
 import chimahon.settings.DictTitles
 import chimahon.settings.SettingsSync
 import chimahon.srs.Cards
@@ -45,6 +46,10 @@ object AppSettings {
         return p.copy(dictionaryOrder = all.map { it.id }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.id }.toSet())
     }
 
+    fun ankiOut(store: AnkiProfileStore, recorded: (String) -> Any?): Map<String, Any?> =
+        if (store.getProfiles().isNotEmpty()) ankiOf(store.getActiveProfile())
+        else ankiOf(AnkiProfile("", "")).keys.mapNotNull { k -> recorded(k)?.let { k to it } }.toMap()
+
     fun mainProfile(store: AnkiProfileStore): AnkiProfile = store.getProfiles().firstOrNull() ?: store.getActiveProfile()
 
     fun dictOrderOut(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, recorded: String?): String =
@@ -52,6 +57,52 @@ object AppSettings {
 
     fun applyDictOrder(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, order: String) =
         store.updateProfile(withDictOrder(mainProfile(store), disk, hidden, order))
+
+    fun syncIdOf(store: AnkiProfileStore, p: AnkiProfile): String = if (p.id == store.getProfiles().firstOrNull()?.id) DictProfiles.MAIN else p.syncId
+
+    private fun ensureSyncIds(store: AnkiProfileStore) {
+        for (p in store.getProfiles().drop(1)) if (p.syncId.isBlank()) store.updateProfile(p.copy(syncId = DictProfiles.newId()))
+    }
+
+    fun profilesOut(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, recorded: String?): String = synchronized(store) {
+        ensureSyncIds(store)
+        val local = LinkedHashMap<String, DictProfiles.Local>()
+        for (p in store.getProfiles()) local[syncIdOf(store, p)] = DictProfiles.Local(p.name, dictsOf(p, disk, hidden).filter { it.id in disk && !it.hidden })
+        DictProfiles.outgoing(recorded, local)
+    }
+
+    fun takeDicts(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, changes: Map<String, Any?>, delete: (String) -> Boolean = store::deleteProfile) = synchronized(store) {
+        check(store.getProfiles().isNotEmpty()) { "profile list unreadable" }
+        val text = changes[DictProfiles.KEY] as? String
+        if (text != null) {
+            ensureSyncIds(store)
+            val gone = DictProfiles.gone(text)
+            for (p in store.getProfiles().drop(1)) if (p.syncId in gone) delete(p.id)
+            for (pr in DictProfiles.live(text)) {
+                val have = store.getProfiles()
+                val mine = if (pr.id == DictProfiles.MAIN) have.first() else have.firstOrNull { it.syncId == pr.id }
+                    ?: have.first().copy(id = java.util.UUID.randomUUID().toString(), name = pr.name, syncId = pr.id, dictionaryOrder = emptyList(), enabledDictionaries = emptySet()).also { store.addProfile(it, select = false) }
+                store.updateProfile(withDictOrder(if (pr.id == DictProfiles.MAIN) mine else mine.copy(name = pr.name), disk, hidden, pr.order))
+            }
+        }
+        if (text == null || DictProfiles.order(text, DictProfiles.MAIN) == null) (changes[DictOrder.KEY] as? String)?.let { applyDictOrder(store, disk, hidden, it) }
+    }
+
+    private fun dictValues(app: android.content.Context, profiles: AnkiProfileStore, recorded: (String) -> String?): Map<String, Any?> {
+        val readable = profiles.getProfiles().isNotEmpty()
+        val order = recorded(DictOrder.KEY)
+        val list = recorded(DictProfiles.KEY)
+        return listOfNotNull(
+            (if (readable) dictOrderOut(profiles, disk(app), hidden(app), order) else order)?.let { DictOrder.KEY to it },
+            (if (readable) profilesOut(profiles, disk(app), hidden(app), list) else list)?.let { DictProfiles.KEY to it },
+        ).toMap()
+    }
+
+    fun resetProfiles(app: android.content.Context) {
+        val prefs = Injekt.get<DictionaryPreferences>()
+        if (!prefs.resetBrokenProfiles()) return
+        sync(app).let { it.reset(dictValues(app, prefs.profileStore) { null }, DictOrder.KEY, DictProfiles.KEY) }
+    }
 
     private fun disk(app: android.content.Context): Map<String, String> {
         val types = listOf("term", "frequency", "pitch", "kanji").map { File(File(app.getExternalFilesDir(null), "dictionaries"), it) }
@@ -71,8 +122,8 @@ object AppSettings {
         val profiles by lazy { Injekt.get<DictionaryPreferences>().profileStore }
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
-        fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + mapOf(
-            DictOrder.KEY to dictOrderOut(profiles, disk(app), hidden(app), settings.recorded(DictOrder.KEY) as? String),
+        fun dictValues() = dictValues(app, profiles) { settings.recorded(it) as? String }
+        fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + dictValues() + mapOf(
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
@@ -88,15 +139,16 @@ object AppSettings {
                             "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
                             "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                             "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
-                            DictOrder.KEY -> if (v is String) applyDictOrder(profiles, disk(app), hidden(app), v)
                             "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
                         }
                     }.onFailure { failed += k }
                 }
+                val dicts = changes.filterKeys { it == DictOrder.KEY || it == DictProfiles.KEY }
+                if (dicts.isNotEmpty()) runCatching { takeDicts(profiles, disk(app), hidden(app), dicts, Injekt.get<DictionaryPreferences>()::deleteProfileWithOverrides) }.onFailure { failed += dicts.keys }
                 val anki = changes.filterKeys { it in SettingsSync.ANKI }
                 failed += anki.filterValues { it == null }.keys
                 if (anki.any { it.value != null }) {
-                    runCatching { profiles.updateProfile(withAnki(profiles.getActiveProfile(), anki)) }.onFailure { failed += anki.keys }
+                    runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
                 }
                 failed
             }

@@ -66,8 +66,25 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         private set
     val busy get() = picking || importing != null
 
+    var profiles by mutableStateOf(store.profiles())
+        private set
+    var active by mutableStateOf(store.activeId())
+        private set
+
+    init {
+        store.onSync = ::refresh
+    }
+
     fun refresh() {
         entries = store.entries()
+        profiles = store.profiles()
+        active = store.activeId()
+    }
+
+    suspend fun use(id: String) {
+        if (busy) return
+        withContext(Dispatchers.IO) { store.setActive(id) }
+        refresh()
     }
 
     fun add() {
@@ -181,6 +198,10 @@ fun DictionariesScreen(m: DictionariesModel) {
                     Button("Add dictionaries", primary = true, enabled = !m.busy, click = m::add)
                     Box(Modifier.weight(1f))
                     for ((k, label) in listOf<Pair<String?, String>>(null to "All", "term" to "Term", "frequency" to "Frequency", "pitch" to "Pitch", "kanji" to "Kanji")) Chip(label, m.filter == k) { m.filter = k }
+                }
+                if (m.profiles.size > 1) Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("PROFILE", color = Look.quiet, fontSize = 12.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(end = 8.dp))
+                    for ((id, name) in m.profiles) Chip(name, m.active == id) { sc.launch { m.use(id) } }
                 }
                 if (busy != null) {
                     Text("Importing $busy…", color = Look.quiet, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))

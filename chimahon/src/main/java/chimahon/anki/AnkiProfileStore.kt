@@ -32,6 +32,12 @@ class AnkiProfileStore(
         }.getOrDefault(emptyList())
     }
 
+    fun isCorrupt(): Boolean {
+        val raw = readProfiles().trim()
+        if (raw.isBlank() || raw == "[]") return false
+        return runCatching { JSONArray(raw).let { a -> (0 until a.length()).forEach { AnkiProfile.fromJson(a.getJSONObject(it)) } } }.isFailure
+    }
+
     fun getActiveProfile(): AnkiProfile {
         val profiles = getProfiles()
         if (profiles.isEmpty()) return createFallbackDefault()
@@ -43,12 +49,15 @@ class AnkiProfileStore(
     // Write
     // -------------------------------------------------------------------------
 
+    @Synchronized
     fun saveProfiles(profiles: List<AnkiProfile>) {
+        if (isCorrupt()) return
         val arr = JSONArray()
         profiles.forEach { arr.put(it.toJson()) }
         writeProfiles(arr.toString())
     }
 
+    @Synchronized
     fun setActiveProfile(id: String) {
         writeActiveId(id)
     }
@@ -57,14 +66,16 @@ class AnkiProfileStore(
     // CRUD helpers
     // -------------------------------------------------------------------------
 
-    fun addProfile(profile: AnkiProfile) {
-        val updated = getProfiles() + profile
-        saveProfiles(updated)
-        // Auto-select the new profile
-        writeActiveId(profile.id)
+    @Synchronized
+    fun addProfile(profile: AnkiProfile, select: Boolean = true) {
+        if (isCorrupt()) return
+        saveProfiles(getProfiles() + profile)
+        if (select) writeActiveId(profile.id)
     }
 
+    @Synchronized
     fun updateProfile(profile: AnkiProfile) {
+        if (isCorrupt()) return
         val profiles = getProfiles()
         if (profiles.isEmpty()) {
             saveProfiles(listOf(profile))
@@ -75,11 +86,21 @@ class AnkiProfileStore(
         saveProfiles(updated)
     }
 
-    /**
-     * Deletes the profile with [id].
-     * Returns false (and does nothing) if it is the last profile, so the
-     * caller can show the user an appropriate message.
-     */
+    @Synchronized
+    fun edit(id: String? = null, transform: AnkiProfile.() -> AnkiProfile) {
+        val p = if (id == null) getActiveProfile() else getProfiles().firstOrNull { it.id == id } ?: return
+        updateProfile(p.transform())
+    }
+
+    @Synchronized
+    fun resetCorrupt(): String? {
+        if (!isCorrupt()) return null
+        val raw = readProfiles()
+        writeProfiles("[]")
+        return raw
+    }
+
+    @Synchronized
     fun deleteProfile(id: String): Boolean {
         val profiles = getProfiles()
         if (profiles.size <= 1 || profiles.first().id == id) return false
@@ -103,12 +124,13 @@ class AnkiProfileStore(
      * @param legacyValues  All the old flat preference values
      * @param allDictNames  Ordered list of all dictionary names already on disk
      */
+    @Synchronized
     fun migrateIfEmpty(
         defaultName: String,
         legacyValues: LegacyAnkiValues,
         allDictNames: List<String>,
     ) {
-        if (getProfiles().isNotEmpty()) return
+        if (getProfiles().isNotEmpty() || isCorrupt()) return
 
         val profile = AnkiProfile.createDefault(
             defaultName = defaultName,

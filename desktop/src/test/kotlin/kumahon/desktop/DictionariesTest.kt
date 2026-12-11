@@ -187,4 +187,38 @@ class DictionariesTest {
         shot(m, "pc-dict-error.png")
         assertNotNull(m.error)
     }
+
+    private fun threeProfiles() {
+        fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "NHK Accent" to listOf("pitch"))
+        File(root, "order.json").writeText("""{"dictionaryOrder":["JMdict (English)","Jitendex","NHK Accent"],"disabled":[]}""")
+        DictionaryStore(root).apply {
+            createProfile("aaaaaaaaaaaa", "Novels")
+            setProfileState("aaaaaaaaaaaa", listOf("Jitendex", "JMdict (English)", "NHK Accent"), emptySet())
+            createProfile("bbbbbbbbbbbb", "Anime")
+            setProfileState("bbbbbbbbbbbb", listOf("NHK Accent", "Jitendex", "JMdict (English)"), setOf("JMdict (English)"))
+        }
+    }
+
+    @Test fun theActiveProfilePersistsAndSwitchingChangesTheLookupOrder(): Unit = runBlocking {
+        threeProfiles()
+        val m = model()
+        assertEquals(listOf("main", "aaaaaaaaaaaa", "bbbbbbbbbbbb"), m.profiles.map { it.first })
+        assertEquals("main", m.active)
+        assertEquals(listOf("JMdict (English)", "Jitendex", "NHK Accent"), store!!.list())
+        m.use("aaaaaaaaaaaa")
+        assertEquals("aaaaaaaaaaaa", m.active)
+        assertEquals(listOf("Jitendex", "JMdict (English)", "NHK Accent"), store!!.list())
+        assertEquals("aaaaaaaaaaaa", DictionaryStore(root).activeId())
+        m.use("bbbbbbbbbbbb")
+        assertEquals(listOf("NHK Accent", "Jitendex"), store!!.list())
+        assertEquals(listOf("NHK Accent", "Jitendex", "JMdict (English)"), m.entries.map { it.name })
+        assertEquals("bbbbbbbbbbbb", DictionaryStore(root).activeId())
+    }
+
+    @Test fun pickerWithThreeProfilesRenders() {
+        threeProfiles()
+        val m = model()
+        assertEquals(3, m.profiles.size)
+        shot(m, "pc-profiles.png")
+    }
 }
