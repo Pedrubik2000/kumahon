@@ -82,10 +82,9 @@ class AnkiProfileStore(
      */
     fun deleteProfile(id: String): Boolean {
         val profiles = getProfiles()
-        if (profiles.size <= 1) return false
+        if (profiles.size <= 1 || profiles.first().id == id) return false
         val updated = profiles.filter { it.id != id }
         saveProfiles(updated)
-        // If the active profile was deleted, fall back to the first remaining one.
         if (readActiveId() == id) {
             writeActiveId(updated.first().id)
         }

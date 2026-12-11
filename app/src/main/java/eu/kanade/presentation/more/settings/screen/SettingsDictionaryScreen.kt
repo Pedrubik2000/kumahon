@@ -1066,7 +1066,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                 }
                                 IconButton(
                                     onClick = { showDeleteDialog = activeProfile },
-                                    enabled = profiles.size > 1,
+                                    enabled = profiles.size > 1 && activeProfile.id != profiles.first().id,
                                 ) {
                                     Icon(imageVector = Icons.Outlined.Delete, contentDescription = "Delete")
                                 }
