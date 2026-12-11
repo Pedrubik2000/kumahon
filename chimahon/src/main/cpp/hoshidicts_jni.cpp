@@ -371,7 +371,6 @@ Java_chimahon_HoshiDicts_importDictionary(JNIEnv *env, jobject, jstring zip_path
     args.zip_path = jstring_to_std_string(env, zip_path);
     args.output_dir = jstring_to_std_string(env, output_dir);
 
-    // Create thread with 16 MB stack to handle radix sort's large stack allocations
 #ifdef _WIN32
     struct W { static DWORD WINAPI run(LPVOID p) { import_thread_func(p); return 0; } };
     HANDLE h = CreateThread(nullptr, 16 * 1024 * 1024, W::run, &args, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
@@ -381,7 +380,7 @@ Java_chimahon_HoshiDicts_importDictionary(JNIEnv *env, jobject, jstring zip_path
     pthread_t thread;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);  // 16 MB stack
+    pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);
 
     int rc = pthread_create(&thread, &attr, import_thread_func, &args);
     pthread_attr_destroy(&attr);
@@ -389,7 +388,6 @@ Java_chimahon_HoshiDicts_importDictionary(JNIEnv *env, jobject, jstring zip_path
     if (rc == 0) {
         pthread_join(thread, nullptr);
     } else {
-        // Fallback: run on current thread (risky, but better than silent failure)
         args.result = dictionary_importer::import(args.zip_path, args.output_dir, true);
     }
 #endif

@@ -10,7 +10,7 @@ import java.io.File
 
 class HoshiLookupTest {
     @Test fun importsATinyDictionaryAndDeinflects(@TempDir dir: File): Unit {
-        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\native\build.bat")
+        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\\native\\build.bat")
         HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
         val zip = File(dir, "tiny.zip").apply { writeBytes(HoshiLookupTest::class.java.getResourceAsStream("/tiny-yomitan.zip")!!.use { it.readBytes() }) }
         val out = File(dir, "dicts").apply { mkdirs() }
