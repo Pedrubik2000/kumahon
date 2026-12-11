@@ -1,5 +1,8 @@
 package chimahon.nearby
 
+import java.io.File
+import java.util.zip.ZipFile
+
 object NearbyOrder {
     const val NEARBY = -7001L
     const val NAME = "Nearby device"
@@ -13,10 +16,13 @@ object NearbyOrder {
     fun triedFirst(order: List<Long>, off: Set<Long>, linkSource: Long): Boolean =
         NEARBY !in off && merge(order, listOf(linkSource)).first() == NEARBY
 
-    fun resumeFrom(partLength: Long, size: Long): Long? = when {
-        size <= 0 -> 0
-        partLength == size -> null
-        partLength in 1 until size -> partLength
-        else -> 0
-    }
+    fun partName(device: String, tag: String, anilist: Long, vol: Int): String =
+        "$anilist-$vol-${(device + "|" + tag).hashCode().toUInt()}-${tag.take(16)}.part"
+
+    fun readableZip(file: File): Boolean = runCatching {
+        ZipFile(file).use { z ->
+            z.entries().asSequence().take(3).forEach { e -> if (!e.isDirectory) z.getInputStream(e).use { it.readNBytes(4096) } }
+            true
+        }
+    }.getOrDefault(false)
 }

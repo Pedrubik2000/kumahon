@@ -60,14 +60,6 @@ class NearbyTransfers(private val file: File, private val keep: Int = 20) {
     }.getOrDefault(emptyList())
 
     companion object {
-        fun ago(then: Long, now: Long): String {
-            val min = ((now - then) / 60_000).coerceAtLeast(0)
-            return when {
-                min < 1 -> "just now"
-                min < 60 -> "$min min ago"
-                min < 24 * 60 -> "${min / 60} h ago"
-                else -> "${min / (24 * 60)} d ago"
-            }
-        }
+        fun minutesAgo(then: Long, now: Long): Long = ((now - then) / 60_000).coerceAtLeast(0)
     }
 }

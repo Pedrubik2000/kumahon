@@ -1,8 +1,11 @@
 package chimahon.nearby
 
 import kumahub.srs.hub.HubServer
+import net.greypanther.natsort.CaseInsensitiveSimpleNaturalComparator
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -13,44 +16,49 @@ class NearbyLibrary(
     val chardict: (anilist: Long) -> Pair<String, File>?,
     val chardictOf: (work: String) -> File?,
     val cache: File,
-    val allowed: (device: String) -> Boolean = { true },
-    val sent: (device: String, series: String, vol: Int, size: Long) -> Unit = { _, _, _, _ -> },
+    val sending: (device: String, series: String, vol: Int, size: Long) -> Unit = { _, _, _, _ -> },
 )
 
 object NearbyRoutes {
     val ARCHIVES = setOf("cbz", "cbr", "cb7", "epub", "pdf", "zip")
     const val OCR_FOLDER = ".ocr_cache.json"
     const val OCR_SUFFIX = ".ocr.json"
+    const val KEEP_ZIPS = 2
 
-    class Volume(val file: File, val name: String, val ocr: File?, val series: String = "")
+    class Located(val source: File, val name: String, val series: String, val size: Long, val tag: String, val ocr: File?) {
+        val isDir get() = source.isDirectory
+    }
 
-    private val lock = Any()
+    private val locks = ConcurrentHashMap<String, Any>()
+    private val pages = CaseInsensitiveSimpleNaturalComparator.getInstance<String>()
 
     fun install(server: HubServer, lib: NearbyLibrary) {
-        fun guarded(path: String, block: (HubServer.Call) -> HubServer.Reply) =
-            server.route(path) { c -> if (lib.allowed(c.device)) block(c) else HubServer.Reply(403, ByteArray(0)) }
-        guarded("/have") { c -> HubServer.Reply(200, have(lib, c.query).toString().toByteArray()) }
-        guarded("/vol") { c ->
-            volume(lib, c.query)?.let {
-                lib.sent(c.device, it.series, c.query["vol"]?.toIntOrNull() ?: 0, it.file.length())
-                HubServer.Reply(200, ByteArray(0), file = it.file)
-            } ?: HubServer.Reply(404, ByteArray(0))
+        val none = HubServer.Reply(404, ByteArray(0))
+        server.route("/have") { c -> HubServer.Reply(200, have(lib, c.query).toString().toByteArray()) }
+        server.route("/vol") { c ->
+            val l = locate(lib, c.query)
+            if (l == null) none else {
+                val vol = c.query["vol"]?.toIntOrNull() ?: 0
+                lib.sending(c.device, l.series, vol, l.size)
+                HubServer.Reply(200, ByteArray(0), file = fileOf(lib, c.query["anilist"]?.toLongOrNull() ?: 0, vol, l))
+            }
         }
-        guarded("/ocr") { c -> volume(lib, c.query)?.ocr?.let { HubServer.Reply(200, ByteArray(0), file = it) } ?: HubServer.Reply(404, ByteArray(0)) }
-        guarded("/chardict") { c ->
-            val dir = c.query["work"]?.let(lib.chardictOf)
-            if (dir == null) HubServer.Reply(404, ByteArray(0)) else HubServer.Reply(200, ByteArray(0), file = zipped(lib.cache, "chardict", dir))
+        server.route("/ocr") { c -> locate(lib, c.query)?.ocr?.let { HubServer.Reply(200, ByteArray(0), file = it) } ?: none }
+        server.route("/chardict") { c ->
+            val work = c.query["work"]
+            val dir = work?.let(lib.chardictOf)
+            if (work == null || dir == null) none else HubServer.Reply(200, ByteArray(0), file = zipped(lib.cache, "chardict-${digest(work).take(10)}", tag(dir), dir, 1))
         }
     }
 
     fun have(lib: NearbyLibrary, q: Map<String, String>): JSONObject {
-        val v = volume(lib, q) ?: return JSONObject().put("has", false)
+        val v = locate(lib, q) ?: return JSONObject().put("has", false)
         val cd = q["anilist"]?.toLongOrNull()?.let(lib.chardict)
-        return JSONObject().put("has", true).put("size", v.file.length()).put("name", v.name).put("ocr", v.ocr != null)
+        return JSONObject().put("has", true).put("size", v.size).put("name", v.name).put("tag", v.tag).put("ocr", v.ocr != null)
             .put("chardict", cd != null).put("work", cd?.first ?: "")
     }
 
-    fun volume(lib: NearbyLibrary, q: Map<String, String>): Volume? {
+    fun locate(lib: NearbyLibrary, q: Map<String, String>): Located? {
         val anilist = q["anilist"]?.toLongOrNull() ?: return null
         val vol = q["vol"]?.toIntOrNull() ?: return null
         val dir = lib.titleDir(anilist) ?: return null
@@ -59,26 +67,34 @@ object NearbyRoutes {
                 lib.volumeNumber(dir.name, f.name) == vol
         } ?: return null
         return if (hit.isDirectory) {
-            val zip = zipped(lib.cache, "vol-$anilist-$vol", hit)
-            Volume(zip, hit.name + ".cbz", File(hit, OCR_FOLDER).takeIf { it.length() > 0 }, dir.name)
+            val files = pagesOf(hit)
+            Located(hit, hit.name + ".cbz", dir.name, files.sumOf { it.length() }, tag(hit), File(hit, OCR_FOLDER).takeIf { it.length() > 0 })
         } else {
-            val cbz = hit.extension.equals("cbz", true)
-            Volume(hit, hit.nameWithoutExtension.takeIf { hit.extension.lowercase() == "zip" }?.plus(".cbz") ?: hit.name,
-                if (cbz) File(dir, hit.name + OCR_SUFFIX).takeIf { it.length() > 0 } else null, dir.name)
+            val name = if (hit.extension.lowercase() == "zip") hit.nameWithoutExtension + ".cbz" else hit.name
+            Located(hit, name, dir.name, hit.length(), digest("$name:${hit.length()}:${hit.lastModified()}").take(16),
+                if (hit.extension.equals("cbz", true)) File(dir, hit.name + OCR_SUFFIX).takeIf { it.length() > 0 } else null)
         }
     }
 
-    fun zipped(cache: File, prefix: String, dir: File): File = synchronized(lock) {
+    fun fileOf(lib: NearbyLibrary, anilist: Long, vol: Int, l: Located): File =
+        if (l.isDir) zipped(lib.cache, "vol-$anilist-$vol", l.tag, l.source, KEEP_ZIPS) else l.source
+
+    fun pagesOf(dir: File): List<File> =
+        dir.walkTopDown().filter { it.isFile && !it.name.startsWith('.') }.sortedWith { a, b -> pages.compare(a.relativeTo(dir).invariantSeparatorsPath, b.relativeTo(dir).invariantSeparatorsPath) }.toList()
+
+    fun tag(dir: File): String = digest(pagesOf(dir).joinToString("|") { "${it.relativeTo(dir).invariantSeparatorsPath}:${it.length()}:${it.lastModified()}" }).take(16)
+
+    private fun digest(text: String) = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    fun zipped(cache: File, prefix: String, tag: String, dir: File, keep: Int): File = synchronized(locks.getOrPut(prefix) { Any() }) {
         cache.mkdirs()
-        val files = dir.walkTopDown().filter { it.isFile && !it.name.startsWith('.') }.sortedBy { it.relativeTo(dir).path }.toList()
-        val sig = files.joinToString("|") { "${it.relativeTo(dir).path}:${it.length()}:${it.lastModified()}" }.hashCode().toUInt()
-        val out = File(cache, "$prefix-$sig.zip")
+        val out = File(cache, "$prefix-$tag.zip")
         if (!out.isFile) {
-            cache.listFiles { f -> f.name.startsWith("$prefix-") }?.forEach { it.delete() }
+            cache.listFiles { f -> f.name.startsWith("$prefix-") && f != out }?.forEach { it.delete() }
             val tmp = File(cache, out.name + ".tmp")
             ZipOutputStream(tmp.outputStream().buffered()).use { z ->
                 z.setLevel(Deflater.NO_COMPRESSION)
-                files.forEach { f ->
+                pagesOf(dir).forEach { f ->
                     z.putNextEntry(ZipEntry(f.relativeTo(dir).invariantSeparatorsPath).apply { time = 0 })
                     f.inputStream().use { it.copyTo(z) }
                     z.closeEntry()
@@ -86,6 +102,10 @@ object NearbyRoutes {
             }
             check(tmp.renameTo(out)) { "zip ${out.name}" }
         }
+        out.setLastModified(System.currentTimeMillis())
+        val family = prefix.substringBefore('-') + "-"
+        cache.listFiles { f -> f.name.startsWith(family) && f.name.endsWith(".zip") }.orEmpty()
+            .sortedByDescending { it.lastModified() }.drop(keep).filter { it != out }.forEach { it.delete() }
         out
     }
 }

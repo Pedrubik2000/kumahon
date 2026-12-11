@@ -11,6 +11,8 @@ import chimahon.srs.Cards
 import chimahon.nearby.NearbyHost
 import chimahon.srs.HubHost
 import kotlinx.coroutines.delay
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 /** "Allow <device>? Code NNNN": a kumapie device asks to sync with this device as the main server (Settings > Mining). */
 @Composable
@@ -33,7 +35,7 @@ fun HubPairDialog() {
         text = {
             Text(
                 (if (ask.known) "$device is already paired: Allow replaces its pairing. " else "") +
-                    (if (nearby) "It asks to pair for Nearby device: it can take volumes from this one. " else "It asks to sync with this device. ") + "Its screen shows the code ${ask.code}: allow only if the two codes match.",
+                    (if (nearby) stringResource(MR.strings.nearby_allow_text) else "It asks to sync with this device. ") + "Its screen shows the code ${ask.code}: allow only if the two codes match.",
             )
         },
         confirmButton = { TextButton(onClick = { allow() }) { Text("Allow") } },

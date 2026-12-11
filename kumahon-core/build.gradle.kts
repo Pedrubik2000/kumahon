@@ -13,6 +13,7 @@ dependencies {
     compileOnly(libs.org.json)
     // Japanese splitter (JapaneseModel): the same Sudachi as kumapie; its dictionary is downloaded on first use.
     implementation("com.worksap.nlp:sudachi:0.8.2")
+    implementation(libs.natural.comparator)
     testImplementation(libs.org.json)
     testRuntimeOnly(libs.sqlite.jdbc)
     testImplementation(libs.junit.jupiter)

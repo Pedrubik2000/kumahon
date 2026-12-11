@@ -93,7 +93,6 @@ class SourceCoverage(private val app: Application) {
 
     class SourceRef(val id: Long, val name: String)
 
-    /** [sources] with the Nearby device in its place of the order (first until the person moves it), for the Settings list. */
     fun ordered(includeOff: Boolean = false): List<SourceRef> {
         val found = sources(includeOff)
         val names = found.associate { it.id to it.name }

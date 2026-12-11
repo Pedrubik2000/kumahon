@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.hippo.unifile.UniFile
+import chimahon.nearby.NearbyDevices
 import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
@@ -51,7 +52,9 @@ import tachiyomi.core.metadata.comicinfo.getComicInfo
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.manga.interactor.GetManga
@@ -79,6 +82,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
     private val writer = PackWriter(::checkCancelled)
     private val shelf get() = writer.shelf
+    private var nearbyGot = emptySet<Int>()
 
     /** The series folder, when this run created it: removed when it ends up empty. */
     private var createdSeries: UniFile? = null
@@ -199,6 +203,12 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         // files the person downloaded by hand (content URIs): no Real-Debrid at all, no fallback links
         val uris = inputData.getStringArray(KEY_URIS)?.toList()
         val tokenMissing = uris == null && !onDevice && token.isEmpty()
+        val nearbyPossible = uris == null && inputData.getLong(KEY_MEDIA_ID, 0) > 0 &&
+            inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true && nearbyFirst() && NearbyDevices.paired().isNotEmpty()
+        if (tokenMissing && !nearbyPossible) {
+            done("Set the Real-Debrid API token in Settings > Downloads", error = true)
+            return Result.success(output("No Real-Debrid token"))
+        }
         var titleDir: UniFile? = null // chimahon: outside the try: the dead-link catch reads the volumes already here
         return try {
             checkCancelled()
@@ -233,9 +243,10 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             // chimahon <--
             val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
-            if (mediaId > 0 && uris == null && wanted.isNotEmpty() && nearbyFirst()) {
+            if (nearbyPossible && wanted.isNotEmpty()) {
                 val (dir, got) = nearby(localDir, mediaId, media, hint, wanted, titleDir)
                 titleDir = dir ?: titleDir
+                nearbyGot = got
                 if (got.isNotEmpty()) servedBy = NearbyOrder.NEARBY
                 val all = dir != null && got.isNotEmpty() && (wanted - volumesIn(dir)).isEmpty()
                 if (dir != null && got.isNotEmpty() && (all || tokenMissing)) {
@@ -247,19 +258,21 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                     }
                     syncSeries(folder)
                     if (all) {
-                        done("Added $folder from a nearby device")
+                        done(applicationContext.stringResource(MR.strings.nearby_done, folder))
                         return Result.success(output(delivered = wanted))
                     }
-                    done("$folder: set the Real-Debrid API token in Settings > Downloads for the rest", error = true)
+                    done(applicationContext.stringResource(MR.strings.nearby_token_rest, folder), error = true)
                     return Result.success(output("No Real-Debrid token", delivered = got, missing = wanted - got))
                 }
             }
             if (tokenMissing) {
+                createdSeries?.takeIf { it.listFiles().isNullOrEmpty() }?.delete()
                 done("Set the Real-Debrid API token in Settings > Downloads", error = true)
                 return Result.success(output("No Real-Debrid token"))
             }
+            val remaining = wanted - nearbyGot
             val candidates = if (uris != null) emptyList() else candidates(link)
-            val fallback = Fallback(candidates, wanted, links(mediaId))
+            val fallback = Fallback(candidates, remaining, links(mediaId))
             val first: Int
             val name: String
             val files: List<Pair<String, String>>
@@ -323,7 +336,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val (missing, tried) = fallback.fill(
                 first,
                 fetch = { shelf.held.clear(); fetch(it.second, mangaDir, title) },
-                missingNow = { missingVolumes(wanted, shelf.written.keys, shelf.skipped, volumesIn(mangaDir)) },
+                missingNow = { missingVolumes(remaining, shelf.written.keys, shelf.skipped, volumesIn(mangaDir)) },
             )
             checkCancelled() // chimahon: a cancel during the fetch ends as cancelled, not as "Vol. n missing"
             val reason = if (missing.isEmpty()) null else missingReason(missing, tried.distinct().map(::sourceName), deadSources(), local)
@@ -376,7 +389,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
             done(listOfNotNull(inputData.getString(KEY_NAME), e.message).joinToString(": "), error = true)
-            Result.success(output(e.message, missing = wanted))
+            Result.success(output(e.message, delivered = nearbyGot, missing = wanted - nearbyGot))
         } catch (e: DeadLinkException) {
             logcat(LogPriority.WARN, e) { "Real-Debrid: every link dead: $link" }
             writer.deleteParts()
@@ -403,7 +416,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 logcat(LogPriority.ERROR, e) { "Real-Debrid import failed: $link" }
                 writer.deleteParts() // chimahon: a failed job leaves no .part, as a cancelled one
                 done("Failed: ${e.message}", error = true)
-                Result.success(output(e.message ?: e.javaClass.simpleName))
+                Result.success(output(e.message ?: e.javaClass.simpleName, delivered = nearbyGot))
             }
         } finally {
             stopDeviceTorrent()
@@ -426,8 +439,8 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         val missing = wanted - (known?.let(::volumesIn).orEmpty())
         if (missing.isEmpty()) return known to emptySet()
         fetching = NearbyOrder.NEARBY
-        status("Nearby device")
-        val nearby = NearbyImport(applicationContext, writer, ::status) { bytes, total -> progress(STEP_DOWNLOADING, bytes, total) }
+        status(applicationContext.stringResource(MR.strings.nearby_title))
+        val nearby = NearbyImport(applicationContext, writer, ::status, { bytes, total -> progress(STEP_DOWNLOADING, bytes, total) }, ::checkCancelled)
         val offers = nearby.offers(mediaId, missing)
         if (offers.isEmpty()) return known to emptySet()
         val title = MangaImportUtil.getSafeFolderName(
@@ -455,7 +468,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         val sources = inputData.getLongArray(KEY_FALLBACK_SOURCES) ?: LongArray(0)
         // per fallback "1,2,3"; jobs queued before it existed have none (volumes not known)
         val vols = inputData.getStringArray(KEY_FALLBACK_VOLUMES)?.takeIf { it.size == urls.size }
-        val own = inputData.getIntArray(KEY_VOLUMES)?.toSet()?.ifEmpty { null }
+        val own = (inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty() - nearbyGot).ifEmpty { null }
         return listOf(Candidate(inputData.getLong(KEY_SOURCE, NO_SOURCE), link, own)) +
             sources.zip(urls).mapIndexed { i, (s, u) -> Candidate(s, u, vols?.get(i)?.let { decodeVolumes(it) }) }
     }
@@ -500,7 +513,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             if (bundle) {
                 status("$label: unpacking")
                 progress(STEP_UNPACKING)
-                writer.unpack(file, mangaDir, archiveOf(file), inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true)
+                writer.unpack(file, mangaDir, archiveOf(file), (inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty() - nearbyGot).isNotEmpty())
                 checkCancelled()
             }
         }
@@ -611,7 +624,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             val files = t.file_stats.orEmpty()
             if (files.isNotEmpty()) {
                 // only the files of the wanted volumes: the engine fetches just the pieces that are read
-                val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty()
+                val wanted = inputData.getIntArray(KEY_VOLUMES)?.toSet().orEmpty() - nearbyGot
                 // loose chapter folders or chapter archives: known before a byte is fetched
                 if (wanted.isNotEmpty() && VolumeLabels.areChapters(files.map { it.path })) {
                     val folders = files.map { it.path.substringBeforeLast('/') }.distinct().take(12)
@@ -952,10 +965,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
         private val coverFolders = setOf("表紙", "カバー", "cover", "covers")
 
-        /**
-         * The folder of AniList title [mediaId]: the one of a local series with its AniList track (the one with most
-         * chapters first), else an existing folder named like one of [names]; null = none yet.
-         */
         internal suspend fun titleFolder(localDir: UniFile, mediaId: Long, names: List<String>): UniFile? {
             val folders = localDir.listFiles().orEmpty().filter { it.isDirectory }
             val linked = runCatching {
