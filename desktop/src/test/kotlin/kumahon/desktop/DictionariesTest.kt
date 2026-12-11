@@ -62,7 +62,7 @@ class DictionariesTest {
         val m = model()
         val bad = File(dir, "broken.zip").apply { writeText("not a zip") }
         m.importAll(listOf(bad, zip("tiny-yomitan.zip")))
-        assertTrue(m.error!!.contains("Could not import broken.zip"))
+        assertEquals("Could not import broken.zip: it is not a zip file.", m.error)
         assertEquals(listOf("Tiny"), m.entries.map { it.name })
     }
 
@@ -94,15 +94,65 @@ class DictionariesTest {
         assertFalse(first in store!!.list())
         assertEquals(1, DictionaryStore(root).list().size)
         m.toggle(names.reversed().last())
-        assertTrue(m.entries.count { it.enabled } == 1)
+        assertTrue(m.entries.none { it.enabled })
+        assertTrue(store!!.lookup("é£Ÿã�¹ã�Ÿ").results.isEmpty())
         m.toggle(first)
+        m.toggle(names.reversed().last())
         assertTrue(m.entries.all { it.enabled })
         assertEquals(before, store!!.lookup("食べた").results.size)
     }
 
+    @Test fun removingTheOnlyEnabledOneKeepsTheOthersOff(): Unit = runBlocking {
+        native()
+        val m = model()
+        m.importAll(listOf(zip("tiny-yomitan.zip"), zip("tiny2-yomitan.zip")))
+        val (a, b) = m.entries.map { it.name }
+        m.toggle(a)
+        m.remove(b)
+        assertEquals(listOf(a), m.entries.map { it.name })
+        assertFalse(m.entries.single().enabled)
+        assertTrue(store!!.list().isEmpty())
+        assertTrue(File(root, "order.json").readText().contains("\"disabled\":[\"$a\"]"))
+    }
+
+    @Test fun aMissingOneKeepsItsOnOffAndItsPlace(): Unit = runBlocking {
+        File(root, "term/A").mkdirs()
+        File(root, "term/B").mkdirs()
+        File(root, "order.json").writeText("{\"dictionaryOrder\":[\"A\",\"Gone\",\"B\"],\"disabled\":[\"Gone\"]}")
+        val m = model()
+        m.toggle("B")
+        assertEquals(listOf("A", "Gone", "B"), m.entries.map { it.name })
+        assertFalse(m.entries.first { it.name == "Gone" }.enabled)
+        m.move(0, 99)
+        assertEquals(listOf("Gone", "B", "A"), m.entries.map { it.name })
+        assertTrue(m.entries.first { it.name == "Gone" }.missing)
+        assertFalse(m.entries.first { it.name == "Gone" }.enabled)
+        m.move(0, 1)
+        assertEquals(listOf("Gone", "B", "A"), m.entries.map { it.name })
+        val reread = DictionaryStore(root).entries()
+        assertEquals(listOf("Gone", "B", "A"), reread.map { it.name })
+        assertEquals(listOf(false, false, true), reread.map { it.enabled })
+    }
+
+    @Test fun twoAddsAtOnceOpenOneChooser(): Unit = runBlocking {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var picks = 0
+        store = DictionaryStore(root)
+        val m = DictionariesModel(store!!, CoroutineScope(Dispatchers.Default)) { picks++; latch.await(); emptyList() }
+        m.add()
+        Thread.sleep(200)
+        m.add()
+        Thread.sleep(200)
+        assertTrue(m.busy)
+        latch.countDown()
+        Thread.sleep(300)
+        assertEquals(1, picks)
+        assertFalse(m.busy)
+    }
+
     private fun fake(vararg d: Pair<String, List<String>>) {
         for ((n, types) in d) for (t in types) File(root, "$t/$n").mkdirs()
-        File(root, "order.json").writeText("""{"dictionaryOrder":${d.map { "\"${it.first}\"" } + "\"Gone dictionary\""},"enabledDictionaries":[]}""")
+        File(root, "order.json").writeText("""{"dictionaryOrder":${d.map { "\"${it.first}\"" } + "\"Gone dictionary\""},"disabled":[]}""")
     }
 
     private fun shot(m: DictionariesModel, name: String) {
@@ -122,7 +172,7 @@ class DictionariesTest {
 
     @Test fun listImportingAndErrorRender() {
         fake("JMdict (English)" to listOf("term"), "Jitendex" to listOf("term"), "Innocent Corpus" to listOf("frequency"), "NHK Accent" to listOf("pitch"), "KANJIDIC" to listOf("kanji"), "Sankoku 8" to listOf("term", "frequency"))
-        File(root, "order.json").writeText("""{"dictionaryOrder":["Jitendex","JMdict (English)","Innocent Corpus","NHK Accent","KANJIDIC","Sankoku 8","Gone dictionary"],"enabledDictionaries":["Jitendex","JMdict (English)","Innocent Corpus","NHK Accent","Sankoku 8"]}""")
+        File(root, "order.json").writeText("""{"dictionaryOrder":["Jitendex","JMdict (English)","Innocent Corpus","NHK Accent","KANJIDIC","Sankoku 8","Gone dictionary"],"disabled":["KANJIDIC"]}""")
         val m = model()
         assertEquals(7, m.entries.size)
         assertTrue(m.entries.last().missing)
@@ -131,7 +181,7 @@ class DictionariesTest {
         m.importing = "JMdict_english_2026.zip"
         shot(m, "pc-dict-importing.png")
         m.importing = null
-        m.error = "Could not import notes.zip: Not a Yomitan dictionary: no index.json.\nCheck that it is a Yomitan dictionary (.zip)."
+        m.error = "Could not import notes.zip: it is not a Yomitan dictionary (no index.json)."
         m.confirm = "Sankoku 8"
         shot(m, "pc-dict-error.png")
         assertNotNull(m.error)

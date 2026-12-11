@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,14 +62,24 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     var error by mutableStateOf<String?>(null)
     var filter by mutableStateOf<String?>(null)
     var confirm by mutableStateOf<String?>(null)
+    var picking by mutableStateOf(false)
+        private set
+    val busy get() = picking || importing != null
 
     fun refresh() {
         entries = store.entries()
     }
 
     fun add() {
-        if (importing != null) return
-        scope.launch(Dispatchers.IO) { importAll(pick()) }
+        if (busy) return
+        picking = true
+        scope.launch(Dispatchers.IO) {
+            try {
+                importAll(pick())
+            } finally {
+                picking = false
+            }
+        }
     }
 
     suspend fun importAll(files: List<File>) {
@@ -80,31 +91,35 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
             try {
                 withContext(Dispatchers.IO) { store.import(f) }
             } catch (e: Exception) {
-                failed += "Could not import ${f.name}: ${e.message ?: "unreadable file"}."
+                failed += "Could not import ${f.name}: ${e.message ?: "the file cannot be read"}."
             }
             refresh()
         }
         importing = null
-        if (failed.isNotEmpty()) error = failed.joinToString("\n") + "\nCheck that it is a Yomitan dictionary (.zip)."
+        if (failed.isNotEmpty()) error = failed.joinToString("\n")
     }
 
-    fun remove(name: String) {
+    suspend fun remove(name: String) {
         confirm = null
-        store.remove(name)
+        if (busy) return
+        withContext(Dispatchers.IO) { store.remove(name) }
         refresh()
     }
 
-    fun move(from: Int, to: Int) {
+    suspend fun move(from: Int, to: Int) {
         val names = entries.map { it.name }.toMutableList()
-        if (from !in names.indices || to !in names.indices || from == to) return
-        names.add(to, names.removeAt(from))
-        store.setOrder(names)
+        val last = entries.indexOfLast { !it.missing }
+        val target = to.coerceIn(0, last)
+        if (busy || from !in names.indices || entries[from].missing || from == target) return
+        names.add(target, names.removeAt(from))
+        withContext(Dispatchers.IO) { store.setOrder(names) }
         refresh()
     }
 
-    fun toggle(name: String) {
+    suspend fun toggle(name: String) {
         val e = entries.firstOrNull { it.name == name } ?: return
-        store.setEnabled(name, !e.enabled)
+        if (busy) return
+        withContext(Dispatchers.IO) { store.setEnabled(name, !e.enabled) }
         refresh()
     }
 
@@ -114,6 +129,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
 fun chooseZips(): List<File> {
     val d = FileDialog(null as Frame?, "Add dictionaries", FileDialog.LOAD)
     d.isMultipleMode = true
+    d.file = "*.zip"
     d.setFilenameFilter { _, n -> n.endsWith(".zip", ignoreCase = true) }
     d.isVisible = true
     return d.files.toList()
@@ -151,6 +167,7 @@ private fun Progress() {
 
 @Composable
 fun DictionariesScreen(m: DictionariesModel) {
+    val sc = rememberCoroutineScope()
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 880.dp)) {
             Text("DICTIONARIES", color = Look.quiet, fontSize = 12.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(bottom = 18.dp))
@@ -161,7 +178,7 @@ fun DictionariesScreen(m: DictionariesModel) {
                 Button("Add dictionaries", primary = true, click = m::add)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button("Add dictionaries", primary = true, enabled = busy == null, click = m::add)
+                    Button("Add dictionaries", primary = true, enabled = !m.busy, click = m::add)
                     Box(Modifier.weight(1f))
                     for ((k, label) in listOf<Pair<String?, String>>(null to "All", "term" to "Term", "frequency" to "Frequency", "pitch" to "Pitch", "kanji" to "Kanji")) Chip(label, m.filter == k) { m.filter = k }
                 }
@@ -181,13 +198,12 @@ fun DictionariesScreen(m: DictionariesModel) {
                     Text("Remove $name?", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("This deletes its files from this PC. You can add it again later.", color = Look.quiet, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("Remove", primary = true) { m.remove(name) }
+                        Button("Remove", primary = true, enabled = !m.busy) { sc.launch { m.remove(name) } }
                         Button("Keep") { m.confirm = null }
                     }
                 }
             }
             val list = m.shown
-            val allOn = m.entries.count { it.enabled && !it.missing }
             Column(Modifier.padding(top = 14.dp)) {
                 list.forEachIndexed { i, e ->
                     var drag by remember(e.name) { mutableStateOf(0f) }
@@ -196,12 +212,12 @@ fun DictionariesScreen(m: DictionariesModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(ROW).alpha(if (m.filter == null && !e.missing) 1f else 0.2f).pointerInput(m.filter, e.name, list.size) {
-                                if (m.filter != null || e.missing) return@pointerInput
+                            Modifier.size(ROW).alpha(if (m.filter == null && !e.missing && !m.busy) 1f else 0.2f).pointerInput(m.filter, e.name, list.size, m.busy) {
+                                if (m.filter != null || e.missing || m.busy) return@pointerInput
                                 detectDragGestures(onDragEnd = {
-                                    val to = (i + (drag / ROW.toPx()).roundToInt()).coerceIn(0, list.lastIndex)
+                                    val to = (i + (drag / ROW.toPx()).roundToInt()).coerceIn(0, list.indexOfLast { !it.missing })
                                     drag = 0f
-                                    m.move(i, to)
+                                    sc.launch { m.move(i, to) }
                                 }, onDragCancel = { drag = 0f }) { c, d -> c.consume(); drag += d.y }
                             },
                             contentAlignment = Alignment.Center,
@@ -210,8 +226,8 @@ fun DictionariesScreen(m: DictionariesModel) {
                             Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = if (e.missing) Look.quiet else Look.text)
                             Text(if (e.missing) "Files missing. Remove it and add it again." else e.types.joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                         }
-                        if (!e.missing) Switch(e.enabled, enabled = !(e.enabled && allOn == 1)) { m.toggle(e.name) }
-                        Box(Modifier.size(ROW).clickable { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
+                        if (!e.missing) Switch(e.enabled, enabled = !m.busy) { sc.launch { m.toggle(e.name) } }
+                        Box(Modifier.size(ROW).alpha(if (m.busy) 0.4f else 1f).clickable(enabled = !m.busy) { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
                     }
                 }
             }

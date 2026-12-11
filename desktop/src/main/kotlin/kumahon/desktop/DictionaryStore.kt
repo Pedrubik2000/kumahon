@@ -45,8 +45,8 @@ class DictionaryStore(private val root: File) : LookupSource {
                 dest.deleteRecursively()
                 check(staged.renameTo(dest)) { "Could not place $name in $type" }
             }
-            val (order, enabled) = readOrder()
-            if (name !in order) writeOrder(order + name, if (enabled.isNotEmpty()) enabled + name else enabled)
+            val (order, disabled) = readOrder()
+            if (name !in order) writeOrder(order + name, disabled)
             return name
         } finally {
             tmp.deleteRecursively()
@@ -57,11 +57,10 @@ class DictionaryStore(private val root: File) : LookupSource {
     fun remove(name: String) {
         closeSession()
         for (type in DictionaryLayout.TYPES) File(File(root, type), name).deleteRecursively()
-        val (order, enabled) = readOrder()
-        writeOrder(order - name, enabled - name)
+        val (order, disabled) = readOrder()
+        writeOrder(order - name, disabled - name)
     }
 
-    @Synchronized
     fun list(): List<String> = ordered(readOrder())
 
     @Synchronized
@@ -71,24 +70,19 @@ class DictionaryStore(private val root: File) : LookupSource {
 
     class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean)
 
-    @Synchronized
     fun entries(): List<Entry> {
-        val (order, enabled) = readOrder()
+        val (order, disabled) = readOrder()
         val all = DictionaryLayout.names(root)
-        val shown = DictionaryLayout.finalNames(all, order, emptySet())
-        return (shown + order.filter { it !in all }).map { n ->
-            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, enabled.isEmpty() || n in enabled, n !in all)
+        return (order + all.filter { it !in order }).map { n ->
+            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, n !in disabled, n !in all)
         }
     }
 
     @Synchronized
-    fun setEnabled(name: String, on: Boolean): Boolean {
-        val all = entries().filter { !it.missing }.map { it.name }
-        val now = entries().filter { it.enabled && !it.missing }.map { it.name }.toSet()
-        val next = if (on) now + name else now - name
-        if (next.isEmpty()) return false
-        writeOrder(readOrder().first.ifEmpty { all }, if (next.containsAll(all)) emptySet() else next)
-        return true
+    fun setEnabled(name: String, on: Boolean) {
+        val (order, disabled) = readOrder()
+        val all = DictionaryLayout.names(root)
+        writeOrder(order + all.filter { it !in order }, if (on) disabled - name else disabled + name)
     }
 
     override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
@@ -118,18 +112,20 @@ class DictionaryStore(private val root: File) : LookupSource {
         configured = DictionaryPaths()
     }
 
-    private fun ordered(o: Pair<List<String>, Set<String>>) = DictionaryLayout.finalNames(DictionaryLayout.names(root), o.first, o.second)
+    private fun ordered(o: Pair<List<String>, Set<String>>) = DictionaryLayout.finalNames(DictionaryLayout.names(root), o.first, emptySet()).filter { it !in o.second }
 
     private fun readOrder(): Pair<List<String>, Set<String>> = runCatching {
         val j = JSONObject(orderFile.readText())
         fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
-        strings(j.optJSONArray("dictionaryOrder")) to strings(j.optJSONArray("enabledDictionaries")).toSet()
+        val order = strings(j.optJSONArray("dictionaryOrder"))
+        val legacy = strings(j.optJSONArray("enabledDictionaries")).toSet()
+        order to if (j.has("disabled")) strings(j.optJSONArray("disabled")).toSet() else if (legacy.isEmpty()) emptySet() else (order + DictionaryLayout.names(root)).filter { it !in legacy }.toSet()
     }.getOrDefault(emptyList<String>() to emptySet())
 
-    private fun writeOrder(order: List<String>, enabled: Set<String>) {
+    private fun writeOrder(order: List<String>, disabled: Set<String>) {
         root.mkdirs()
         val part = File.createTempFile("order-", ".part", root)
-        part.writeText(JSONObject().put("dictionaryOrder", JSONArray(order)).put("enabledDictionaries", JSONArray(enabled.toList())).toString())
+        part.writeText(JSONObject().put("dictionaryOrder", JSONArray(order)).put("disabled", JSONArray(disabled.toList())).toString())
         try {
             Files.move(part.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Exception) {
@@ -143,8 +139,8 @@ class DictionaryStore(private val root: File) : LookupSource {
         for (type in DictionaryLayout.TYPES) File(root, type).listFiles { f -> f.name.startsWith(".") && f.name.endsWith(".tmp") }?.forEach { it.deleteRecursively() }
     }
 
-    private fun titleOf(zip: File): String = ZipFile(zip).use { z ->
-        val e = requireNotNull(z.getEntry("index.json")) { "Not a Yomitan dictionary: no index.json" }
+    private fun titleOf(zip: File): String = (runCatching { ZipFile(zip) }.getOrNull() ?: throw IllegalArgumentException("it is not a zip file")).use { z ->
+        val e = requireNotNull(z.getEntry("index.json")) { "it is not a Yomitan dictionary (no index.json)" }
         JSONObject(z.getInputStream(e).readBytes().toString(Charsets.UTF_8)).optString("title")
     }
 

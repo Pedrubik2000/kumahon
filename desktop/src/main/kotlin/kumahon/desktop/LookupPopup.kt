@@ -84,7 +84,7 @@ class LookupHost(
     private val syncLater: () -> Unit,
     private val title: String,
     private val volume: String,
-    val hasDictionaries: () -> Boolean = { true },
+    private val hasDictionaries: () -> Boolean = { true },
     val addDictionaries: () -> Unit = {},
     private val target: ((() -> String) -> MineTarget) = { SrsMineTarget(srs, it) },
 ) {
@@ -94,6 +94,8 @@ class LookupHost(
     var open by mutableStateOf<OcrHit?>(null)
         private set
     val marks = mutableStateMapOf<String, String>()
+    var anyDictionary by mutableStateOf(true)
+        private set
     @Volatile var bounds: Rect? = null
     @Volatile private var epoch = 0
     private val serial = Dispatchers.IO.limitedParallelism(1)
@@ -104,6 +106,7 @@ class LookupHost(
         marks.clear()
         open = hit
         epoch++
+        scope.launch(Dispatchers.IO) { anyDictionary = hasDictionaries() }
         session.push(hit.text, env, false, hit.sentence, hit.offset)
     }
 
@@ -193,7 +196,7 @@ private fun Popup(host: LookupHost, st: LookupState) {
             when {
                 frame == null && st.errorMessage != null -> Text(st.errorMessage!!, color = Look.quiet)
                 frame == null -> Text("Looking up...", color = Look.quiet)
-                frame.results.isEmpty() && host.hasDictionaries() -> Text("No match.", color = Look.quiet)
+                frame.results.isEmpty() && host.anyDictionary -> Text("No match.", color = Look.quiet)
                 frame.results.isEmpty() -> Column {
                     Text("No dictionaries imported yet.", color = Look.quiet)
                     Box(Modifier.padding(top = 12.dp).height(40.dp).background(Look.softOnRaised).clickable { host.addDictionaries() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Add dictionaries", fontWeight = FontWeight.Bold) }
