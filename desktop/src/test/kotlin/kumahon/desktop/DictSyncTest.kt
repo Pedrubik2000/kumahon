@@ -12,12 +12,7 @@ import java.io.File
 class DictSyncTest {
     @TempDir lateinit var dir: File
 
-    private fun store(vararg names: String): DictionaryStore {
-        val root = File(dir, "dictionaries")
-        for (n in names) File(root, "term/$n").mkdirs()
-        if (names.isNotEmpty()) File(root, "order.json").writeText("{\"dictionaryOrder\":[${names.joinToString(",") { "\"$it\"" }}],\"disabled\":[]}")
-        return DictionaryStore(root)
-    }
+    private fun store(vararg names: String): DictionaryStore = HdTest.store(dir, HdTest.names(*names))
 
     private fun settings(s: DictionaryStore, clock: Long = 100) = DesktopSettings(File(dir, "data").apply { mkdirs() }, { "pc" }, { clock }, s)
 
@@ -31,7 +26,7 @@ class DictSyncTest {
         val d = settings(s)
         d.take(answer("""[{"t":"C","l":"ja","on":true},{"t":"A","l":"ja","on":false},{"t":"X","l":"ja","on":true}]"""))
         assertEquals(listOf("C", "B", "A-", "X?"), view(s))
-        assertTrue(File(dir, "dictionaries/order.json").readText().contains("\"X\""))
+        assertTrue(File(dir, "hachidori/profiles.json").readText().contains("\"X\""))
     }
 
     @Test fun thePcSendsItsOrderBackAsTheSameString() {
@@ -107,15 +102,6 @@ class DictSyncTest {
         assertEquals(listOf("A?", "B", "C", "D?"), view(s))
     }
 
-    @Test fun theIndexTitleNotTheFolderTravels() {
-        val s = store("Jit [old]", "B")
-        File(dir, "dictionaries/term/Jit [old]/index.json").writeText("""{"title":"Jit [new]"}""")
-        val d = settings(s)
-        assertEquals("""[{"t":"Jit [new]","l":"ja","on":true},{"t":"B","l":"ja","on":true}]""", sentValue(d).first)
-        d.take(answer("""[{"t":"B","l":"ja","on":true},{"t":"Jit [new]","l":"ja","on":false}]"""))
-        assertEquals(listOf("B", "Jit [old]-"), view(s))
-    }
-
     @Test fun anAllOffListKeepsTheFirstPresentOneOn() {
         val s = store("A", "B")
         val d = settings(s)
@@ -142,7 +128,7 @@ class DictSyncTest {
         assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Novels"), s.profiles())
         assertEquals(listOf("B", "A-"), s.entriesOf("aaaaaaaaaaaa").map { it.name + (if (it.enabled) "" else "-") })
         s.setActive("aaaaaaaaaaaa")
-        assertEquals("aaaaaaaaaaaa", DictionaryStore(File(dir, "dictionaries")).activeId())
+        assertEquals("aaaaaaaaaaaa", DictionaryStore(File(dir, "hachidori")).activeId())
         assertEquals(listOf("B", "A-"), view(s))
         d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Series","order":[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":true}]}]""", t = 9))
         assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Series"), s.profiles())
@@ -184,12 +170,12 @@ class DictSyncTest {
         val d = settings(s)
         d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""))
         val first = JSONObject().also { d.put(it) }.getJSONObject("settings").getJSONObject("shared.dict_profiles").getString("v")
-        File(dir, "dictionaries/order.json").writeText("{broken")
+        File(dir, "hachidori/profiles.json").writeText("{broken")
         val sent = JSONObject().also { d.put(it) }.getJSONObject("settings")
         assertEquals(first, sent.getJSONObject("shared.dict_profiles").getString("v"))
         assertFalse(sent.getJSONObject("shared.dict_profiles").getString("v").contains("gone"))
         assertTrue(d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"bbbbbbbbbbbb","name":"New","order":[]}]""", t = 9)).isEmpty())
-        assertEquals("{broken", File(dir, "dictionaries/order.json").readText())
+        assertEquals("{broken", File(dir, "hachidori/profiles.json").readText())
     }
 
     @Test fun theOpenPickerFollowsAProfileThatArrivesBySync(): Unit = kotlinx.coroutines.runBlocking {

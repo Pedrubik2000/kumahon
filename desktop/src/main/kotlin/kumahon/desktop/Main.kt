@@ -32,7 +32,7 @@ fun firstGoodInterval(): Int {
 }
 
 /** One store and one sync per process, in [dir] (`srs\ja.db`, `peer.properties`); [model] = this computer's name. */
-class Backend(private val dir: File, model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "dictionaries"))) {
+class Backend(private val dir: File, model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "hachidori"), HachidoriHost.client(dir), File(dir, "dictionaries"))) {
     val srs = Srs(JdbcSqlDb(File(dir, "srs/ja.db").also { it.parentFile.mkdirs() }), model)
     val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
     val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() }, dictionaries = dict)
@@ -51,7 +51,6 @@ fun main() {
     data.mkdirs()
     val lock = java.nio.channels.FileChannel.open(File(data, "kumahon.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE).tryLock() ?: return
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { lock.release() } })
-    HoshiLoader.install(data)
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)

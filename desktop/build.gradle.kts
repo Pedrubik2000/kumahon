@@ -13,6 +13,7 @@ kotlin {
 dependencies {
     implementation(projects.kumahonCore)
     implementation(projects.kumahonOcr)
+    implementation(project(":hachidori-pc"))
     implementation(libs.org.json)
     implementation(libs.sqlite.jdbc)
     implementation(libs.jna)
@@ -24,23 +25,26 @@ dependencies {
 
 tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") }.configureEach {
     doFirst {
-        listOf("archive.dll", "hoshidicts_jni.dll").forEach {
-            check(file("src/main/resources/native/$it").isFile) { "$it is missing: run desktop/native/build.bat and libarchive.bat" }
+        listOf("archive.dll", "hachidori_native.dll").forEach {
+            check(file("src/main/resources/native/$it").isFile) { "$it is missing: run libarchive.bat and copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win" }
         }
     }
 }
 
 tasks.test {
     useJUnitPlatform()
+    jvmArgs("-Xss16m")
     System.getProperty("kumahon.shots")?.let { systemProperty("kumahon.shots", it) }
 }
 
 compose.desktop {
     application {
         mainClass = "kumahon.desktop.MainKt"
+        jvmArgs += "-Xss16m"
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "kumahon"
+            modules("jdk.httpserver")
         }
     }
 }

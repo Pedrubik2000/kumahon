@@ -1,74 +1,97 @@
 package kumahon.desktop
 
-import chimahon.DictionaryLayout
-import chimahon.DictionaryPaths
-import chimahon.HoshiDicts
-import chimahon.settings.DictTitles
-import chimahon.LookupResult2
 import chimahon.LookupResult
+import chimahon.LookupResult2
+import chimahon.lookup.HachidoriJson
 import chimahon.lookup.LookupSource
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
-class DictionaryStore(private val root: File) : LookupSource {
+class DictionaryStore(private val root: File, private val hd: HdClient? = null, legacy: File? = null) : LookupSource {
 
-    private var session: Long? = null
-    private var configured = DictionaryPaths()
-    private val orderFile = File(root, "order.json")
+    private val orderFile = File(root, "profiles.json")
 
     @Volatile var onSync: () -> Unit = {}
 
+    @Volatile private var dirty = true
+
+    init {
+        val old = legacy?.let { File(it, "order.json") }
+        if (old != null && old.isFile && !orderFile.exists()) {
+            root.mkdirs()
+            Files.move(old.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        }
+    }
+
     fun readable(): Boolean = !orderFile.exists() || runCatching { JSONObject(orderFile.readText()) }.isSuccess
+
+    private class Row(val name: String, val json: JSONObject) {
+        val title: String get() = json.optString("title", name)
+        val counts get() = listOf("termCount", "frequencyCount", "pitchCount", "kanjiCount").map { json.optLong(it) }
+        val types get() = listOf("term", "frequency", "pitch", "kanji").filterIndexed { i, _ -> counts[i] > 0 }
+    }
+
+    private fun installed(): List<Row> {
+        val st = runCatching { hd?.state(null) }.getOrNull() ?: return emptyList()
+        val a = st.optJSONArray("dictionaries") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.optString("path").removePrefix("/dicts/"), it) }
+    }
 
     @Synchronized
     fun import(zip: File): String {
-        closeSession()
-        root.mkdirs()
-        clearLeftovers()
-        val tmp = Files.createTempDirectory(root.toPath(), ".import").toFile()
-        try {
-            val title = titleOf(zip)
-            val name = safeName(title)
-            val source = File(tmp, "in.zip")
-            retitle(zip, name, source)
-            val out = File(tmp, "out").apply { mkdirs() }
-            val r = HoshiDicts.importDictionary(source.absolutePath, out.absolutePath)
-            require(r.success) { r.title.ifBlank { "Import failed" } }
-            val built = out.listFiles()!!.first { it.isDirectory }
-            val types = listOf("term" to r.termCount, "frequency" to r.freqCount, "pitch" to r.pitchCount, "kanji" to r.kanjiCount).filter { it.second > 0 }
-            require(types.isNotEmpty()) { "Dictionary has no recognizable entries" }
-            for ((type, _) in types) {
-                val typeDir = File(root, type).apply { mkdirs() }
-                val staged = File(typeDir, ".$name.tmp")
-                staged.deleteRecursively()
-                built.copyRecursively(staged, overwrite = true)
-                val dest = File(typeDir, name)
-                dest.deleteRecursively()
-                check(staged.renameTo(dest)) { "Could not place $name in $type" }
-            }
-            val (order, disabled) = readOrder()
-            writeOrder(if (name in order) order else order + name, disabled - name)
-            if (name != title) writeTitles(readTitles() + (name to title))
-            return name
-        } finally {
-            tmp.deleteRecursively()
-        }
+        val c = checkNotNull(hd) { "The dictionary engine is not running." }
+        unload()
+        val before = folders(c)
+        val stage = "import-${System.nanoTime()}.zip"
+        c.stage(zip, stage)
+        val report = try { JSONObject(c.call("hdw_import", "/$stage", "/dicts", "0")) } finally { runCatching { c.fs("unlink", "/$stage") } }
+        require(report.optBoolean("success")) { report.optString("error").ifBlank { report.optString("title").ifBlank { "Import failed" } } }
+        val title = report.getString("title")
+        val folder = (folders(c) - before).firstOrNull() ?: folders(c).first { it == title }
+        val st = c.state(null) ?: JSONObject().put("schemaVersion", 1).put("revision", -1).put("groups", JSONArray())
+        val rows = st.optJSONArray("dictionaries") ?: JSONArray()
+        val fresh = JSONObject().put("path", "/dicts/$folder").put("title", title).put("language", "ja").put("revision", "")
+            .put("termCount", report.optLong("termCount")).put("frequencyCount", report.optLong("frequencyCount"))
+            .put("pitchCount", report.optLong("pitchCount")).put("kanjiCount", report.optLong("kanjiCount")).put("isUpdatable", false).put("enabled", true)
+        val keep = (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$folder" }
+        c.apply(st.put("dictionaries", JSONArray(keep + fresh)))
+        val (order, disabled) = readOrder()
+        writeOrder(if (folder in order) order else order + folder, disabled - folder)
+        return folder
+    }
+
+    private fun folders(c: HdClient): Set<String> = c.fs("readdir", "/dicts").removePrefix("ok:").let { runCatching { JSONArray(it) }.getOrNull() }
+        ?.let { a -> (0 until a.length()).map { a.getString(it) }.filter { !it.startsWith(".") && it != "dictionaries.json" }.toSet() }.orEmpty()
+
+    private fun unload() {
+        val c = hd ?: return
+        runCatching { for (r in installed()) c.call("hdw_remove_dict", "/dicts/${r.name}") }
+        loaded = null
+        dirty = true
+    }
+
+    private fun wipe(c: HdClient, path: String) {
+        val kids = c.fs("readdir", path).removePrefix("ok:").let { runCatching { JSONArray(it) }.getOrNull() }
+        if (kids != null) for (i in 0 until kids.length()) wipe(c, "$path/${kids.getString(i)}")
+        if (!c.fs("unlink", path).startsWith("ok:")) c.fs("rmdir", path)
     }
 
     @Synchronized
     fun remove(name: String) {
-        closeSession()
-        for (type in DictionaryLayout.TYPES) File(File(root, type), name).deleteRecursively()
+        val c = hd ?: return
+        unload()
+        val st = c.state(null)
+        if (st != null) {
+            val rows = st.optJSONArray("dictionaries") ?: JSONArray()
+            c.apply(st.put("dictionaries", JSONArray((0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$name" })))
+        }
+        runCatching { wipe(c, "/dicts/$name") }
         val (order, disabled) = readOrder()
-        writeTitles(readTitles() - name)
+        val here = installed().map { it.name }
         val left = order - name
-        val here = DictionaryLayout.names(root)
         val on = left.filter { it in here && it !in disabled }
         val first = left.firstOrNull { it in here }
         writeOrder(left, if (on.isEmpty() && first != null) disabled - first - name else disabled - name)
@@ -86,11 +109,10 @@ class DictionaryStore(private val root: File) : LookupSource {
     fun entries(): List<Entry> = readOrder().let { (order, disabled) -> entries(order, disabled) }
 
     private fun entries(order: List<String>, disabled: Set<String>): List<Entry> {
-        val all = DictionaryLayout.names(root)
-        val titles = readTitles()
-        val dirs = DictionaryLayout.TYPES.map { File(root, it) }
-        return (order + all.filter { it !in order }).map { n ->
-            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, n !in disabled, n !in all, if (n !in all) n else titles[n] ?: DictTitles.of(dirs, n) ?: n)
+        val rows = installed().associateBy { it.name }
+        return (order + rows.keys.filter { it !in order }).distinct().map { n ->
+            val r = rows[n]
+            Entry(n, r?.types.orEmpty(), n !in disabled, r == null, r?.title ?: n)
         }
     }
 
@@ -100,7 +122,7 @@ class DictionaryStore(private val root: File) : LookupSource {
     @Synchronized
     fun setEnabled(name: String, on: Boolean): Boolean {
         val (order, disabled) = readOrder()
-        val all = DictionaryLayout.names(root)
+        val all = installed().map { it.name }
         if (!on && all.none { it != name && it !in disabled }) return false
         writeOrder(order + all.filter { it !in order }, if (on) disabled - name else disabled + name)
         return true
@@ -111,29 +133,43 @@ class DictionaryStore(private val root: File) : LookupSource {
     override suspend fun checkExisting(expressions: List<String>) = emptySet<String>()
 
     @Synchronized
-    override fun lookup(query: String) = LookupResult2(terms(query), emptyList(), emptyMap(), null)
-
-    private fun terms(text: String): List<LookupResult> {
-        val paths = DictionaryLayout.paths(root, ordered(readOrder()))
-        if (paths.termPaths.isEmpty()) return emptyList()
-        val s = session ?: HoshiDicts.createLookupObject().also { session = it }
-        if (paths != configured) {
-            HoshiDicts.rebuildQuery(s, paths.termPaths.toTypedArray(), paths.freqPaths.toTypedArray(), paths.pitchPaths.toTypedArray(), paths.kanjiPaths.toTypedArray())
-            configured = paths
+    override fun lookup(query: String): LookupResult2 {
+        val c = hd ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), "The dictionary engine is not running.")
+        return try {
+            prepare(c)
+            HachidoriJson.lookup(c.call("hdw_lookup", query, MAX_RESULTS.toString(), SCAN_LENGTH.toString(), LANGUAGE), c.call("hdw_styles"))
+        } catch (e: Exception) {
+            LookupResult2(emptyList(), emptyList(), emptyMap(), e.message ?: e.toString())
         }
-        return HoshiDicts.lookup(s, text, MAX_RESULTS, SCAN_LENGTH).toList()
     }
 
-    @Synchronized
-    fun close() = closeSession()
-
-    private fun closeSession() {
-        session?.let(HoshiDicts::destroyLookupObject)
-        session = null
-        configured = DictionaryPaths()
+    private fun prepare(c: HdClient) {
+        if (!dirty && loaded?.first == c) return
+        if (engineReady != c) {
+            check(c.call("hdw_init_storage", "0") == "1") { "engine storage did not start" }
+            val (language, transforms) = HachidoriHost.language("ja")
+            check(c.call("hdw_language_load", language, transforms) == "1") { "language pack did not load" }
+            engineReady = c
+        }
+        val rows = installed().associateBy { it.name }
+        val names = ordered(readOrder()).filter { it in rows }
+        val signature = names.joinToString("|") { n -> n + rows.getValue(n).counts }
+        if (loaded?.first != c || loaded?.second != signature) {
+            for (r in rows.values) c.call("hdw_remove_dict", "/dicts/${r.name}")
+            for (n in names) rows.getValue(n).counts.forEachIndexed { kind, count -> if (count > 0) c.call("hdw_add_dict", "/dicts/$n", kind.toString(), "0", "0") }
+            loaded = c to signature
+        }
+        dirty = false
     }
 
-    private fun ordered(o: Pair<List<String>, Set<String>>) = DictionaryLayout.finalNames(DictionaryLayout.names(root), o.first, emptySet()).filter { it !in o.second }
+    fun close() {
+        dirty = true
+    }
+
+    private fun ordered(o: Pair<List<String>, Set<String>>): List<String> {
+        val all = installed().map { it.name }
+        return (o.first.filter { it in all } + all.filter { it !in o.first }).filter { it !in o.second }
+    }
 
     private fun raw(): JSONObject = runCatching { JSONObject(orderFile.readText()) }.getOrDefault(JSONObject())
 
@@ -156,13 +192,29 @@ class DictionaryStore(private val root: File) : LookupSource {
 
     private fun save(j: JSONObject) {
         root.mkdirs()
-        val part = File.createTempFile("order-", ".part", root)
+        val part = File.createTempFile("profiles-", ".part", root)
         part.writeText(j.toString())
         try {
             Files.move(part.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Exception) {
             part.delete()
             throw e
+        }
+        dirty = true
+        project()
+    }
+
+    private fun project() {
+        val c = hd ?: return
+        runCatching {
+            val st = c.state(null) ?: return
+            val rows = st.optJSONArray("dictionaries") ?: return
+            val byName = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.optString("path").removePrefix("/dicts/") }
+            val (order, disabled) = readOrder()
+            val full = order.filter { it in byName } + byName.keys.filter { it !in order }
+            val next = full.distinct().map { n -> byName.getValue(n).put("enabled", n !in disabled) }
+            val same = next.map { it.optString("path") } == (0 until rows.length()).map { rows.getJSONObject(it).optString("path") }
+            if (!same || next.any { n -> n.optBoolean("enabled") != (n.optString("path").removePrefix("/dicts/") !in disabled) }) c.apply(st.put("dictionaries", JSONArray(next)))
         }
     }
 
@@ -211,49 +263,13 @@ class DictionaryStore(private val root: File) : LookupSource {
 
     fun entriesOf(id: String): List<Entry> = readState(raw(), id).let { (order, disabled) -> entries(order, disabled) }
 
-    private val titlesFile get() = File(root, "titles.json")
-
-    private fun readTitles(): Map<String, String> = runCatching { JSONObject(titlesFile.readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
-
-    private fun writeTitles(m: Map<String, String>) {
-        root.mkdirs()
-        val part = File.createTempFile("titles-", ".part", root)
-        part.writeText(JSONObject(m).toString())
-        Files.move(part.toPath(), titlesFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-    }
-
-    private fun clearLeftovers() {
-        root.listFiles { f -> f.name.startsWith(".import") }?.forEach { it.deleteRecursively() }
-        for (type in DictionaryLayout.TYPES) File(root, type).listFiles { f -> f.name.startsWith(".") && f.name.endsWith(".tmp") }?.forEach { it.deleteRecursively() }
-    }
-
-    private fun titleOf(zip: File): String = (runCatching { ZipFile(zip) }.getOrNull() ?: throw IllegalArgumentException("it is not a zip file")).use { z ->
-        val e = requireNotNull(z.getEntry("index.json")) { "it is not a Yomitan dictionary (no index.json)" }
-        JSONObject(z.getInputStream(e).readBytes().toString(Charsets.UTF_8)).optString("title")
-    }
-
-    private fun safeName(title: String): String {
-        val name = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trimEnd('.', ' ')
-        require(name.isNotEmpty() && name != "." && name != "..") { "Unusable dictionary title: $title" }
-        return name
-    }
-
-    private fun retitle(from: File, name: String, to: File) {
-        ZipFile(from).use { z ->
-            ZipOutputStream(to.outputStream()).use { out ->
-                for (e in z.entries()) {
-                    out.putNextEntry(ZipEntry(e.name))
-                    val bytes = z.getInputStream(e).readBytes()
-                    out.write(if (e.name == "index.json") JSONObject(bytes.toString(Charsets.UTF_8)).put("title", name).toString().toByteArray() else bytes)
-                    out.closeEntry()
-                }
-            }
-        }
-    }
-
     companion object {
         const val MAIN = "main"
         const val MAX_RESULTS = 20
         const val SCAN_LENGTH = 25
+        private const val LANGUAGE = """{"language":"ja"}"""
+
+        @Volatile private var loaded: Pair<HdClient, String>? = null
+        @Volatile private var engineReady: HdClient? = null
     }
 }
