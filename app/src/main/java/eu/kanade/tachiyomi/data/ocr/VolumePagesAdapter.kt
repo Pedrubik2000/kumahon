@@ -16,7 +16,7 @@ fun UniFile.volumePages(context: Context): VolumePages? = when {
 class DirectoryPages(volumeDir: UniFile) : VolumePages {
     private val files: List<UniFile> = PageNames.order(
         volumeDir.listFiles()
-            ?.filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { it.openInputStream() }) }
+            ?.filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.findImageType { it.openInputStream() } != null) }
             ?: emptyList(),
     ) { it.name.orEmpty() }
 
@@ -32,7 +32,7 @@ class CbzPages(context: Context, cbz: UniFile) : VolumePages {
     private val entries: List<String> = archive.useEntries { all ->
         PageNames.order(
             all
-                .filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { archive.getInputStream(it.name)!! }) }
+                .filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.findImageType { archive.getInputStream(it.name)!! } != null) }
                 .map { it.name }
                 .toList(),
         ) { it }

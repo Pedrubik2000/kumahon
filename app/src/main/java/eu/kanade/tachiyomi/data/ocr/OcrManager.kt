@@ -4,12 +4,11 @@ import android.content.Context
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrLanguage
 import chimahon.ocr.toTextBlocks
-import com.hippo.unifile.UniFile
+import chimahon.volume.VolumePages
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
-import mihon.core.archive.archiveReader
-import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
@@ -442,7 +439,7 @@ class OcrManager(
             }
 
             var failedPages = 0
-            val pageCount = imageProvider.pageCount
+            val pageCount = imageProvider.count
             if (pageCount <= 0) {
                 imageProvider.close()
                 logcat(LogPriority.WARN) { "OcrManager: no pages available for chapter ${chapter.name}" }
@@ -490,22 +487,9 @@ class OcrManager(
                     }
 
                     val bytes = try {
-                        imageProvider.getPageBytes(pageIndex)
+                        imageProvider.bytes(pageIndex)
                     } catch (e: Exception) {
                         logcat(LogPriority.WARN, e) { "OcrManager: failed to read image for page $pageIndex" }
-                        failedPages++
-                        updateStoredTask(chapterId) {
-                            it.copy(
-                                currentPage = pageIndex + 1,
-                                totalPages = pageCount,
-                                status = OcrQueueStatus.PROCESSING,
-                            )
-                        }
-                        continue
-                    }
-
-                    if (bytes == null) {
-                        logcat(LogPriority.WARN) { "OcrManager: null bytes for page $pageIndex" }
                         failedPages++
                         updateStoredTask(chapterId) {
                             it.copy(
@@ -598,7 +582,7 @@ class OcrManager(
         manga: Manga,
         chapter: Chapter,
         source: Source,
-    ): ChapterImageProvider? {
+    ): VolumePages? {
         val chapterDir = downloadProvider.findChapterDir(
             chapter.name,
             chapter.scanlator,
@@ -607,91 +591,21 @@ class OcrManager(
             source,
         )
 
-        return when {
-            chapterDir == null -> null
-            chapterDir.isDirectory -> DirectoryImageProvider(chapterDir)
-            chapterDir.name?.endsWith(".cbz") == true -> CbzImageProvider(context, chapterDir)
-            else -> null
-        }
+        return chapterDir?.volumePages(context)
     }
 
     private fun getLocalChapterImageProvider(
         manga: Manga,
         chapter: Chapter,
-    ): ChapterImageProvider? {
+    ): VolumePages? {
         val splitUrl = chapter.url.split('/', limit = 2)
         if (splitUrl.size < 2) return null
         val (mangaDirName, chapterDirName) = splitUrl
         val storageManager: StorageManager = Injekt.get()
-        val chapterFile = storageManager.getLocalSourceDirectory()
+        return storageManager.getLocalSourceDirectory()
             ?.findFile(mangaDirName)
             ?.findFile(chapterDirName)
-            ?: return null
-        return when {
-            chapterFile.isDirectory -> DirectoryImageProvider(chapterFile)
-            chapterFile.name?.endsWith(".cbz") == true -> CbzImageProvider(context, chapterFile)
-            else -> null
-        }
-    }
-}
-
-interface ChapterImageProvider : AutoCloseable {
-    val pageCount: Int
-    fun getPageBytes(pageIndex: Int): ByteArray?
-}
-
-class DirectoryImageProvider(private val chapterDir: UniFile) : ChapterImageProvider {
-    private val imageFiles: List<UniFile> = chapterDir.listFiles()
-        ?.filter { it.isFile && ImageUtil.isImage(it.name) { it.openInputStream() } }
-        ?.sortedWith { f1, f2 -> f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty()) }
-        ?: emptyList()
-
-    override val pageCount: Int = imageFiles.size
-
-    override fun getPageBytes(pageIndex: Int): ByteArray? {
-        if (pageIndex !in imageFiles.indices) return null
-        return try {
-            imageFiles[pageIndex].openInputStream().use { it.readBytes() }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    override fun close() {}
-}
-
-class CbzImageProvider(
-    private val context: Context,
-    private val cbzFile: UniFile,
-) : ChapterImageProvider {
-    private val archiveReader = cbzFile.archiveReader(context)
-    private val imageEntries: List<String>
-
-    init {
-        imageEntries = archiveReader.useEntries { entries ->
-            entries
-                .filter { it.isFile && ImageUtil.isImage(it.name) { archiveReader.getInputStream(it.name)!! } }
-                .sortedWith { e1, e2 ->
-                    e1.name.compareToCaseInsensitiveNaturalOrder(e2.name)
-                }
-                .map { it.name }
-                .toList()
-        }
-    }
-
-    override val pageCount: Int = imageEntries.size
-
-    override fun getPageBytes(pageIndex: Int): ByteArray? {
-        if (pageIndex !in imageEntries.indices) return null
-        return try {
-            archiveReader.getInputStream(imageEntries[pageIndex])?.use { it.readBytes() }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    override fun close() {
-        archiveReader.close()
+            ?.volumePages(context)
     }
 }
 
