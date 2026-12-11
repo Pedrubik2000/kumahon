@@ -262,14 +262,25 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
 
     suspend fun login(token: String) {
         try {
-            val oauth = api.createOAuth(token)
-            interceptor.setAuth(oauth)
+            adopt(token)
+        } catch (e: Throwable) {
+            logout()
+        }
+    }
+
+    suspend fun adopt(token: String) {
+        val before = loadOAuth()
+        val oauth = api.createOAuth(token)
+        interceptor.setAuth(oauth)
+        try {
             val (username, scoreType, name) = api.getCurrentUser()
             scorePreference.set(scoreType)
             trackPreferences.anilistName().set(name) // chimahon
             saveCredentials(username.toString(), oauth.accessToken)
         } catch (e: Throwable) {
-            logout()
+            interceptor.setAuth(before)
+            if (before == null) trackPreferences.trackToken(this).delete()
+            throw e
         }
     }
 

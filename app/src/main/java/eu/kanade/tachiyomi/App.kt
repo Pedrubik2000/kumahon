@@ -246,7 +246,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 }
             }
         }
-        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: anki + cards", android.os.Process.getStartElapsedRealtime())
+        eu.kanade.tachiyomi.data.sync.AppSettings.install(this)
+        eu.kanade.tachiyomi.util.KumahonTiming.since("app start: anki + cards",android.os.Process.getStartElapsedRealtime())
         eu.kanade.tachiyomi.data.releases.ReleasesWorker.schedule(this)
         eu.kanade.tachiyomi.util.KumahonTiming.since("app start: Application done", android.os.Process.getStartElapsedRealtime())
         // Chimahon <--

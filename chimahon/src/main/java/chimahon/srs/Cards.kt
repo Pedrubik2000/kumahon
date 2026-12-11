@@ -35,7 +35,12 @@ object Cards {
     @Synchronized
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
-        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) }, answered = { received(app).take(it, peer?.deviceName().orEmpty()) }).also {
+        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) },
+            body = { req -> runCatching { settingsOut?.invoke(req) }.onFailure { Log.w("kumahon", "settings out: $it") } },
+            answered = {
+                received(app).take(it, peer?.deviceName().orEmpty())
+                runCatching { settingsIn?.invoke(it) }.onFailure { e -> Log.w("kumahon", "settings in: $e") }
+            }).also {
             it.places = {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 placesOf(app).also { Log.i("KumahonTiming", "sync: places read ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
@@ -44,6 +49,9 @@ object Cards {
             it.label = android.provider.Settings.Global.getString(app.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL // display only
         }
     }.also { peer = it }
+
+    @Volatile var settingsOut: ((JSONObject) -> Unit)? = null
+    @Volatile var settingsIn: ((JSONObject) -> Unit)? = null
 
     /** The manga history rows for the hub's `read` places; set by the app (the database lives there). Blocking: called on the sync thread. */
     @Volatile var mangaRows: (() -> List<Places.ReadRow>)? = null

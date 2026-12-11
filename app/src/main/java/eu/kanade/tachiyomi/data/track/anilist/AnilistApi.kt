@@ -6,6 +6,7 @@ import chimahon.anilist.AniListClient
 import chimahon.anilist.ALUserListItem
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
+import eu.kanade.tachiyomi.data.track.anilist.dto.aloAuthOf
 import eu.kanade.tachiyomi.data.track.anilist.dto.toTrack
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -55,7 +56,7 @@ class AnilistApi(private val core: AniListClient) {
     }
 
     fun createOAuth(token: String): ALOAuth {
-        return ALOAuth(token, "Bearer", System.currentTimeMillis() + 31536000000, 31536000000)
+        return aloAuthOf(token)
     }
 
     suspend fun getCurrentUser(): Triple<Int, String, String> = core.getCurrentUser()
