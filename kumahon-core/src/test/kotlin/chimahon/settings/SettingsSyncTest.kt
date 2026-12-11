@@ -115,8 +115,13 @@ class SettingsSyncTest {
         val tablet = SettingsSync(SettingsSync.ANDROID, File(dir, "t.json"), { "SM-T970" }, { clock }, defaults)
         val real = wire(phone.outgoing(mapOf("anki_tags" to "mine", "anki_dup_check" to false)))
         val fresh = wire(tablet.outgoing(defaults))
+        fresh.length() shouldBe 0
         phone.incoming(fresh, mapOf("anki_tags" to "mine", "anki_dup_check" to false)) { emptySet() } shouldBe emptySet()
         tablet.incoming(real, defaults) { emptySet() } shouldBe setOf("anki_tags", "anki_dup_check")
+        clock = 7_000
+        val after = tablet.outgoing(mapOf("anki_tags" to "mine", "anki_dup_check" to false))
+        after.getJSONObject("kumahon.anki_tags").getLong("t") shouldBe -1L
+        after.getJSONObject("kumahon.anki_tags").getString("by") shouldBe "Pixel 8a"
     }
 
     @Test

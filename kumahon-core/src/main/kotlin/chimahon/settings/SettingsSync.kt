@@ -35,6 +35,7 @@ class SettingsSync(
         for (n in names) {
             val v = json(values[key(n)])
             val was = old.optJSONObject(n)
+            if (first && key(n) in defaults && same(v, json(defaults[key(n)]))) continue
             out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) -1L else now()).put("by", device()))
         }
         write(out)
