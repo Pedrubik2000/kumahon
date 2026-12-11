@@ -137,6 +137,19 @@ object HachidoriStores {
         return Imported(report.getString("title"), folder)
     }
 
+    fun forget(p: chimahon.anki.AnkiProfile, folder: String) =
+        p.copy(dictionaryOrder = p.dictionaryOrder - folder, enabledDictionaries = p.enabledDictionaries - folder, dictionaryDisplayModes = p.dictionaryDisplayModes - folder)
+
+    fun deleteWith(remove: () -> Unit, afterwards: (String) -> Unit, folder: String) {
+        remove()
+        afterwards(folder)
+    }
+
+    fun delete(context: Context, folder: String) {
+        val store = Injekt.get<DictionaryPreferences>().profileStore
+        deleteWith({ remove(context, folder) }, { f -> store.edit { forget(this, f) } }, folder)
+    }
+
     fun remove(context: Context, folder: String) {
         check(owner(context) == Owner.OWN) { READ_ONLY }
         val backend = backend(context)

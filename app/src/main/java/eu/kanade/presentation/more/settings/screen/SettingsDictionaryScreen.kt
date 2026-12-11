@@ -1244,18 +1244,13 @@ object SettingsDictionaryScreen : SearchableSettings {
                         onClick = {
                             Log.d(TAG, "deleting dictionary: $dictName")
                             listScope.launch {
-                                runCatching { HachidoriStores.remove(context, dictName) }.onFailure { Log.e(TAG, "delete failed", it) }
+                                try {
+                                    HachidoriStores.delete(context, dictName)
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "delete failed", e)
+                                    withContext(Dispatchers.Main) { context.toast(e.message ?: "Could not delete $dictName") }
+                                }
                                 loadDictionaryList(context)
-                            }
-                            val newOrder = orderedDicts.filter { d -> d != dictName }
-                            val newEnabled = enabledDicts - dictName
-                            val newDisplayModes = dictionaryDisplayModes - dictName
-                            profileStore.edit {
-                                copy(
-                                    dictionaryOrder = newOrder,
-                                    enabledDictionaries = newEnabled,
-                                    dictionaryDisplayModes = newDisplayModes,
-                                )
                             }
                             dictToDelete = null
                         },

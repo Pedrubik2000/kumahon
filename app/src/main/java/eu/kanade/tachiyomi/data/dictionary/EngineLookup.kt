@@ -7,13 +7,26 @@ import io.github.pedrubik2000.hachidori.DictionaryBackend
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.concurrent.withLock
 
 class EngineLookup(
     private val backend: DictionaryBackend,
     private val hosting: Boolean,
     private val pack: () -> Pair<String, String>,
     private val profile: (() -> Pair<List<String>, Set<String>>)? = null,
+    private val waitMs: Long = 2000,
 ) : LookupEngine {
+    private val lock = java.util.concurrent.locks.ReentrantLock()
+
+    private inline fun <T> guarded(busy: () -> T, block: () -> T): T {
+        if (!lock.tryLock(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) return busy()
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
     private var ready = false
     private var loaded: String? = null
     private var seen: Pair<List<String>, Set<String>>? = null
@@ -37,17 +50,15 @@ class EngineLookup(
 
     private fun args(vararg a: String) = JSONArray(a.toList()).toString()
 
-    @Synchronized
     fun invalidate() {
-        loaded = null
+        lock.withLock { loaded = null }
     }
 
-    @Synchronized
-    fun <T> exclusive(block: () -> T): T {
+    fun <T> exclusive(block: () -> T): T = lock.withLock {
         if (hosting) for (r in rows()) backend.call("hdw_remove_dict", args(r.path))
         loaded = null
         try {
-            return block()
+            block()
         } finally {
             loaded = null
         }
@@ -75,8 +86,9 @@ class EngineLookup(
 
     private fun failed(message: String?) = LookupResult2(emptyList(), emptyList(), emptyMap(), message ?: "Lookup failed.")
 
-    @Synchronized
-    override fun lookup(query: String, languageCode: String): LookupResult2 = try {
+    override fun lookup(query: String, languageCode: String): LookupResult2 = guarded({ failed(UPDATING) }) { lookupLocked(query, languageCode) }
+
+    private fun lookupLocked(query: String, languageCode: String): LookupResult2 = try {
         if (hosting) prepare()
         val options = if (languageCode.isBlank()) "{}" else JSONObject().put("language", languageCode).toString()
         val json = backend.call("hdw_lookup", args(query, "20", "25", options))
@@ -87,21 +99,20 @@ class EngineLookup(
         failed(e.message)
     }
 
-    @Synchronized
-    override fun kanji(character: String): chimahon.KanjiResult? {
+    override fun kanji(character: String): chimahon.KanjiResult? = guarded({ null }) {
         if (hosting) prepare()
         val json = backend.call("hdw_kanji", args(character))
-        return if (json.startsWith(ERROR)) null else HachidoriJson.kanji(json)
+        if (json.startsWith(ERROR)) null else HachidoriJson.kanji(json)
     }
 
-    @Synchronized
-    override fun mediaFile(dictName: String, path: String): ByteArray? {
+    override fun mediaFile(dictName: String, path: String): ByteArray? = guarded({ null }) {
         val size = backend.call("hdw_media", args(dictName, path)).toIntOrNull() ?: 0
-        return if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
+        if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
     }
 
     companion object {
         const val ERROR = "!native-error:"
+        const val UPDATING = "Updating dictionaries…"
         const val NONE_LOADED = "kumapie has no dictionaries loaded yet: open kumapie once."
     }
 }

@@ -26,10 +26,35 @@ object OldDictionaries {
         return (cur?.optLong(path.last()) ?: 0).takeIf { it > 0 } ?: if (present) 1 else 0
     }
 
+    private const val FROM = ".kumahon-from"
+
+    private fun size(dir: File): Pair<Int, Long> = dir.walkTopDown().filter { it.isFile }.fold(0 to 0L) { (n, b), f -> n + 1 to b + f.length() }
+
     private fun move(from: File, to: File) {
         if (from.renameTo(to)) return
         from.copyRecursively(to, true)
+        if (size(from) != size(to)) {
+            to.deleteRecursively()
+            error("the copy of ${from.name} is incomplete")
+        }
         check(from.deleteRecursively()) { "could not remove ${from.path}" }
+    }
+
+    private fun from(dir: File) = runCatching { File(dir, FROM).readText() }.getOrNull()
+
+    private fun target(own: File, preferred: String, oldName: String): Pair<File, Boolean> {
+        val candidates = sequence {
+            yield(preferred)
+            yield(folderName(oldName))
+            var n = 2
+            while (true) yield("${folderName(oldName)} ($n)".also { n++ })
+        }
+        for (name in candidates) {
+            val dest = File(own, name)
+            if (!dest.exists()) return dest to false
+            if (from(dest) == oldName) return dest to true
+        }
+        error("unreachable")
     }
 
     private fun entry(dir: File, types: Set<String>, order: List<String>, enabled: Set<String>): JSONObject {
@@ -48,8 +73,18 @@ object OldDictionaries {
         own.mkdirs()
         if (File(own, MARKER).exists()) return 0
         own.listFiles { f -> f.isDirectory && f.name.startsWith(".migrate-") }?.forEach { stage ->
-            val dest = File(own, stage.name.removePrefix(".migrate-"))
-            if (dest.exists()) stage.deleteRecursively() else stage.renameTo(dest)
+            val oldName = stage.name.removePrefix(".migrate-")
+            if (TYPES.any { File(old, "$it/$oldName").isDirectory }) {
+                stage.deleteRecursively()
+            } else {
+                val (dest, done) = target(own, folderName(index(stage)?.optString("title")?.takeIf { it.isNotBlank() } ?: oldName), oldName)
+                if (done) {
+                    stage.deleteRecursively()
+                } else {
+                    File(stage, FROM).writeText(oldName)
+                    stage.renameTo(dest)
+                }
+            }
         }
         val types = HashMap<String, MutableSet<String>>()
         val names = TYPES.flatMap { t -> File(old, t).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().map { it.name } }.distinct()
@@ -57,16 +92,16 @@ object OldDictionaries {
         for (name in names) {
             val sources = TYPES.map { it to File(old, "$it/$name") }.filter { it.second.isDirectory }
             val src = sources.first().second
-            val folder = folderName(index(src)?.optString("title")?.takeIf { it.isNotBlank() } ?: name)
-            val dest = File(own, folder)
-            if (!dest.exists()) {
-                val stage = File(own, ".migrate-$folder")
+            val (dest, done) = target(own, folderName(index(src)?.optString("title")?.takeIf { it.isNotBlank() } ?: name), name)
+            if (!done) {
+                val stage = File(own, ".migrate-$name")
                 stage.deleteRecursively()
                 move(src, stage)
-                check(stage.renameTo(dest)) { "could not place $folder" }
+                File(stage, FROM).writeText(name)
+                check(stage.renameTo(dest)) { "could not place ${dest.name}" }
                 moved++
             }
-            types.getOrPut(folder) { linkedSetOf() }.addAll(sources.map { it.first })
+            types.getOrPut(dest.name) { linkedSetOf() }.addAll(sources.map { it.first })
             sources.forEach { it.second.deleteRecursively() }
         }
         val list = File(own, LIST)

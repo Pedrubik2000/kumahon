@@ -292,4 +292,58 @@ class EngineLookupTest {
         val folders = org.json.JSONArray(File(own, "dictionaries.json").readText()).let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("folder") }.toSet() }
         assertEquals(setOf("Half", "Whole"), folders)
     }
+
+    @Test
+    fun `a copy killed halfway is thrown away while the old source is still there`(@TempDir dir: File) {
+        val old = File(dir, "dictionaries")
+        val own = File(dir, "hachidori")
+        oldDictionary(old, "term", "Jitendex")
+        File(own, ".migrate-Jitendex").apply { mkdirs() }
+        File(own, ".migrate-Jitendex/index.json").writeText("""{"title":"Jitendex"}""")
+        OldDictionaries.migrate(old, own, emptyList(), emptySet())
+        assertTrue(File(own, "Jitendex/blobs.bin").isFile)
+        assertEquals(10L, File(own, "Jitendex/blobs.bin").length())
+        assertFalse(File(old, "term/Jitendex").exists())
+    }
+
+    @Test
+    fun `two old dictionaries with one title both survive`(@TempDir dir: File) {
+        val old = File(dir, "dictionaries")
+        val own = File(dir, "hachidori")
+        oldDictionary(old, "term", "FirstDir", "Same Title")
+        oldDictionary(old, "term", "SecondDir", "Same Title")
+        File(old, "term/SecondDir/blobs.bin").writeBytes(ByteArray(99))
+        assertEquals(2, OldDictionaries.migrate(old, own, emptyList(), emptySet()))
+        val sizes = own.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }!!.map { File(it, "blobs.bin").length() }.sorted()
+        assertEquals(listOf(10L, 99L), sizes)
+        assertEquals(2, org.json.JSONArray(File(own, "dictionaries.json").readText()).length())
+    }
+
+    @Test
+    fun `a lookup during an update gets the updating message instead of waiting`() {
+        val b = Fake(mutableMapOf("hdw_lookup" to lookupJson, "hdw_styles" to "[]"), rows())
+        val e = EngineLookup(b, hosting = true, pack, waitMs = 50)
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val t = Thread { e.exclusive { inside.countDown(); release.await() } }.also { it.start() }
+        inside.await()
+        assertEquals(EngineLookup.UPDATING, e.lookup("a", "").error)
+        assertNull(e.kanji("x"))
+        release.countDown()
+        t.join()
+        assertNull(e.lookup("a", "").error)
+    }
+
+    @Test
+    fun `a failed delete leaves the profile alone and a good one forgets the dictionary`() {
+        var edits = 0
+        val profile = chimahon.anki.AnkiProfile(id = "p", name = "n", dictionaryOrder = listOf("A", "B"), enabledDictionaries = setOf("A", "B"))
+        runCatching { HachidoriStores.deleteWith({ error("store busy") }, { edits++ }, "A") }
+        assertEquals(0, edits)
+        HachidoriStores.deleteWith({}, { edits++ }, "A")
+        assertEquals(1, edits)
+        val after = HachidoriStores.forget(profile, "A")
+        assertEquals(listOf("B"), after.dictionaryOrder)
+        assertEquals(setOf("B"), after.enabledDictionaries)
+    }
 }
