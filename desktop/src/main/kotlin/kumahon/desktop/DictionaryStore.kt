@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import chimahon.DictionaryLayout
 import chimahon.LookupResult
 import chimahon.LookupResult2
 import chimahon.lookup.HachidoriJson
@@ -10,7 +11,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-class DictionaryStore(private val root: File, private val hd: HdClient? = null, legacy: File? = null) : LookupSource {
+class DictionaryStore(private val root: File, private val host: EngineHost, legacy: File? = null) : LookupSource {
 
     private val orderFile = File(root, "profiles.json")
 
@@ -23,8 +24,25 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
         if (old != null && old.isFile && !orderFile.exists()) {
             root.mkdirs()
             Files.move(old.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            File(root, MOVED).writeText("1")
+            for (type in DictionaryLayout.TYPES) File(legacy, type).deleteRecursively()
         }
+        host.whenReady { onSync() }
     }
+
+    fun moved(): Boolean = File(root, MOVED).exists()
+
+    private fun hosting() = host.engine?.hosting == true
+
+    private fun engine(): Engine = host.engine ?: throw EngineDown(if (host.ready) NOT_RUNNING else STARTING)
+
+    fun engineMessage(): String? = when {
+        !host.ready -> STARTING
+        host.engine?.client?.alive() != true -> NOT_RUNNING
+        else -> null
+    }
+
+    fun usable(): Boolean = readable() && engineMessage() == null
 
     fun readable(): Boolean = !orderFile.exists() || runCatching { JSONObject(orderFile.readText()) }.isSuccess
 
@@ -35,14 +53,15 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
     }
 
     private fun installed(): List<Row> {
-        val st = runCatching { hd?.state(null) }.getOrNull() ?: return emptyList()
+        val st = try { engine().client.state(null) } catch (e: EngineDown) { throw e } catch (e: java.io.IOException) { throw EngineDown(NOT_RUNNING) } ?: return emptyList()
         val a = st.optJSONArray("dictionaries") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.optString("path").removePrefix("/dicts/"), it) }
     }
 
     @Synchronized
     fun import(zip: File): String {
-        val c = checkNotNull(hd) { "The dictionary engine is not running." }
+        check(hosting()) { NOT_HOSTING }
+        val c = engine().client
         unload()
         val before = folders(c)
         val stage = "import-${System.nanoTime()}.zip"
@@ -50,7 +69,9 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
         val report = try { JSONObject(c.call("hdw_import", "/$stage", "/dicts", "0")) } finally { runCatching { c.fs("unlink", "/$stage") } }
         require(report.optBoolean("success")) { report.optString("error").ifBlank { report.optString("title").ifBlank { "Import failed" } } }
         val title = report.getString("title")
-        val folder = (folders(c) - before).firstOrNull() ?: folders(c).first { it == title }
+        val listed = folders(c)
+        val folder = (listed - before).firstOrNull() ?: installed().firstOrNull { it.title == title }?.name ?: listed.firstOrNull { it == title }
+            ?: error("Imported, but \"$title\" is not in the dictionary list.")
         val st = c.state(null) ?: JSONObject().put("schemaVersion", 1).put("revision", -1).put("groups", JSONArray())
         val rows = st.optJSONArray("dictionaries") ?: JSONArray()
         val fresh = JSONObject().put("path", "/dicts/$folder").put("title", title).put("language", "ja").put("revision", "")
@@ -60,6 +81,7 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
         c.apply(st.put("dictionaries", JSONArray(keep + fresh)))
         val (order, disabled) = readOrder()
         writeOrder(if (folder in order) order else order + folder, disabled - folder)
+        File(root, MOVED).delete()
         return folder
     }
 
@@ -67,8 +89,8 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
         ?.let { a -> (0 until a.length()).map { a.getString(it) }.filter { !it.startsWith(".") && it != "dictionaries.json" }.toSet() }.orEmpty()
 
     private fun unload() {
-        val c = hd ?: return
-        runCatching { for (r in installed()) c.call("hdw_remove_dict", "/dicts/${r.name}") }
+        val c = engine().client
+        for (r in installed()) c.call("hdw_remove_dict", "/dicts/${r.name}")
         loaded = null
         dirty = true
     }
@@ -81,14 +103,15 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
 
     @Synchronized
     fun remove(name: String) {
-        val c = hd ?: return
+        check(hosting()) { NOT_HOSTING }
+        val c = engine().client
         unload()
         val st = c.state(null)
         if (st != null) {
             val rows = st.optJSONArray("dictionaries") ?: JSONArray()
             c.apply(st.put("dictionaries", JSONArray((0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$name" })))
         }
-        runCatching { wipe(c, "/dicts/$name") }
+        wipe(c, "/dicts/$name")
         val (order, disabled) = readOrder()
         val here = installed().map { it.name }
         val left = order - name
@@ -134,12 +157,15 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
 
     @Synchronized
     override fun lookup(query: String): LookupResult2 {
-        val c = hd ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), "The dictionary engine is not running.")
+        val e = host.engine ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), if (host.ready) NOT_RUNNING else STARTING)
+        val c = e.client
         return try {
-            prepare(c)
+            if (e.hosting) prepare(c)
             HachidoriJson.lookup(c.call("hdw_lookup", query, MAX_RESULTS.toString(), SCAN_LENGTH.toString(), LANGUAGE), c.call("hdw_styles"))
-        } catch (e: Exception) {
-            LookupResult2(emptyList(), emptyList(), emptyMap(), e.message ?: e.toString())
+        } catch (x: java.io.IOException) {
+            LookupResult2(emptyList(), emptyList(), emptyMap(), NOT_RUNNING)
+        } catch (x: Exception) {
+            LookupResult2(emptyList(), emptyList(), emptyMap(), x.message ?: x.toString())
         }
     }
 
@@ -205,8 +231,9 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
     }
 
     private fun project() {
-        val c = hd ?: return
-        runCatching {
+        if (!hosting()) return
+        val c = engine().client
+        run {
             val st = c.state(null) ?: return
             val rows = st.optJSONArray("dictionaries") ?: return
             val byName = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.optString("path").removePrefix("/dicts/") }
@@ -265,6 +292,10 @@ class DictionaryStore(private val root: File, private val hd: HdClient? = null, 
 
     companion object {
         const val MAIN = "main"
+        const val STARTING = "Starting the dictionary engine…"
+        const val NOT_RUNNING = "The dictionary engine is not running."
+        const val NOT_HOSTING = "Another app keeps your dictionaries. Add or remove them there."
+        private const val MOVED = "moved"
         const val MAX_RESULTS = 20
         const val SCAN_LENGTH = 25
         private const val LANGUAGE = """{"language":"ja"}"""

@@ -55,7 +55,11 @@ import java.io.File
 import kotlin.math.roundToInt
 
 class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val pick: () -> List<File> = ::chooseZips) {
-    var entries by mutableStateOf(store.entries())
+    var entries by mutableStateOf(emptyList<DictionaryStore.Entry>())
+        private set
+    var engine by mutableStateOf<String?>(null)
+        private set
+    var moved by mutableStateOf(store.moved())
         private set
     var importing by mutableStateOf<String?>(null)
         internal set
@@ -71,19 +75,30 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     var active by mutableStateOf(store.activeId())
         private set
 
-    init {
-        store.onSync = ::refresh
-    }
-
     fun refresh() {
-        entries = store.entries()
+        engine = store.engineMessage()
+        entries = if (engine != null) emptyList() else try { store.entries() } catch (e: EngineDown) { engine = e.message; emptyList() }
+        moved = store.moved()
         profiles = store.profiles()
         active = store.activeId()
     }
 
     suspend fun use(id: String) {
         if (busy) return
-        withContext(Dispatchers.IO) { store.setActive(id) }
+        guarded { store.setActive(id) }
+    }
+
+    init {
+        store.onSync = ::refresh
+        refresh()
+    }
+
+    private suspend fun guarded(block: () -> Unit) {
+        try {
+            withContext(Dispatchers.IO) { block() }
+        } catch (e: Exception) {
+            error = e.message ?: "Something went wrong."
+        }
         refresh()
     }
 
@@ -119,8 +134,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     suspend fun remove(name: String) {
         confirm = null
         if (busy) return
-        withContext(Dispatchers.IO) { store.remove(name) }
-        refresh()
+        guarded { store.remove(name) }
     }
 
     suspend fun move(from: Int, to: Int) {
@@ -129,15 +143,13 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         val target = to.coerceIn(0, last)
         if (busy || from !in names.indices || entries[from].missing || from == target) return
         names.add(target, names.removeAt(from))
-        withContext(Dispatchers.IO) { store.setOrder(names) }
-        refresh()
+        guarded { store.setOrder(names) }
     }
 
     suspend fun toggle(name: String) {
         val e = entries.firstOrNull { it.name == name } ?: return
         if (busy) return
-        withContext(Dispatchers.IO) { store.setEnabled(name, !e.enabled) }
-        refresh()
+        guarded { store.setEnabled(name, !e.enabled) }
     }
 
     val shown get() = entries.filter { e -> filter == null || filter in e.types }
@@ -189,7 +201,10 @@ fun DictionariesScreen(m: DictionariesModel) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 880.dp)) {
             Text("DICTIONARIES", color = Look.quiet, fontSize = 12.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(bottom = 18.dp))
             val busy = m.importing
-            if (m.entries.isEmpty() && busy == null) {
+            m.engine?.let { Text(it, color = Look.quiet, modifier = Modifier.padding(bottom = 14.dp)) }
+            if (m.moved) Text("Dictionaries moved to a new engine: add them again.", color = Look.quiet, modifier = Modifier.padding(bottom = 14.dp))
+            if (m.engine != null) {
+            } else if (m.entries.isEmpty() && busy == null) {
                 Text("No dictionaries yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("Add a Yomitan dictionary (.zip) to look up words while you read.", color = Look.quiet, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
                 Button("Add dictionaries", primary = true, click = m::add)

@@ -128,7 +128,7 @@ class DictSyncTest {
         assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Novels"), s.profiles())
         assertEquals(listOf("B", "A-"), s.entriesOf("aaaaaaaaaaaa").map { it.name + (if (it.enabled) "" else "-") })
         s.setActive("aaaaaaaaaaaa")
-        assertEquals("aaaaaaaaaaaa", DictionaryStore(File(dir, "hachidori")).activeId())
+        assertEquals("aaaaaaaaaaaa", DictionaryStore(File(dir, "hachidori"), EngineHost.of(null)).activeId())
         assertEquals(listOf("B", "A-"), view(s))
         d.take(profilesAnswer("""[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Series","order":[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":true}]}]""", t = 9))
         assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Series"), s.profiles())

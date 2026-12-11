@@ -13,7 +13,7 @@ object HdTest {
 
     fun native() = assumeTrue(HachidoriHost.available(), "hachidori_native.dll is not packaged")
 
-    fun store(dir: File, fake: List<Pair<String, List<String>>> = emptyList()): DictionaryStore {
+    fun store(dir: File, fake: List<Pair<String, List<String>>> = emptyList(), hosting: Boolean = true): DictionaryStore {
         native()
         val dicts = File(dir, "hachidori/dicts").apply { mkdirs() }
         val list = JSONArray()
@@ -29,7 +29,7 @@ object HdTest {
         val server = PcStore(dicts, HachidoriHost.dll(tmp)).serve(0)
         client = HdClient(server.address.port)
         client.call("hdw_reset")
-        return DictionaryStore(File(dir, "hachidori"), client, File(dir, "dictionaries"))
+        return DictionaryStore(File(dir, "hachidori"), EngineHost.of(Engine(client, hosting)), File(dir, "dictionaries"))
     }
 
     fun names(vararg n: String) = n.map { it to listOf("term") }

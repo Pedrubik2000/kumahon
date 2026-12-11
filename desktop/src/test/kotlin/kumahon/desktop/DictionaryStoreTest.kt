@@ -108,14 +108,83 @@ class DictionaryStoreTest {
         assertTrue(t.process.isNotEmpty())
     }
 
+    private fun waitReady(h: EngineHost) {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        h.whenReady { latch.countDown() }
+        assertTrue(latch.await(20, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
     @Test fun usesTheStoreThatAnswersAndStartsItsOwnOnlyWhenNothingDoes(): Unit {
         HdTest.native()
         val free = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
         assertTrue(!HdClient(free).alive())
-        val c = HachidoriHost.client(File(dir, "own"), free, nativeDir = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
-        assertTrue(c.alive())
+        val native = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test")
+        val own = HachidoriHost.start(File(dir, "own"), free, nativeDir = native)
+        waitReady(own)
+        assertTrue(own.engine!!.hosting)
+        assertTrue(own.engine!!.client.alive())
         assertTrue(File(dir, "own/hachidori/dicts").isDirectory)
-        assertTrue(HachidoriHost.client(File(dir, "other"), free).alive())
+        val other = HachidoriHost.start(File(dir, "other"), free, nativeDir = native)
+        waitReady(other)
+        assertTrue(!other.engine!!.hosting)
         assertTrue(!File(dir, "other/hachidori").exists())
+    }
+
+    @Test fun whenAnotherAppHostsTheStoreIsNeverTouchedAndLookupsUseItAsItIs(): Unit {
+        val store = HdTest.store(dir, HdTest.names("A", "B"), hosting = false)
+        val listFile = File(dir, "hachidori/dicts/dictionaries.json")
+        val before = listFile.readText()
+        store.setOrder(listOf("B", "A"))
+        store.setEnabled("A", false)
+        assertEquals(listOf("B"), store.list())
+        store.createProfile("aaaaaaaaaaaa", "Other")
+        store.setActive("aaaaaaaaaaaa")
+        assertEquals(before, listFile.readText())
+        assertEquals(listOf("A", "B"), store.list())
+        assertEquals(null, store.lookup("食べる").error)
+        assertTrue(store.lookup("食べる").results.isEmpty())
+        val refused = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException::class.java) { store.import(zip("tiny-yomitan.zip")) }
+        assertEquals(DictionaryStore.NOT_HOSTING, refused.message)
+        assertEquals(DictionaryStore.NOT_HOSTING, org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException::class.java) { store.remove("A") }.message)
+        assertEquals(before, listFile.readText())
+    }
+
+    @Test fun anUnreachableEngineSaysSoInsteadOfMarkingEveryRowMissing(): Unit {
+        val free = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        val store = DictionaryStore(File(dir, "hachidori"), EngineHost.of(Engine(HdClient(free), true)))
+        assertEquals(DictionaryStore.NOT_RUNNING, store.engineMessage())
+        assertEquals(DictionaryStore.NOT_RUNNING, store.lookup("食べる").error)
+        assertEquals(DictionaryStore.NOT_RUNNING, org.junit.jupiter.api.Assertions.assertThrows(EngineDown::class.java) { store.entries() }.message)
+        val m = DictionariesModel(store, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
+        assertEquals(DictionaryStore.NOT_RUNNING, m.engine)
+        assertTrue(m.entries.isEmpty())
+        val none = DictionaryStore(File(dir, "hachidori2"), EngineHost.of(null))
+        assertEquals(DictionaryStore.NOT_RUNNING, none.lookup("食べる").error)
+    }
+
+    @Test fun whileTheEngineStartsLookupsAndTheScreenSayStarting(): Unit {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val host = EngineHost.start({}) { gate.await(); throw IllegalStateException("never") }
+        val store = DictionaryStore(File(dir, "hachidori"), host)
+        assertEquals(DictionaryStore.STARTING, store.engineMessage())
+        assertEquals(DictionaryStore.STARTING, store.lookup("食べる").error)
+        val m = DictionariesModel(store, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)) { emptyList() }
+        assertEquals(DictionaryStore.STARTING, m.engine)
+        gate.countDown()
+        waitReady(host)
+        assertEquals(DictionaryStore.NOT_RUNNING, store.lookup("食べる").error)
+    }
+
+    @Test fun theMoveNoticeStaysUntilTheFirstImportAndOnlyTheOldTypeFoldersGo(): Unit {
+        File(dir, "dictionaries/term/Old").mkdirs()
+        File(dir, "dictionaries/pitch/Old").mkdirs()
+        File(dir, "dictionaries/keep.txt").writeText("x")
+        File(dir, "dictionaries/order.json").writeText("""{"dictionaryOrder":["Old"],"disabled":[]}""")
+        val store = HdTest.store(dir)
+        assertTrue(store.moved())
+        assertTrue(!File(dir, "dictionaries/term").exists() && !File(dir, "dictionaries/pitch").exists())
+        assertTrue(File(dir, "dictionaries/keep.txt").exists())
+        store.import(zip("tiny-yomitan.zip"))
+        assertTrue(!store.moved())
     }
 }

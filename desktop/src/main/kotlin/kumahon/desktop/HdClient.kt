@@ -50,6 +50,43 @@ class HdClient(private val port: Int = PcStore.PC_PORT) {
     }
 }
 
+class Engine(val client: HdClient, val hosting: Boolean)
+
+class EngineDown(message: String) : IOException(message)
+
+class EngineHost private constructor() {
+    @Volatile var engine: Engine? = null
+        private set
+    @Volatile var ready = false
+        private set
+    private val waiting = ArrayList<() -> Unit>()
+
+    fun whenReady(f: () -> Unit) {
+        val now = synchronized(this) { if (!ready) waiting += f; ready }
+        if (now) f()
+    }
+
+    private fun finish() {
+        val todo = synchronized(this) { ready = true; waiting.toList().also { waiting.clear() } }
+        todo.forEach { it() }
+    }
+
+    companion object {
+        fun of(engine: Engine?) = EngineHost().also { it.engine = engine; it.ready = true }
+
+        fun start(log: (String) -> Unit, run: () -> Engine): EngineHost = EngineHost().also { h ->
+            Thread {
+                try {
+                    h.engine = run()
+                } catch (e: Throwable) {
+                    log("hachidori store: $e")
+                }
+                h.finish()
+            }.apply { isDaemon = true; name = "hachidori-start"; start() }
+        }
+    }
+}
+
 object HachidoriHost {
     private const val RESOURCE = "/native/hachidori_native.dll"
 
@@ -57,11 +94,13 @@ object HachidoriHost {
 
     fun dll(dir: File): File = extractNative(dir, RESOURCE, "hachidori_native", "copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win")
 
-    fun client(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data): HdClient {
+    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data): EngineHost = EngineHost.start(log) {
         val client = HdClient(port)
-        if (client.alive()) return client
-        runCatching { PcStore(File(data, "hachidori/dicts"), dll(nativeDir)).serve(port) }.onFailure { log("hachidori store: $it") }
-        return client
+        if (client.alive()) Engine(client, hosting = false)
+        else {
+            PcStore(File(data, "hachidori/dicts"), dll(nativeDir)).serve(port)
+            Engine(client, hosting = true)
+        }
     }
 
     fun language(code: String): Pair<String, String> {
