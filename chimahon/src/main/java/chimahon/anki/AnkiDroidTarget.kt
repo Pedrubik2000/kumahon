@@ -66,7 +66,7 @@ class AnkiDroidTarget(
     private val mediaRequest: AnkiMediaRequest?,
 ) : MineTarget {
     override suspend fun add(card: MineCard, count: () -> Unit): MineResult {
-        android.util.Log.d(TAG, "addToAnki: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
+        android.util.Log.d(TAG, "mine: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
 
         val bridge = AnkiDroidBridge(context)
         if (!bridge.hasPermission()) {
@@ -90,12 +90,12 @@ class AnkiDroidTarget(
             }
 
             if (effectiveDeck.isBlank() || effectiveModel.isBlank()) {
-                android.util.Log.w(TAG, "addToAnki: NotConfigured - deck or model is blank")
+                android.util.Log.w(TAG, "mine: NotConfigured - deck or model is blank")
                 return MineResult.NotConfigured
             }
 
             val fieldMap = CardFields.parseFieldMap(effectiveFieldMapJson)
-            android.util.Log.d(TAG, "addToAnki: parsed fieldMap=$fieldMap")
+            android.util.Log.d(TAG, "mine: parsed fieldMap=$fieldMap")
             val cloze = if (sentence.isNotEmpty() && offset >= 0) {
                 val boldTarget = selection?.takeIf { it.isNotEmpty() } ?: result.matched
                 CardFields.buildCloze(sentence, offset, result.term.expression, result.term.reading, boldTarget)
@@ -152,7 +152,7 @@ class AnkiDroidTarget(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            android.util.Log.w(TAG, "addToAnki: failed to prepare screenshot media", e)
+                            android.util.Log.w(TAG, "mine: failed to prepare screenshot media", e)
                             AnkiScreenshotPreparation.Failed(eagerStill)
                         }
                         prepared.withStillFallback(eagerStill)
@@ -170,7 +170,7 @@ class AnkiDroidTarget(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        android.util.Log.w(TAG, "addToAnki: failed to prepare sentence audio", e)
+                        android.util.Log.w(TAG, "mine: failed to prepare sentence audio", e)
                         null
                     }
                     lazySource ?: (sentenceAudioBytes?.let { it to sentenceAudioExtension }
@@ -272,7 +272,7 @@ class AnkiDroidTarget(
                             )
                         }
                         .mapNotNull(CardFields::normalizeAnkiTag)
-                    android.util.Log.d(TAG, "addToAnki: built fields=$fields")
+                    android.util.Log.d(TAG, "mine: built fields=$fields")
 
                     val noteId = if (overwriteNoteId != null) {
                         bridge.updateNoteFields(overwriteNoteId, fields)
@@ -343,7 +343,7 @@ class AnkiDroidTarget(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w(TAG, "addToAnki: failed to prepare word audio", e)
+            android.util.Log.w(TAG, "mine: failed to prepare word audio", e)
             null
         }
     }
@@ -359,7 +359,7 @@ class AnkiDroidTarget(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w(TAG, "addToAnki: failed to store $description media", e)
+            android.util.Log.w(TAG, "mine: failed to store $description media", e)
             null
         }
     }

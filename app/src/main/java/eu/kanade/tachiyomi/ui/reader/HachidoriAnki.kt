@@ -63,7 +63,7 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
                 forceOpen = false,
             )
         } as? MineResult.Added ?: error("could not add the card")
-        return srs.card(added.id)?.note ?: added.id
+        return srs.card(added.id)!!.note
     }
 
     private fun problem(n: JSONObject): String? {
