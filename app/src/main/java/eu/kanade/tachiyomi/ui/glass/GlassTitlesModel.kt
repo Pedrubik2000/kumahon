@@ -62,7 +62,7 @@ class GlassTitlesModel(
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
         // what the cached source coverage has, read once per Home load (files: off the main thread, as the flow is)
-        flow { emit(sourceCoverage.freshMaxVolumes()) }, // once, before the first grid (the shelf must not reorder under the reader's eyes)
+        flow { volumeCounts.resetOnce(); emit(sourceCoverage.freshMaxVolumes()) }, // once, before the first grid (the shelf must not reorder under the reader's eyes)
     ) { list, counts, cached -> GlassTitles.withCounts(list, counts, cached) }
         .flowOn(Dispatchers.IO)
         // stops 5 s after the UI stops collecting (reader open), so page turns don't re-run this

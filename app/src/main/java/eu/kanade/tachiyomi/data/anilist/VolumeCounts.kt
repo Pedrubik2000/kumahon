@@ -65,6 +65,17 @@ class VolumeCounts(private val app: Application) {
         }
     }
 
+    private val resetMarker get() = File(app.filesDir, "anilist/strays_reset_1")
+    private val resetLock = Mutex()
+
+    suspend fun resetOnce() = resetLock.withLock {
+        if (resetMarker.exists()) return@withLock
+        coverage.clearCache()
+        edit { VolumeCountsLogic.withoutCoverage(it) }
+        runCatching { resetMarker.apply { parentFile?.mkdirs() }.writeText("1") }
+            .onFailure { logcat(LogPriority.WARN, it) { "Volume counts reset marker write failed" } }
+    }
+
     private val running = AtomicBoolean(false)
 
     @Volatile
@@ -73,6 +84,7 @@ class VolumeCounts(private val app: Application) {
     suspend fun fill(entries: List<AniListLibraryEntry>) {
         if (done || !running.compareAndSet(false, true)) return
         try {
+            resetOnce()
             val seed = coverage.cachedMaxVolumes()
             putAll(seed, VolumeCountsLogic.SOURCE_COVERAGE)
             if (app.connectivityManager.isActiveNetworkMetered) {

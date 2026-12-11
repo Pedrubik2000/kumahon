@@ -80,6 +80,39 @@ object VolumeLabels {
         return (start..end).toSet()
     }
 
+    private val stemEnd = Regex("""(?:(?<![a-z])(?:v|vol\.?|volume)\s*|[第全]\s*)?\d""", RegexOption.IGNORE_CASE)
+    private val word = Regex("""[\p{L}\p{N}]+""")
+    private val cjk = Regex("""[\p{IsHan}\p{IsHiragana}\p{IsKatakana}]""")
+
+    private fun stem(label: String): String = noise.replace(halfWidthDigits(label), " ").let { s ->
+        s.substring(0, stemEnd.find(s)?.range?.first ?: s.length)
+    }.lowercase()
+
+    private fun key(stem: String) = word.findAll(stem).joinToString("") { it.value }
+
+    private fun sameSeries(a: String, b: String): Boolean {
+        val wa = word.findAll(a).map { it.value }.toSet()
+        val ka = key(a)
+        val kb = key(b)
+        return cjk.containsMatchIn(a) != cjk.containsMatchIn(b) || word.findAll(b).any { it.value in wa } ||
+            ka.contains(kb) || kb.contains(ka)
+    }
+
+    fun <T> dropStrays(items: List<T>, isTitle: (String) -> Boolean = { false }, label: (T) -> String): List<T> {
+        val stems = items.map { stem(label(it)) }
+        val named = stems.filter { key(it).isNotEmpty() }
+        val top = named.groupingBy { key(it) }.eachCount().maxByOrNull { it.value } ?: return items
+        if (top.value < 2 || top.value * 2 <= named.size) return items
+        val main = named.first { key(it) == top.key }
+        val last = items.filterIndexed { i, _ -> key(stems[i]) == top.key }.flatMap { volumes(label(it)) }.maxOrNull() ?: return items
+        val first = items.indices.groupBy { key(stems[it]) }
+            .mapValues { (_, ix) -> ix.flatMap { volumes(label(items[it])) }.minOrNull() }
+        return items.filterIndexed { i, _ ->
+            val k = key(stems[i])
+            k.isEmpty() || sameSeries(stems[i], main) || isTitle(stems[i]) || (first[k] ?: 0) <= last + 2
+        }
+    }
+
     // "全３巻" -> "全3巻"
     private fun halfWidthDigits(s: String) =
         String(CharArray(s.length) { i -> s[i].let { if (it in '０'..'９') '0' + (it - '０') else it } })
