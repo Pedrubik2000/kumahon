@@ -117,7 +117,7 @@ fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, onDictionaries: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
@@ -142,7 +142,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             onDispose { save(current); places?.flush = {} }
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
-        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.list().isNotEmpty() }) } }
+        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.entries().any { !it.missing && it.enabled } }, onDictionaries) } }
         ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
