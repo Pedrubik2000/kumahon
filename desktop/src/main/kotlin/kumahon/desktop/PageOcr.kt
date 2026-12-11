@@ -54,15 +54,19 @@ fun ocrFileOf(volume: File): File? = when {
 class FileOcrStorage(private val file: File) : OcrFileStorage {
     override fun read(): String? = if (file.isFile) file.readText() else null
 
-    override fun write(text: String): Boolean = try {
-        file.parentFile?.mkdirs()
-        val tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
-        tmp.writeText(text)
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        true
-    } catch (e: Exception) {
-        System.err.println("ocr: cannot write ${file.name}: $e")
-        false
+    override fun write(text: String): Boolean {
+        var tmp: File? = null
+        return try {
+            file.parentFile?.mkdirs()
+            tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
+            tmp.writeText(text)
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            true
+        } catch (e: Exception) {
+            tmp?.delete()
+            System.err.println("ocr: cannot write ${file.name}: $e")
+            false
+        }
     }
 
     override fun delete() {

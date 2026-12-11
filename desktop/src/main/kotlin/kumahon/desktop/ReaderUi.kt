@@ -240,7 +240,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 }
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
             }
-            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retry on next open" })
+            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" })
         }
     }
 }
