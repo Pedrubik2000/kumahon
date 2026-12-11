@@ -1,0 +1,66 @@
+package kumahon.desktop
+
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+class DictionaryStoreTest {
+    @TempDir lateinit var dir: File
+    private lateinit var store: DictionaryStore
+
+    @BeforeEach fun setUp() {
+        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\native\build.bat")
+        HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
+        store = DictionaryStore(File(dir, "dictionaries"))
+    }
+
+    @AfterEach fun tearDown() {
+        if (::store.isInitialized) store.close()
+    }
+
+    private fun zip(name: String) = File(dir, name).apply { writeBytes(DictionaryStoreTest::class.java.getResourceAsStream("/$name")!!.use { it.readBytes() }) }
+
+    @Test fun importsListsAndDeinflects(): Unit {
+        assertEquals("Tiny", store.import(zip("tiny-yomitan.zip")))
+        assertEquals(listOf("Tiny"), store.list())
+        val r = store.lookup("食べた").first()
+        assertEquals("食べる", r.deinflected)
+        assertEquals("見る", store.lookup("見られる").first().term.expression)
+        assertTrue(store.lookup("zzz").isEmpty())
+    }
+
+    @Test fun removeAndReimportLeaveNoLockedFile(): Unit {
+        store.import(zip("tiny-yomitan.zip"))
+        assertEquals(1, store.lookup("走った").size)
+        store.remove("Tiny")
+        assertTrue(store.list().isEmpty())
+        assertTrue(!File(dir, "dictionaries/term/Tiny").exists())
+        assertTrue(store.lookup("走った").isEmpty())
+        store.import(zip("tiny-yomitan.zip"))
+        assertEquals(1, store.lookup("走った").size)
+        store.import(zip("tiny-yomitan.zip"))
+        assertEquals(listOf("Tiny"), store.list())
+        assertEquals(1, store.lookup("走った").size)
+    }
+
+    @Test fun orderDecidesWhichGlossaryComesFirst(): Unit {
+        store.import(zip("tiny-yomitan.zip"))
+        store.import(zip("tiny2-yomitan.zip"))
+        assertEquals(listOf("Tiny", "Tiny2"), store.list())
+        assertEquals(listOf("Tiny", "Tiny2"), store.lookup("食べる").first().term.glossaries.map { it.dictName })
+        store.setOrder(listOf("Tiny2", "Tiny"))
+        assertEquals(listOf("Tiny2", "Tiny"), store.list())
+        assertEquals(listOf("Tiny2", "Tiny"), store.lookup("食べる").first().term.glossaries.map { it.dictName })
+        val again = DictionaryStore(File(dir, "dictionaries"))
+        try {
+            assertEquals(listOf("Tiny2", "Tiny"), again.list())
+        } finally {
+            again.close()
+        }
+    }
+}

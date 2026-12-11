@@ -78,26 +78,8 @@ private fun getProfileDictionaryPaths(context: android.content.Context, activePr
         prefs.profileStore.getActiveProfile()
     }
 
-    val profileOrder = activeProfile.dictionaryOrder.filter { it in allDictNames }
-    val newDicts = allDictNames.filter { it !in activeProfile.dictionaryOrder }
-    val orderedNames = profileOrder + newDicts
-
-    val enabled = activeProfile.enabledDictionaries
-    val finalNames = if (enabled.isEmpty()) orderedNames else orderedNames.filter { it in enabled }
-
-    fun pathsForType(type: String): List<String> {
-        val typeDir = typeDirs[type] ?: return emptyList()
-        return finalNames
-            .filter { name -> File(typeDir, name).isDirectory }
-            .map { name -> File(typeDir, name).absolutePath }
-    }
-
-    val result = chimahon.DictionaryPaths(
-        termPaths = pathsForType("term"),
-        freqPaths = pathsForType("frequency"),
-        pitchPaths = pathsForType("pitch"),
-        kanjiPaths = pathsForType("kanji"),
-    )
+    val finalNames = chimahon.DictionaryLayout.finalNames(allDictNames, activeProfile.dictionaryOrder, activeProfile.enabledDictionaries)
+    val result = chimahon.DictionaryLayout.paths(dictionariesDir, finalNames)
     val currentProfileHash = activeProfile.hashCode()
 
     cachedDictionaryPaths = result
