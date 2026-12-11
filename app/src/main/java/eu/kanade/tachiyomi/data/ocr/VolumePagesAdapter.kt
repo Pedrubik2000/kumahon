@@ -1,0 +1,48 @@
+package eu.kanade.tachiyomi.data.ocr
+
+import android.content.Context
+import chimahon.volume.PageNames
+import chimahon.volume.VolumePages
+import com.hippo.unifile.UniFile
+import mihon.core.archive.archiveReader
+import tachiyomi.core.common.util.system.ImageUtil
+
+fun UniFile.volumePages(context: Context): VolumePages? = when {
+    isDirectory -> DirectoryPages(this)
+    name?.endsWith(".cbz") == true -> CbzPages(context, this)
+    else -> null
+}
+
+class DirectoryPages(volumeDir: UniFile) : VolumePages {
+    private val files: List<UniFile> = PageNames.order(
+        volumeDir.listFiles()
+            ?.filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { it.openInputStream() }) }
+            ?: emptyList(),
+    ) { it.name.orEmpty() }
+
+    override val count: Int = files.size
+
+    override fun bytes(n: Int): ByteArray = files[n].openInputStream().use { it.readBytes() }
+
+    override fun close() {}
+}
+
+class CbzPages(context: Context, cbz: UniFile) : VolumePages {
+    private val archive = cbz.archiveReader(context)
+    private val entries: List<String> = archive.useEntries { all ->
+        PageNames.order(
+            all
+                .filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { archive.getInputStream(it.name)!! }) }
+                .map { it.name }
+                .toList(),
+        ) { it }
+    }
+
+    override val count: Int = entries.size
+
+    override fun bytes(n: Int): ByteArray = archive.getInputStream(entries[n])!!.use { it.readBytes() }
+
+    override fun close() {
+        archive.close()
+    }
+}
