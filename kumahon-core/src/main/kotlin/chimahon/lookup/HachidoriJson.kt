@@ -37,6 +37,20 @@ object HachidoriJson {
         )
     }
 
+    fun kanji(json: String): chimahon.KanjiResult? {
+        val j = JSONObject(json)
+        val entries = j.optJSONArray("entries").rows { e ->
+            chimahon.KanjiEntry(
+                e.optString("dictionary"), e.optString("onyomi"), e.optString("kunyomi"), e.optString("tags"),
+                (0 until (e.optJSONArray("definitions")?.length() ?: 0)).map { e.getJSONArray("definitions").getString(it) }.toTypedArray(),
+                e.optJSONArray("stats").rows { it.optString("name") to it.optString("value") }.toMap(),
+            )
+        }
+        return if (j.optString("character").isEmpty() || entries.isEmpty()) null else chimahon.KanjiResult(j.getString("character"), entries.toTypedArray())
+    }
+
+    fun count(json: String): Int = JSONObject(json).optInt("dictionaryCount")
+
     fun styles(json: String): List<DictionaryStyle> = JSONArray(json).rows { DictionaryStyle(it.optString("dictionary"), it.optString("styles")) }
 
     fun lookup(json: String, stylesJson: String? = null): LookupResult2 = LookupResult2(results(json), stylesJson?.let(::styles).orEmpty(), emptyMap(), null)

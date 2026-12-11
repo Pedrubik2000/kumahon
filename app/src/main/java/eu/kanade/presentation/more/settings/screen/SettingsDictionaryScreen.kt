@@ -70,6 +70,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -97,6 +98,7 @@ import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.data.dictionary.DictionaryImportMutex
+import eu.kanade.tachiyomi.data.dictionary.HachidoriStores
 import eu.kanade.tachiyomi.data.dictionary.DictionaryUpdateJob
 import eu.kanade.tachiyomi.data.ocr.ModelDownloader
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -258,28 +260,17 @@ private val markerDisplayLabels: Map<String, String> = Marker.ALL_WITH_TODO.asso
     }
 }
 
-private fun loadDictionaryList(context: Context) {
-    Log.d(TAG, "loadDictionaryList: called")
-    val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
-    val names = if (dictionariesDir.exists()) {
-        listOf("term", "frequency", "pitch", "kanji")
-            .flatMap { type ->
-                val typeDir = File(dictionariesDir, type)
-                if (!typeDir.isDirectory) {
-                    emptyList()
-                } else {
-                    typeDir.listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
-                }
-            }
-            .distinct()
-    } else {
-        emptyList()
-    }
-    Log.d(TAG, "loadDictionaryList: found ${names.size} dictionaries: $names")
-    dictionaryNamesState.value = names
+private val dictionaryTypesState = MutableStateFlow<Map<String, List<String>>>(emptyMap())
 
-    // One-time cleanup: clear stale migration artifacts from a previous version.
-    Injekt.get<DictionaryPreferences>().clearMigrationArtifacts()
+private val listScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+private fun loadDictionaryList(context: Context) {
+    listScope.launch {
+        val rows = runCatching { HachidoriStores.listing(context) }.getOrDefault(emptyList())
+        dictionaryTypesState.value = rows.associate { it.name to it.types }
+        dictionaryNamesState.value = rows.map { it.name }
+        Injekt.get<DictionaryPreferences>().clearMigrationArtifacts()
+    }
 }
 
 private val isImportingState = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -1177,14 +1168,7 @@ object SettingsDictionaryScreen : SearchableSettings {
 
         val dictionaries by dictionaryNames.collectAsState()
 
-        val dictTypes = remember(dictionaries) {
-            val dir = File(context.getExternalFilesDir(null), "dictionaries")
-            dictionaries.map { name ->
-                name to listOf("term", "frequency", "pitch", "kanji").filter { type ->
-                    File(dir, "$type/$name").isDirectory
-                }
-            }.toMap()
-        }
+        val dictTypes by dictionaryTypesState.collectAsState()
 
         val orderedDicts = remember(dictionaries, currentOrder) {
             val ordered = currentOrder.filter { it in dictionaries }
@@ -1253,30 +1237,21 @@ object SettingsDictionaryScreen : SearchableSettings {
             AlertDialog(
                 onDismissRequest = { dictToDelete = null },
                 title = { Text(stringResource(MR.strings.pref_dict_delete)) },
-                text = { Text("Delete \"$dictName\"? This cannot be undone.") },
+                text = { Text(if (HachidoriStores.readOnly(HachidoriStores.owner(context))) HachidoriStores.READ_ONLY else "Delete \"$dictName\"? This cannot be undone.") },
                 confirmButton = {
                     TextButton(
+                        enabled = !HachidoriStores.readOnly(HachidoriStores.owner(context)),
                         onClick = {
                             Log.d(TAG, "deleting dictionary: $dictName")
-                            val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
-                            val typeSubdirs = listOf("term", "frequency", "pitch", "kanji").map { File(dictionariesDir, it) }.filter { it.isDirectory }
-                            for (typeDir in typeSubdirs) {
-                                val dictDir = File(typeDir, dictName)
-                                if (dictDir.exists()) {
-                                    dictDir.deleteRecursively()
+                            listScope.launch {
+                                try {
+                                    HachidoriStores.delete(context, dictName)
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "delete failed", e)
+                                    withContext(Dispatchers.Main) { context.toast(e.message ?: "Could not delete $dictName") }
                                 }
+                                loadDictionaryList(context)
                             }
-                            val newOrder = orderedDicts.filter { d -> d != dictName }
-                            val newEnabled = enabledDicts - dictName
-                            val newDisplayModes = dictionaryDisplayModes - dictName
-                            profileStore.edit {
-                                copy(
-                                    dictionaryOrder = newOrder,
-                                    enabledDictionaries = newEnabled,
-                                    dictionaryDisplayModes = newDisplayModes,
-                                )
-                            }
-                            loadDictionaryList(context)
                             dictToDelete = null
                         },
                     ) {
@@ -1354,6 +1329,35 @@ object SettingsDictionaryScreen : SearchableSettings {
                         }
 
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            val storeOwner = HachidoriStores.owner(context)
+                            val readOnly = HachidoriStores.readOnly(storeOwner)
+                            val oldBytes by produceState(0L, storeOwner) { value = withContext(Dispatchers.IO) { HachidoriStores.oldBytes(context) } }
+                            var confirmFree by remember { mutableStateOf(false) }
+                            val freeScope = rememberCoroutineScope()
+                            if (readOnly) {
+                                Text(
+                                    text = HachidoriStores.READ_ONLY,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            if (HachidoriStores.canFreeOld(storeOwner, oldBytes)) {
+                                TextButton(onClick = { confirmFree = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(HachidoriStores.freeLabel(oldBytes)) }
+                            }
+                            if (confirmFree) {
+                                AlertDialog(
+                                    onDismissRequest = { confirmFree = false },
+                                    title = { Text(HachidoriStores.freeLabel(oldBytes)) },
+                                    text = { Text("This deletes kumahon's old copy of your dictionaries from this device. kumapie keeps the ones you use.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmFree = false
+                                            freeScope.launch { withContext(Dispatchers.IO) { HachidoriStores.freeOld(context) } }
+                                        }) { Text("Delete") }
+                                    },
+                                    dismissButton = { TextButton(onClick = { confirmFree = false }) { Text(stringResource(MR.strings.action_cancel)) } },
+                                )
+                            }
                             // Import button — always visible at the top
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
@@ -1361,7 +1365,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .clickable {
+                                    .clickable(enabled = !readOnly) {
                                         try {
                                             importLauncher?.launch(
                                                 arrayOf(
@@ -2676,131 +2680,19 @@ internal suspend fun importDictionaryFromStream(
     context: Context,
     inputStream: java.io.InputStream,
     activeProfile: chimahon.anki.AnkiProfile,
-): Pair<String, Boolean> {
-    // chimahon: one import at a time (setup, Settings, glass downloads, update job): the profile's
-    // dictionaryOrder below is read-modify-write and the temp names are millisecond-stamped
-    return DictionaryImportMutex.withLock { withContext(Dispatchers.IO) {
-        val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
-        Log.d(TAG, "importDictionaryFromStream: dictionariesDir=${dictionariesDir.absolutePath}")
-
+): Pair<String, Boolean> = DictionaryImportMutex.withLock {
+    withContext(Dispatchers.IO) {
         val tempZip = File(context.cacheDir, "chimahon_import_${System.currentTimeMillis()}.zip")
-        val tempImportDir = File(context.cacheDir, "dict_import_tmp_${System.currentTimeMillis()}")
-
         try {
-            if (!dictionariesDir.exists() && !dictionariesDir.mkdirs()) {
-                Log.e(TAG, "importDictionaryFromStream: failed to create dictionariesDir")
-                return@withContext Pair(
-                    context.stringResource(MR.strings.storage_failed_to_create_directory, dictionariesDir.absolutePath),
-                    false,
-                )
-            }
-
-            inputStream.use { input ->
-                tempZip.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            Log.d(TAG, "importDictionaryFromStream: calling HoshiDicts.importDictionary...")
-            tempImportDir.mkdirs()
-            val result = HoshiDicts.importDictionary(
-                zipPath = tempZip.absolutePath,
-                outputDir = tempImportDir.absolutePath,
-            )
-            Log.d(TAG, "importDictionaryFromStream: HoshiDicts result: success=${result.success} terms=${result.termCount} freq=${result.freqCount} pitch=${result.pitchCount} kanji=${result.kanjiCount} media=${result.mediaCount}")
-
-            if (!result.success) {
-                Log.e(TAG, "importDictionaryFromStream: import failed")
-                return@withContext Pair(result.title.takeIf { it.isNotBlank() } ?: context.stringResource(MR.strings.pref_import_dictionary_failed), false)
-            }
-
-            val importedDir = tempImportDir.listFiles()?.firstOrNull { it.isDirectory }
-            if (importedDir == null) {
-                Log.e(TAG, "importDictionaryFromStream: no imported dir found")
-                return@withContext Pair("Import succeeded but no dictionary directory found", false)
-            }
-
-            val title = if (result.title.isNotBlank()) result.title else importedDir.name
-            Log.d(TAG, "importDictionaryFromStream: imported dict title=$title")
-
-            data class CopyTarget(val type: String, val count: Long)
-            val targets = buildList {
-                if (result.termCount > 0) add(CopyTarget("term", result.termCount))
-                if (result.freqCount > 0) add(CopyTarget("frequency", result.freqCount))
-                if (result.pitchCount > 0) add(CopyTarget("pitch", result.pitchCount))
-                if (result.kanjiCount > 0) add(CopyTarget("kanji", result.kanjiCount))
-            }
-
-            if (targets.isEmpty()) {
-                Log.e(TAG, "importDictionaryFromStream: no entries found")
-                return@withContext Pair("Dictionary has no recognizable entries", false)
-            }
-
-            for (target in targets) {
-                val typeDir = File(dictionariesDir, target.type)
-                if (!typeDir.exists()) typeDir.mkdirs()
-                val destDir = File(typeDir, title)
-                if (destDir.exists()) destDir.deleteRecursively()
-                importedDir.copyRecursively(destDir, overwrite = true)
-                Log.d(TAG, "importDictionaryFromStream: copied to ${target.type}/$title")
-            }
-
-            // Auto-download kanji stroke font if any kanji dicts were imported
-            if (result.kanjiCount > 0 && !FontManager.hasKanjiStrokeFont(context)) {
-                try {
-                    val fontFile = FontManager.getKanjiStrokeFontFile(context)
-                    Log.d(TAG, "importDictionaryFromStream: downloading kanji stroke font to ${fontFile.absolutePath}")
-                    Injekt.get<NetworkHelper>().downloadFileWithResume(
-                        url = FontManager.KANJI_STROKE_FONT_URL,
-                        outputFile = fontFile,
-                        progressListener = object : ProgressListener {
-                            override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {}
-                        },
-                    )
-                    Log.d(TAG, "importDictionaryFromStream: kanji stroke font downloaded successfully")
-                } catch (e: Exception) {
-                    Log.e(TAG, "importDictionaryFromStream: failed to download kanji stroke font", e)
-                }
-            }
-
-            // Add to profile order once (dict name, no type prefix)
-            val prefs = Injekt.get<DictionaryPreferences>()
-            val freshProfile = prefs.profileStore.getActiveProfile()
-            val orderList = freshProfile.dictionaryOrder.filter { it.isNotBlank() }
-            if (title !in orderList) {
-                val newOrderList = orderList + title
-                prefs.profileStore.updateProfile(
-                    freshProfile.copy(
-                        dictionaryOrder = newOrderList,
-                        enabledDictionaries = if (freshProfile.enabledDictionaries.isNotEmpty()) {
-                            freshProfile.enabledDictionaries + title
-                        } else {
-                            freshProfile.enabledDictionaries
-                        },
-                    ),
-                )
-            }
-
-            Pair(
-                context.stringResource(
-                    MR.strings.pref_import_dictionary_success,
-                    result.termCount,
-                    result.metaCount,
-                    result.mediaCount,
-                ),
-                true,
-            )
-        } catch (e: UnsatisfiedLinkError) {
-            Log.e(TAG, "importDictionaryFromStream: UnsatisfiedLinkError", e)
-            Pair("Native library not loaded. Check build configuration.", false)
+            inputStream.use { input -> tempZip.outputStream().use { input.copyTo(it) } }
+            Pair("Imported ${HachidoriStores.importZip(context, tempZip).title}.", true)
         } catch (e: Throwable) {
             Log.e(TAG, "importDictionaryFromStream: exception", e)
             Pair(e.message ?: context.stringResource(MR.strings.unknown_error), false)
         } finally {
-            if (tempZip.exists()) tempZip.delete()
-            if (tempImportDir.exists()) tempImportDir.deleteRecursively()
+            tempZip.delete()
         }
-    } }
+    }
 }
 
 internal fun openStreamWithFallback(context: Context, uri: Uri): java.io.InputStream? {

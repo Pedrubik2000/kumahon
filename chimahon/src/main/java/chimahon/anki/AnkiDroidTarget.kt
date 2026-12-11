@@ -35,9 +35,7 @@ private const val SCREENSHOT_MEDIA_PLACEHOLDER = "__chimahon_screenshot_media__"
 private const val WORD_AUDIO_MEDIA_PLACEHOLDER = "__chimahon_word_audio_media__"
 private const val SENTENCE_AUDIO_MEDIA_PLACEHOLDER = "__chimahon_sentence_audio_media__"
 private val sentenceSession: WithLookupSession = { block ->
-    Injekt.get<DictionaryRepository>().withSession { session ->
-        session?.let { s -> block { text -> HoshiDicts.lookup(s, text, 20, 25).toList() } }
-    }
+    block { text -> Injekt.get<DictionaryRepository>().plainLookup(text) }
 }
 
 class AnkiDroidTarget(
@@ -397,10 +395,9 @@ class AnkiDroidTarget(
         val references = exportMedia.references
         if (references.isEmpty()) return@withContext fields
 
-        val media: List<Pair<DictionaryMediaReference, ByteArray?>> = Injekt.get<DictionaryRepository>().withSession { session ->
-            references.map { ref ->
-                ref to session?.let { runCatching { HoshiDicts.getMediaFile(it, ref.dictionary, ref.path) }.getOrNull() }
-            }
+        val repository = Injekt.get<DictionaryRepository>()
+        val media: List<Pair<DictionaryMediaReference, ByteArray?>> = references.map { ref ->
+            ref to runCatching { repository.mediaFile(ref.dictionary, ref.path) }.getOrNull()
         }
         val replacements = linkedMapOf<String, String>()
         for (reference in references) replacements[reference.placeholder] = TRANSPARENT_IMAGE_DATA_URI

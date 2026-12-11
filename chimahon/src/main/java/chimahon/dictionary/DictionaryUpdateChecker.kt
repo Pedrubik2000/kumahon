@@ -23,14 +23,18 @@ private data class RemoteIndex(
 
 private val DICT_TYPE_SUBDIRS = listOf("term", "frequency", "pitch", "kanji")
 
-fun checkDictionaryUpdates(dictionariesDir: File): List<DictionaryUpdateInfo> {
+fun checkDictionaryUpdates(dictionariesDir: File, flat: Boolean = false): List<DictionaryUpdateInfo> {
     if (!dictionariesDir.isDirectory) return emptyList()
 
-    val dictDirs = DICT_TYPE_SUBDIRS
-        .map { File(dictionariesDir, it) }
-        .filter { it.isDirectory }
-        .flatMap { it.listFiles()?.filter { f -> f.isDirectory }.orEmpty() }
-        .distinctBy { it.name }
+    val dictDirs = if (flat) {
+        dictionariesDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }.orEmpty()
+    } else {
+        DICT_TYPE_SUBDIRS
+            .map { File(dictionariesDir, it) }
+            .filter { it.isDirectory }
+            .flatMap { it.listFiles()?.filter { f -> f.isDirectory }.orEmpty() }
+            .distinctBy { it.name }
+    }
 
     return dictDirs.map { dir -> checkSingleDictionary(dir) }
 }

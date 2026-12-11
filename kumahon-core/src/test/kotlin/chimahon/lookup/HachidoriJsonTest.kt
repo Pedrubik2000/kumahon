@@ -28,4 +28,12 @@ class HachidoriJsonTest {
         HachidoriJson.lookup(sample, """[{"dictionary":"Rich","styles":".a{color:red}"}]""").styles.single().styles shouldBe ".a{color:red}"
         HachidoriJson.lookup(sample).error shouldBe null
     }
+
+    @Test fun aKanjiReplyParsesAndAnEmptyOneIsNull() {
+        val k = HachidoriJson.kanji("""{"character":"食","entries":[{"dictionary":"K","onyomi":"ショク","kunyomi":"た.べる","tags":"t","definitions":["eat"],"stats":[{"name":"strokes","value":"9"}]}],"frequencies":[]}""")!!
+        k.character shouldBe "食"
+        k.entries.single().kunyomi shouldBe "た.べる"
+        k.entries.single().stats shouldBe mapOf("strokes" to "9")
+        HachidoriJson.kanji("""{"character":"","entries":[],"frequencies":[]}""") shouldBe null
+    }
 }
