@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.data.track.anilist
 
+import chimahon.anilist.AniListClient
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Track
@@ -41,7 +44,17 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
 
     private val interceptor by lazy { AnilistInterceptor(this, getPassword()) }
 
-    private val api by lazy { AnilistApi(client, interceptor) }
+    val core by lazy {
+        AniListClient(
+            client = client,
+            token = interceptor,
+            userAgent = "Komikku v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})",
+            onExpired = { markExpired() },
+            httpError = { HttpException(it) },
+        )
+    }
+
+    private val api by lazy { AnilistApi(core) }
 
     override val supportsReadingDates: Boolean = true
 
@@ -315,11 +328,9 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
      */
     private suspend fun isLocalVolumes(track: Track) = getManga.await(track.manga_id)?.source == LocalSource.ID
 
-    /** Raw `MediaListCollection` response of the signed-in user's manga list. */
-    suspend fun fetchMangaList(): String = api.getMangaListCollection(getUsername().toInt())
+    suspend fun findWithVolumes(track: Track): Pair<Track, Int>? = api.findLibMangaWithVolumes(track, getUsername().toInt())
 
-    /** The authenticated API, for the glass Discover page's own queries (browse, recommendations, + Home). */
-    val discoverApi: AnilistApi get() = api
+    suspend fun writeVolumes(track: Track, volume: Int): Track = api.updateLibManga(track, progressVolumes = volume)
 
     /**
      * Local-source manga: a chapter is a volume, so a finished volume sets AniList's progressVolumes (never lowers

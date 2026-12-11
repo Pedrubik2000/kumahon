@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import chimahon.anilist.AniListClient
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -20,7 +21,6 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.TrackerManager
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.all.ExcnnParser
 import eu.kanade.tachiyomi.source.online.all.VolumeLabels
@@ -822,7 +822,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         if (mangaDir.findFile(COMIC_INFO_FILE) != null) {
             if (exactId > 0) LocalSeriesSync.writeAniListId(mangaDir, exactId)
         } else {
-            val web = media.id.takeIf { it > 0 }?.let { ComicInfo.Web(AnilistApi.mangaUrl(it)) }
+            val web = media.id.takeIf { it > 0 }?.let { ComicInfo.Web(AniListClient.mangaUrl(it)) }
             val xml = Injekt.get<XML>().encodeToString(ComicInfo.serializer(), media.toManga().getComicInfo().copy(web = web))
             mangaDir.createFile(COMIC_INFO_FILE)?.also { writer.created += it }?.openOutputStream()?.use { it.write(xml.toByteArray()) }
         }

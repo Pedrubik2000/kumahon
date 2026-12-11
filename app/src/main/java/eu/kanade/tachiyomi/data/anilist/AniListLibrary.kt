@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.data.anilist
 
+import chimahon.anilist.AniListClient
 import android.app.Application
 import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackerManager
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.browse.source.MangaImportUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,7 +71,7 @@ class AniListLibrary(private val app: Application) {
         runCatching {
             val anilist = trackerManager.aniList
             check(anilist.isLoggedIn) { "Not logged in to AniList" }
-            val list = AniListLibraryEntry.parseList(anilist.fetchMangaList())
+            val list = AniListLibraryEntry.parseList(anilist.core.getMangaListCollection(anilist.getUsername().toInt()))
             val now = System.currentTimeMillis()
             file.parentFile?.mkdirs()
             val tmp = File(file.path + ".tmp")
@@ -114,7 +114,7 @@ class AniListLibrary(private val app: Application) {
             remote_id = mediaId
             this.title = title
             total_chapters = chapters
-            tracking_url = AnilistApi.mangaUrl(mediaId)
+            tracking_url = AniListClient.mangaUrl(mediaId)
         }
         anilist.bind(track, hasReadChapters = false) // local manga: bind sets lastChapterRead = live progressVolumes
         insertTrack.await(track.toDomainTrack(idRequired = false)!!)
@@ -133,7 +133,7 @@ class AniListLibrary(private val app: Application) {
     suspend fun nativeTitle(mangaId: Long): String? = mediaId(mangaId)?.let { get(it) }?.native?.takeIf { it.isNotBlank() }
 
     suspend fun setChapter(mediaId: Long, chapter: Int): Boolean = try {
-        trackerManager.aniList.discoverApi.saveProgress(mediaId, chapter)
+        trackerManager.aniList.core.saveProgress(mediaId, chapter)
         get(mediaId)?.let { replace(it.copy(progress = chapter)) }
         true
     } catch (e: CancellationException) {
@@ -144,7 +144,7 @@ class AniListLibrary(private val app: Application) {
     }
 
     suspend fun liveProgress(mediaId: Long): Int? = try {
-        trackerManager.aniList.discoverApi.progressOf(mediaId)
+        trackerManager.aniList.core.progressOf(mediaId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

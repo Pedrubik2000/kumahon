@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.data.track.anilist.dto
 
+import chimahon.anilist.AniListClient
 import chimahon.anilist.ALManga
 import chimahon.anilist.ALUserManga
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.util.lang.htmlDecode
 import java.text.SimpleDateFormat
@@ -18,7 +18,7 @@ fun ALManga.toTrack() = TrackSearch.create(TrackerManager.ANILIST).apply {
     cover_url = imageUrl
     summary = description?.htmlDecode() ?: ""
     score = averageScore.toDouble()
-    tracking_url = AnilistApi.mangaUrl(remote_id)
+    tracking_url = AniListClient.mangaUrl(remote_id)
     publishing_status = publishingStatus
     publishing_type = format
     if (startDateFuzzy != 0L) {

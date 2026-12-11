@@ -4,27 +4,15 @@ import android.net.Uri
 import androidx.core.net.toUri
 import chimahon.anilist.AniListClient
 import chimahon.anilist.ALUserListItem
-import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.anilist.dto.toTrack
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
-import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.util.lang.htmlDecode
-import kotlinx.serialization.json.JsonObject
-import okhttp3.OkHttpClient
 import tachiyomi.domain.track.model.Track as DomainTrack
 
-class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInterceptor) {
-
-    private val core = AniListClient(
-        client = client,
-        token = interceptor,
-        userAgent = "Komikku v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})",
-        onExpired = { interceptor.anilist.markExpired() },
-        httpError = { HttpException(it) },
-    )
+class AnilistApi(private val core: AniListClient) {
 
     suspend fun addLibManga(track: Track, progressVolumes: Int? = null): Track {
         track.library_id = core.addLibManga(
@@ -50,20 +38,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
         )
         return track
     }
-
-    suspend fun getMangaListCollection(userId: Int): String = core.getMangaListCollection(userId)
-
-    suspend fun browseManga(variables: JsonObject): String = core.browseManga(variables)
-
-    suspend fun mangaRecommendations(mediaIds: List<Long>): String = core.mangaRecommendations(mediaIds)
-
-    suspend fun mangaById(mediaId: Long): String = core.mangaById(mediaId)
-
-    suspend fun savePlanning(mediaId: Long) = core.savePlanning(mediaId)
-
-    suspend fun progressOf(mediaId: Long): Int? = core.progressOf(mediaId)
-
-    suspend fun saveProgress(mediaId: Long, progress: Int) = core.saveProgress(mediaId, progress)
 
     suspend fun deleteLibManga(track: DomainTrack) = core.deleteLibManga(track.libraryId)
 
@@ -111,8 +85,6 @@ class AnilistApi(val client: OkHttpClient, private val interceptor: AnilistInter
     companion object {
         private const val CLIENT_ID = "16801"
         private const val BASE_URL = "https://anilist.co/api/v2/"
-
-        fun mangaUrl(mediaId: Long): String = AniListClient.mangaUrl(mediaId)
 
         fun authUrl(): Uri = "${BASE_URL}oauth/authorize".toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)
