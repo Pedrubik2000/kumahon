@@ -33,10 +33,10 @@ class PageNamesTest {
     }
 
     @Test
-    fun `image names are the known extensions in any case and cbi`() {
-        listOf("1.JPG", "1.jpeg", "1.jpg", "1.png", "1.webp", "1.avif", "1.gif", "1.heif", "1.jxl", "x.cbi", "x.CBI", "d/x.png")
+    fun `image names are the known lowercase extensions and cbi`() {
+        listOf("1.jpg", "1.png", "1.webp", "1.avif", "1.gif", "1.heif", "1.jxl", "x.cbi", "x.CBI", "d/x.png")
             .forEach { assertTrue(PageNames.hasImageName(it), it) }
-        listOf("notes.txt", "ComicInfo.xml", "noext", "a.png/b", "").forEach { assertFalse(PageNames.hasImageName(it), it) }
+        listOf("1.JPG", "1.jpeg", "notes.txt", "ComicInfo.xml", "noext", "a.png/b", "").forEach { assertFalse(PageNames.hasImageName(it), it) }
         assertFalse(PageNames.hasImageName(null))
     }
 

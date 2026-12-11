@@ -74,7 +74,7 @@ class OcrFiles(
 
     init {
         downloadCache.changes
-            .onEach { mutex.withLock { memo.clear() } }
+            .onEach { mutex.withLock { memo.clear(); unreadable.clear() } }
             .launchIn(invalidationScope)
     }
 

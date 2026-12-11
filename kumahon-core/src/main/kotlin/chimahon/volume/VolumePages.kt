@@ -9,13 +9,13 @@ interface VolumePages : AutoCloseable {
 }
 
 object PageNames {
-    val extensions = setOf("avif", "gif", "heif", "jpeg", "jpg", "jxl", "png", "webp")
+    val extensions = setOf("avif", "gif", "heif", "jpg", "jxl", "png", "webp")
     private val natural = CaseInsensitiveSimpleNaturalComparator.getInstance<String>()
 
     fun hasImageName(name: String?): Boolean {
         if (name == null) return false
         if (File(name).extension.equals("cbi", ignoreCase = true)) return true
-        return name.substringAfterLast('.').lowercase() in extensions
+        return name.substringAfterLast('.') in extensions
     }
 
     fun isCover(name: String): Boolean =
