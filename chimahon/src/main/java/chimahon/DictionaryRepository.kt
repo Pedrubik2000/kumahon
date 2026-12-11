@@ -10,9 +10,16 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.LinkedHashMap
 
+interface LookupEngine {
+    fun lookup(query: String, languageCode: String): LookupResult2
+    fun mediaFile(dictName: String, path: String): ByteArray?
+}
+
 class DictionaryRepository(
     private val externalFilesDir: File?,
 ) {
+    @Volatile var engine: LookupEngine? = null
+
     private var session: Long? = null
     /** Runs [block] with the live session handle (null: none) under the repository lock, so [close] cannot free it meanwhile. */
     @Synchronized
@@ -33,6 +40,7 @@ class DictionaryRepository(
 
     @Synchronized
     private fun warmUpLocked(paths: DictionaryPaths, profileId: String) {
+        if (engine != null) return
         if (chimahon.chardict.CharacterDictionary.importing) return // its files are being replaced: no session may map them
         val activeSession = session ?: HoshiDicts.createLookupObject().also { session = it }
 
@@ -72,6 +80,7 @@ class DictionaryRepository(
     /** One prefetch lookup, only on the engine a real lookup set up: false = not warmed or other paths (never rebuild). */
     @Synchronized
     private fun prefetchOne(query: String, paths: DictionaryPaths, languageCode: String): Boolean {
+        engine?.let { e -> runCatching { e.lookup(query, languageCode) }; return true }
         if (session == null || paths != configuredPaths) return false
         runCatching { lookupLocked(query, paths, languageCode, log = false) }
         return true
@@ -96,6 +105,7 @@ class DictionaryRepository(
 
     @Synchronized
     private fun lookupLocked(query: String, paths: DictionaryPaths, languageCode: String, log: Boolean): LookupResult2 {
+        engine?.let { return it.lookup(query, languageCode) }
         if (chimahon.chardict.CharacterDictionary.importing) return LookupResult2(emptyList(), cachedStyles, emptyMap(), null)
         val t0 = SystemClock.elapsedRealtime()
 
@@ -128,8 +138,10 @@ class DictionaryRepository(
     @Synchronized
     private fun loadMediaLocked(query: String, results: List<LookupResult>): Map<String, String> {
         val t0 = SystemClock.elapsedRealtime()
-        val activeSession = session ?: return emptyMap()
-        val mediaDataUris = buildMediaDataUris(activeSession, results)
+        val fetch: (String, String) -> ByteArray? = engine?.let { e -> e::mediaFile }
+            ?: session?.let { s -> { d, p -> HoshiDicts.getMediaFile(s, d, p) } }
+            ?: return emptyMap()
+        val mediaDataUris = buildMediaDataUris(fetch, results)
         val mediaMs = SystemClock.elapsedRealtime() - t0
         Log.i(
             "DictionaryRepo",
@@ -161,7 +173,7 @@ class DictionaryRepository(
     }
 
     private fun buildMediaDataUris(
-        activeSession: Long,
+        fetch: (String, String) -> ByteArray?,
         results: List<LookupResult>,
     ): Map<String, String> {
         val requested = linkedSetOf<Pair<String, String>>()
@@ -180,7 +192,7 @@ class DictionaryRepository(
         val limitedRequested = requested.take(MAX_PRELOADED_MEDIA_ITEMS)
         val out = LinkedHashMap<String, String>(limitedRequested.size)
         limitedRequested.forEach { (dictName, path) ->
-            val bytes = HoshiDicts.getMediaFile(activeSession, dictName, path) ?: return@forEach
+            val bytes = fetch(dictName, path) ?: return@forEach
             if (bytes.size > MAX_PRELOADED_MEDIA_BYTES) return@forEach
 
             val mime = guessMimeType(path)

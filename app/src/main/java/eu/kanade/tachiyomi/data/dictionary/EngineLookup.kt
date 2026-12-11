@@ -1,0 +1,113 @@
+package eu.kanade.tachiyomi.data.dictionary
+
+import chimahon.LookupEngine
+import chimahon.LookupResult2
+import chimahon.lookup.HachidoriJson
+import io.github.pedrubik2000.hachidori.DictionaryBackend
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class EngineLookup(
+    private val backend: DictionaryBackend,
+    private val hosting: Boolean,
+    private val pack: () -> Pair<String, String>,
+) : LookupEngine {
+    private var ready = false
+    private var loaded: String? = null
+
+    private class Row(val path: String, val enabled: Boolean, val counts: List<Long>)
+
+    private fun rows(): List<Row> {
+        val a = backend.state(null)?.optJSONArray("dictionaries") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { r ->
+            Row(r.optString("path"), r.optBoolean("enabled", true), listOf("termCount", "frequencyCount", "pitchCount", "kanjiCount").map { r.optLong(it) })
+        }
+    }
+
+    private fun args(vararg a: String) = JSONArray(a.toList()).toString()
+
+    @Synchronized
+    fun invalidate() {
+        loaded = null
+    }
+
+    private fun prepare() {
+        if (!ready) {
+            check(backend.call("hdw_init_storage", args("0")) == "1") { "engine storage did not start" }
+            val (language, transforms) = pack()
+            check(backend.call("hdw_language_load", args(language, transforms)) == "1") { "language pack did not load" }
+            ready = true
+        }
+        val all = rows()
+        val on = all.filter { it.enabled }
+        val signature = on.joinToString("|") { it.path + it.counts }
+        if (signature == loaded) return
+        for (r in all) backend.call("hdw_remove_dict", args(r.path))
+        for (r in on) r.counts.forEachIndexed { kind, count -> if (count > 0) backend.call("hdw_add_dict", args(r.path, kind.toString(), "0", "0")) }
+        loaded = signature
+    }
+
+    private fun failed(message: String?) = LookupResult2(emptyList(), emptyList(), emptyMap(), message ?: "Lookup failed.")
+
+    @Synchronized
+    override fun lookup(query: String, languageCode: String): LookupResult2 = try {
+        if (hosting) prepare()
+        val options = if (languageCode.isBlank()) "{}" else JSONObject().put("language", languageCode).toString()
+        val json = backend.call("hdw_lookup", args(query, "20", "25", options))
+        if (json.startsWith(ERROR)) failed(json.removePrefix(ERROR))
+        else if (!hosting && HachidoriJson.count(json) == 0) failed(NONE_LOADED)
+        else HachidoriJson.lookup(json, backend.call("hdw_styles", "[]").takeUnless { it.startsWith(ERROR) })
+    } catch (e: Exception) {
+        failed(e.message)
+    }
+
+    override fun mediaFile(dictName: String, path: String): ByteArray? {
+        val size = backend.call("hdw_media", args(dictName, path)).toIntOrNull() ?: 0
+        return if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
+    }
+
+    companion object {
+        const val ERROR = "!native-error:"
+        const val NONE_LOADED = "kumapie has no dictionaries loaded yet: open kumapie once."
+    }
+}
+
+object EngineImport {
+    private fun folders(backend: DictionaryBackend): Set<String> =
+        runCatching { JSONArray(backend.fs("readdir", "/dicts", "", "").removePrefix("ok:")) }.getOrNull()
+            ?.let { a -> (0 until a.length()).map { a.getString(it) }.filter { !it.startsWith(".") && it != "dictionaries.json" }.toSet() }.orEmpty()
+
+    fun import(backend: DictionaryBackend, zip: File): JSONObject {
+        val before = folders(backend)
+        val stage = "import-${System.nanoTime()}.zip"
+        zip.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            var first = true
+            while (true) {
+                val n = input.read(buffer)
+                if (n <= 0) break
+                check(backend.fs("put", "/$stage", String(buffer, 0, n, Charsets.ISO_8859_1), if (first) "" else "1").startsWith("ok:")) { "could not stage ${zip.name}" }
+                first = false
+            }
+        }
+        val report = try {
+            JSONObject(backend.call("hdw_import", JSONArray(listOf("/$stage", "/dicts", "0")).toString()))
+        } finally {
+            backend.fs("unlink", "/$stage", "", "")
+        }
+        require(report.optBoolean("success")) { report.optString("error").ifBlank { report.optString("title").ifBlank { "Import failed" } } }
+        val title = report.getString("title")
+        val state = backend.state(null) ?: JSONObject().put("schemaVersion", 1).put("revision", -1).put("groups", JSONArray())
+        val rows = state.optJSONArray("dictionaries") ?: JSONArray()
+        val listed = (0 until rows.length()).map { rows.getJSONObject(it) }
+        val folder = (folders(backend) - before).firstOrNull()
+            ?: listed.firstOrNull { it.optString("title") == title }?.optString("path")?.removePrefix("/dicts/")
+            ?: error("Imported, but \"$title\" is not in the dictionary list.")
+        val fresh = JSONObject().put("path", "/dicts/$folder").put("title", title).put("language", "ja").put("revision", "")
+            .put("termCount", report.optLong("termCount")).put("frequencyCount", report.optLong("frequencyCount"))
+            .put("pitchCount", report.optLong("pitchCount")).put("kanjiCount", report.optLong("kanjiCount")).put("isUpdatable", false).put("enabled", true)
+        checkNotNull(backend.apply(state.put("dictionaries", JSONArray(listed.filter { it.optString("path") != "/dicts/$folder" } + fresh)))) { "the dictionary list was not saved" }
+        return report
+    }
+}

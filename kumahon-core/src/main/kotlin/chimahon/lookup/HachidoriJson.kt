@@ -37,6 +37,8 @@ object HachidoriJson {
         )
     }
 
+    fun count(json: String): Int = JSONObject(json).optInt("dictionaryCount")
+
     fun styles(json: String): List<DictionaryStyle> = JSONArray(json).rows { DictionaryStyle(it.optString("dictionary"), it.optString("styles")) }
 
     fun lookup(json: String, stylesJson: String? = null): LookupResult2 = LookupResult2(results(json), stylesJson?.let(::styles).orEmpty(), emptyMap(), null)

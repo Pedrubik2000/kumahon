@@ -178,7 +178,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory {
             DictionaryRepository(
                 externalFilesDir = app.getExternalFilesDir(null),
-            )
+            ).also { it.engine = eu.kanade.tachiyomi.data.dictionary.HachidoriStores.Lookup(app) }
         }
         addSingletonFactory<WordAudioPreferences> { get<DictionaryPreferences>() }
         addSingletonFactory { WordAudioService(app) }
