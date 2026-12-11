@@ -126,7 +126,10 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             if (places.record(series, label, p, pages.count, pages.damaged)) placed()
         }
         LaunchedEffect(current) { delay(PLACE_DEBOUNCE_MS); save(current) }
-        DisposableEffect(pages) { onDispose { save(current) } }
+        DisposableEffect(pages) {
+            places?.flush = { save(current) }
+            onDispose { save(current); places?.flush = {} }
+        }
         ReaderView(pages, series, label, onBack, onFullscreen, start) { current = it }
     } else {
         ProvideTextStyle(Look.base) {

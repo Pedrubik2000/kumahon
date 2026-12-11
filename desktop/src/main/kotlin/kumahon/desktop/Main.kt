@@ -62,6 +62,7 @@ fun main() {
                 closing = true
                 scope.launch(Dispatchers.IO) {
                     // the blocking sync cannot be cancelled: give it a daemon thread and stop waiting after 10 s
+                    backend.places.flush()
                     if (backend.sync.paired()) Thread { backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }

@@ -24,13 +24,41 @@ class PlaceStoreTest {
     private fun answer(progress: JSONObject) = JSONObject().put("progress", progress)
 
     @Test fun volumeNumbersAsTheTabletReadsThem(): Unit {
-        assertEquals(1.0, ChapterNumber.parse(series, "第01巻"), 0.0)
-        assertEquals(4.0, ChapterNumber.parse(series, "第04巻 w"), 0.0)
-        assertEquals(3.0, ChapterNumber.parse("Frieren", "Vol. 03"), 0.0)
-        assertEquals(2.0, ChapterNumber.parse("Frieren", "Vol. 02 b"), 0.0)
-        assertEquals(4.0, ChapterNumber.parse("Alice", "Alice Vol.1 Ch.4: Misrepresentation"), 0.0)
-        assertEquals(7.5, ChapterNumber.parse("X", "X 7.5"), 0.0)
-        assertEquals(-1.0, ChapterNumber.parse("X", "Cover"), 0.0)
+        assertEquals(1.0, volumeOf(series, "第01巻"), 0.0)
+        assertEquals(4.0, volumeOf(series, "第04巻 w"), 0.0)
+        assertEquals(3.0, volumeOf("Frieren", "Vol. 03"), 0.0)
+        assertEquals(2.0, volumeOf("Frieren", "Vol. 02 b"), 0.0)
+        assertEquals(4.0, volumeOf("Alice", "Alice Vol.1 Ch.4: Misrepresentation"), 0.0)
+        assertEquals(7.5, volumeOf("X", "X 7.5"), 0.0)
+        assertEquals(-1.0, volumeOf("X", "Cover"), 0.0)
+    }
+
+    @Test fun fractionalVolumesAreFloatsLikeTheTabletsChapterNumber(@TempDir dir: File): Unit {
+        assertEquals(3.0999999046325684, volumeOf("X", "X 3.1"), 0.0)
+        assertEquals(3.1f.toDouble(), volumeOf("X", "X 3a"), 0.0)
+        assertEquals(3.99f.toDouble(), volumeOf("Series", "Series 3 extra"), 0.0)
+        assertEquals(3.98f.toDouble(), volumeOf("Series", "Series 3 omake"), 0.0)
+        val s = store(dir)
+        assertTrue(s.record("X", "X 3.1", 4, 20, null))
+        assertEquals(3.0999999046325684, s.send().first.getValue("t:x").getDouble("vol"), 0.0)
+        assertEquals(4, s.resume("X", "X 3a", 20))
+        s.take(answer(hub("Tab", "t:x", 3.1f.toDouble(), 9, null, at + 10)))
+        assertEquals(9, s.resume("X", "X 3.1", 20))
+    }
+
+    @Test fun theNewestPlaceOfThisVolumeWinsEvenWhenAnotherVolumeIsNewer(@TempDir dir: File): Unit {
+        val s = store(dir)
+        s.record(series, "第04巻", 6, 50, null)
+        s.take(answer(hub("Tab", "t:地縛少年花子くん", 5.0, 30, null, at + 9000)))
+        assertEquals(6, s.resume(series, "第04巻", 50))
+        assertEquals(30, s.resume(series, "第05巻", 50))
+    }
+
+    @Test fun theFlushHookRecordsThePendingPlace(@TempDir dir: File): Unit {
+        val s = store(dir)
+        s.flush = { s.record(series, "第01巻", 8, 50, null) }
+        s.flush()
+        assertEquals(8, s.send().first.getValue("t:地縛少年花子くん").getInt("page"))
     }
 
     @Test fun theRealFileNameGivesTheTabletsKeyAndVolume(@TempDir dir: File): Unit {
