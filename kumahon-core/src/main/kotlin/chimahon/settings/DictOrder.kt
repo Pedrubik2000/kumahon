@@ -31,9 +31,14 @@ object DictOrder {
         val rank = HashMap<Pair<String, String>, Pair<Int, Boolean>>()
         for (i in 0 until wanted.length()) wanted.optJSONObject(i)?.let { o -> rank.putIfAbsent(dictKey(o.optString("t")) to o.optString("l"), i to o.optBoolean("on", true)) }
         val slots = list.indices.filter { !list[it].hidden && keyOf(list[it]) in rank }
-        val sorted = slots.map { list[it] }.sortedBy { rank.getValue(keyOf(it)).first }
+        val firstSlot = HashMap<Pair<String, String>, Int>()
+        for (i in slots) firstSlot.putIfAbsent(keyOf(list[i]), i)
+        val sorted = slots.map { it to list[it] }.sortedBy { rank.getValue(keyOf(it.second)).first }
         val out = list.toMutableList()
-        slots.forEachIndexed { k, at -> out[at] = sorted[k].let { d -> d.copy(enabled = rank.getValue(keyOf(d)).second) } }
+        slots.forEachIndexed { k, at ->
+            val (was, d) = sorted[k]
+            out[at] = if (firstSlot[keyOf(d)] == was) d.copy(enabled = rank.getValue(keyOf(d)).second) else d
+        }
         return out
     }
 
@@ -43,7 +48,8 @@ object DictOrder {
         return parse(order).orEmpty().filter { keyOf(it) !in have && seen.add(keyOf(it)) }
     }
 
-    fun outgoing(recorded: String?, local: List<Dict>): String {
+    fun outgoing(recorded: String?, all: List<Dict>): String {
+        val local = all.filter { !it.hidden }.distinctBy(::keyOf)
         val mine = of(local)
         val base = parse(recorded) ?: return mine
         val merged = apply(base, mine)

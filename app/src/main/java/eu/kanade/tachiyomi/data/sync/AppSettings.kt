@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.sync
 
 import chimahon.anki.AnkiProfile
+import chimahon.anki.AnkiProfileStore
 import chimahon.chardict.CharacterDictionary
 import chimahon.settings.DictOrder
 import chimahon.settings.DictTitles
@@ -44,6 +45,14 @@ object AppSettings {
         return p.copy(dictionaryOrder = all.map { it.id }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.id }.toSet())
     }
 
+    fun mainProfile(store: AnkiProfileStore): AnkiProfile = store.getProfiles().firstOrNull() ?: store.getActiveProfile()
+
+    fun dictOrderOut(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, recorded: String?): String =
+        dictOrderOf(mainProfile(store), disk, hidden, recorded)
+
+    fun applyDictOrder(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, order: String) =
+        store.updateProfile(withDictOrder(mainProfile(store), disk, hidden, order))
+
     private fun disk(app: android.content.Context): Map<String, String> {
         val types = listOf("term", "frequency", "pitch", "kanji").map { File(File(app.getExternalFilesDir(null), "dictionaries"), it) }
         return types.flatMap { t -> t.listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() }.distinct().associateWith { DictTitles.of(types, it) ?: it }
@@ -63,7 +72,7 @@ object AppSettings {
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
         fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + mapOf(
-            DictOrder.KEY to dictOrderOf(profiles.getActiveProfile(), disk(app), hidden(app), settings.recorded(DictOrder.KEY) as? String),
+            DictOrder.KEY to dictOrderOut(profiles, disk(app), hidden(app), settings.recorded(DictOrder.KEY) as? String),
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
@@ -79,7 +88,7 @@ object AppSettings {
                             "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
                             "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                             "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
-                            DictOrder.KEY -> if (v is String) profiles.updateProfile(withDictOrder(profiles.getActiveProfile(), disk(app), hidden(app), v))
+                            DictOrder.KEY -> if (v is String) applyDictOrder(profiles, disk(app), hidden(app), v)
                             "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
                         }
                     }.onFailure { failed += k }

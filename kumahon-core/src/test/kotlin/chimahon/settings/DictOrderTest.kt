@@ -67,6 +67,18 @@ class DictOrderTest {
         DictOrder.missingFrom(pc, DictOrder.of(tablet)) shouldBe emptyList()
     }
 
+    @Test
+    fun `two versions of one dictionary keep their own switches and the first one speaks for the key`() {
+        val local = listOf(d("Jitendex.org [2026-10-03]", on = false), d("Jitendex.org [2026-11-23]"), d("B"))
+        val back = DictOrder.apply(local, """[{"t":"B","l":"ja","on":true},{"t":"Jitendex.org [2026-11-23]","l":"ja","on":true}]""")
+        titles(back) shouldBe listOf("B", "Jitendex.org [2026-10-03]", "Jitendex.org [2026-11-23]")
+        val flipped = DictOrder.apply(local, """[{"t":"Jitendex.org [2026-11-23]","l":"ja","on":false}]""")
+        titles(flipped) shouldBe listOf("Jitendex.org [2026-10-03]-", "Jitendex.org [2026-11-23]", "B")
+        DictOrder.outgoing(null, local) shouldBe """[{"t":"Jitendex.org [2026-10-03]","l":"ja","on":false},{"t":"B","l":"ja","on":true}]"""
+        val rec = """[{"t":"Jitendex.org [2026-10-03]","l":"ja","on":false},{"t":"B","l":"ja","on":true}]"""
+        DictOrder.outgoing(rec, local) shouldBe rec
+    }
+
     private val k = """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true},{"t":"C","l":"ja","on":true},{"t":"D","l":"ja","on":true}]"""
 
     @Test

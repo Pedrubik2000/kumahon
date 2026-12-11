@@ -73,4 +73,25 @@ class AppSettingsTest {
         val k = """[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":false},{"t":"Z","l":"ja","on":true}]"""
         assertEquals(k, AppSettings.dictOrderOf(p.copy(enabledDictionaries = setOf("A")), disk, noHidden, k))
     }
+
+    @Test
+    fun `the dictionary order is the main profile's whatever profile is active`() {
+        val disk = mapOf("A" to "A", "B" to "B", "C" to "C")
+        val main = AnkiProfile(id = "m", name = "main", dictionaryOrder = listOf("A", "B", "C"))
+        val other = AnkiProfile(id = "o", name = "other", dictionaryOrder = listOf("C", "B", "A"), enabledDictionaries = setOf("C"))
+        var raw = org.json.JSONArray(listOf(main, other).map { it.toJson() }).toString()
+        var active = "m"
+        val store = chimahon.anki.AnkiProfileStore({ raw }, { raw = it }, { active }, { active = it })
+        val before = AppSettings.dictOrderOut(store, disk, noHidden, null)
+        store.setActiveProfile("o")
+        assertEquals(before, AppSettings.dictOrderOut(store, disk, noHidden, null))
+        assertEquals("""[{"t":"A","l":"ja","on":true},{"t":"B","l":"ja","on":true},{"t":"C","l":"ja","on":true}]""", before)
+        AppSettings.applyDictOrder(store, disk, noHidden, """[{"t":"C","l":"ja","on":true},{"t":"A","l":"ja","on":false},{"t":"B","l":"ja","on":true}]""")
+        val profiles = store.getProfiles()
+        assertEquals(listOf("C", "B", "A"), profiles.first { it.id == "o" }.dictionaryOrder)
+        assertEquals(setOf("C"), profiles.first { it.id == "o" }.enabledDictionaries)
+        assertEquals(listOf("C", "A", "B"), profiles.first { it.id == "m" }.dictionaryOrder)
+        assertEquals(setOf("C", "B"), profiles.first { it.id == "m" }.enabledDictionaries)
+        assertEquals("o", store.getActiveProfile().id)
+    }
 }
