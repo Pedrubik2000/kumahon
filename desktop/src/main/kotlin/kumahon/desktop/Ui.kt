@@ -85,16 +85,19 @@ private val jp: FontFamily = run {
     if (r.isFile && b.isFile) FontFamily(Font(r, FontWeight.Normal), Font(b, FontWeight.Bold), Font(b, FontWeight.SemiBold)) else FontFamily.Default
 }
 
-enum class Tab { Review, Settings }
+enum class Tab { Read, Review, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), onFullscreen: () -> Unit = {}) {
     var tab by remember { mutableStateOf(initialTab) }
+    var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
+    reading?.let { (s, v) -> ReaderScreen(s.name, v, { reading = null }, onFullscreen); return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
             Rail(tab, review.session.queue.size) { tab = it }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (tab) {
+                    Tab.Read -> LibraryScreen(library) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Settings -> SettingsScreen(sync, syncNow, scan)
                 }
@@ -107,7 +110,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
 private fun Rail(tab: Tab, due: Int, pick: (Tab) -> Unit) {
     Column(Modifier.width(200.dp).fillMaxHeight().background(Color(0xFF0B0D12)).border(BorderStroke(1.dp, K.line)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("kumahon", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 20.dp))
-        for ((t, label) in listOf(Tab.Review to "Review", Tab.Settings to "Settings")) {
+        for ((t, label) in listOf(Tab.Read to "Read", Tab.Review to "Review", Tab.Settings to "Settings")) {
             val on = t == tab
             val shape = RoundedCornerShape(14.dp)
             Row(
