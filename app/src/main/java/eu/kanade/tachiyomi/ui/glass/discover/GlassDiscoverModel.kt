@@ -192,7 +192,7 @@ class GlassDiscoverModel(
         adding = adding + id
         screenModelScope.launch {
             gate.withLock {
-                runCatching { trackerManager.aniList.discoverApi.savePlanning(id) }
+                runCatching { trackerManager.aniList.core.savePlanning(id) }
                     .onSuccess {
                         error = null
                         aniList.refresh()
@@ -221,7 +221,7 @@ class GlassDiscoverModel(
                 val key = top.map { it.mediaId }.toString()
                 runCatching {
                     val saved = withIOContext { eu.kanade.tachiyomi.util.DayCache.get("recs", key) }
-                    val body = saved ?: trackerManager.aniList.discoverApi.mangaRecommendations(top.map { it.mediaId })
+                    val body = saved ?: trackerManager.aniList.core.mangaRecommendations(top.map { it.mediaId })
                     parseRecs(body).also { if (saved == null) withIOContext { eu.kanade.tachiyomi.util.DayCache.put("recs", key, body) } }
                 }
                     .also { eu.kanade.tachiyomi.util.KumahonTiming.since("net: Discover recommendations (ok=${it.isSuccess})", t0) }
@@ -292,7 +292,7 @@ class GlassDiscoverModel(
             runCatching {
                 val vars = f.variables(page, adultAllowed == true)
                 val saved = withIOContext { eu.kanade.tachiyomi.util.DayCache.get("browse", vars.toString()) }
-                val body = saved ?: trackerManager.aniList.discoverApi.browseManga(vars)
+                val body = saved ?: trackerManager.aniList.core.browseManga(vars)
                 parseBrowse(body).also { if (saved == null) withIOContext { eu.kanade.tachiyomi.util.DayCache.put("browse", vars.toString(), body) } }
             }.also { eu.kanade.tachiyomi.util.KumahonTiming.since("net: Discover browse page $page (ok=${it.isSuccess})", t0) }
         }

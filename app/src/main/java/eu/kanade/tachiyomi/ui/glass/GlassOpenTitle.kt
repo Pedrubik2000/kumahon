@@ -36,7 +36,7 @@ suspend fun openMangaTitle(context: Context, navigator: Navigator, mangaId: Long
         val library = Injekt.get<AniListLibrary>()
         if (library.get(mediaId) == null) {
             runCatching {
-                val body = Injekt.get<TrackerManager>().aniList.discoverApi.mangaById(mediaId)
+                val body = Injekt.get<TrackerManager>().aniList.core.mangaById(mediaId)
                 eu.kanade.tachiyomi.ui.glass.discover.GlassDiscoverModel.parseBrowse(body).entries.firstOrNull()
             }.getOrNull()?.let(library::remember)
         }

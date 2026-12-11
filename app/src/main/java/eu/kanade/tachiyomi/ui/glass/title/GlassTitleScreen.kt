@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListClient
 import chimahon.anilist.AniListLibraryEntry
 import android.os.Build
 import androidx.compose.foundation.background
@@ -122,7 +123,6 @@ import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
 import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.glass.downloads.GlassDownloads
 import eu.kanade.tachiyomi.ui.glass.downloads.TitleGroup
 import eu.kanade.tachiyomi.ui.glass.downloads.hatched
@@ -371,7 +371,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val manga = local?.manga
-        val aniListUrl = AnilistApi.mangaUrl(mediaId)
+        val aniListUrl = AniListClient.mangaUrl(mediaId)
         val topRow: @Composable () -> Unit = {
             TopRow(
                 onBack = { navigator.pop() },
@@ -528,7 +528,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                         onVolume = model::setVolume,
                         onVolumeOpen = model::resetVolumeSave,
                         onVolumeFlush = model::flushVolume,
-                        onOpen = { uriHandler.openUri(AnilistApi.mangaUrl(mediaId)) },
+                        onOpen = { uriHandler.openUri(AniListClient.mangaUrl(mediaId)) },
                         source = sourcePart,
                     )
                 } else {

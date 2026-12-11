@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListClient
 import chimahon.anilist.AniListLibraryEntry
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -17,7 +18,6 @@ import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -331,7 +331,7 @@ class GlassTitleScreenModel(
                 manga_id = 0L
                 remote_id = mediaId
             }
-            val (remote, volumes) = anilist.discoverApi.findLibMangaWithVolumes(probe, anilist.getUsername().toInt())
+            val (remote, volumes) = anilist.findWithVolumes(probe)
                 ?: return
             if (pending.value != null) return
             val cached = library.entries.value.firstOrNull { it.mediaId == mediaId } ?: return
@@ -658,7 +658,7 @@ class GlassTitleScreenModel(
             manga_id = 0L
             remote_id = mediaId
             title = entry.value?.let { it.romaji ?: it.native }.orEmpty()
-            tracking_url = AnilistApi.mangaUrl(mediaId)
+            tracking_url = AniListClient.mangaUrl(mediaId)
         }
         if (onList) anilist.refresh(track) else anilist.bind(track, hasReadChapters = false)
         val before = track.status to track.score
@@ -667,7 +667,7 @@ class GlassTitleScreenModel(
         if (before != (track.status to track.score)) anilist.update(track)
         // volumes read as given (Anilist.updateVolumes only raises); the local track row keeps the same number
         volumes?.let {
-            anilist.discoverApi.updateLibManga(track, it)
+            anilist.writeVolumes(track, it)
             track.last_chapter_read = it.toDouble()
         }
         if (localTrack != null) track.toDomainTrack(idRequired = false)?.let { insertTrack.await(it) }

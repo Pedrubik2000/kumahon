@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import chimahon.anilist.AniListClient
 import chimahon.anilist.AniListLibraryEntry
 import com.hippo.unifile.UniFile
 import eu.kanade.domain.chapter.interactor.SyncChaptersWithSource
@@ -10,7 +11,6 @@ import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import chimahon.anilist.AniListPacing
 import eu.kanade.tachiyomi.data.track.TrackerManager
-import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.browse.source.ImportHandler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -255,7 +255,7 @@ object LocalSeriesSync {
         runCatching {
             val file = dir.findFile(COMIC_INFO_FILE) ?: return
             val text = file.openInputStream().use { it.readBytes().decodeToString() }
-            val new = AniListLibrary.withWeb(text, AnilistApi.mangaUrl(mediaId)) ?: return
+            val new = AniListLibrary.withWeb(text, AniListClient.mangaUrl(mediaId)) ?: return
             // longer than the old text, so also safe where "w" does not truncate (some document providers)
             file.openOutputStream().use { it.write(new.toByteArray()) }
         }.onFailure { logcat(LogPriority.WARN, it) { "AniList id not written: ${dir.name}" } }
