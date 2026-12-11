@@ -2,13 +2,9 @@ package eu.kanade.tachiyomi.ui.glass.popup
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
-import chimahon.srs.Cards
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.withContext
-import kumahub.srs.Srs
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -81,17 +77,7 @@ internal object WordMine {
         e.finished.await()
         if (state[key] == S.FAILED) return null // the write failed: the button already says Not added · Retry
         val id = e.cardId ?: return false
-        val removed: Boolean? = withContext(Dispatchers.IO) {
-            runCatching {
-                val store = Cards.store(context)
-                val c = store.card(id)
-                when {
-                    c == null -> false
-                    Srs.DELETED in c.tags.split(' ') -> null // already removed: no second tag, no second toast
-                    else -> { store.updateCard(c.id, c.word, c.sentence, c.meaning, c.fields, c.tags + " " + Srs.DELETED); chimahon.srs.SyncTrigger.request(context, "undo add"); true }
-                }
-            }.onFailure { android.util.Log.w("WordMine", "undo failed: $it") }.getOrDefault(false)
-        }
+        val removed: Boolean? = chimahon.srs.OwnCardsTarget(context).delete(id)
         if (removed != false) { state.remove(key); entries.remove(key, e); e.revert(); chimahon.ocr.KumapieColours.clear() }
         return removed
     }
