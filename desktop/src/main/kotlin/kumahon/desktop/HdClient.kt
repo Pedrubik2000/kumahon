@@ -24,30 +24,32 @@ class HdClient(private val port: Int = PcStore.PC_PORT) {
         return text
     }
 
-    fun call(fn: String, vararg args: String): String = post(JSONObject().put("m", "call").put("fn", fn).put("a", JSONArray(args.toList()).toString()))
+    fun lookup(text: String, maxResults: Int, scanLength: Int, language: String, dictionaries: List<String>): String =
+        post(JSONObject().put("m", "lookup").put("text", text).put("maxResults", maxResults).put("scanLength", scanLength).put("language", language).put("dictionaries", JSONArray(dictionaries)))
 
-    fun state(stored: JSONObject? = null): JSONObject? = post(JSONObject().put("m", "state").put("s", stored?.toString().orEmpty())).takeIf { it.isNotBlank() }?.let(::JSONObject)
+    fun styles(): String = post(JSONObject().put("m", "styles"))
 
-    fun apply(state: JSONObject): JSONObject? = post(JSONObject().put("m", "apply").put("s", state.toString())).takeIf { it.isNotBlank() }?.let(::JSONObject)
+    fun list(): JSONArray = JSONArray(post(JSONObject().put("m", "list")))
 
-    fun fs(op: String, a: String, b: String = "", c: String = ""): String = post(JSONObject().put("m", "fs").put("op", op).put("a", a).put("b", b).put("c", c))
+    fun import(path: String): JSONObject = JSONObject(post(JSONObject().put("m", "import").put("path", path)))
 
-    fun alive(): Boolean = runCatching { post(JSONObject().put("m", "fs").put("op", "stat").put("a", "/dicts").put("b", "").put("c", ""), 2000).startsWith("ok:") }.getOrDefault(false)
+    fun remove(folder: String): Boolean = post(JSONObject().put("m", "remove").put("folder", folder)).toBoolean()
 
-    fun stage(zip: File, name: String) {
-        zip.inputStream().use { input ->
-            val buf = ByteArray(256 * 1024)
-            var first = true
-            while (true) {
-                val n = input.read(buf)
-                if (n <= 0) break
-                val r = fs("put", "/$name", String(buf, 0, n, Charsets.ISO_8859_1), if (first) "" else "1")
-                check(r.startsWith("ok:")) { "could not stage ${zip.name}: $r" }
-                first = false
-            }
-            if (first) check(fs("put", "/$name", "", "").startsWith("ok:")) { "could not stage ${zip.name}" }
-        }
+    fun setEnabled(folder: String, on: Boolean): Boolean = post(JSONObject().put("m", "setEnabled").put("folder", folder).put("on", on)).toBoolean()
+
+    fun setOrder(folders: List<String>): Boolean = post(JSONObject().put("m", "setOrder").put("folders", JSONArray(folders))).toBoolean()
+
+    fun media(dictionary: String, path: String): ByteArray? {
+        val c = URL("http://127.0.0.1:$port/hd/media").openConnection() as HttpURLConnection
+        c.connectTimeout = 2000
+        c.readTimeout = 60_000
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.outputStream.use { it.write(JSONObject().put("dictionary", dictionary).put("path", path).toString().toByteArray(Charsets.UTF_8)) }
+        return if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
     }
+
+    fun alive(): Boolean = runCatching { post(JSONObject().put("m", "list"), 2000); true }.getOrDefault(false)
 }
 
 class Engine(val client: HdClient, val hosting: Boolean)
@@ -92,6 +94,21 @@ object HachidoriHost {
 
     fun dll(dir: File): File = extractNative(dir, RESOURCE, "hachidori_native", "copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win")
 
+    fun languages(dir: File): File {
+        val root = File(dir, "hachidori-languages")
+        for (name in listOf("language.json", "transforms.json")) {
+            val bytes = checkNotNull(HachidoriHost::class.java.getResourceAsStream("/hachidori/ja/$name")) { "language pack ja is missing" }.use { it.readBytes() }
+            val f = File(root, "ja/$name")
+            if (!f.isFile || !f.readBytes().contentEquals(bytes)) {
+                f.parentFile.mkdirs()
+                val part = File.createTempFile("lang-", ".part", f.parentFile)
+                part.writeBytes(bytes)
+                Files.move(part.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        return root
+    }
+
     fun engineFor(port: Int, hostIt: () -> Unit): Engine {
         val client = HdClient(port)
         if (client.alive()) return Engine(client, hosting = false)
@@ -104,12 +121,14 @@ object HachidoriHost {
         return Engine(client, hosting = true)
     }
 
-    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data): EngineHost =
-        EngineHost.start(log) { engineFor(port) { PcStore(File(data, "hachidori/dicts"), dll(nativeDir)).serve(port) } }
-
-    fun language(code: String): Pair<String, String> {
-        fun text(name: String) = checkNotNull(HachidoriHost::class.java.getResourceAsStream("/hachidori/$code/$name")) { "language pack $code is missing" }.use { it.readBytes().toString(Charsets.UTF_8) }
-        return text("language.json") to text("transforms.json")
+    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir()): EngineHost {
+        val migrated = java.util.concurrent.atomic.AtomicBoolean(false)
+        return EngineHost.start(log) {
+            engineFor(port) {
+                if (migrated.compareAndSet(false, true)) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
+                PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).serve(port)
+            }
+        }
     }
 }
 

@@ -11,13 +11,11 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-class DictionaryStore(private val root: File, private val host: EngineHost, legacy: File? = null) : LookupSource {
+class DictionaryStore(private val root: File, private val host: EngineHost, legacy: File? = null, private val oldDicts: File? = null) : LookupSource {
 
     private val orderFile = File(root, "profiles.json")
 
     @Volatile var onSync: () -> Unit = {}
-
-    @Volatile private var dirty = true
 
     init {
         val old = legacy?.let { File(it, "order.json") }
@@ -30,9 +28,10 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         host.changed = { onSync() }
     }
 
+    fun oldNotice(): String? = oldDicts?.takeIf { it.isDirectory && DictMigration.hasDictionaries(it) }?.let { "Old dictionaries in ${it.path}: add them again." }
+
     fun moved(): Boolean = File(root, MOVED).exists()
 
-    fun hosting() = host.engine?.hosting == true
 
     private fun engine(): Engine = host.engine ?: throw EngineDown(if (host.ready) NOT_RUNNING else STARTING)
 
@@ -48,70 +47,30 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
 
     private class Row(val name: String, val json: JSONObject) {
         val title: String get() = json.optString("title", name)
-        val counts get() = listOf("termCount", "frequencyCount", "pitchCount", "kanjiCount").map { json.optLong(it) }
+        val counts get() = listOf("terms", "freq", "pitch", "kanji").map { json.optLong(it) }
         val types get() = listOf("term", "frequency", "pitch", "kanji").filterIndexed { i, _ -> counts[i] > 0 }
     }
 
     private fun installed(): List<Row> {
-        val st = try { engine().client.state(null) } catch (e: EngineDown) { throw e } catch (e: java.io.IOException) { throw EngineDown(NOT_RUNNING) } ?: return emptyList()
-        val a = st.optJSONArray("dictionaries") ?: return emptyList()
-        return (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.optString("path").removePrefix("/dicts/"), it) }
+        val a = try { engine().client.list() } catch (e: EngineDown) { throw e } catch (e: java.io.IOException) { throw EngineDown(NOT_RUNNING) }
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.optString("folder"), it) }
     }
 
     @Synchronized
     fun import(zip: File): String {
-        check(hosting()) { NOT_HOSTING }
-        val c = engine().client
-        unload()
-        val before = folders(c)
-        val stage = "import-${System.nanoTime()}.zip"
-        c.stage(zip, stage)
-        val report = try { JSONObject(c.call("hdw_import", "/$stage", "/dicts", "0")) } finally { runCatching { c.fs("unlink", "/$stage") } }
+        val report = engine().client.import(zip.absolutePath)
         require(report.optBoolean("success")) { report.optString("error").ifBlank { report.optString("title").ifBlank { "Import failed" } } }
-        val title = report.getString("title")
-        val listed = folders(c)
-        val folder = (listed - before).firstOrNull() ?: installed().firstOrNull { it.title == title }?.name ?: listed.firstOrNull { it == title }
-            ?: error("Imported, but \"$title\" is not in the dictionary list.")
-        val st = c.state(null) ?: JSONObject().put("schemaVersion", 1).put("revision", -1).put("groups", JSONArray())
-        val rows = st.optJSONArray("dictionaries") ?: JSONArray()
-        val fresh = JSONObject().put("path", "/dicts/$folder").put("title", title).put("language", "ja").put("revision", "")
-            .put("termCount", report.optLong("termCount")).put("frequencyCount", report.optLong("frequencyCount"))
-            .put("pitchCount", report.optLong("pitchCount")).put("kanjiCount", report.optLong("kanjiCount")).put("isUpdatable", false).put("enabled", true)
-        val keep = (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$folder" }
-        c.apply(st.put("dictionaries", JSONArray(keep + fresh)))
+        val folder = report.getString("folder")
         val (order, disabled) = readOrder()
         writeOrder(if (folder in order) order else order + folder, disabled - folder)
         File(root, MOVED).delete()
         return folder
     }
 
-    private fun folders(c: HdClient): Set<String> = c.fs("readdir", "/dicts").removePrefix("ok:").let { runCatching { JSONArray(it) }.getOrNull() }
-        ?.let { a -> (0 until a.length()).map { a.getString(it) }.filter { !it.startsWith(".") && it != "dictionaries.json" }.toSet() }.orEmpty()
-
-    private fun unload() {
-        val c = engine().client
-        for (r in installed()) c.call("hdw_remove_dict", "/dicts/${r.name}")
-        loaded = null
-        dirty = true
-    }
-
-    private fun wipe(c: HdClient, path: String) {
-        val kids = c.fs("readdir", path).removePrefix("ok:").let { runCatching { JSONArray(it) }.getOrNull() }
-        if (kids != null) for (i in 0 until kids.length()) wipe(c, "$path/${kids.getString(i)}")
-        if (!c.fs("unlink", path).startsWith("ok:")) c.fs("rmdir", path)
-    }
-
     @Synchronized
     fun remove(name: String) {
-        check(hosting()) { NOT_HOSTING }
         val c = engine().client
-        unload()
-        val st = c.state(null)
-        if (st != null) {
-            val rows = st.optJSONArray("dictionaries") ?: JSONArray()
-            c.apply(st.put("dictionaries", JSONArray((0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optString("path") != "/dicts/$name" })))
-        }
-        wipe(c, "/dicts/$name")
+        check(c.remove(name)) { "The dictionary could not be removed." }
         val (order, disabled) = readOrder()
         val here = installed().map { it.name }
         val left = order - name
@@ -151,7 +110,44 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         return true
     }
 
-    override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
+    override fun loadMedia(query: String, results: List<LookupResult>): Map<String, String> {
+        val client = host.engine?.client ?: return emptyMap()
+        val wanted = linkedSetOf<Pair<String, String>>()
+        for (r in results) for (g in r.term.glossaries) for (p in imagePaths(g.glossary)) if (wanted.size < MAX_MEDIA) wanted += g.dictName to p
+        val out = LinkedHashMap<String, String>()
+        for ((dict, path) in wanted) {
+            val bytes = runCatching { client.media(dict, path) }.getOrNull()?.takeIf { it.size <= MAX_MEDIA_BYTES } ?: continue
+            val uri = "data:${mime(path)};base64," + java.util.Base64.getEncoder().encodeToString(bytes)
+            for (candidate in setOf(path, path.removePrefix("./"), path.removePrefix("/"))) out[dict + NUL + candidate] = uri
+        }
+        return out
+    }
+
+    private fun imagePaths(glossary: String): Set<String> {
+        val text = glossary.trim()
+        if (!(text.startsWith("{") || text.startsWith("[")) || !(text.contains("\"img\"") || text.contains("\"image\""))) return emptySet()
+        val found = linkedSetOf<String>()
+        fun walk(x: Any?) {
+            when (x) {
+                is JSONObject -> {
+                    if (x.optString("tag") == "img" || x.optString("type") == "image") (x.optString("path").ifBlank { x.optString("src") }).takeIf { it.isNotBlank() }?.let(found::add)
+                    x.keys().forEach { walk(x.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until x.length()) walk(x.opt(i))
+            }
+        }
+        runCatching { walk(if (text.startsWith("[")) JSONArray(text) else JSONObject(text)) }
+        return found
+    }
+
+    private fun mime(path: String) = when (path.substringAfterLast('.', "").lowercase()) {
+        "jpg", "jpeg" -> "image/jpeg"
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "svg" -> "image/svg+xml"
+        "bmp" -> "image/bmp"
+        else -> "image/png"
+    }
 
     override suspend fun checkExisting(expressions: List<String>) = emptySet<String>()
 
@@ -160,8 +156,9 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         val e = host.engine ?: return LookupResult2(emptyList(), emptyList(), emptyMap(), if (host.ready) NOT_RUNNING.also { host.retry() } else STARTING)
         val c = e.client
         return try {
-            if (e.hosting) prepare(c)
-            HachidoriJson.lookup(c.call("hdw_lookup", query, MAX_RESULTS.toString(), SCAN_LENGTH.toString(), LANGUAGE), c.call("hdw_styles"))
+            val have = installed().map { it.name }
+            val wanted = ordered(readOrder(), have)
+            HachidoriJson.lookup(c.lookup(query, MAX_RESULTS, SCAN_LENGTH, "ja", wanted), c.styles())
         } catch (x: java.io.IOException) {
             host.retry()
             LookupResult2(emptyList(), emptyList(), emptyMap(), NOT_RUNNING)
@@ -170,31 +167,9 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         }
     }
 
-    private fun prepare(c: HdClient) {
-        if (!dirty && loaded?.first == c) return
-        if (engineReady != c) {
-            check(c.call("hdw_init_storage", "0") == "1") { "engine storage did not start" }
-            val (language, transforms) = HachidoriHost.language("ja")
-            check(c.call("hdw_language_load", language, transforms) == "1") { "language pack did not load" }
-            engineReady = c
-        }
-        val rows = installed().associateBy { it.name }
-        val names = ordered(readOrder()).filter { it in rows }
-        val signature = names.joinToString("|") { n -> n + rows.getValue(n).counts }
-        if (loaded?.first != c || loaded?.second != signature) {
-            for (r in rows.values) c.call("hdw_remove_dict", "/dicts/${r.name}")
-            for (n in names) rows.getValue(n).counts.forEachIndexed { kind, count -> if (count > 0) c.call("hdw_add_dict", "/dicts/$n", kind.toString(), "0", "0") }
-            loaded = c to signature
-        }
-        dirty = false
-    }
+    fun close() {}
 
-    fun close() {
-        dirty = true
-    }
-
-    private fun ordered(o: Pair<List<String>, Set<String>>): List<String> {
-        val all = installed().map { it.name }
+    private fun ordered(o: Pair<List<String>, Set<String>>, all: List<String> = installed().map { it.name }): List<String> {
         return (o.first.filter { it in all } + all.filter { it !in o.first }).filter { it !in o.second }
     }
 
@@ -226,23 +201,6 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         } catch (e: Exception) {
             part.delete()
             throw e
-        }
-        dirty = true
-        project()
-    }
-
-    private fun project() {
-        if (!hosting()) return
-        val c = engine().client
-        run {
-            val st = c.state(null) ?: return
-            val rows = st.optJSONArray("dictionaries") ?: return
-            val byName = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.optString("path").removePrefix("/dicts/") }
-            val (order, disabled) = readOrder()
-            val full = order.filter { it in byName } + byName.keys.filter { it !in order }
-            val next = full.distinct().map { n -> byName.getValue(n).put("enabled", n !in disabled) }
-            val same = next.map { it.optString("path") } == (0 until rows.length()).map { rows.getJSONObject(it).optString("path") }
-            if (!same || next.any { n -> n.optBoolean("enabled") != (n.optString("path").removePrefix("/dicts/") !in disabled) }) c.apply(st.put("dictionaries", JSONArray(next)))
         }
     }
 
@@ -295,13 +253,12 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         const val MAIN = "main"
         const val STARTING = "Starting the dictionary engine…"
         const val NOT_RUNNING = "The dictionary engine is not running."
-        const val NOT_HOSTING = "Another app keeps your dictionaries. Add or remove them there."
         private const val MOVED = "moved"
+        private const val MAX_MEDIA = 20
+        private const val MAX_MEDIA_BYTES = 256 * 1024
+        private val NUL = 0.toChar().toString()
         const val MAX_RESULTS = 20
         const val SCAN_LENGTH = 25
         private const val LANGUAGE = """{"language":"ja"}"""
-
-        @Volatile private var loaded: Pair<HdClient, String>? = null
-        @Volatile private var engineReady: HdClient? = null
     }
 }

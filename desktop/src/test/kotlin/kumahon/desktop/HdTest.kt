@@ -23,12 +23,12 @@ object HdTest {
                 .put("termMeta", JSONObject().put("freq", if ("frequency" in types) 1 else 0).put("pitch", if ("pitch" in types) 1 else 0))
                 .put("kanji", JSONObject().put("total", if ("kanji" in types) 1 else 0))
             File(dicts, "$name/index.json").writeText(JSONObject().put("title", name).put("counts", counts).toString())
-            list.put(JSONObject().put("folder", name).put("title", name).put("enabled", true))
+            list.put(JSONObject().put("folder", name).put("title", name).put("enabled", true)
+                .put("terms", if ("term" in types) 1 else 0).put("freq", if ("frequency" in types) 1 else 0).put("pitch", if ("pitch" in types) 1 else 0).put("kanji", if ("kanji" in types) 1 else 0))
         }
         if (fake.isNotEmpty()) File(dicts, "dictionaries.json").writeText(list.toString())
-        val server = PcStore(dicts, HachidoriHost.dll(tmp)).serve(0)
+        val server = PcStore(dicts, HachidoriHost.dll(tmp), languages = HachidoriHost.languages(tmp)).serve(0)
         client = HdClient(server.address.port)
-        client.call("hdw_reset")
         return DictionaryStore(File(dir, "hachidori"), EngineHost.of(Engine(client, hosting)), File(dir, "dictionaries"))
     }
 
