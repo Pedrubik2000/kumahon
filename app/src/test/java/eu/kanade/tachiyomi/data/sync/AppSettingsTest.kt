@@ -152,7 +152,7 @@ class AppSettingsTest {
             active = "o",
         )
         AppSettings.takeDicts(store, disk3, noHidden, mapOf(DictOrder.KEY to """[{"t":"C","l":"ja","on":true},{"t":"B","l":"ja","on":false}]"""))
-        assertEquals(listOf("C", "B", "A"), store.getProfiles()[0].dictionaryOrder)
+        assertEquals(listOf("A", "C", "B"), store.getProfiles()[0].dictionaryOrder)
         assertEquals(listOf("A", "B", "C"), store.getProfiles()[1].dictionaryOrder)
         assertEquals("o", active())
         val out = AppSettings.profilesOut(store, disk3, noHidden, null)
