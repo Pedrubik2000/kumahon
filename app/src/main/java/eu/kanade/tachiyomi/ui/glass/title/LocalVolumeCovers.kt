@@ -25,12 +25,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
 
-/**
- * A local volume's own first page as its cover on the title page: found the way [LocalSource] picks a series cover from
- * its first chapter (`updateCover`: first image by natural name order), downscaled once into
- * `cacheDir/glass_covers/<mangaId>_<chapterId>_<stamp>.jpg`; stamp = the file's size and mtime, so a replaced file
- * extracts again.
- */
 object LocalVolumeCovers {
 
     private const val LONG_SIDE = 512
@@ -39,7 +33,6 @@ object LocalVolumeCovers {
     private val dir by lazy { File(app.cacheDir, "glass_covers").apply { mkdirs() } }
     private val permits = Semaphore(2)
 
-    /** Each of [chapters] (volume number → chapter) whose cover is ready, as it completes; failures are skipped. */
     suspend fun load(mangaId: Long, chapters: Map<Int, Chapter>, onCover: (Int, File) -> Unit) = withIOContext {
         val source = Injekt.get<SourceManager>().get(LocalSource.ID) as? LocalSource ?: return@withIOContext
         coroutineScope {
@@ -59,11 +52,11 @@ object LocalVolumeCovers {
             is Format.Epub -> format.file
         }
         val prefix = "${mangaId}_${chapter.id}_"
-        val out = File(dir, "$prefix${file.length()}-${file.lastModified()}.jpg")
+        val out = File(dir, "${prefix}c2-${file.length()}-${file.lastModified()}.jpg")
         if (out.exists()) {
             out
         } else {
-            dir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() } // an older copy of this volume
+            dir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
             firstImage(format)?.let { bytes -> write(bytes, out) }
         }
     } catch (e: CancellationException) {
@@ -73,7 +66,6 @@ object LocalVolumeCovers {
         null
     }
 
-    /** The first page's bytes; the archive is closed before returning. */
     private fun firstImage(format: Format): ByteArray? = when (format) {
         is Format.Directory -> format.file.listFiles()
             ?.sortedWith { f1, f2 -> PageNames.compare(f1.name.orEmpty(), f2.name.orEmpty()) }
@@ -92,7 +84,6 @@ object LocalVolumeCovers {
         }
     }
 
-    /** Decoded at a power-of-two sample near [LONG_SIDE], scaled to it, saved as JPEG (tmp + rename). */
     private fun write(bytes: ByteArray, out: File): File? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
