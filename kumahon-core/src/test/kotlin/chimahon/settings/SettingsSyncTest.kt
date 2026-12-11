@@ -116,6 +116,9 @@ class SettingsSyncTest {
         val real = wire(phone.outgoing(mapOf("anki_tags" to "mine", "anki_dup_check" to false)))
         val fresh = wire(tablet.outgoing(defaults))
         fresh.length() shouldBe 0
+        tablet.incoming(JSONObject(), defaults) { emptySet() }
+        clock = 3_000
+        tablet.outgoing(defaults).length() shouldBe 0
         phone.incoming(fresh, mapOf("anki_tags" to "mine", "anki_dup_check" to false)) { emptySet() } shouldBe emptySet()
         tablet.incoming(real, defaults) { emptySet() } shouldBe setOf("anki_tags", "anki_dup_check")
         clock = 7_000
