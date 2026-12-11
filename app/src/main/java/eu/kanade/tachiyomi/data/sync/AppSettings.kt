@@ -88,6 +88,22 @@ object AppSettings {
         if (text == null || DictProfiles.order(text, DictProfiles.MAIN) == null) (changes[DictOrder.KEY] as? String)?.let { applyDictOrder(store, disk, hidden, it) }
     }
 
+    private fun dictValues(app: android.content.Context, profiles: AnkiProfileStore, recorded: (String) -> String?): Map<String, Any?> {
+        val readable = profiles.getProfiles().isNotEmpty()
+        val order = recorded(DictOrder.KEY)
+        val list = recorded(DictProfiles.KEY)
+        return listOfNotNull(
+            (if (readable) dictOrderOut(profiles, disk(app), hidden(app), order) else order)?.let { DictOrder.KEY to it },
+            (if (readable) profilesOut(profiles, disk(app), hidden(app), list) else list)?.let { DictProfiles.KEY to it },
+        ).toMap()
+    }
+
+    fun resetProfiles(app: android.content.Context) {
+        val prefs = Injekt.get<DictionaryPreferences>()
+        if (!prefs.resetBrokenProfiles()) return
+        sync(app).let { it.reset(dictValues(app, prefs.profileStore) { null }, DictOrder.KEY, DictProfiles.KEY) }
+    }
+
     private fun disk(app: android.content.Context): Map<String, String> {
         val types = listOf("term", "frequency", "pitch", "kanji").map { File(File(app.getExternalFilesDir(null), "dictionaries"), it) }
         return types.flatMap { t -> t.listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() }.distinct().associateWith { DictTitles.of(types, it) ?: it }
@@ -106,15 +122,7 @@ object AppSettings {
         val profiles by lazy { Injekt.get<DictionaryPreferences>().profileStore }
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
-        fun dictValues(): Map<String, Any?> {
-            val readable = profiles.getProfiles().isNotEmpty()
-            val order = settings.recorded(DictOrder.KEY) as? String
-            val list = settings.recorded(DictProfiles.KEY) as? String
-            return listOfNotNull(
-                (if (readable) dictOrderOut(profiles, disk(app), hidden(app), order) else order)?.let { DictOrder.KEY to it },
-                (if (readable) profilesOut(profiles, disk(app), hidden(app), list) else list)?.let { DictProfiles.KEY to it },
-            ).toMap()
-        }
+        fun dictValues() = dictValues(app, profiles) { settings.recorded(it) as? String }
         fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + dictValues() + mapOf(
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,

@@ -255,4 +255,23 @@ class AppSettingsTest {
         store.edit("none") { copy(ankiDeck = "C") }
         assertEquals(listOf("B", "A"), store.getProfiles().map { it.ankiDeck })
     }
+
+    @Test
+    fun `after a reset the other devices profiles are adopted and no tombstone goes out`() {
+        val (store, raw, _) = corruptStore()
+        assertEquals("{broken", store.resetCorrupt())
+        assertEquals("[]", raw())
+        store.migrateIfEmpty("Default", chimahon.anki.AnkiProfileStore.LegacyAnkiValues(), listOf("A", "B", "C"))
+        val file = java.io.File.createTempFile("sync", ".json").also { it.deleteOnExit() }
+        val settings = chimahon.settings.SettingsSync(chimahon.settings.SettingsSync.ANDROID, file, { "tab" })
+        settings.reset(mapOf(DictProfiles.KEY to AppSettings.profilesOut(store, disk3, noHidden, null)), DictOrder.KEY, DictProfiles.KEY)
+        val theirs = """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Anime","order":[]},{"id":"bbbbbbbbbbbb","name":"Novels","order":[]}]"""
+        val answer = org.json.JSONObject().put("shared.dict_profiles", org.json.JSONObject().put("v", theirs).put("t", 5L).put("by", "pc"))
+        val values = mapOf<String, Any?>(DictProfiles.KEY to AppSettings.profilesOut(store, disk3, noHidden, settings.recorded(DictProfiles.KEY) as? String))
+        settings.incoming(answer, values) { AppSettings.takeDicts(store, disk3, noHidden, it); emptySet() }
+        assertEquals(listOf("Default", "Anime", "Novels"), store.getProfiles().map { it.name })
+        val out = AppSettings.profilesOut(store, disk3, noHidden, settings.recorded(DictProfiles.KEY) as? String)
+        assertEquals(false, out.contains("gone"))
+        assertEquals(3, DictProfiles.live(out).size)
+    }
 }

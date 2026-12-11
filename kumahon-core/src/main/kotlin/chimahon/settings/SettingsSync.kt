@@ -26,6 +26,12 @@ class SettingsSync(
 
     fun recorded(key: String): Any? = name(key)?.let { read()?.optJSONObject(it)?.opt("v") }
 
+    fun reset(values: Map<String, Any?>, vararg keys: String) {
+        val o = read() ?: JSONObject()
+        for (k in keys) name(k)?.let { o.put(it, JSONObject().put("v", json(values[k])).put("t", -1L).put("by", device())) }
+        write(o)
+    }
+
     fun key(name: String): String? = keys.firstOrNull { name(it) == name }
 
     fun outgoing(values: Map<String, Any?>): JSONObject {

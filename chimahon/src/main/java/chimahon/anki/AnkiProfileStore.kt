@@ -86,15 +86,18 @@ class AnkiProfileStore(
         saveProfiles(updated)
     }
 
-    /**
-     * Deletes the profile with [id].
-     * Returns false (and does nothing) if it is the last profile, so the
-     * caller can show the user an appropriate message.
-     */
     @Synchronized
     fun edit(id: String? = null, transform: AnkiProfile.() -> AnkiProfile) {
         val p = if (id == null) getActiveProfile() else getProfiles().firstOrNull { it.id == id } ?: return
         updateProfile(p.transform())
+    }
+
+    @Synchronized
+    fun resetCorrupt(): String? {
+        if (!isCorrupt()) return null
+        val raw = readProfiles()
+        writeProfiles("[]")
+        return raw
     }
 
     @Synchronized
