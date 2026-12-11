@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.data.download
+package chimahon.download
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
