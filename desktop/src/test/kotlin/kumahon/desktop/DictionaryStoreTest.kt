@@ -84,6 +84,16 @@ class DictionaryStoreTest {
         assertTrue(dir.listFiles()!!.all { it.name.endsWith(".zip") || it.name == "dictionaries" })
     }
 
+    @Test fun nonAsciiTitleImportsAndLooksUp(): Unit {
+        val title = "辞書テスト㋕"
+        assertEquals(title, store.import(zipTitled(title)))
+        assertEquals(listOf(title), store.list())
+        val hit = store.lookup("食べる").single()
+        assertEquals(listOf(title), hit.term.glossaries.map { it.dictName })
+        store.remove(title)
+        assertTrue(store.list().isEmpty())
+    }
+
     @Test fun brokenOrderFileFallsBackAndLeftoversAreIgnored(): Unit {
         store.import(zip("tiny-yomitan.zip"))
         File(dir, "dictionaries/order.json").writeText("{ not json")
