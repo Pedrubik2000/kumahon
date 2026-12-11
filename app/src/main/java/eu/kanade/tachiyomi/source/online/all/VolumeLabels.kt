@@ -98,13 +98,19 @@ object VolumeLabels {
             ka.contains(kb) || kb.contains(ka)
     }
 
-    fun <T> dropStrays(items: List<T>, label: (T) -> String): List<T> {
+    fun <T> dropStrays(items: List<T>, isTitle: (String) -> Boolean = { false }, label: (T) -> String): List<T> {
         val stems = items.map { stem(label(it)) }
         val named = stems.filter { key(it).isNotEmpty() }
         val top = named.groupingBy { key(it) }.eachCount().maxByOrNull { it.value } ?: return items
         if (top.value < 2 || top.value * 2 <= named.size) return items
         val main = named.first { key(it) == top.key }
-        return items.filterIndexed { i, _ -> key(stems[i]).isEmpty() || sameSeries(stems[i], main) }
+        val last = items.filterIndexed { i, _ -> key(stems[i]) == top.key }.flatMap { volumes(label(it)) }.maxOrNull() ?: return items
+        val first = items.indices.groupBy { key(stems[it]) }
+            .mapValues { (_, ix) -> ix.flatMap { volumes(label(items[it])) }.minOrNull() }
+        return items.filterIndexed { i, _ ->
+            val k = key(stems[i])
+            k.isEmpty() || sameSeries(stems[i], main) || isTitle(stems[i]) || (first[k] ?: 0) <= last + 2
+        }
     }
 
     // "全３巻" -> "全3巻"

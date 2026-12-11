@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.online.all
 
+import eu.kanade.tachiyomi.data.coverage.CoverageMatch
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -105,6 +106,21 @@ class VolumeLabelsTest {
         val kept = VolumeLabels.dropStrays(tengoku + "Fragile_Byourii_v30.rar – 79.6 MB") { it }
         kept shouldBe tengoku
         kept.flatMap { v(it) }.max() shouldBe 14
+    }
+
+    @Test
+    fun `another spelling of the title or a next volume is never dropped`() {
+        val tengoku = (1..10).map { "Tengoku_Daimakyou_v%02d.rar".format(it) }
+        val titles = listOf("Heavenly Delusion", "Tengoku Daimakyou")
+        val isTitle = { s: String -> CoverageMatch.matches(titles, s) }
+        val heavenly = tengoku + (11..14).map { "Heavenly_Delusion_v$it.rar" }
+        VolumeLabels.dropStrays(heavenly, isTitle) { it } shouldBe heavenly
+        val shoujo = (1..5).map { "Shoujo_v0$it.rar" } + "Shojo_v06.rar"
+        VolumeLabels.dropStrays(shoujo, { false }) { it } shouldBe shoujo
+        val jjk = tengoku + (11..14).map { "JJK_v$it.rar" }
+        VolumeLabels.dropStrays(jjk, { false }) { it } shouldBe jjk
+        VolumeLabels.dropStrays(tengoku + "Fragile_Byourii_v30.rar", isTitle) { it } shouldBe tengoku
+        VolumeLabels.dropStrays(tengoku + "Fragile_Byourii.rar", isTitle) { it } shouldBe tengoku + "Fragile_Byourii.rar"
     }
 
     @Test

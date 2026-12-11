@@ -132,7 +132,7 @@ class SourceCoverage(private val app: Application) {
                 val all = (source as? RealDebridSource)?.files(post)
                     ?: source.getMangaUpdate(post, emptyList(), fetchDetails = false, fetchChapters = true).chapters
                         .map { RealDebridSource.PostFile(it.name, listOf(it.url)) }
-                VolumeLabels.dropStrays(all) { it.label }.also { kept ->
+                VolumeLabels.dropStrays(all, { CoverageMatch.matches(entry.titles, it) }) { it.label }.also { kept ->
                     (all - kept.toSet()).forEach { logcat(LogPriority.INFO) { "Coverage: ${source.name} ${post.title}: dropped stray file ${it.label}" } }
                 }
             }.filter { it.links.isNotEmpty() }
@@ -196,7 +196,7 @@ class SourceCoverage(private val app: Application) {
     }
     // chimahon <--
 
-    fun clearCache() {
+    suspend fun clearCache() = fileLock.withLock {
         File(app.filesDir, "coverage").listFiles { f -> f.name.endsWith(".json") && f.name.removeSuffix(".json").toLongOrNull() != null }
             .orEmpty().forEach { it.delete() }
     }
