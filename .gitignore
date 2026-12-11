@@ -38,3 +38,5 @@ AGENTS.md
 /AnkiconnectAndroid
 *.patch
 /docs
+
+desktop/src/main/resources/native/*.dll

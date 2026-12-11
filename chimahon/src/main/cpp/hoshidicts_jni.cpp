@@ -1,5 +1,9 @@
 #include <jni.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <pthread.h>
+#endif
 
 #include <cstdint>
 #include <cstdio>
@@ -368,6 +372,12 @@ Java_chimahon_HoshiDicts_importDictionary(JNIEnv *env, jobject, jstring zip_path
     args.output_dir = jstring_to_std_string(env, output_dir);
 
     // Create thread with 16 MB stack to handle radix sort's large stack allocations
+#ifdef _WIN32
+    struct W { static DWORD WINAPI run(LPVOID p) { import_thread_func(p); return 0; } };
+    HANDLE h = CreateThread(nullptr, 16 * 1024 * 1024, W::run, &args, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+    if (h) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    else { args.result = dictionary_importer::import(args.zip_path, args.output_dir, true); }
+#else
     pthread_t thread;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -382,6 +392,7 @@ Java_chimahon_HoshiDicts_importDictionary(JNIEnv *env, jobject, jstring zip_path
         // Fallback: run on current thread (risky, but better than silent failure)
         args.result = dictionary_importer::import(args.zip_path, args.output_dir, true);
     }
+#endif
 
     std::string title_or_error = args.result.title;
     if (!args.result.success && !args.result.errors.empty()) {
