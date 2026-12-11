@@ -35,14 +35,13 @@ data class LookupState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val lookupGeneration: Int = 0,
-    val lastRenderedLookupGeneration: Int = -1,
 )
 
 class LookupSession(
     private val scope: CoroutineScope,
     initialLoading: Boolean,
+    private val main: CoroutineDispatcher,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val main: CoroutineDispatcher = Dispatchers.Main,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     private val log: (tag: String, message: String) -> Unit = { _, _ -> },
 ) {
@@ -61,9 +60,7 @@ class LookupSession(
     var lookupGeneration: Int
         get() = mutable.value.lookupGeneration
         set(v) = mutable.update { it.copy(lookupGeneration = v) }
-    var lastRenderedLookupGeneration: Int
-        get() = mutable.value.lastRenderedLookupGeneration
-        set(v) = mutable.update { it.copy(lastRenderedLookupGeneration = v) }
+    var lastRenderedLookupGeneration: Int = -1
 
     private fun now() = System.nanoTime() / 1_000_000
 

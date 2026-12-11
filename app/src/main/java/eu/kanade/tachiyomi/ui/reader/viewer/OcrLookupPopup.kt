@@ -170,7 +170,7 @@ fun OcrLookupPopup(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val session = remember { LookupSession(scope, initialLookupDeferred?.isCompleted != true, log = { tag, message -> android.util.Log.i(tag, message) }) }
+    val session = remember { LookupSession(scope, initialLookupDeferred?.isCompleted != true, main = kotlinx.coroutines.Dispatchers.Main, log = { tag, message -> android.util.Log.i(tag, message) }) }
     val lookupState by session.state.collectAsState()
     val lookupStackState = lookupState.stack
     val currentFrame = lookupStackState.currentFrame
