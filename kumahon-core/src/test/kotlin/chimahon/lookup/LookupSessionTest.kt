@@ -1,6 +1,6 @@
-package eu.kanade.tachiyomi.ui.reader.viewer
+package chimahon.lookup
 
-import chimahon.DictionaryRepository
+import chimahon.LookupResult2
 import chimahon.LookupResult
 import chimahon.TermResult
 import io.kotest.matchers.shouldBe
@@ -22,9 +22,9 @@ class LookupSessionTest {
     )
 
     private fun result(vararg expressions: String) =
-        DictionaryRepository.LookupResult2(expressions.map(::hit), emptyList(), emptyMap(), null)
+        LookupResult2(expressions.map(::hit), emptyList(), emptyMap(), null)
 
-    private class FakeSource(val answer: (String) -> DictionaryRepository.LookupResult2) : LookupSource {
+    private class FakeSource(val answer: (String) -> LookupResult2) : LookupSource {
         val queries = mutableListOf<String>()
         override fun lookup(query: String) = answer(query).also { queries += query }
         override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
@@ -54,7 +54,7 @@ class LookupSessionTest {
     @Test
     fun `a newer lookup drops the older result`() = runTest {
         val s = session()
-        val slow = CompletableDeferred<DictionaryRepository.LookupResult2>()
+        val slow = CompletableDeferred<LookupResult2>()
         val e = env(FakeSource { result(it) })
         s.push("古い", e, sentenceContext = "", sentenceOffsetContext = 0, deferredResult = slow)
         s.push("新しい", e, sentenceContext = "", sentenceOffsetContext = 0)
@@ -97,7 +97,7 @@ class LookupSessionTest {
     @Test
     fun `a failing lookup sets the error and stops loading`(): Unit = runTest {
         val s = session()
-        val failed = CompletableDeferred<DictionaryRepository.LookupResult2>().apply { completeExceptionally(IllegalStateException("no dictionary")) }
+        val failed = CompletableDeferred<LookupResult2>().apply { completeExceptionally(IllegalStateException("no dictionary")) }
         s.push("給食", env(FakeSource { result() }), sentenceContext = "", sentenceOffsetContext = 0, deferredResult = failed)
         testScheduler.advanceUntilIdle()
         s.errorMessage shouldBe "no dictionary"

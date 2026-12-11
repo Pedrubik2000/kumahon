@@ -3,7 +3,9 @@ package kumahon.desktop
 import chimahon.DictionaryLayout
 import chimahon.DictionaryPaths
 import chimahon.HoshiDicts
+import chimahon.LookupResult2
 import chimahon.LookupResult
+import chimahon.lookup.LookupSource
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -13,7 +15,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-class DictionaryStore(private val root: File) {
+class DictionaryStore(private val root: File) : LookupSource {
     private var session: Long? = null
     private var configured = DictionaryPaths()
     private val orderFile = File(root, "order.json")
@@ -67,8 +69,14 @@ class DictionaryStore(private val root: File) {
         writeOrder(names, readOrder().second)
     }
 
+    override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
+
+    override suspend fun checkExisting(expressions: List<String>) = emptySet<String>()
+
     @Synchronized
-    fun lookup(text: String): List<LookupResult> {
+    override fun lookup(query: String) = LookupResult2(terms(query), emptyList(), emptyMap(), null)
+
+    private fun terms(text: String): List<LookupResult> {
         val paths = DictionaryLayout.paths(root, ordered(readOrder()))
         if (paths.termPaths.isEmpty()) return emptyList()
         val s = session ?: HoshiDicts.createLookupObject().also { session = it }

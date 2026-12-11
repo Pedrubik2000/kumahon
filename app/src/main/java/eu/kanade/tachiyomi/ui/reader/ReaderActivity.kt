@@ -2716,7 +2716,7 @@ class ReaderActivity : BaseActivity() {
      */
     private fun preDeferLookup(
         lookupString: String,
-    ): Pair<chimahon.anki.AnkiProfile, kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>> {
+    ): Pair<chimahon.anki.AnkiProfile, kotlinx.coroutines.Deferred<chimahon.LookupResult2>> {
         val (profile, termPaths) = getOrRefreshLookupPaths()
         val deferred = lifecycleScope.async(Dispatchers.Default) {
             val t0 = android.os.SystemClock.elapsedRealtime() // tap -> result, lock wait included (a warm-up holding the repository shows here)

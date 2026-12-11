@@ -264,13 +264,6 @@ class DictionaryRepository(
         return candidates
     }
 
-    data class LookupResult2(
-        val results: List<LookupResult>,
-        val styles: List<DictionaryStyle>,
-        val mediaDataUris: Map<String, String>,
-        val error: String?,
-    )
-
     companion object {
         private const val MAX_PRELOADED_MEDIA_ITEMS = 20
         private const val MAX_PRELOADED_MEDIA_BYTES = 256 * 1024
