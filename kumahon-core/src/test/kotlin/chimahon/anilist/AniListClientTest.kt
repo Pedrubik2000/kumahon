@@ -3,6 +3,7 @@ package chimahon.anilist
 import com.sun.net.httpserver.HttpServer
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.Json
@@ -27,7 +28,7 @@ class AniListClientTest {
 
     @BeforeEach
     fun start() {
-        server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
         server.createContext("/") {
             seen += Seen(it.requestHeaders.entries.associate { (k, v) -> k.lowercase() to v }, it.requestBody.readBytes().decodeToString())
             val bytes = reply.toByteArray()
@@ -56,7 +57,7 @@ class AniListClientTest {
     private fun payload() = Json.parseToJsonElement(seen.single().body).jsonObject
 
     @Test
-    fun `every request is a json POST with the token, the agent and a 10 minute cache header`() = runBlocking {
+    fun `every request is a json POST with the token, the agent and a 10 minute cache header`(): Unit = runBlocking {
         reply = """{"data":{"Viewer":{"id":9,"name":"pedro","mediaListOptions":{"scoreFormat":"POINT_100"}}}}"""
         client().getCurrentUser() shouldBe Triple(9, "POINT_100", "pedro")
         val h = seen.single().headers
@@ -77,7 +78,7 @@ class AniListClientTest {
     }
 
     @Test
-    fun `save progress sends the variables and no list id`() = runBlocking {
+    fun `save progress sends the variables and no list id`(): Unit = runBlocking {
         client().saveProgress(77, 12)
         val vars = payload()["variables"]!!.jsonObject
         vars["id"] shouldBe JsonPrimitive(77)
@@ -86,7 +87,7 @@ class AniListClientTest {
     }
 
     @Test
-    fun `progressOf reads the entry or null`() = runBlocking {
+    fun `progressOf reads the entry or null`(): Unit = runBlocking {
         reply = """{"data":{"Media":{"mediaListEntry":{"progress":31}}}}"""
         client().progressOf(1) shouldBe 31
         reply = """{"data":{"Media":{"mediaListEntry":null}}}"""
@@ -94,7 +95,7 @@ class AniListClientTest {
     }
 
     @Test
-    fun `add sends progressVolumes for local volumes and returns the entry id`() = runBlocking {
+    fun `add sends progressVolumes for local volumes and returns the entry id`(): Unit = runBlocking {
         reply = """{"data":{"SaveMediaListEntry":{"id":555}}}"""
         client().addLibManga(10, "CURRENT", 4, inVolumes = true, private = false) shouldBe 555L
         val vars = payload()["variables"]!!.jsonObject
@@ -105,14 +106,14 @@ class AniListClientTest {
     }
 
     @Test
-    fun `the list is parsed into entries`() = runBlocking {
+    fun `the list is parsed into entries`(): Unit = runBlocking {
         reply = javaClass.getResource("/anilist_list.json")!!.readText()
-        client().getMangaList(3).size shouldBe 6
+        AniListLibraryEntry.parseList(client().getMangaListCollection(3)).size shouldBe 6
         payload()["variables"]!!.jsonObject["userId"] shouldBe JsonPrimitive(3)
     }
 
     @Test
-    fun `an entry of the user is found with its volumes`() = runBlocking {
+    fun `an entry of the user is found with its volumes`(): Unit = runBlocking {
         reply = """{"data":{"Page":{"mediaList":[{"id":8,"status":"CURRENT","scoreRaw":80,"progress":5,"progressVolumes":2,
             |"startedAt":{"year":2026,"month":1,"day":2},"completedAt":{"year":null,"month":null,"day":null},"private":false,
             |"media":{"id":10,"title":{"userPreferred":"T"},"coverImage":{"large":"c"},"format":"MANGA","status":"RELEASING",
@@ -155,6 +156,7 @@ class AniListClientTest {
         chapters["progress"] shouldBe JsonPrimitive(47)
         chapters.containsKey("progressVolumes") shouldBe false
         chapters["listId"] shouldBe JsonPrimitive(7)
+        updateMangaPayload(null, 47, false, "CURRENT", 80, 0, 0, true)["variables"]!!.jsonObject["listId"] shouldBe JsonNull
         chapters["private"] shouldBe JsonPrimitive(true)
         chapters["startedAt"]!!.jsonObject["year"].toString() shouldBe "null"
         val local = updateMangaPayload(7, 12, true, "CURRENT", 80, 86_400_000L * 400, 0, false)

@@ -67,12 +67,7 @@ class AniListClient(
 
     private suspend fun Call.await(callStack: Array<StackTraceElement>): Response {
         return suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation {
-                try {
-                    this.cancel()
-                } catch (_: Throwable) {
-                }
-            }
+            continuation.invokeOnCancellation { this.cancel() }
 
             this.enqueue(
                 object : Callback {
@@ -146,7 +141,6 @@ class AniListClient(
     )
 
     private suspend fun execute(payload: JsonObject): Response = withContext(Dispatchers.IO) { post(payload).awaitALSuccess() }
-
 
     suspend fun addLibManga(mediaId: Long, status: String, progress: Int, inVolumes: Boolean, private: Boolean): Long {
         return withContext(Dispatchers.IO) {
@@ -224,7 +218,6 @@ class AniListClient(
         }
     }
 
-    suspend fun getMangaList(userId: Int): List<AniListLibraryEntry> = AniListLibraryEntry.parseList(getMangaListCollection(userId))
 
     suspend fun browseManga(variables: JsonObject): String = rawQuery(
         $$"""
