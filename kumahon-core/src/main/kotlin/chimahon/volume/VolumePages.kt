@@ -18,6 +18,18 @@ object PageNames {
         return name.substringAfterLast('.') in extensions
     }
 
+    fun isCover(name: String): Boolean =
+        name.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+            .trimStart { !it.isLetterOrDigit() }.equals("cover", ignoreCase = true)
+
+    fun compare(a: String, b: String): Int {
+        val byCover = isCover(b).compareTo(isCover(a))
+        return if (byCover != 0) byCover else natural.compare(a, b)
+    }
+
     fun <T> order(items: List<T>, name: (T) -> String): List<T> =
-        items.sortedWith { a, b -> natural.compare(name(a), name(b)) }
+        items.sortedWith { a, b -> compare(name(a), name(b)) }
+
+    fun coverMovesFirst(names: List<String>): Boolean =
+        names.any(::isCover) && order(names) { it } != names.sortedWith { a, b -> natural.compare(a, b) }
 }

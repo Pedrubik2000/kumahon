@@ -59,7 +59,7 @@ class VolumePagesOrderTest {
         val pages = DirectoryPages(dir, ::sniff)
 
         assertEquals(18, old.size)
-        assertEquals(old, (0 until pages.count).map { label(pages.bytes(it)) })
+        assertEquals(old.sortedBy { it != "cover.cbi" }, (0 until pages.count).map { label(pages.bytes(it)) })
     }
 
     @Test

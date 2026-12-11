@@ -14,6 +14,7 @@ interface OcrFileStorage {
 data class OcrFileData(
     val pages: Map<Int, OcrPageData>,
     val version: Int = 2,
+    val order: Int = 1,
 )
 
 class OcrFile(
@@ -40,9 +41,15 @@ class OcrFile(
         return if (storage.write(json.encodeToString(updated))) updated else null
     }
 
+    fun stamp(data: OcrFileData): OcrFileData {
+        val stamped = data.copy(order = PAGE_ORDER)
+        return if (storage.write(json.encodeToString(stamped))) stamped else data
+    }
+
     fun delete() = storage.delete()
 
     companion object {
-        val EMPTY = OcrFileData(pages = emptyMap())
+        const val PAGE_ORDER = 2
+        val EMPTY = OcrFileData(pages = emptyMap(), order = PAGE_ORDER)
     }
 }

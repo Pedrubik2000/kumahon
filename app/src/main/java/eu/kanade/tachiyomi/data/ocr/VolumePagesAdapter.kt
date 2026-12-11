@@ -13,6 +13,9 @@ fun UniFile.volumePages(context: Context): VolumePages? = when {
     else -> null
 }
 
+fun UniFile.pageNames(context: Context): List<String> =
+    if (isDirectory) DirectoryPages(this).names else CbzPages(context, this).use { it.names }
+
 class DirectoryPages(
     volumeDir: UniFile,
     sniff: (UniFile) -> Boolean = { f -> ImageUtil.findImageType { f.openInputStream() } != null },
@@ -23,6 +26,8 @@ class DirectoryPages(
             ?: emptyList(),
     ) { it.name.orEmpty() }
 
+    val names: List<String> = files.map { it.name.orEmpty() }
+
     override val count: Int = files.size
 
     override fun bytes(n: Int): ByteArray = files[n].openInputStream().use { it.readBytes() }
@@ -32,7 +37,7 @@ class DirectoryPages(
 
 class CbzPages(context: Context, cbz: UniFile) : VolumePages {
     private val archive = cbz.archiveReader(context)
-    private val entries: List<String> = try {
+    val names: List<String> = try {
         archive.useEntries { all ->
             PageNames.order(
                 all
@@ -46,9 +51,9 @@ class CbzPages(context: Context, cbz: UniFile) : VolumePages {
         throw e
     }
 
-    override val count: Int = entries.size
+    override val count: Int = names.size
 
-    override fun bytes(n: Int): ByteArray = archive.getInputStream(entries[n])!!.use { it.readBytes() }
+    override fun bytes(n: Int): ByteArray = archive.getInputStream(names[n])!!.use { it.readBytes() }
 
     override fun close() {
         archive.close()

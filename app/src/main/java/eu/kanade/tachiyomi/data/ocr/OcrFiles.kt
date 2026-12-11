@@ -6,6 +6,8 @@ import chimahon.ocr.OcrFile
 import chimahon.ocr.OcrFileData
 import chimahon.ocr.OcrPageData
 import chimahon.ocr.OcrTextBlock
+import chimahon.volume.PageNames
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,7 +25,11 @@ import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.storage.service.StorageManager
+import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -38,12 +45,20 @@ class OcrFiles(
     private val downloadProvider: DownloadProvider = Injekt.get(),
     downloadCache: DownloadCache = Injekt.get(),
     invalidationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val pageNames: (UniFile) -> List<String> = { it.pageNames(context) },
+    private val localSourceDir: () -> UniFile? = { Injekt.get<StorageManager>().getLocalSourceDirectory() },
+    private val onDropped: (Chapter) -> Unit = { c ->
+        invalidationScope.launch {
+            Injekt.get<ChapterRepository>().update(ChapterUpdate(id = c.id, isOcrReady = false))
+        }
+    },
 ) {
     private val mutex = Mutex()
+    private val unreadable = HashSet<String>()
 
     private data class VolumeKey(val sourceId: Long, val mangaId: Long, val chapterId: Long)
 
-    private class DownloadedVolume(val identity: String, val ocrFile: OcrFile)
+    private class DownloadedVolume(val identity: String, val ocrFile: OcrFile, val file: UniFile)
 
     private class Memo(
         val downloaded: DownloadedVolume?,
@@ -59,27 +74,59 @@ class OcrFiles(
 
     init {
         downloadCache.changes
-            .onEach { mutex.withLock { memo.clear() } }
+            .onEach { mutex.withLock { memo.clear(); unreadable.clear() } }
             .launchIn(invalidationScope)
     }
 
     private fun keyOf(manga: Manga, chapter: Chapter, source: Source) =
         VolumeKey(sourceId = source.id, mangaId = manga.id, chapterId = chapter.id)
 
-    private fun downloadedVolume(manga: Manga, chapter: Chapter, source: Source): DownloadedVolume? {
-        val volume = downloadProvider.findChapterDir(
+    private fun volumeFile(manga: Manga, chapter: Chapter, source: Source): UniFile? {
+        if (source.isLocal()) {
+            val parts = chapter.url.split('/', limit = 2)
+            if (parts.size == 2) localSourceDir()?.findFile(parts[0])?.findFile(parts[1])?.let { return it }
+        }
+        return downloadProvider.findChapterDir(
             chapter.name,
             chapter.scanlator,
             chapter.url,
             manga.ogTitle,
             source,
-        ) ?: return null
+        )
+    }
+
+    private fun downloadedVolume(volume: UniFile?): DownloadedVolume? {
+        if (volume == null) return null
         val storage = volumeOcrStorage(volume) ?: run {
             logcat(LogPriority.WARN) { "OcrFile: unknown volume format: ${volume.name}" }
             return null
         }
-        return DownloadedVolume(volume.filePath ?: volume.uri.toString(), OcrFile(storage, json))
+        return DownloadedVolume(volume.filePath ?: volume.uri.toString(), OcrFile(storage, json), volume)
     }
+
+    private fun loadChecked(ocr: OcrFile, volume: UniFile?, chapter: Chapter): OcrFileData? {
+        val data = ocr.load() ?: return null
+        if (data.order >= OcrFile.PAGE_ORDER) return data
+        if (volume == null || volume.name?.endsWith(".epub", ignoreCase = true) == true) return data
+        val key = volume.filePath ?: volume.uri.toString()
+        if (key in unreadable) return data
+        val names = runCatching { pageNames(volume) }.getOrNull()
+        if (names.isNullOrEmpty()) {
+            if (names == null) unreadable += key
+            return data
+        }
+        if (data.pages.isNotEmpty() && PageNames.coverMovesFirst(names)) {
+            ocr.delete()
+            onDropped(chapter)
+            return OcrFile.EMPTY
+        }
+        return ocr.stamp(data)
+    }
+
+    private fun DownloadedVolume.loadChecked(chapter: Chapter) = loadChecked(ocrFile, file, chapter)
+
+    private fun internalChecked(manga: Manga, chapter: Chapter, source: Source, volume: UniFile?) =
+        loadChecked(internalOcrFile(manga, chapter, source), volume, chapter)
 
     private fun internalOcrFile(manga: Manga, chapter: Chapter, source: Source) = OcrFile(
         InternalOcrStorage(File(File(File(internalDir(), source.id.toString()), manga.id.toString()), "${chapter.id}.json")),
@@ -97,10 +144,11 @@ class OcrFiles(
     private fun internalDir() = File(context.filesDir, INTERNAL_OCR_DIR).apply { mkdirs() }
 
     private fun readLocked(manga: Manga, chapter: Chapter, source: Source): Memo {
-        val downloaded = downloadedVolume(manga, chapter, source)
+        val volume = volumeFile(manga, chapter, source)
+        val downloaded = downloadedVolume(volume)
         val isDownloaded = isDownloaded(manga, chapter, source)
-        val downloadData = if (downloaded != null && isDownloaded) downloaded.ocrFile.load() else OcrFile.EMPTY
-        return Memo(downloaded, isDownloaded, downloadData, internalOcrFile(manga, chapter, source).load())
+        val downloadData = if (downloaded != null && isDownloaded) downloaded.loadChecked(chapter) else OcrFile.EMPTY
+        return Memo(downloaded, isDownloaded, downloadData, internalChecked(manga, chapter, source, volume))
     }
 
     private fun memoLocked(manga: Manga, chapter: Chapter, source: Source): Memo =
@@ -117,18 +165,19 @@ class OcrFiles(
         mutex.withLock {
             val key = keyOf(manga, chapter, source)
             val old = memo[key]
-            val downloaded = downloadedVolume(manga, chapter, source)
+            val volume = volumeFile(manga, chapter, source)
+            val downloaded = downloadedVolume(volume)
             val isDownloaded = isDownloaded(manga, chapter, source)
             val page = OcrPageData(blocks = blocks, language = language, version = CURRENT_VERSION)
 
             try {
                 if (isDownloaded && downloaded != null) {
                     val known = old?.takeIf { it.isDownloaded && it.downloaded?.identity == downloaded.identity }
-                        ?.downloadData
+                        ?.downloadData ?: downloaded.loadChecked(chapter)
                     val written = downloaded.ocrFile.savePage(pageIndex, page, known)
                     refreshAfterSave(key, old, written) { prev, data -> Memo(downloaded, isDownloaded, data, prev.internalData) }
                 } else {
-                    val written = internalOcrFile(manga, chapter, source).savePage(pageIndex, page, old?.internalData)
+                    val written = internalOcrFile(manga, chapter, source).savePage(pageIndex, page, old?.internalData ?: internalChecked(manga, chapter, source, volume))
                     refreshAfterSave(key, old, written) { prev, data ->
                         val downloadStillValid = prev.isDownloaded == isDownloaded &&
                             prev.downloaded?.identity == downloaded?.identity
@@ -196,7 +245,7 @@ class OcrFiles(
         mutex.withLock {
             memo.remove(keyOf(manga, chapter, source))
             if (isDownloaded(manga, chapter, source)) {
-                downloadedVolume(manga, chapter, source)?.ocrFile?.delete()
+                downloadedVolume(volumeFile(manga, chapter, source))?.ocrFile?.delete()
             }
             internalOcrFile(manga, chapter, source).delete()
         }
