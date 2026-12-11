@@ -21,7 +21,9 @@ import chimahon.ocr.mergeRawChunks
 import chimahon.ocr.toTextBlocks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -34,6 +36,7 @@ import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlin.math.min
@@ -53,7 +56,7 @@ class FileOcrStorage(private val file: File) : OcrFileStorage {
 
     override fun write(text: String): Boolean = try {
         file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
+        val tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
         tmp.writeText(text)
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         true
@@ -118,37 +121,55 @@ class PageOcr(
     storage: OcrFileStorage?,
     private val read: (Int) -> ByteArray,
     private val recognize: suspend (ByteArray) -> List<OcrTextBlock>,
+    private val scope: CoroutineScope,
     private val language: String = OcrLanguage.JAPANESE.bcp47,
 ) {
     private val file = storage?.let { OcrFile(it, ocrJson) }
-    private var known: OcrFileData? = null
-    private val lock = Mutex()
+    private val inflight = ConcurrentHashMap<Int, Deferred<Result<Unit>>>()
+    private var loaded = false
     val blocks: SnapshotStateMap<Int, List<OcrTextBlock>> = mutableStateMapOf()
     val failed = mutableStateOf<String?>(null)
 
-    fun load() {
-        known = file?.load()
-        known?.pages?.forEach { (i, p) -> blocks[i] = p.blocks }
+    suspend fun load() {
+        if (loaded) return
+        val data = withContext(Dispatchers.IO) { file?.load() }
+        data?.pages?.forEach { (i, p) -> blocks.putIfAbsent(i, p.blocks) }
+        loaded = true
     }
 
     suspend fun fill(pages: List<Int>) {
+        load()
         for (p in pages) {
             if (p in blocks) continue
-            val found = try {
-                recognize(withContext(Dispatchers.IO) { read(p) })
+            val job = inflight.getOrPut(p) {
+                scope.async(Dispatchers.IO) {
+                    try {
+                        runCatching {
+                            val found = recognize(read(p))
+                            saveLock.withLock {
+                                file?.savePage(p, OcrPageData(found, language))
+                                blocks[p] = found
+                            }
+                        }
+                    } finally {
+                        inflight.remove(p)
+                    }
+                }
+            }
+            try {
+                job.await().getOrThrow()
+                failed.value = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                inflight.remove(p)
                 failed.value = e.message ?: e.toString()
                 return
             }
-            failed.value = null
-            withContext(NonCancellable + Dispatchers.IO) {
-                lock.withLock {
-                    file?.savePage(p, OcrPageData(found, language), known)?.let { known = it }
-                    blocks[p] = found
-                }
-            }
         }
+    }
+
+    companion object {
+        private val saveLock = Mutex()
     }
 }

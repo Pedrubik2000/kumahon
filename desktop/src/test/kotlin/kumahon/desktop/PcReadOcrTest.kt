@@ -20,6 +20,9 @@ import chimahon.ocr.OcrPageData
 import chimahon.ocr.OcrTextBlock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kumahub.srs.JdbcSqlDb
@@ -38,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class PcReadOcrTest {
+    private val bg = CoroutineScope(Dispatchers.Default)
     private val out = System.getProperty("kumahon.shots")?.takeIf { it.isNotBlank() }?.let { File(it) }
 
     private val vertical = OcrTextBlock(
@@ -134,7 +138,7 @@ class PcReadOcrTest {
     fun ocrRunsCurrentThenNextAndSavesTheTabletFormat(): Unit = runBlocking {
         val mem = Memory()
         val seen = mutableListOf<String>()
-        val ocr = PageOcr(mem, { byteArrayOf(it.toByte()) }, { seen += "p${it[0]}"; listOf(blockOf("t${it[0]}")) })
+        val ocr = PageOcr(mem, { byteArrayOf(it.toByte()) }, { seen += "p${it[0]}"; listOf(blockOf("t${it[0]}")) }, bg)
         ocr.load()
         ocr.fill(listOf(4, 5, 6))
         assertEquals(listOf("p4", "p5", "p6"), seen)
@@ -143,7 +147,7 @@ class PcReadOcrTest {
         assertEquals(2, data.order)
         assertEquals("t5", data.pages[5]!!.blocks.single().lines.single())
         seen.clear()
-        val again = PageOcr(mem, { byteArrayOf(it.toByte()) }, { seen += "p${it[0]}"; listOf(blockOf("x")) })
+        val again = PageOcr(mem, { byteArrayOf(it.toByte()) }, { seen += "p${it[0]}"; listOf(blockOf("x")) }, bg)
         again.load()
         again.fill(listOf(4, 5, 7))
         assertEquals(listOf("p7"), seen)
@@ -153,7 +157,7 @@ class PcReadOcrTest {
     @Test
     fun aFailureStopsQuietlyAndLeavesNothingSaved(): Unit = runBlocking {
         val mem = Memory()
-        val ocr = PageOcr(mem, { byteArrayOf(0) }, { error("offline") })
+        val ocr = PageOcr(mem, { byteArrayOf(0) }, { error("offline") }, bg)
         ocr.load()
         ocr.fill(listOf(0, 1))
         assertTrue(ocr.blocks.isEmpty())
@@ -270,11 +274,80 @@ class PcReadOcrTest {
         assertEquals(LookupHost.IN_CARDS, h2.marks[h2.keyOf(r)])
     }
 
+    @Test
+    fun aCancelledFillKeepsItsRequestAndTheNextFillJoinsIt(): Unit = runBlocking {
+        val mem = Memory()
+        var calls = 0
+        val ocr = PageOcr(mem, { byteArrayOf(0) }, { calls++; delay(300); listOf(blockOf("a")) }, bg)
+        val first = launch(Dispatchers.Default) { ocr.fill(listOf(0)) }
+        delay(100)
+        first.cancelAndJoin()
+        ocr.fill(listOf(0))
+        assertEquals(1, calls)
+        assertEquals("a", ocr.blocks[0]!!.single().lines.single())
+        assertEquals(setOf(0), OcrFile(mem, Json).load()!!.pages.keys)
+    }
+
+    @Test
+    fun twoReadersOfOneVolumeDoNotDropEachOthersPages(): Unit = runBlocking {
+        val mem = Memory()
+        val a = PageOcr(mem, { byteArrayOf(0) }, { listOf(blockOf("a")) }, bg)
+        val b = PageOcr(mem, { byteArrayOf(0) }, { listOf(blockOf("b")) }, bg)
+        a.load()
+        b.load()
+        a.fill(listOf(0))
+        b.fill(listOf(1))
+        assertEquals(setOf(0, 1), OcrFile(mem, Json).load()!!.pages.keys)
+    }
+
+    @Test
+    fun wheelInsideThePopupDoesNotTurnThePageAndCloseClearsTheBounds(@TempDir dir: File) {
+        val block = OcrTextBlock(0.55f, 0.1f, 0.7f, 0.45f, listOf("ä»Šæ—¥ã�¯æ™´ã‚Œã�§ã�™"), vertical = true, lineGeometries = listOf(OcrLineGeometry(0.55f, 0.1f, 0.7f, 0.45f)))
+        val bytes = png(800, 1200)
+        val pages = Pages(listOf("1.png", "2.png", "3.png"), { bytes })
+        val (host, _) = host(dir)
+        val ocr = PageOcr(null, { bytes }, { emptyList() }, bg)
+        ocr.blocks[0] = listOf(block)
+        var seen = 0
+        val scene = ImageComposeScene(1280, 800, Density(1f)) { ReaderView(pages, "hanako", "v1", {}, {}, 0, ocr, host) { seen = it } }
+        try {
+            frames(scene)
+            val r = pageRects(Size(1280f, 800f - 56f - 59f), listOf(Size(800f, 1200f)))[0]!!
+            click(scene, Offset(r.left + 0.62f * r.width, 56f + r.top + 0.1f * r.height + 1f), t = 1000)
+            await("popup") { host.session.stack.currentFrame != null }
+            frames(scene, 100)
+            val inside = host.bounds!!.center
+            scene.sendPointerEvent(PointerEventType.Scroll, inside, scrollDelta = Offset(0f, 3f), timeMillis = 2000)
+            frames(scene, 200)
+            assertEquals(0, seen)
+            assertNotNull(host.open)
+            scene.sendPointerEvent(PointerEventType.Scroll, Offset(100f, 300f), scrollDelta = Offset(0f, 3f), timeMillis = 3000)
+            frames(scene, 300)
+            assertEquals(1, seen)
+            assertNull(host.open)
+            assertNull(host.bounds)
+        } finally { scene.close(); pages.close() }
+    }
+
+    @Test
+    fun theLastLookupWinsAndCloseClearsTheBounds(@TempDir dir: File) {
+        val src = Fake()
+        val (h, _) = host(dir, src)
+        val a = hitOcr(listOf(vertical), rect, at(0.67f, 0.21f))!!
+        val b = hitOcr(listOf(vertical), rect, at(0.67f, 0.45f))!!
+        repeat(30) { h.show(a); h.show(b) }
+        await("frame") { h.session.stack.currentFrame != null }
+        Thread.sleep(200)
+        assertEquals(b.text.take(3), h.session.stack.currentFrame!!.results.first().matched)
+        h.close()
+        assertNull(h.bounds)
+    }
+
     private fun shotScene(w: Int, h: Int, pageW: Int, pageH: Int, block: OcrTextBlock, dir: File): Triple<ImageComposeScene, LookupHost, Pages> {
         val bytes = png(pageW, pageH)
         val pages = Pages(listOf("1.png"), { bytes })
         val (host, _) = host(dir)
-        val ocr = PageOcr(null, { bytes }, { emptyList() })
+        val ocr = PageOcr(null, { bytes }, { emptyList() }, bg)
         ocr.blocks[0] = listOf(block)
         val scene = ImageComposeScene(w, h, Density(1f)) { ReaderView(pages, "hanako", "v1", {}, {}, 0, ocr, host) }
         return Triple(scene, host, pages)

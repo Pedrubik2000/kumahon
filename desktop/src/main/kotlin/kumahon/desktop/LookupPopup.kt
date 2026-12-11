@@ -8,9 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -31,13 +30,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import chimahon.LookupResult
 import chimahon.lookup.LookupEnv
 import chimahon.lookup.LookupSession
+import chimahon.lookup.LookupState
 import chimahon.lookup.LookupSource
 import chimahon.mine.Mine
 import chimahon.mine.MineCard
@@ -92,18 +93,23 @@ class LookupHost(
     var open by mutableStateOf<OcrHit?>(null)
         private set
     val marks = mutableStateMapOf<String, String>()
-    var bounds: Rect? = null
+    @Volatile var bounds: Rect? = null
+    @Volatile private var epoch = 0
+    private val serial = Dispatchers.IO.limitedParallelism(1)
 
     fun show(hit: OcrHit) {
         if (open?.key == hit.key) return
         session.clear()
         marks.clear()
         open = hit
-        scope.launch(Dispatchers.IO) { session.push(hit.text, env, false, hit.sentence, hit.offset) }
+        epoch++
+        session.push(hit.text, env, false, hit.sentence, hit.offset)
     }
 
     fun close() {
         open = null
+        bounds = null
+        epoch++
         session.clear()
     }
 
@@ -113,7 +119,8 @@ class LookupHost(
 
     fun word(text: String) {
         val hit = open ?: return
-        scope.launch(Dispatchers.IO) { session.push(text, env, true, hit.sentence, hit.offset) }
+        val mine = epoch
+        scope.launch(serial) { if (mine == epoch) session.push(text, env, true, hit.sentence, hit.offset) }
     }
 
     fun keyOf(r: LookupResult) = "${r.term.expression}|${r.term.reading}"
@@ -146,19 +153,31 @@ class LookupHost(
 }
 
 @Composable
-fun LookupLayer(host: LookupHost, box: Size, modifier: Modifier = Modifier) {
+fun LookupLayer(host: LookupHost, modifier: Modifier = Modifier) {
     val hit = host.open ?: return
     val st by host.session.state.collectAsState()
     val d = LocalDensity.current
     val pw = with(d) { 440.dp.toPx() }
-    val ph = with(d) { 380.dp.toPx() }.coerceAtMost(box.height * 0.7f)
+    val gap = with(d) { 10.dp.toPx() }
+    val maxH = with(d) { 380.dp.toPx() }
     val matched = st.stack.stack.firstOrNull()?.results?.firstOrNull()?.matched?.length ?: 1
-    val at = placePopup(hit.span(matched), Size(pw, ph), box, with(d) { 10.dp.toPx() })
-    host.bounds = Rect(at, Size(pw, ph))
-    Column(
-        modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(with(d) { pw.toDp() }, with(d) { ph.toDp() })
-            .shadow(24.dp).background(Look.raised).pointerInput(Unit) { detectTapGestures { } },
-    ) {
+    val anchor = hit.span(matched)
+    Layout(
+        modifier = modifier.fillMaxSize(),
+        content = { Popup(host, st) },
+    ) { ms, c ->
+        val box = Size(c.maxWidth.toFloat(), c.maxHeight.toFloat())
+        val w = pw.roundToInt().coerceAtMost(c.maxWidth)
+        val m = ms.single().measure(Constraints(w, w, 0, maxH.coerceAtMost(box.height * 0.7f).roundToInt()))
+        val at = placePopup(anchor, Size(m.width.toFloat(), m.height.toFloat()), box, gap)
+        host.bounds = Rect(at, Size(m.width.toFloat(), m.height.toFloat()))
+        layout(c.maxWidth, c.maxHeight) { m.place(at.x.roundToInt(), at.y.roundToInt()) }
+    }
+}
+
+@Composable
+private fun Popup(host: LookupHost, st: LookupState) {
+    Column(Modifier.shadow(24.dp).background(Look.raised).pointerInput(Unit) { detectTapGestures { } }) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             st.stack.buildTabs().forEachIndexed { i, t ->
                 Box(
@@ -169,7 +188,7 @@ fun LookupLayer(host: LookupHost, box: Size, modifier: Modifier = Modifier) {
         }
         val frame = st.stack.currentFrame
         LaunchedEffect(frame?.id) { frame?.let { host.check(it.results) } }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             when {
                 frame == null && st.errorMessage != null -> Text(st.errorMessage!!, color = Look.quiet)
                 frame == null -> Text("Looking up...", color = Look.quiet)

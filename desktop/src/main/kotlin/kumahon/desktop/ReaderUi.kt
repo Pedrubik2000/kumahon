@@ -141,7 +141,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             places?.flush = { save(current) }
             onDispose { save(current); places?.flush = {} }
         }
-        val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }).also { it.load() } } }
+        val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.list().isNotEmpty() }) } }
         ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host) { current = it }
     } else {
@@ -210,7 +210,10 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         val p = e.changes.first().position
                         if (lookup != null && e.keyboardModifiers.isShiftPressed && lookup.bounds?.contains(p) != true) hitAt(p)?.let(lookup::show)
                     }
-                    .onPointerEvent(PointerEventType.Scroll) { apply(wheel.feed(it.changes.first().scrollDelta.y, System.currentTimeMillis())) }
+                    .onPointerEvent(PointerEventType.Scroll) { e ->
+                        val c = e.changes.first()
+                        if (!c.isConsumed && lookup?.bounds?.contains(c.position) != true) apply(wheel.feed(c.scrollDelta.y, System.currentTimeMillis()))
+                    }
                     .pointerInput(shown, boxSize, lookup) {
                         detectTapGestures { p ->
                             val h = if (lookup != null) hitAt(p) else null
@@ -235,9 +238,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         }
                     }
                 }
-                if (lookup != null) LookupLayer(lookup, boxSize, Modifier.align(Alignment.TopStart))
+                if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
             }
-            BottomBar(page, count, lookup != null)
+            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retry on next open" })
         }
     }
 }
@@ -296,7 +299,7 @@ private fun Hint(keys: @Composable () -> Unit, label: String, enabled: Boolean =
 private fun KbdText(t: String) = Kbd { Text(t, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun BottomBar(page: Int, count: Int, look: Boolean) {
+private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?) {
     Column(Modifier.fillMaxWidth().background(Look.bar)) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(Look.track)) {
             Box(Modifier.fillMaxWidth(((page + 1f) / count).coerceIn(0f, 1f)).fillMaxHeight().background(Look.accent))
@@ -310,7 +313,7 @@ private fun BottomBar(page: Int, count: Int, look: Boolean) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
             Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
             Hint({ KbdText("Shift") }, "Look up", enabled = look)
-            Hint({ KbdText("O") }, "OCR", enabled = false)
+            Hint({ KbdText("O") }, ocrNote ?: "OCR", enabled = ocrNote != null)
         }
     }
 }
