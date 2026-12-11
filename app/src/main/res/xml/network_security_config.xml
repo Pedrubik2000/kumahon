@@ -7,6 +7,7 @@
         <trust-anchors>
             <!-- Trust preinstalled CAs -->
             <certificates src="system" />
+            <certificates src="@raw/digicert_tls_rsa4096_root_g5" />
 
             <!-- Additionally trust user added CAs -->
             <certificates
