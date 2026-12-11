@@ -30,7 +30,9 @@ fun firstGoodInterval(): Int {
 /** One store and one sync per process, in [dir] (`srs\ja.db`, `peer.properties`); [model] = this computer's name. */
 class Backend(dir: File, model: String) {
     val srs = Srs(JdbcSqlDb(File(dir, "srs/ja.db").also { it.parentFile.mkdirs() }), model)
-    val sync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { srs }, model, log = { System.err.println(it) })
+    val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
+    val sync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { srs }, model, log = { System.err.println(it) }, answered = places::take)
+        .also { it.places = places::send }
 }
 
 fun main() {
@@ -60,6 +62,7 @@ fun main() {
                 closing = true
                 scope.launch(Dispatchers.IO) {
                     // the blocking sync cannot be cancelled: give it a daemon thread and stop waiting after 10 s
+                    backend.places.flush()
                     if (backend.sync.paired()) Thread { backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }
@@ -67,6 +70,6 @@ fun main() {
             visible = !closing,
             title = "kumahon",
             state = win,
-        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
+        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later) }
     }
 }

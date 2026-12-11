@@ -62,8 +62,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+
+const val PLACE_DEBOUNCE_MS = 2_000L
 
 object Look {
     val page = Color(0xFF080808)
@@ -104,7 +107,7 @@ fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}) {
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
         value = r
@@ -113,7 +116,21 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
     val r = opened
     val pages = r?.getOrNull()
     if (pages != null && pages.count > 0) {
-        ReaderView(pages, series, volumeLabel(volume), onBack, onFullscreen)
+        val label = volumeLabel(volume)
+        val start = remember(pages) { places?.resume(series, label, pages.count) ?: 0 }
+        val saved = remember(pages) { intArrayOf(start) }
+        var current by remember(pages) { mutableStateOf(start) }
+        fun save(p: Int) {
+            if (places == null || p == saved[0]) return
+            saved[0] = p
+            if (places.record(series, label, p, pages.count, pages.damaged)) placed()
+        }
+        LaunchedEffect(current) { delay(PLACE_DEBOUNCE_MS); save(current) }
+        DisposableEffect(pages) {
+            places?.flush = { save(current) }
+            onDispose { save(current); places?.flush = {} }
+        }
+        ReaderView(pages, series, label, onBack, onFullscreen, start) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -129,8 +146,9 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
+    LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
     val count = pages.count
     val shown by produceState<List<ImageBitmap?>>(emptyList(), page, view) {
