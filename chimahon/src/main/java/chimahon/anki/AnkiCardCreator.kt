@@ -1,25 +1,11 @@
 package chimahon.anki
 
 import android.content.Context
-import chimahon.DictionaryStyle
 import chimahon.LookupResult
-import chimahon.MediaInfo
 import chimahon.mine.CardFields
 import chimahon.mine.Mine
-import chimahon.mine.MineCard
-import chimahon.mine.MineResult
 import chimahon.srs.Cards
-import chimahon.srs.OwnCardsTarget
 import kotlinx.coroutines.CancellationException
-
-sealed class AnkiResult {
-    data class Success(val noteId: Long, val warnings: List<AnkiMediaWarning> = emptyList(), val own: Boolean = false, val ownCard: Long? = null) : AnkiResult()
-    data class CardExists(val noteId: Long) : AnkiResult()
-    data class OpenCard(val noteId: Long) : AnkiResult()
-    data class Error(val message: String) : AnkiResult()
-    data object PermissionDenied : AnkiResult()
-    data object NotConfigured : AnkiResult()
-}
 
 object AnkiCardCreator {
 
@@ -27,60 +13,12 @@ object AnkiCardCreator {
 
     private val decksNotInAnki = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    suspend fun addToAnki(
-        context: Context,
-        result: LookupResult,
-        deck: String,
-        model: String,
-        fieldMapJson: String,
-        tags: String,
-        dupCheck: Boolean,
-        dupScope: String,
-        dupAction: String,
-        sentence: String = "",
-        offset: Int = -1,
-        media: MediaInfo? = null,
-        screenshotBytes: ByteArray? = null,
-        sentenceAudioBytes: ByteArray? = null,
-        sentenceAudioExtension: String = "m4a",
-        glossaryIndex: Int? = null,
-        selection: String? = null,
-        selectedDict: String? = null,
-        popupSelection: String? = null,
-        styles: List<DictionaryStyle> = emptyList(),
-        forceOpen: Boolean = false,
-        type: String? = null,
-        syncOnCreate: Boolean = false,
-        profileId: String = "",
-        titleId: String? = null,
-        mediaRequest: AnkiMediaRequest? = null,
-        ankiEnabled: Boolean = true,
-    ): AnkiResult {
-        val anki = AnkiDroidTarget(
-            context, result, deck, model, fieldMapJson, tags, dupCheck, dupScope, dupAction, sentence, offset, media,
-            screenshotBytes, sentenceAudioBytes, sentenceAudioExtension, glossaryIndex, selection, selectedDict,
-            popupSelection, styles, forceOpen, syncOnCreate, mediaRequest,
-        )
-        val mine = Mine(
-            stats = { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = profileId, titleId = titleId) },
-            syncHub = { chimahon.srs.SyncTrigger.request(context, "mined") },
-            syncKumapie = { Cards.later { Cards.sync(context) } },
-            log = { android.util.Log.w("kumahon", it) },
-        )
-        val card = MineCard(result.term.expression, result.term.reading, sentence, media?.mangaTitle, media?.chapterName, screenshotBytes)
-        val answer = mine.mine(
-            card, anki, OwnCardsTarget(context) { plainMeaning(result) },
-            kumapie = chimahon.ocr.KumapieLink.present(context), ankiEnabled = ankiEnabled, forceOpen = forceOpen,
-        )
-        return when (answer) {
-            is MineResult.Added -> AnkiResult.Success(answer.id, anki.warnings, answer.own, answer.undoId)
-            is MineResult.Duplicate -> AnkiResult.CardExists(answer.id)
-            is MineResult.Open -> AnkiResult.OpenCard(answer.id)
-            is MineResult.Failed -> AnkiResult.Error(answer.message)
-            MineResult.Denied -> AnkiResult.PermissionDenied
-            MineResult.NotConfigured -> AnkiResult.NotConfigured
-        }
-    }
+    fun mineFor(context: Context, type: String?, profileId: String = "", titleId: String? = null, syncReason: String = "mined"): Mine = Mine(
+        stats = { com.canopus.chimareader.data.AnkiStatsStorage.addCard(context, type, profileId = profileId, titleId = titleId) },
+        syncHub = { chimahon.srs.SyncTrigger.request(context, syncReason) },
+        syncKumapie = { Cards.later { Cards.sync(context) } },
+        log = { android.util.Log.w("kumahon", it) },
+    )
 
     fun plainMeaning(result: LookupResult): String =
         CardFields.buildGlossaryPlain(result.term.glossaries, noDictTag = true).split("<br>")

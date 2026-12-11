@@ -65,9 +65,6 @@ class AnkiDroidTarget(
     private val syncOnCreate: Boolean,
     private val mediaRequest: AnkiMediaRequest?,
 ) : MineTarget {
-    var warnings: List<AnkiMediaWarning> = emptyList()
-        private set
-
     override suspend fun add(card: MineCard, count: () -> Unit): MineResult {
         android.util.Log.d(TAG, "addToAnki: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
 
@@ -290,8 +287,7 @@ class AnkiDroidTarget(
                     }
                     count()
                     if (syncOnCreate) bridge.triggerSync()
-                    warnings = screenshotResult.warnings
-                    MineResult.Added(noteId)
+                    MineResult.Added(noteId, warnings = screenshotResult.warnings)
                 }
             }
         } catch (e: CancellationException) {

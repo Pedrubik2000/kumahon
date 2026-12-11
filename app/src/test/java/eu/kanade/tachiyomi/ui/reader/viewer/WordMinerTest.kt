@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import chimahon.anki.AnkiMediaWarning
-import chimahon.anki.AnkiResult
+import chimahon.mine.MineResult
 import eu.kanade.tachiyomi.ui.glass.popup.WordMine
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
@@ -28,7 +28,7 @@ class WordMinerTest {
         override fun toastAdded() = Unit
         override fun toastExists() = Unit
         override fun openCard(noteId: Long) = Unit
-        override fun failed(result: AnkiResult) { failures++ }
+        override fun failed(result: MineResult) { failures++ }
     }
 
     private fun TestScope.miner(
@@ -56,7 +56,7 @@ class WordMinerTest {
     @Test
     fun `a failed write reverts the mark once and does not dismiss`() = runTest {
         val host = FakeHost()
-        miner(host).mine("w2", "r", optimistic = true, forceOpen = false, crop = true) { it(); AnkiResult.Error("x") }
+        miner(host).mine("w2", "r", optimistic = true, forceOpen = false, crop = true) { it(); MineResult.Failed("x") }
         testScheduler.advanceUntilIdle()
         host.marks shouldBe listOf(true, false)
         host.dismissed shouldBe 0
@@ -66,7 +66,7 @@ class WordMinerTest {
     @Test
     fun `success on the current frame dismisses`() = runTest {
         val host = FakeHost(current = true)
-        miner(host).mine("w3", "r", optimistic = false, forceOpen = false, crop = true) { it(); AnkiResult.Success(1) }
+        miner(host).mine("w3", "r", optimistic = false, forceOpen = false, crop = true) { it(); MineResult.Added(1) }
         testScheduler.advanceUntilIdle()
         host.dismissed shouldBe 1
         host.marks shouldBe listOf(true)
@@ -75,7 +75,7 @@ class WordMinerTest {
     @Test
     fun `success after the user moved on does not dismiss`() = runTest {
         val host = FakeHost(current = false)
-        miner(host).mine("w4", "r", optimistic = false, forceOpen = false, crop = true) { it(); AnkiResult.Success(1) }
+        miner(host).mine("w4", "r", optimistic = false, forceOpen = false, crop = true) { it(); MineResult.Added(1) }
         testScheduler.advanceUntilIdle()
         host.dismissed shouldBe 0
     }
@@ -87,7 +87,7 @@ class WordMinerTest {
         var queued: (suspend () -> Unit)? = null
         miner(host, { block, _ -> queued = block; true }).mine("w5", "r", optimistic = true, forceOpen = false, crop = false) {
             if (it()) wrote = true
-            AnkiResult.Success(1)
+            MineResult.Added(1)
         }
         WordMine.undo(mockk(), WordMine.key("w5", "r"))
         queued!!.invoke()

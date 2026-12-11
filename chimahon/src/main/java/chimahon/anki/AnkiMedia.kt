@@ -42,12 +42,6 @@ sealed interface AnkiMediaSource {
     ) : AnkiMediaSource
 }
 
-sealed interface AnkiMediaWarning {
-    data object SceneGenerationFailed : AnkiMediaWarning
-    data object AnimatedStorageFailed : AnkiMediaWarning
-    data object StillStorageFailed : AnkiMediaWarning
-}
-
 sealed interface AnkiScreenshotPreparation {
     data class Animated(
         val animation: AnkiMediaSource.FileSource,

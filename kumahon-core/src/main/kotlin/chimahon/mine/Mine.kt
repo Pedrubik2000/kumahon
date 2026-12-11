@@ -1,5 +1,6 @@
 package chimahon.mine
 
+import chimahon.anki.AnkiMediaWarning
 import kotlinx.coroutines.CancellationException
 
 class MineCard(
@@ -12,7 +13,7 @@ class MineCard(
 )
 
 sealed interface MineResult {
-    data class Added(val id: Long, val fresh: Boolean = true, val own: Boolean = false, val undoId: Long? = null) : MineResult
+    data class Added(val id: Long, val fresh: Boolean = true, val own: Boolean = false, val undoId: Long? = null, val warnings: List<AnkiMediaWarning> = emptyList()) : MineResult
     data class Duplicate(val id: Long) : MineResult
     data class Open(val id: Long) : MineResult
     data class Failed(val message: String) : MineResult
@@ -32,16 +33,15 @@ class Mine(
 ) {
     suspend fun mine(
         card: MineCard,
-        anki: MineTarget,
+        anki: MineTarget?,
         own: MineTarget,
         kumapie: Boolean,
-        ankiEnabled: Boolean,
         forceOpen: Boolean,
     ): MineResult {
-        if (!ankiEnabled && forceOpen) return MineResult.NotConfigured
-        val answer = if (ankiEnabled) anki.add(card, stats) else MineResult.NotConfigured
+        if (anki == null && forceOpen) return MineResult.NotConfigured
+        val answer = if (anki != null) anki.add(card, stats) else MineResult.NotConfigured
         if (forceOpen || answer is MineResult.Open) return answer
-        if (kumapie && ankiEnabled) {
+        if (kumapie && anki != null) {
             if (answer is MineResult.Added || answer is MineResult.Duplicate) {
                 try {
                     own.add(card) {}
