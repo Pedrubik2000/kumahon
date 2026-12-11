@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import chimahon.anilist.AniListLibraryEntry
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -88,7 +89,7 @@ class RealDebridQueue(private val app: Application) {
      * Queues one volume: the first source in [coverageInOrder] that has it, the other sources' links as fallbacks.
      * Returns the volumes the queued link holds (a batch archive holds several), empty when no source has it.
      */
-    fun enqueue(entry: AniListLibrary.Entry, volume: Int, coverageInOrder: List<Coverage>, unmetered: Boolean = false): Set<Int> {
+    fun enqueue(entry: AniListLibraryEntry, volume: Int, coverageInOrder: List<Coverage>, unmetered: Boolean = false): Set<Int> {
         val links = CoverageMatch.links(volume, coverageInOrder)
         val (sourceId, link) = links.firstOrNull() ?: return emptySet()
         fun heldBy(source: Long, url: String) =
@@ -110,14 +111,14 @@ class RealDebridQueue(private val app: Application) {
     }
 
     /** Queues [volumes] in order, one job per link (a batch archive once). Returns the volumes queued. */
-    fun enqueueAll(entry: AniListLibrary.Entry, volumes: Collection<Int>, coverageInOrder: List<Coverage>): Set<Int> {
+    fun enqueueAll(entry: AniListLibraryEntry, volumes: Collection<Int>, coverageInOrder: List<Coverage>): Set<Int> {
         val queued = mutableSetOf<Int>()
         volumes.sorted().forEach { v -> if (v !in queued) queued += enqueue(entry, v, coverageInOrder) }
         return queued
     }
 
     /** Imports files the person downloaded by hand ([uris] = content URIs they picked) as [volumes] of [entry]; the row has no source. */
-    fun enqueueLocal(entry: AniListLibrary.Entry, volumes: Collection<Int>, uris: List<Uri>): UUID {
+    fun enqueueLocal(entry: AniListLibraryEntry, volumes: Collection<Int>, uris: List<Uri>): UUID {
         // the job may run after the picker's temporary grant ended: keep it (fails quietly for a non-document URI)
         uris.forEach { runCatching { app.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         return RealDebridImportJob.start(
@@ -131,7 +132,7 @@ class RealDebridQueue(private val app: Application) {
     }
 
     /** Fetches one torrent with this device's own torrent engine (no Real-Debrid) as [volumes] of [entry]. */
-    fun enqueueTorrent(entry: AniListLibrary.Entry, volumes: Collection<Int>, sourceId: Long, magnet: String): UUID =
+    fun enqueueTorrent(entry: AniListLibraryEntry, volumes: Collection<Int>, sourceId: Long, magnet: String): UUID =
         RealDebridImportJob.start(
             app,
             magnet,

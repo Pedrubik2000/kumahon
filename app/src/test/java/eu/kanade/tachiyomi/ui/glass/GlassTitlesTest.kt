@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.glass
 
+import chimahon.anilist.AniListLibraryTag
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.ui.glass.discover.Length
 import io.kotest.matchers.shouldBe
@@ -8,7 +10,7 @@ import org.junit.jupiter.api.Test
 class GlassTitlesTest {
 
     private fun entry(id: Long, status: String, volumes: Int? = null, updatedAt: Long = 0, native: String = "t$id", romaji: String? = null) =
-        AniListLibrary.Entry(mediaId = id, status = status, volumes = volumes, updatedAt = updatedAt, native = native, romaji = romaji)
+        AniListLibraryEntry(mediaId = id, status = status, volumes = volumes, updatedAt = updatedAt, native = native, romaji = romaji)
 
     private val next = NextVolume(chapterId = 9, name = "Vol. 03", number = 3.0, lastPageRead = 40)
 
@@ -84,10 +86,10 @@ class GlassTitlesTest {
     // Browse-style groups: 1 Action+Romance finished 6 vols, tags A(80) B(70); 2 Romance releasing 14 vols, tags A(90)
     // C(65); 3 Comedy releasing 3 vols, tag B(60) + spoiler S(95) + low-rank L(40); 4 Action, volumes unknown;
     // 5 Action 40 vols, finished, tag C(99)
-    private fun AniListLibrary.Entry.faceted(genres: List<String>, mediaStatus: String?, vararg tags: AniListLibrary.Tag) =
+    private fun AniListLibraryEntry.faceted(genres: List<String>, mediaStatus: String?, vararg tags: AniListLibraryTag) =
         copy(genres = genres, mediaStatus = mediaStatus, tags = tags.toList())
 
-    private fun tag(name: String, rank: Int, spoiler: Boolean = false) = AniListLibrary.Tag(name, rank, spoiler)
+    private fun tag(name: String, rank: Int, spoiler: Boolean = false) = AniListLibraryTag(name, rank, spoiler)
 
     private val facets = listOf(
         list[0].copy(entry = list[0].entry.faceted(listOf("Action", "Romance"), "FINISHED", tag("A", 80), tag("B", 70))),

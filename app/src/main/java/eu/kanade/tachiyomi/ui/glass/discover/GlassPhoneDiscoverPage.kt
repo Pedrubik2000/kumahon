@@ -68,7 +68,7 @@ import eu.kanade.presentation.glass.GlassRailItems
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.glassCard
 import eu.kanade.presentation.glass.glassPanel
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.ui.glass.GlassSearchField
 import eu.kanade.tachiyomi.ui.glass.lengthLabel
 import kotlinx.coroutines.launch
@@ -87,7 +87,7 @@ fun GlassPhoneDiscoverPage(model: GlassDiscoverModel, navigator: Navigator) {
     val entries by model.entries.collectAsStateWithLifecycle()
     val loggedIn by model.loggedInState.collectAsStateWithLifecycle()
     eu.kanade.tachiyomi.util.TimeToReady("Discover", entries != null)
-    val open: (Entry) -> Unit = { openDiscoverTitle(navigator, it) }
+    val open: (AniListLibraryEntry) -> Unit = { openDiscoverTitle(navigator, it) }
 
     LaunchedEffect(entries, loggedIn) { model.loadRecs() }
 
@@ -166,7 +166,7 @@ private fun CapsLabel(text: String, color: Color = Glass.secondary, modifier: Mo
 // Pick for me
 
 @Composable
-private fun PhonePick(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator: Navigator) {
+private fun PhonePick(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit, navigator: Navigator) {
     val ranking by model.ranking.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val recommendedBy by model.recommendedBy.collectAsStateWithLifecycle()
@@ -354,7 +354,7 @@ private fun SwipeHint(text: String, before: String? = null, after: String? = nul
 // This or that
 
 @Composable
-private fun PhoneDuel(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator: Navigator) {
+private fun PhoneDuel(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit, navigator: Navigator) {
     val ranking by model.ranking.collectAsStateWithLifecycle()
     LaunchedEffect(ranking) { if (model.duel == null) model.startDuel() }
     val d = model.duel
@@ -505,7 +505,7 @@ private fun BrowseFilters.cleared(facet: BrowseFacet): BrowseFilters = when (fac
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PhoneBrowse(model: GlassDiscoverModel, open: (Entry) -> Unit) {
+private fun PhoneBrowse(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit) {
     LaunchedEffect(Unit) { model.startBrowse() }
     val b = model.browse
     val f = model.filters

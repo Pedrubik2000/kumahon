@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.setup
 
+import chimahon.anilist.AniListLibraryEntry
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -389,7 +390,7 @@ private val CoverDy = listOf(0, 48, 16, 64)
 
 /** Right half: 8 quiet panels before sign-in, the person's covers (Reading first) after. Anchored to the right edge. */
 @Composable
-private fun Covers(signedIn: Boolean, entries: List<AniListLibrary.Entry>, emptyLine: Boolean, modifier: Modifier) {
+private fun Covers(signedIn: Boolean, entries: List<AniListLibraryEntry>, emptyLine: Boolean, modifier: Modifier) {
     val reading = entries.count { it.status == "CURRENT" }
     val planning = entries.count { it.status == "PLANNING" }
     val shown = (entries.filter { it.status == "CURRENT" } + entries.filter { it.status == "PLANNING" })

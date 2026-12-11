@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.coverage
 
+import chimahon.anilist.AniListLibraryEntry
 import android.app.Application
 import chimahon.nearby.NearbyOrder
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
@@ -103,7 +104,7 @@ class SourceCoverage(private val app: Application) {
     }
 
     /** Every enabled source's coverage, emitted as each answers (cache first unless [force]). */
-    fun forTitle(entry: AniListLibrary.Entry, force: Boolean = false): Flow<Coverage> = channelFlow {
+    fun forTitle(entry: AniListLibraryEntry, force: Boolean = false): Flow<Coverage> = channelFlow {
         val cached = if (force) emptyMap() else read(entry.mediaId)
         val now = System.currentTimeMillis()
         val gate = Semaphore(PARALLEL)
@@ -119,7 +120,7 @@ class SourceCoverage(private val app: Application) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun fetch(entry: AniListLibrary.Entry, source: HttpSource): Coverage {
+    suspend fun fetch(entry: AniListLibraryEntry, source: HttpSource): Coverage {
         val base = Coverage(source.id, source.name, Coverage.State.NOT_FOUND, fetchedAt = System.currentTimeMillis())
         return try {
             val posts = listOfNotNull(entry.native, entry.romaji).distinct().firstNotNullOfOrNull { query ->

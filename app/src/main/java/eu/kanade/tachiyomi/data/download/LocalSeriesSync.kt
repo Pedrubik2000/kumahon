@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import chimahon.anilist.AniListLibraryEntry
 import com.hippo.unifile.UniFile
 import eu.kanade.domain.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.manga.model.toSManga
@@ -7,7 +8,7 @@ import eu.kanade.domain.track.interactor.SyncChapterProgressWithTrack
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
-import eu.kanade.tachiyomi.data.anilist.AniListPacing
+import chimahon.anilist.AniListPacing
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.ui.browse.source.ImportHandler
@@ -265,7 +266,7 @@ object LocalSeriesSync {
         val url: String,
         val title: String,
         val folder: UniFile,
-        val entry: AniListLibrary.Entry,
+        val entry: AniListLibraryEntry,
         val id: Long?,
     )
 

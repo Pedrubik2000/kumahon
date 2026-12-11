@@ -4,7 +4,7 @@ import chimahon.releases.VolState
 import chimahon.releases.VolumeRow
 import chimahon.releases.WatchStatus
 import chimahon.releases.WatchedSeries
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.coverage.Coverage
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -22,7 +22,7 @@ class WatchListTest {
         volumes: Int? = null,
         mediaStatus: String? = "RELEASING",
         format: String? = "MANGA",
-    ) = Entry(id, status, progressVolumes = progressVolumes, native = native, volumes = volumes, mediaStatus = mediaStatus, format = format)
+    ) = AniListLibraryEntry(id, status, progressVolumes = progressVolumes, native = native, volumes = volumes, mediaStatus = mediaStatus, format = format)
 
     private fun row(id: Long, vol: Int, date: String?, state: VolState) =
         VolumeRow(id, vol, date?.let(LocalDate::parse), state, null, today, today)

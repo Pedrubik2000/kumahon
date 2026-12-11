@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.mangaupdates
 
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.network.GET
@@ -38,10 +39,10 @@ class MangaUpdates {
     private val network: NetworkHelper by injectLazy()
 
     /** Throws on 429, 5xx or a body that isn't the API's JSON (the filler stops); null = no confident match. */
-    suspend fun volumes(entry: AniListLibrary.Entry): Result? =
+    suspend fun volumes(entry: AniListLibraryEntry): Result? =
         series(entry)?.let { Result(it.candidate.seriesId, volumeCount(it.status), it.completed) }
 
-    suspend fun series(entry: AniListLibrary.Entry): Series? = withIOContext {
+    suspend fun series(entry: AniListLibraryEntry): Series? = withIOContext {
         val hit = listOfNotNull(entry.romaji, entry.native, entry.english).distinct().take(2)
             .firstNotNullOfOrNull { title -> best(search(title), entry) }
             ?: return@withIOContext null
@@ -148,7 +149,7 @@ class MangaUpdates {
             return VOLUMES.find(first)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
         }
 
-        private fun typeFits(type: String?, entry: AniListLibrary.Entry): Boolean {
+        private fun typeFits(type: String?, entry: AniListLibraryEntry): Boolean {
             val t = type?.lowercase() ?: return false
             // a light novel on the list must not take its manga adaptation's count (and the other way round)
             return if (entry.format == "NOVEL") t == "novel" else t in MANGA_TYPES
@@ -158,7 +159,7 @@ class MangaUpdates {
          * Type fits, one of [Candidate.titles] has exactly the `seriesKey` of the entry's native, romaji or english
          * title, and the start years agree within ±1 when both are known. No fuzzy or contains matching.
          */
-        fun confident(c: Candidate, entry: AniListLibrary.Entry): Boolean {
+        fun confident(c: Candidate, entry: AniListLibraryEntry): Boolean {
             if (!typeFits(c.type, entry)) return false
             val keys = entry.titles.map(MangaImportUtil::seriesKey).filter { it.isNotEmpty() }.toSet()
             if (c.titles.none { MangaImportUtil.seriesKey(it) in keys }) return false
@@ -167,7 +168,7 @@ class MangaUpdates {
         }
 
         /** The one confident candidate; of several, the one with the exact year, else none. */
-        fun best(candidates: List<Candidate>, entry: AniListLibrary.Entry): Candidate? {
+        fun best(candidates: List<Candidate>, entry: AniListLibraryEntry): Candidate? {
             val ok = candidates.filter { confident(it, entry) }.distinctBy { it.seriesId }
             return ok.singleOrNull() ?: ok.singleOrNull { entry.year != null && it.year == entry.year }
         }

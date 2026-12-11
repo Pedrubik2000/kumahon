@@ -58,7 +58,7 @@ import eu.kanade.presentation.glass.GlassChip
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.ui.glass.FilterGroup
 import eu.kanade.tachiyomi.ui.glass.GlassFilterScaffold
 import eu.kanade.tachiyomi.ui.glass.GlassSearchField
@@ -77,7 +77,7 @@ import uy.kohesive.injekt.api.get
  * Every Discover title opens through here: a title the list cache doesn't know (Browse, recommendations) is first
  * kept in [AniListLibrary.remember], so the title page (keyed by media id, `library.get`) finds it.
  */
-fun openDiscoverTitle(navigator: Navigator, entry: Entry) {
+fun openDiscoverTitle(navigator: Navigator, entry: AniListLibraryEntry) {
     val library = Injekt.get<AniListLibrary>()
     if (library.get(entry.mediaId) == null) library.remember(entry)
     openTitle(navigator, GlassTitle(entry))
@@ -91,7 +91,7 @@ fun GlassDiscoverPage(model: GlassDiscoverModel, navigator: Navigator) {
     val entries by model.entries.collectAsStateWithLifecycle()
     val loggedIn by model.loggedInState.collectAsStateWithLifecycle()
     eu.kanade.tachiyomi.util.TimeToReady("Discover", entries != null)
-    val open: (Entry) -> Unit = { openDiscoverTitle(navigator, it) }
+    val open: (AniListLibraryEntry) -> Unit = { openDiscoverTitle(navigator, it) }
 
     LaunchedEffect(entries, loggedIn) { model.loadRecs() }
 
@@ -140,7 +140,7 @@ private fun Header(model: GlassDiscoverModel, right: String?) {
     }
 }
 
-internal fun Entry.name() = NextVolumeRanking.name(this)
+internal fun AniListLibraryEntry.name() = NextVolumeRanking.name(this)
 
 @Composable
 internal fun reasonText(r: Reason): String = when (r) {
@@ -156,7 +156,7 @@ internal fun reasonText(r: Reason): String = when (r) {
 
 /** "Comedy · Romance · 26 vols · Finished" */
 @Composable
-internal fun metaLine(e: Entry): String = listOfNotNull(
+internal fun metaLine(e: AniListLibraryEntry): String = listOfNotNull(
     e.genres.take(3).joinToString(" · ").takeIf { it.isNotEmpty() },
     e.volumes?.let { stringResource(MR.strings.glass_discover_vols, it) },
     when (e.mediaStatus) {
@@ -176,7 +176,7 @@ private fun Score(avg: Int?, size: Int = 16, color: Color = Glass.ice) {
 }
 
 @Composable
-internal fun HomeButton(model: GlassDiscoverModel, entry: Entry, primary: Boolean = true) {
+internal fun HomeButton(model: GlassDiscoverModel, entry: AniListLibraryEntry, primary: Boolean = true) {
     if (entry.status in ON_HOME) {
         Pill(stringResource(MR.strings.glass_discover_on_home), onClick = {}, icon = "check")
     } else {
@@ -190,7 +190,7 @@ internal fun HomeButton(model: GlassDiscoverModel, entry: Entry, primary: Boolea
 }
 
 @Composable
-private fun Cover(e: Entry, width: Int, onClick: () -> Unit) {
+private fun Cover(e: AniListLibraryEntry, width: Int, onClick: () -> Unit) {
     val shape = RectangleShape
     AsyncImage(
         model = e.coverLarge ?: e.cover,
@@ -209,7 +209,7 @@ private fun Cover(e: Entry, width: Int, onClick: () -> Unit) {
 // Pick for me
 
 @Composable
-private fun PickTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator: Navigator) {
+private fun PickTab(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit, navigator: Navigator) {
     val ranking by model.ranking.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val recommendedBy by model.recommendedBy.collectAsStateWithLifecycle()
@@ -248,7 +248,7 @@ private fun PickTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator:
 }
 
 @Composable
-private fun Backdrop(e: Entry) {
+private fun Backdrop(e: AniListLibraryEntry) {
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
             model = e.banner ?: e.coverLarge ?: e.cover,
@@ -269,7 +269,7 @@ private fun Backdrop(e: Entry) {
 }
 
 @Composable
-private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, open: (Entry) -> Unit) {
+private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, open: (AniListLibraryEntry) -> Unit) {
     val e = pick.entry
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Cover(e, 260) { open(e) }
@@ -323,7 +323,7 @@ private fun PickMain(model: GlassDiscoverModel, pick: Pick, why: List<Reason>, o
 }
 
 @Composable
-private fun NextPicks(next: List<Pick>, open: (Entry) -> Unit) {
+private fun NextPicks(next: List<Pick>, open: (AniListLibraryEntry) -> Unit) {
     if (next.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,7 +347,7 @@ private fun NextPicks(next: List<Pick>, open: (Entry) -> Unit) {
 // This or that
 
 @Composable
-private fun DuelTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator: Navigator) {
+private fun DuelTab(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit, navigator: Navigator) {
     val ranking by model.ranking.collectAsStateWithLifecycle()
     LaunchedEffect(ranking) { if (model.duel == null) model.startDuel() }
     val d = model.duel
@@ -399,7 +399,7 @@ private fun DuelTab(model: GlassDiscoverModel, open: (Entry) -> Unit, navigator:
 }
 
 @Composable
-private fun DuelCard(p: Pick, modifier: Modifier, open: (Entry) -> Unit, onKeep: () -> Unit) {
+private fun DuelCard(p: Pick, modifier: Modifier, open: (AniListLibraryEntry) -> Unit, onKeep: () -> Unit) {
     val e = p.entry
     val shape = RectangleShape
     Box(modifier.fillMaxHeight().clip(shape).background(Glass.panel).border(1.dp, Glass.line, shape)) {
@@ -443,7 +443,7 @@ private fun DuelCard(p: Pick, modifier: Modifier, open: (Entry) -> Unit, onKeep:
 }
 
 @Composable
-private fun Winner(model: GlassDiscoverModel, p: Pick, open: (Entry) -> Unit) {
+private fun Winner(model: GlassDiscoverModel, p: Pick, open: (AniListLibraryEntry) -> Unit) {
     val e = p.entry
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Cover(e, 260) { open(e) }
@@ -497,7 +497,7 @@ private fun Strip(d: Duel) {
 // Browse
 
 @Composable
-private fun BrowseTab(model: GlassDiscoverModel, open: (Entry) -> Unit) {
+private fun BrowseTab(model: GlassDiscoverModel, open: (AniListLibraryEntry) -> Unit) {
     LaunchedEffect(Unit) { model.startBrowse() }
     val b = model.browse
     val f = model.filters
@@ -638,7 +638,7 @@ internal fun tagHints(b: BrowseState, f: BrowseFilters): List<Pair<String, Int>>
 
 /** Cover with the AniList score (top) and volume count (bottom), title, strongest non-spoiler tag. */
 @Composable
-internal fun BrowseCell(e: Entry, onClick: () -> Unit) {
+internal fun BrowseCell(e: AniListLibraryEntry, onClick: () -> Unit) {
     val shape = RectangleShape
     val tag = e.tags.filter { !it.spoiler }.maxByOrNull { it.rank }
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {

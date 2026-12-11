@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass
 
+import chimahon.anilist.AniListLibraryEntry
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -103,7 +104,7 @@ class GlassTitlesModel(
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private suspend fun load(
-        entries: List<AniListLibrary.Entry>,
+        entries: List<AniListLibraryEntry>,
         tracks: List<Track>,
         library: List<LibraryManga>,
     ): List<GlassTitle> {

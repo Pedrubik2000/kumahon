@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.releases
 
+import chimahon.anilist.AniListLibraryEntry
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -244,7 +245,7 @@ class ReleasesWorker(context: Context, params: WorkerParameters) : CoroutineWork
      * track (most volumes), else an untracked favourite local series whose title matches ([AniListLibrary.match]; the title page
      * also links it, this job does not); the files numbered within the entry's volume count ([GlassTitleState.inRange]).
      */
-    private suspend fun localAndRead(entries: List<AniListLibrary.Entry>): Pair<Map<Long, Set<Int>>, Map<Long, Set<Int>>> {
+    private suspend fun localAndRead(entries: List<AniListLibraryEntry>): Pair<Map<Long, Set<Int>>, Map<Long, Set<Int>>> {
         val allTracks = Injekt.get<TrackRepository>().getTracks().filter { it.trackerId == TrackerManager.ANILIST }
         val linked = allTracks.groupBy { it.remoteId }
         val tracked = allTracks.mapTo(mutableSetOf()) { it.mangaId }

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass
 
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseFilters
 import eu.kanade.tachiyomi.ui.glass.discover.Length
@@ -12,7 +13,7 @@ data class NextVolume(val chapterId: Long, val name: String, val number: Double,
  * bound to it by an AniList track row). [localMangaId] null = nothing local.
  */
 data class GlassTitle(
-    val entry: AniListLibrary.Entry,
+    val entry: AniListLibraryEntry,
     val localMangaId: Long? = null,
     val volumesHere: Int = 0,
     /** max(local volumes read, AniList progressVolumes) */
@@ -294,7 +295,7 @@ object GlassTitles {
      * Joins the AniList list with what is here: [linked] = mediaId → local manga (one per media, the one with the
      * most volumes). Local series without an AniList link are not shown.
      */
-    fun build(entries: List<AniListLibrary.Entry>, linked: Map<Long, Local>): List<GlassTitle> =
+    fun build(entries: List<AniListLibraryEntry>, linked: Map<Long, Local>): List<GlassTitle> =
         entries.map { e ->
             val l = linked[e.mediaId]
             if (l == null) {
@@ -339,7 +340,7 @@ object GlassTitles {
         }
 
     /** Titles AniList gives no volume count for, in the order to ask: Reading, something here, Plan to read, rest. */
-    fun fillOrder(list: List<GlassTitle>): List<AniListLibrary.Entry> =
+    fun fillOrder(list: List<GlassTitle>): List<AniListLibraryEntry> =
         list.filter { (it.entry.volumes ?: 0) <= 0 }
             .sortedBy {
                 when {

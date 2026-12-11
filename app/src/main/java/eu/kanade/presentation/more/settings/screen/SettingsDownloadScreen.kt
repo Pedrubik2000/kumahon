@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import chimahon.anilist.AniListLibraryEntry
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -149,7 +150,7 @@ private fun CoverageTestDialog(onDismissRequest: () -> Unit) {
     val sourceManager = remember { Injekt.get<SourceManager>() }
     val order = remember { coverage.sources().map { it.id } }
     var input by rememberSaveable { mutableStateOf("") }
-    var entry by remember { mutableStateOf<AniListLibrary.Entry?>(null) }
+    var entry by remember { mutableStateOf<AniListLibraryEntry?>(null) }
     var notInList by remember { mutableStateOf(false) }
     var run by remember { mutableIntStateOf(0) }
     var force by remember { mutableStateOf(false) }

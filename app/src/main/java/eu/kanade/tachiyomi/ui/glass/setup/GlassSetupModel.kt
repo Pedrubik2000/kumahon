@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.setup
 
+import chimahon.anilist.AniListLibraryEntry
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
@@ -72,7 +73,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         private set
 
     // first access reads the cache file: off the main thread
-    val entries: StateFlow<List<AniListLibrary.Entry>> = flow { emitAll(aniList.entries) }
+    val entries: StateFlow<List<AniListLibraryEntry>> = flow { emitAll(aniList.entries) }
         .flowOn(Dispatchers.IO)
         .stateIn(screenModelScope, SharingStarted.Eagerly, emptyList())
 

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListLibraryEntry
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -63,7 +64,7 @@ private const val COLUMNS = 4
  */
 @Composable
 internal fun GlassPhoneTitle(
-    entry: AniListLibrary.Entry?,
+    entry: AniListLibraryEntry?,
     fallbackTitle: String?,
     primary: Primary,
     current: Int?,
