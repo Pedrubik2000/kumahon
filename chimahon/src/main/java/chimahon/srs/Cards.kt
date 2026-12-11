@@ -24,13 +24,18 @@ object Cards {
     @Synchronized
     fun store(context: Context): Srs = store ?: Srs(AndroidSqlDb.open(context.applicationContext), Build.MODEL).also { it.timing = { m -> Log.i("KumahonTiming", m) }; store = it }
 
+    private var received: ReceivedPlaces? = null
+
+    @Synchronized
+    fun received(context: Context): ReceivedPlaces = received ?: ReceivedPlaces(File(context.applicationContext.filesDir, "kumasync/hub_places.json"), { Log.w("kumahon", it) }).also { received = it }
+
     private var peer: PeerSync? = null
 
     /** The sync with kumapie (pairing, hub, status, [PeerSync.sync]) over this app's store and its kumahon_peer prefs. */
     @Synchronized
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
-        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) }).also {
+        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) }, answered = { received(app).take(it, peer?.deviceName().orEmpty()) }).also {
             it.places = {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 placesOf(app).also { Log.i("KumahonTiming", "sync: places read ${android.os.SystemClock.elapsedRealtime() - t0} ms") }

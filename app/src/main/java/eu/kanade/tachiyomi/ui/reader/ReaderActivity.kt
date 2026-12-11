@@ -474,6 +474,7 @@ class ReaderActivity : BaseActivity() {
                         displayRefreshHost.flash()
                     }
                     ReaderViewModel.Event.InitializeOcrResources -> {}
+                    is ReaderViewModel.Event.FromPc -> toast(stringResource(MR.strings.reader_continued_from_pc, event.page))
                     is ReaderViewModel.Event.SetOrientation -> {
                         setOrientation(event.orientation)
                     }

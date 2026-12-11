@@ -596,6 +596,7 @@ class ReaderViewModel @JvmOverloads constructor(
                         // SY -->
                         page,
                         // SY <--
+                        hub = true,
                     )
 
                     val chapter = chapterList.first { chapterId == it.chapter.id }
@@ -672,8 +673,10 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY -->
         page: Int? = null,
         // SY <--
+        hub: Boolean = false,
     ): ViewerChapters {
         loader.loadChapter(chapter /* SY --> */, page/* SY <-- */)
+        if (hub && page == null) loader.applyHub(chapter)
         // the loader returns early for a chapter that is already loaded (a neighbour volume) and then never sets the
         // page asked for (a page bookmark): the viewer would open it where it was left
         if (page != null) chapter.requestedPage = page
@@ -1018,6 +1021,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         readerChapter.requestedPage = pageIndex
         chapterPageIndex = pageIndex
+        readerChapter.fromHub?.let {
+            readerChapter.fromHub = null
+            if (it == pageIndex) eventChannel.trySend(Event.FromPc(pageIndex + 1))
+        }
 
         if (!incognitoMode && page.status !is Page.State.Error) {
             readerChapter.chapter.last_page_read = pageIndex
@@ -2110,6 +2117,7 @@ class ReaderViewModel @JvmOverloads constructor(
         data object PageChanged : Event
         data object InitializeOcrResources : Event
         data class SetOrientation(val orientation: Int) : Event
+        data class FromPc(val page: Int) : Event
         data class SetCoverResult(val result: SetAsCoverResult) : Event
 
         data class SavedImage(val result: SaveImageResult) : Event

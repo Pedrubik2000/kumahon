@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.download.LocalSeriesSync
+import eu.kanade.tachiyomi.data.sync.HubPlaces
 import eu.kanade.tachiyomi.util.KumahonTiming
 import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
@@ -164,11 +165,13 @@ class GlassTitleScreenModel(
                 var seenKey = emptyList<Pair<String, Long>>()
                 var empty = emptySet<String>()
                 combine(chapterRepository.getChapterByMangaIdAsFlow(pair.first.id), deletedUrls) { chapters, deleted -> chapters to deleted }.transform { (chapters, deleted) ->
+                    val readAt = HubPlaces.readAt(pair.first.id)
+                    fun hubPage(c: Chapter) = if (c.read) null else HubPlaces.find(pair.first.title, pair.second?.remoteId, c.chapterNumber.toFloat(), null, readAt[c.id] ?: 0L)?.page?.toLong()
                     fun load(): LocalLoad {
                         // deleted here and not replaced since (dateUpload unchanged); an emptied folder lists as "unreadable", so emptyUrls alone would miss them
                         val gone = chapters.filter { deleted[it.url] == it.dateUpload }.mapTo(mutableSetOf()) { it.url }
                         val volumes = chapters.filter { it.url !in empty && it.url !in gone }.mapNotNull { c ->
-                            GlassTitleState.volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, c.lastPageRead, c.bookmark) }
+                            GlassTitleState.volumeNumber(c)?.let { LocalVolume(c.id, it, c.read, hubPage(c) ?: c.lastPageRead, c.bookmark) }
                         }
                         return LocalLoad(true, Local(pair.first, pair.second, chapters, GlassTitleState.dedupe(volumes)))
                     }

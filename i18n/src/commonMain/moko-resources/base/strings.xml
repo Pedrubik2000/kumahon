@@ -846,6 +846,7 @@
     <string name="glass_title_cancelled">cancelled</string>
     <string name="glass_title_unreleased">not out yet</string>
     <string name="glass_title_resume">Vol. %1$d · p. %2$d</string>
+    <string name="reader_continued_from_pc">Continued from your PC: p. %1$d</string>
     <string name="glass_title_fetch_vol">Fetch vol. %1$d</string>
     <string name="glass_title_on_home">On Home</string>
     <string name="glass_title_add_home">Home</string>

@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import chimahon.srs.Places
 import chimahon.volume.ChapterRecognition
 import kumahub.srs.SyncProtocol
 import org.json.JSONObject
@@ -34,12 +35,7 @@ class PlaceStore(private val file: File, private val links: File, private val no
 
     fun resume(series: String, volume: String, pages: Int): Int {
         val k = key(series) ?: return 0
-        val vol = volumeOf(series, volume)
-        val p = listOfNotNull(synchronized(this) { mine[k] }, hub[k]?.place)
-            .filter { it.optDouble("vol", -1.0) == vol }
-            .maxByOrNull { SyncProtocol.toMs(it.optLong("at")) } ?: return 0
-        val page = p.optInt("page", -1)
-        return if (p.optInt("pages", pages) == pages && page in 0 until pages) page else 0
+        return Places.resume(listOf(synchronized(this) { mine[k] }, hub[k]?.place), volumeOf(series, volume), pages) ?: 0
     }
     @Synchronized fun send(): Pair<Map<String, JSONObject>, Map<String, JSONObject>> = HashMap(mine) to emptyMap()
 
