@@ -1,6 +1,11 @@
 package eu.kanade.tachiyomi.data.download
 
 import chimahon.anilist.AniListClient
+import chimahon.download.Candidate
+import chimahon.download.DeadLinkException
+import chimahon.download.Fallback
+import chimahon.download.PackFiles
+import chimahon.download.PackLinks
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -272,7 +277,9 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
             }
             val remaining = wanted - nearbyGot
             val candidates = if (uris != null) emptyList() else candidates(link)
-            val fallback = Fallback(candidates, remaining, links(mediaId))
+            val fallback = Fallback(candidates, remaining, links(mediaId)) { warn, text ->
+                logcat(if (warn) LogPriority.WARN else LogPriority.INFO) { text }
+            }
             val first: Int
             val name: String
             val files: List<Pair<String, String>>
@@ -985,17 +992,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         /** [promised] volumes neither [written] nor [skipped] by this job, nor in the folder now ([present]). */
         internal fun missingVolumes(promised: Set<Int>, written: Set<Int>, skipped: Set<Int>, present: Set<Int>): Set<Int> =
             promised - written - skipped - present
-
-        /** Can a link with [volumes] (null = not known) hold one of [missing]? */
-        internal fun canHold(volumes: Set<Int>?, missing: Set<Int>): Boolean =
-            volumes == null || volumes.any { it in missing }
-
-        /**
-         * May the job fetch a fallback link with [volumes] for [missing] without asking? Only a hoster link known to
-         * hold nothing but missing volumes: a bigger pack or a torrent is offered by the title page's dialog instead.
-         */
-        internal fun autoFallback(url: String, volumes: Set<Int>?, missing: Set<Int>): Boolean =
-            !url.startsWith("magnet:") && volumes != null && canHold(volumes, missing) && missing.containsAll(volumes)
 
         /** "1,2,3" -> {1, 2, 3}; null when it names none. */
         internal fun decodeVolumes(text: String): Set<Int>? =

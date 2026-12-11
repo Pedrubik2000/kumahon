@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.download
 
+import chimahon.download.autoFallback
+import chimahon.download.canHold
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -35,22 +37,22 @@ class RealDebridImportJobTest {
     @Test
     fun `fallback links are tried only when they can hold a missing volume`() {
         val missing = setOf(1, 2)
-        RealDebridImportJob.canHold(setOf(1), missing) shouldBe true
-        RealDebridImportJob.canHold(setOf(1, 2, 3, 4, 5), missing) shouldBe true
-        RealDebridImportJob.canHold(setOf(3, 4, 5), missing) shouldBe false
-        RealDebridImportJob.canHold(null, missing) shouldBe true // a job queued before volumes were stored per link
+        canHold(setOf(1), missing) shouldBe true
+        canHold(setOf(1, 2, 3, 4, 5), missing) shouldBe true
+        canHold(setOf(3, 4, 5), missing) shouldBe false
+        canHold(null, missing) shouldBe true // a job queued before volumes were stored per link
     }
 
     @Test
     fun `a fallback runs without asking only when it adds nothing but missing volumes`() {
         // MASHLE, 2026-11-21: X3DL "1-5" held 3-5; Rawxt has 1-2, Nyaa a 1-18 torrent
         val missing = setOf(1, 2)
-        RealDebridImportJob.autoFallback("https://rawxt.example/1-2.rar", setOf(1, 2), missing) shouldBe true
-        RealDebridImportJob.autoFallback("https://rawxt.example/1.rar", setOf(1), missing) shouldBe true
-        RealDebridImportJob.autoFallback("https://x3dl.example/1-5.rar", setOf(1, 2, 3, 4, 5), missing) shouldBe false
-        RealDebridImportJob.autoFallback("magnet:?xt=urn:btih:abc", setOf(1, 2), missing) shouldBe false
-        RealDebridImportJob.autoFallback("https://rawxt.example/x.rar", null, missing) shouldBe false
-        RealDebridImportJob.autoFallback("https://rawxt.example/3.rar", setOf(3), missing) shouldBe false
+        autoFallback("https://rawxt.example/1-2.rar", setOf(1, 2), missing) shouldBe true
+        autoFallback("https://rawxt.example/1.rar", setOf(1), missing) shouldBe true
+        autoFallback("https://x3dl.example/1-5.rar", setOf(1, 2, 3, 4, 5), missing) shouldBe false
+        autoFallback("magnet:?xt=urn:btih:abc", setOf(1, 2), missing) shouldBe false
+        autoFallback("https://rawxt.example/x.rar", null, missing) shouldBe false
+        autoFallback("https://rawxt.example/3.rar", setOf(3), missing) shouldBe false
     }
 
     @Test

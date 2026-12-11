@@ -1,28 +1,30 @@
-package eu.kanade.tachiyomi.data.download
+package chimahon.download
 
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.autoFallback
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.canHold
-import logcat.LogPriority
-import tachiyomi.core.common.util.system.logcat
+fun canHold(volumes: Set<Int>?, missing: Set<Int>): Boolean =
+    volumes == null || volumes.any { it in missing }
 
-internal class Candidate(val source: Long, val url: String, val volumes: Set<Int>?)
+fun autoFallback(url: String, volumes: Set<Int>?, missing: Set<Int>): Boolean =
+    !url.startsWith("magnet:") && volumes != null && canHold(volumes, missing) && missing.containsAll(volumes)
 
-internal class DeadLinkException(message: String, val gone: Boolean = false, val stalled: Boolean = false) :
+class Candidate(val source: Long, val url: String, val volumes: Set<Int>?)
+
+class DeadLinkException(message: String, val gone: Boolean = false, val stalled: Boolean = false) :
     IllegalStateException(message)
 
-internal typealias PackFiles = Pair<String, List<Pair<String, String>>>
+typealias PackFiles = Pair<String, List<Pair<String, String>>>
 
-internal interface PackLinks {
+interface PackLinks {
     suspend fun open(c: Candidate): PackFiles
     suspend fun dead(c: Candidate, e: DeadLinkException)
     suspend fun learn(c: Candidate, promised: Set<Int>)
     suspend fun status(text: String)
 }
 
-internal class Fallback(
+class Fallback(
     private val candidates: List<Candidate>,
     private val wanted: Set<Int>,
     private val links: PackLinks,
+    private val log: (warn: Boolean, text: String) -> Unit = { _, _ -> },
 ) {
     data class Outcome(val missing: Set<Int>, val tried: List<Long>)
 
@@ -37,7 +39,7 @@ internal class Fallback(
             } catch (e: DeadLinkException) {
                 links.dead(c, e)
                 if (i == usable.last()) throw e
-                logcat(LogPriority.WARN) { "Real-Debrid: dead link from source ${c.source}, trying the next" }
+                log(true, "Real-Debrid: dead link from source ${c.source}, trying the next")
                 links.status("Dead link, trying the next source")
             }
         }
@@ -53,11 +55,11 @@ internal class Fallback(
             if (missing.isEmpty()) break
             if (!autoFallback(c.url, c.volumes, missing)) {
                 if (canHold(c.volumes, missing)) {
-                    logcat(LogPriority.INFO) { "Real-Debrid: source ${c.source} holds more than vol. ${missing.joinToString()}, not fetched without asking" }
+                    log(false, "Real-Debrid: source ${c.source} holds more than vol. ${missing.joinToString()}, not fetched without asking")
                 }
                 continue
             }
-            logcat(LogPriority.WARN) { "Real-Debrid: vol. ${missing.joinToString()} not in the link, trying source ${c.source}" }
+            log(true, "Real-Debrid: vol. ${missing.joinToString()} not in the link, trying source ${c.source}")
             links.status("Vol. ${missing.joinToString()} missing, trying the next source")
             val more = try {
                 links.open(c)
