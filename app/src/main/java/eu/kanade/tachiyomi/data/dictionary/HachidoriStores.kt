@@ -1,6 +1,12 @@
 package eu.kanade.tachiyomi.data.dictionary
 
 import android.content.Context
+import com.canopus.chimareader.data.FontManager
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.ProgressListener
+import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import eu.kanade.tachiyomi.ui.reader.HachidoriMode
 import io.github.pedrubik2000.hachidori.DictionaryBackend
 import io.github.pedrubik2000.hachidori.LocalBackend
@@ -48,13 +54,17 @@ object HachidoriStores {
         val hosting = owner(context) == Owner.OWN
         val backend = backend(context)
         return cached?.takeIf { it.first === backend && it.second == hosting }?.third
-            ?: EngineLookup(backend, hosting) { pack(context) }.also { cached = Triple(backend, hosting, it) }
+            ?: EngineLookup(backend, hosting, { pack(context) }, ::activeProfile).also { cached = Triple(backend, hosting, it) }
     }
 
     class Lookup(private val context: Context) : chimahon.LookupEngine {
         override fun lookup(query: String, languageCode: String) = lookupEngine(context).lookup(query, languageCode)
         override fun mediaFile(dictName: String, path: String) = lookupEngine(context).mediaFile(dictName, path)
+        override fun kanji(character: String) = lookupEngine(context).kanji(character)
     }
+
+    private fun activeProfile(): Pair<List<String>, Set<String>> =
+        runCatching { Injekt.get<DictionaryPreferences>().profileStore.getActiveProfile() }.getOrNull()?.let { it.dictionaryOrder to it.enabledDictionaries } ?: (emptyList<String>() to emptySet())
 
     private fun pack(context: Context): Pair<String, String> {
         fun text(name: String) = context.assets.open("hachidori/ja/$name").use { it.readBytes().toString(Charsets.UTF_8) }
@@ -71,10 +81,38 @@ object HachidoriStores {
         }
     }
 
-    fun importZip(context: Context, zip: File): String {
+    const val UPDATES_THERE = "kumapie keeps your dictionaries: update them there."
+
+    fun ownDir(context: Context) = ownDir(files(context))
+
+    suspend fun importZip(context: Context, zip: File): String {
         check(owner(context) == Owner.OWN) { READ_ONLY }
         val report = EngineImport.import(backend(context), zip)
         lookupEngine(context).invalidate()
-        return report.getString("title")
+        val title = report.getString("title")
+        runCatching {
+            Injekt.get<DictionaryPreferences>().profileStore.edit {
+                copy(
+                    dictionaryOrder = if (title in dictionaryOrder) dictionaryOrder else dictionaryOrder + title,
+                    enabledDictionaries = if (enabledDictionaries.isNotEmpty()) enabledDictionaries + title else enabledDictionaries,
+                )
+            }
+        }
+        if (report.optLong("kanjiCount") > 0 && !FontManager.hasKanjiStrokeFont(context)) kanjiFont(context)
+        return title
+    }
+
+    private suspend fun kanjiFont(context: Context) {
+        try {
+            Injekt.get<NetworkHelper>().downloadFileWithResume(
+                url = FontManager.KANJI_STROKE_FONT_URL,
+                outputFile = FontManager.getKanjiStrokeFontFile(context),
+                progressListener = object : ProgressListener {
+                    override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {}
+                },
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("HachidoriStores", "kanji stroke font download failed", e)
+        }
     }
 }

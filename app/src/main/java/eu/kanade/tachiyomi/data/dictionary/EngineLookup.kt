@@ -12,6 +12,7 @@ class EngineLookup(
     private val backend: DictionaryBackend,
     private val hosting: Boolean,
     private val pack: () -> Pair<String, String>,
+    private val profile: (() -> Pair<List<String>, Set<String>>)? = null,
 ) : LookupEngine {
     private var ready = false
     private var loaded: String? = null
@@ -23,6 +24,14 @@ class EngineLookup(
         return (0 until a.length()).map { a.getJSONObject(it) }.map { r ->
             Row(r.optString("path"), r.optBoolean("enabled", true), listOf("termCount", "frequencyCount", "pitchCount", "kanjiCount").map { r.optLong(it) })
         }
+    }
+
+    private fun project() {
+        val state = backend.state(null) ?: return
+        val list = state.optJSONArray("dictionaries") ?: return
+        val (order, enabled) = profile?.invoke() ?: return
+        val next = Projection.next((0 until list.length()).map { list.getJSONObject(it) }, order, enabled) ?: return
+        backend.apply(state.put("dictionaries", JSONArray(next)))
     }
 
     private fun args(vararg a: String) = JSONArray(a.toList()).toString()
@@ -39,6 +48,7 @@ class EngineLookup(
             check(backend.call("hdw_language_load", args(language, transforms)) == "1") { "language pack did not load" }
             ready = true
         }
+        project()
         val all = rows()
         val on = all.filter { it.enabled }
         val signature = on.joinToString("|") { it.path + it.counts }
@@ -62,6 +72,13 @@ class EngineLookup(
         failed(e.message)
     }
 
+    @Synchronized
+    override fun kanji(character: String): chimahon.KanjiResult? {
+        if (hosting) prepare()
+        val json = backend.call("hdw_kanji", args(character))
+        return if (json.startsWith(ERROR)) null else HachidoriJson.kanji(json)
+    }
+
     override fun mediaFile(dictName: String, path: String): ByteArray? {
         val size = backend.call("hdw_media", args(dictName, path)).toIntOrNull() ?: 0
         return if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
@@ -70,6 +87,19 @@ class EngineLookup(
     companion object {
         const val ERROR = "!native-error:"
         const val NONE_LOADED = "kumapie has no dictionaries loaded yet: open kumapie once."
+    }
+}
+
+object Projection {
+    private fun name(r: JSONObject) = r.optString("path").removePrefix("/dicts/")
+
+    fun next(rows: List<JSONObject>, order: List<String>, enabled: Set<String>): List<JSONObject>? {
+        val byName = rows.associateBy(::name)
+        val full = (order.filter { it in byName } + byName.keys.filter { it !in order }).distinct()
+        val out = full.map { n -> JSONObject(byName.getValue(n).toString()).put("enabled", enabled.isEmpty() || n in enabled) }
+        if (out.none { it.optBoolean("enabled") }) return null
+        val same = out.size == rows.size && out.indices.all { out[it].optString("path") == rows[it].optString("path") && out[it].optBoolean("enabled") == rows[it].optBoolean("enabled", true) }
+        return if (same) null else out
     }
 }
 

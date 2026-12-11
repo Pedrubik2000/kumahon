@@ -13,6 +13,7 @@ import java.util.LinkedHashMap
 interface LookupEngine {
     fun lookup(query: String, languageCode: String): LookupResult2
     fun mediaFile(dictName: String, path: String): ByteArray?
+    fun kanji(character: String): KanjiResult?
 }
 
 class DictionaryRepository(
@@ -40,7 +41,7 @@ class DictionaryRepository(
 
     @Synchronized
     private fun warmUpLocked(paths: DictionaryPaths, profileId: String) {
-        if (engine != null) return
+        if (engine != null && paths.termPaths.isEmpty()) return
         if (chimahon.chardict.CharacterDictionary.importing) return // its files are being replaced: no session may map them
         val activeSession = session ?: HoshiDicts.createLookupObject().also { session = it }
 
@@ -105,8 +106,15 @@ class DictionaryRepository(
 
     @Synchronized
     private fun lookupLocked(query: String, paths: DictionaryPaths, languageCode: String, log: Boolean): LookupResult2 {
-        engine?.let { return it.lookup(query, languageCode) }
         if (chimahon.chardict.CharacterDictionary.importing) return LookupResult2(emptyList(), cachedStyles, emptyMap(), null)
+        engine?.let { e ->
+            val base = e.lookup(query, languageCode)
+            val chars = if (paths.termPaths.isEmpty()) emptyList() else {
+                warmUp(paths)
+                session?.let { s -> runCatching { HoshiDicts.lookup(s, query, 20, 25).toList() }.getOrNull() }.orEmpty()
+            }
+            return if (chars.isEmpty()) base else base.copy(results = mergeChars(chars, base.results), styles = cachedStyles + base.styles)
+        }
         val t0 = SystemClock.elapsedRealtime()
 
         warmUp(paths)
@@ -138,10 +146,8 @@ class DictionaryRepository(
     @Synchronized
     private fun loadMediaLocked(query: String, results: List<LookupResult>): Map<String, String> {
         val t0 = SystemClock.elapsedRealtime()
-        val fetch: (String, String) -> ByteArray? = engine?.let { e -> e::mediaFile }
-            ?: session?.let { s -> { d, p -> HoshiDicts.getMediaFile(s, d, p) } }
-            ?: return emptyMap()
-        val mediaDataUris = buildMediaDataUris(fetch, results)
+        if (engine == null && session == null) return emptyMap()
+        val mediaDataUris = buildMediaDataUris(::mediaFile, results)
         val mediaMs = SystemClock.elapsedRealtime() - t0
         Log.i(
             "DictionaryRepo",
@@ -150,7 +156,13 @@ class DictionaryRepository(
         return mediaDataUris
     }
 
-    fun queryKanji(char: String): KanjiResult? = counted { queryKanjiLocked(char) }
+    fun queryKanji(char: String): KanjiResult? = counted { engine?.let { e -> runCatching { e.kanji(char) }.getOrNull() } ?: if (engine != null) null else queryKanjiLocked(char) }
+
+    fun plainLookup(text: String): List<LookupResult> = engine?.lookup(text, "")?.results.orEmpty()
+
+    @Synchronized
+    fun mediaFile(dictName: String, path: String): ByteArray? =
+        session?.let { s -> runCatching { HoshiDicts.getMediaFile(s, dictName, path) }.getOrNull() } ?: engine?.mediaFile(dictName, path)
 
     @Synchronized
     private fun queryKanjiLocked(char: String): KanjiResult? {
@@ -277,6 +289,16 @@ class DictionaryRepository(
     }
 
     companion object {
+        fun mergeChars(chars: List<LookupResult>, base: List<LookupResult>): List<LookupResult> {
+            val out = base.toMutableList()
+            val front = ArrayList<LookupResult>()
+            for (c in chars) {
+                val i = out.indexOfFirst { it.term.expression == c.term.expression && it.term.reading == c.term.reading && it.matched == c.matched }
+                if (i < 0) front += c else out[i] = out[i].copy(term = out[i].term.copy(glossaries = c.term.glossaries + out[i].term.glossaries))
+            }
+            return front + out
+        }
+
         private const val MAX_PRELOADED_MEDIA_ITEMS = 20
         private const val MAX_PRELOADED_MEDIA_BYTES = 256 * 1024
 

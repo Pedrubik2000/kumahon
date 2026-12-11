@@ -44,7 +44,11 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
             return Result.success()
         }
 
-        val dictionariesDir = File(applicationContext.getExternalFilesDir(null), "dictionaries")
+        if (HachidoriStores.owner(applicationContext) == HachidoriStores.Owner.KUMAPIE) {
+            if (isManual) notifier.showError("", HachidoriStores.UPDATES_THERE)
+            return Result.success()
+        }
+        val dictionariesDir = HachidoriStores.ownDir(applicationContext)
         if (!dictionariesDir.isDirectory) return Result.success()
 
         setForegroundSafely()
@@ -52,7 +56,7 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
 
         return try {
             val updates = withContext(Dispatchers.IO) {
-                checkDictionaryUpdates(dictionariesDir)
+                checkDictionaryUpdates(dictionariesDir, flat = true)
                     .filter {
                         it.hasUpdate &&
                             (!it.downloadUrl.isNullOrBlank() || !it.latestDownloadUrl.isNullOrBlank())
@@ -104,97 +108,23 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
         downloadUrl: String,
         dictionariesDir: File,
     ): UpdateResult = DictionaryImportMutex.withLock { withContext(Dispatchers.IO) {
-        val cacheDir = applicationContext.cacheDir
-        val tempZip = File(cacheDir, "dict_update_${System.currentTimeMillis()}.zip")
-        val tempImportDir = File(cacheDir, "dict_import_tmp_${System.currentTimeMillis()}")
-
+        val tempZip = File(applicationContext.cacheDir, "dict_update_${System.currentTimeMillis()}.zip")
         try {
             Log.d(TAG, "Downloading $dictName from $downloadUrl")
             downloadFile(downloadUrl, tempZip)
-
-            Log.d(TAG, "Importing $dictName to temp dir")
-            tempImportDir.mkdirs()
-            val hoshiResult = HoshiDicts.importDictionary(
-                zipPath = tempZip.absolutePath,
-                outputDir = tempImportDir.absolutePath,
-            )
-
-            if (!hoshiResult.success) {
-                Log.e(TAG, "Import failed for $dictName")
-                notifier.showError(dictName, "Import failed")
-                return@withContext UpdateResult(false, null, null)
-            }
-
-            val importedSubdir = tempImportDir.listFiles()
-                ?.firstOrNull { it.isDirectory }
-
-            if (importedSubdir == null) {
-                Log.e(TAG, "No imported directory found for $dictName")
-                notifier.showError(dictName, "No imported directory found")
-                return@withContext UpdateResult(false, null, null)
-            }
-
-            val types = buildList {
-                if (hoshiResult.termCount > 0) add("term")
-                if (hoshiResult.freqCount > 0) add("frequency")
-                if (hoshiResult.pitchCount > 0) add("pitch")
-                // chimahon: KANJIDIC is offered in the glass setup; without this its update wrote nothing
-                if (hoshiResult.kanjiCount > 0) add("kanji")
-            }
-
-            // Read old revision before cleanup
-            val oldRevision = readOldRevision(dictionariesDir, dictName)
-
-            // Clean stale type subdirs from previous version before writing new ones
-            for (type in listOf("term", "frequency", "pitch", "kanji")) {
-                val staleDir = File(File(dictionariesDir, type), dictName)
-                if (staleDir.exists()) staleDir.deleteRecursively()
-            }
-
-            for (type in types) {
-                val typeDir = File(dictionariesDir, type)
-                typeDir.mkdirs()
-                val targetDir = File(typeDir, dictName)
-                importedSubdir.copyRecursively(targetDir)
-            }
-
-            // Read new revision from the just-written index.json
-            val newRevision = readNewRevision(dictionariesDir, dictName)
-
-            val resolvedName = if (hoshiResult.title.isNotBlank()) hoshiResult.title else dictName
-            Log.d(TAG, "Successfully updated $resolvedName in $types (${oldRevision ?: "?"} → ${newRevision ?: "?"})")
+            val oldRevision = readDictionaryIndex(File(dictionariesDir, dictName))?.revision
+            val title = HachidoriStores.importZip(applicationContext, tempZip)
+            val newRevision = readDictionaryIndex(File(dictionariesDir, title))?.revision
+            Log.d(TAG, "Successfully updated $title (${oldRevision ?: "?"} → ${newRevision ?: "?"})")
             UpdateResult(true, oldRevision, newRevision)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update $dictName", e)
             notifier.showError(dictName, e.message ?: "Unknown error")
             UpdateResult(false, null, null)
         } finally {
-            if (tempZip.exists()) tempZip.delete()
-            if (tempImportDir.exists()) tempImportDir.deleteRecursively()
+            tempZip.delete()
         }
     } }
-
-    private fun readOldRevision(dictionariesDir: File, dictName: String): String? {
-        for (type in listOf("term", "frequency", "pitch", "kanji")) {
-            val dir = File(File(dictionariesDir, type), dictName)
-            if (dir.isDirectory) {
-                val index = readDictionaryIndex(dir)
-                if (index?.revision != null) return index.revision
-            }
-        }
-        return null
-    }
-
-    private fun readNewRevision(dictionariesDir: File, dictName: String): String? {
-        for (type in listOf("term", "frequency", "pitch", "kanji")) {
-            val dir = File(File(dictionariesDir, type), dictName)
-            if (dir.isDirectory) {
-                val index = readDictionaryIndex(dir)
-                if (index?.revision != null) return index.revision
-            }
-        }
-        return null
-    }
 
     private fun downloadFile(url: String, output: File) {
         val request = Request.Builder().url(url).build()
