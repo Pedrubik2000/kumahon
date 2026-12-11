@@ -14,7 +14,7 @@ class DictionaryStoreTest {
     private lateinit var store: DictionaryStore
 
     @BeforeEach fun setUp() {
-        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\native\build.bat")
+        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\\native\\build.bat")
         HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
         store = DictionaryStore(File(dir, "dictionaries"))
     }
@@ -62,5 +62,36 @@ class DictionaryStoreTest {
         } finally {
             again.close()
         }
+    }
+
+    private fun zipTitled(title: String) = File(dir, "t-${title.hashCode()}.zip").apply {
+        java.util.zip.ZipOutputStream(outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("index.json"))
+            z.write("""{"title":"$title","format":3,"revision":"1"}""".toByteArray())
+            z.putNextEntry(java.util.zip.ZipEntry("term_bank_1.json"))
+            z.write("""[["食べる","たべる","v1","v1",0,["to eat"],1,""]]""".toByteArray())
+        }
+    }
+
+    @Test fun unsafeTitlesNeverLeaveTheRoot(): Unit {
+        for (bad in listOf("..", ".", "...", " ")) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) { store.import(zipTitled(bad)) }
+        }
+        assertEquals("a_b", store.import(zipTitled("a:b")))
+        assertEquals(listOf("a_b"), store.list())
+        assertEquals(1, store.lookup("食べる").size)
+        assertTrue(File(dir, "dictionaries/term/a_b").isDirectory)
+        assertTrue(dir.listFiles()!!.all { it.name.endsWith(".zip") || it.name == "dictionaries" })
+    }
+
+    @Test fun brokenOrderFileFallsBackAndLeftoversAreIgnored(): Unit {
+        store.import(zip("tiny-yomitan.zip"))
+        File(dir, "dictionaries/order.json").writeText("{ not json")
+        assertEquals(listOf("Tiny"), store.list())
+        File(dir, "dictionaries/term/.Half.tmp").mkdirs()
+        assertEquals(listOf("Tiny"), store.list())
+        store.import(zip("tiny2-yomitan.zip"))
+        assertTrue(!File(dir, "dictionaries/term/.Half.tmp").exists())
+        assertEquals(setOf("Tiny", "Tiny2"), store.list().toSet())
     }
 }

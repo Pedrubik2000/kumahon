@@ -13,7 +13,7 @@ object DictionaryLayout {
     val TYPES = listOf("term", "frequency", "pitch", "kanji")
 
     fun names(dictionariesDir: File): List<String> =
-        TYPES.flatMap { type -> File(dictionariesDir, type).listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty() }.distinct()
+        TYPES.flatMap { type -> File(dictionariesDir, type).listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.map { it.name }.orEmpty() }.distinct()
 
     fun finalNames(all: List<String>, order: List<String>, enabled: Set<String>): List<String> {
         val ordered = order.filter { it in all } + all.filter { it !in order }
