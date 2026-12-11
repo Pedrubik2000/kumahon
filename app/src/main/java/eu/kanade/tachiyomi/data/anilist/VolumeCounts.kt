@@ -21,11 +21,6 @@ import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Volumes out so far of titles AniList gives no count for (RELEASING ones): learned from source coverage (the title
- * page) and, in the background, from MangaUpdates' stated count, else MangaDex's covers by volume. One small JSON
- * file, `anilist/volume_counts.json`.
- */
 class VolumeCounts(private val app: Application) {
 
     private val volumeCovers: VolumeCovers by injectLazy()
@@ -35,18 +30,15 @@ class VolumeCounts(private val app: Application) {
     private val file get() = File(app.filesDir, "anilist/volume_counts.json")
     private val lock = Mutex()
 
-    // ponytail: first use reads the file on the caller's thread (a few KB); GlassTitlesModel reads it on IO
     private val known by lazy {
         MutableStateFlow(runCatching { json.decodeFromString<Map<Long, VolumeCountsLogic.Known>>(file.readText()) }.getOrDefault(emptyMap()))
     }
     private val _counts by lazy { MutableStateFlow(VolumeCountsLogic.countsOf(known.value)) }
 
-    /** Media id → volumes out so far. */
     val counts: StateFlow<Map<Long, Int>> get() = _counts.asStateFlow()
 
     fun get(mediaId: Long): Int? = counts.value[mediaId]
 
-    /** Keeps the highest count seen; [count] null or 0 = asked, nothing found. */
     suspend fun put(mediaId: Long, count: Int?, source: String) {
         putAll(mapOf(mediaId to count), source)
     }
@@ -77,12 +69,6 @@ class VolumeCounts(private val app: Application) {
     @Volatile
     private var done = false
 
-    /**
-     * Once per app run: seeds from the coverage cache, then for each of [entries] (in that order) that needs it asks
-     * MangaUpdates ([askMangaUpdates]) and, when that gave no number, MangaDex ([shouldAsk]); one title at a time with
-     * [PAUSE] between. Any failure (429, 5xx, a challenge page, a redirect, offline) stops the run; the next app start
-     * tries again. A cancelled run (the shell closed) starts over next time.
-     */
     suspend fun fill(entries: List<AniListLibrary.Entry>) {
         if (done || !running.compareAndSet(false, true)) return
         try {
@@ -111,7 +97,6 @@ class VolumeCounts(private val app: Application) {
                         val at = System.currentTimeMillis()
                         edit { old -> old + (e.mediaId to VolumeCountsLogic.withMangaUpdates(old[e.mediaId], r?.volumes, r?.completed == true, seed[e.mediaId], at)) }
                     }
-                    // MangaUpdates gave no number (now or before) and nothing else did either
                     if (VolumeCountsLogic.shouldAsk(known.value[e.mediaId], now)) {
                         val covers = volumeCovers.get(e, rethrow = true)
                         val max = covers.keys.maxOrNull()?.toInt()?.takeIf { it > 0 }
