@@ -1,7 +1,6 @@
 package chimahon.mine
 
 import chimahon.Cloze
-import chimahon.DictionaryRepository
 import chimahon.DictionaryStyle
 import chimahon.Frequency
 import chimahon.FrequencyEntry
@@ -10,19 +9,12 @@ import chimahon.LookupResult
 import chimahon.MediaInfo
 import chimahon.PitchEntry
 import chimahon.TermResult
-import chimahon.anki.AnkiCardCreator
-import chimahon.anki.Marker
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.addSingleton
 import java.io.File
 
 class CardFieldsGoldenTest {
 
-    init {
-        Injekt.addSingleton(DictionaryRepository(null))
-    }
 
     private fun fill(
         template: String,
@@ -36,15 +28,16 @@ class CardFieldsGoldenTest {
         popup: String? = null,
         index: Int? = null,
         styles: List<DictionaryStyle> = emptyList(),
-        export: AnkiCardCreator.ExportMediaContext? = null,
-    ): String = AnkiCardCreator.formatField(template, result, cloze, media, shot, word, sentenceAudio, selectedDict, popup, index, styles, export)
+        export: ExportMediaContext? = null,
+        withSession: WithLookupSession = { null },
+    ): String = CardFields.formatField(template, result, cloze, media, shot, word, sentenceAudio, selectedDict, popup, index, styles, export, withSession)
 
-    private fun parse(json: String) = AnkiCardCreator.parseFieldMap(json)
+    private fun parse(json: String) = CardFields.parseFieldMap(json)
     private fun cloze(sentence: String, offset: Int, expression: String, reading: String, matched: String?) =
-        AnkiCardCreator.buildCloze(sentence, offset, expression, reading, matched)
-    private fun furiHtml(e: String, r: String) = AnkiCardCreator.buildFuriganaHtml(e, r)
-    private fun furiPlain(e: String, r: String) = AnkiCardCreator.buildFuriganaPlain(e, r)
-    private fun refs(e: AnkiCardCreator.ExportMediaContext) = e.references.joinToString("|") { "${it.dictionary}:${it.path}:${it.placeholder}" }
+        CardFields.buildCloze(sentence, offset, expression, reading, matched)
+    private fun furiHtml(e: String, r: String) = CardFields.buildFuriganaHtml(e, r)
+    private fun furiPlain(e: String, r: String) = CardFields.buildFuriganaPlain(e, r)
+    private fun refs(e: ExportMediaContext) = e.references.joinToString("|") { "${it.dictionary}:${it.path}:${it.placeholder}" }
 
     private fun gloss(dict: String, body: String, defTags: String = "", termTags: String = "") = GlossaryEntry(dict, body, defTags, termTags)
 
@@ -191,18 +184,18 @@ class CardFieldsGoldenTest {
             out["fieldmap/$i"] = parse(j).entries.joinToString("\n") { "${it.key}=${it.value}" }
         }
         val fm = parse(fieldMaps[4])
-        out["buildFields"] = AnkiCardCreator.buildFields(r, fm, cl, media, "s.webp", "w.mp3", "sa.m4a", null, null, null, emptyList(), null)
+        out["buildFields"] = CardFields.buildFields(r, fm, cl, media, "s.webp", "w.mp3", "sa.m4a", null, null, null, emptyList(), null)
             .entries.joinToString("\n") { "${it.key}=${it.value}" }
 
         for ((i, g) in structured.withIndex()) {
             val entry = result(glossaries = listOf(gloss("Dict", g, "tag1 tag2", "")))
             out["structured/$i/html"] = fill("{glossary}", entry, styles = listOf(DictionaryStyle("Dict", ".gloss-sc-span { color: red }")))
             out["structured/$i/plain"] = fill("{glossary-plain}", entry)
-            val export = AnkiCardCreator.ExportMediaContext()
+            val export = ExportMediaContext()
             out["structured/$i/export"] = fill("{glossary-brief}", entry, export = export) + "#" + refs(export)
         }
         run {
-            val export = AnkiCardCreator.ExportMediaContext()
+            val export = ExportMediaContext()
             val entry = result(
                 glossaries = listOf(
                     gloss("D1", """{"tag":"img","path":"a/b.PNG?x=1"}"""),
@@ -299,5 +292,16 @@ class CardFieldsGoldenTest {
         val a = actual.lines()
         for (i in 0 until maxOf(g.size, a.size)) assertEquals(g.getOrNull(i), a.getOrNull(i), "line ${i + 1}")
         assertEquals(golden, actual)
+    }
+
+    @Test
+    fun sentenceFuriganaWalksTheSentenceWithTheLookup() {
+        val lookup: LookupSession = { text ->
+            if (text.startsWith("食べた")) listOf(result(reading = "たべる", matched = "食べた")) else emptyList()
+        }
+        val html = fill("{sentence-furigana}", result(), cl, withSession = { it(lookup) })
+        val plain = fill("{sentence-furigana-plain}", result(), cl, withSession = { it(lookup) })
+        assertEquals("昨日は寿司を" + CardFields.buildFuriganaHtml("食べた", "たべる") + "&lt;んです&gt;&amp;そう。", html)
+        assertEquals("昨日は寿司を" + CardFields.buildFuriganaPlain("食べた", "たべる") + "<んです>&そう。", plain)
     }
 }

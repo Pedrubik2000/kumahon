@@ -12,9 +12,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import chimahon.anki.AnkiCardCreator
+import chimahon.mine.CardFields
 import chimahon.anki.AnkiProfile
-import chimahon.anki.Marker
+import chimahon.mine.Marker
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import exh.log.xLogE
 import kotlinx.coroutines.CancellationException
@@ -132,7 +132,7 @@ class AnkiInventorySyncJob(
 
 internal fun AnkiProfile.toInventoryConfiguration(): AnkiInventoryConfiguration? {
     if (id.isBlank() || ankiDeck.isBlank() || ankiModel.isBlank()) return null
-    val mapping = AnkiCardCreator.parseFieldMap(ankiFieldMap)
+    val mapping = CardFields.parseFieldMap(ankiFieldMap)
     fun mappedField(marker: String): String? =
         mapping.entries.firstOrNull { (_, template) ->
             template.contains("{$marker}", ignoreCase = true)
