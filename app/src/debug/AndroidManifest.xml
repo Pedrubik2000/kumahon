@@ -5,10 +5,12 @@
         <!-- debug builds only: adb shell am broadcast -n app.kumahon.dev/eu.kanade.tachiyomi.data.releases.ReleasesDebugReceiver -->
         <receiver
             android:name="eu.kanade.tachiyomi.data.releases.ReleasesDebugReceiver"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <receiver
             android:name="eu.kanade.tachiyomi.ui.dictionary.DictAbDebugReceiver"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 
 </manifest>

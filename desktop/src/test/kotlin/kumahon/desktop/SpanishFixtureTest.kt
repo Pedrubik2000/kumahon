@@ -15,7 +15,7 @@ class SpanishFixtureTest {
     @Test fun spanishFixturesMatchWhatTheDllReturns(): Unit {
         val zips = System.getenv("KUMAHON_DICT_DIR")?.let { File(it) }
         assumeTrue(zips != null && zips.isDirectory, "set KUMAHON_DICT_DIR to a folder with JMdict_spanish.zip and sankoku8-opus-es-jp.zip")
-        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\native\build.bat")
+        assumeTrue(HoshiLoader.available(), "hoshidicts_jni.dll not built: run desktop\\native\\build.bat")
         HoshiLoader.install(File(System.getProperty("java.io.tmpdir"), "kumahon-native-test"))
         val store = DictionaryStore(File(dir, "dictionaries"))
         try {
@@ -29,7 +29,6 @@ class SpanishFixtureTest {
                 "sankoku-es-shimeru" to shimeru.any { it == expected("sankoku-es-shimeru") },
                 "sankoku-es-shimeru2" to shimeru.any { it == expected("sankoku-es-shimeru2") },
             )
-            File(System.getenv("KUMAHON_DICT_DIR"), "spanish-fixtures.txt").writeText(results.joinToString("\n") { "${it.first} ${it.second}" })
             assertTrue(results.all { it.second }, results.toString())
         } finally {
             store.close()
