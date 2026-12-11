@@ -13,6 +13,14 @@ fun UniFile.volumePages(context: Context): VolumePages? = when {
     else -> null
 }
 
+fun UniFile.pageNames(context: Context): List<String>? = when {
+    isDirectory -> listFiles()?.filter { it.isFile }?.mapNotNull { it.name }
+    name?.endsWith(".cbz") == true -> archiveReader(context).use { r ->
+        r.useEntries { all -> all.filter { it.isFile }.map { it.name }.toList() }
+    }
+    else -> null
+}
+
 class DirectoryPages(
     volumeDir: UniFile,
     sniff: (UniFile) -> Boolean = { f -> ImageUtil.findImageType { f.openInputStream() } != null },

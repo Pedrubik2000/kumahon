@@ -6,6 +6,8 @@ import chimahon.ocr.OcrFile
 import chimahon.ocr.OcrFileData
 import chimahon.ocr.OcrPageData
 import chimahon.ocr.OcrTextBlock
+import chimahon.volume.PageNames
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -43,7 +45,7 @@ class OcrFiles(
 
     private data class VolumeKey(val sourceId: Long, val mangaId: Long, val chapterId: Long)
 
-    private class DownloadedVolume(val identity: String, val ocrFile: OcrFile)
+    private class DownloadedVolume(val identity: String, val ocrFile: OcrFile, val file: UniFile)
 
     private class Memo(
         val downloaded: DownloadedVolume?,
@@ -78,7 +80,16 @@ class OcrFiles(
             logcat(LogPriority.WARN) { "OcrFile: unknown volume format: ${volume.name}" }
             return null
         }
-        return DownloadedVolume(volume.filePath ?: volume.uri.toString(), OcrFile(storage, json))
+        return DownloadedVolume(volume.filePath ?: volume.uri.toString(), OcrFile(storage, json), volume)
+    }
+
+    private fun DownloadedVolume.loadChecked(): OcrFileData? {
+        val data = ocrFile.load() ?: return null
+        if (data.order >= OcrFile.PAGE_ORDER || data.pages.isEmpty()) return data
+        val names = runCatching { file.pageNames(context) }.getOrNull()
+        if (names == null || !PageNames.coverMovesFirst(names)) return data
+        ocrFile.delete()
+        return OcrFile.EMPTY
     }
 
     private fun internalOcrFile(manga: Manga, chapter: Chapter, source: Source) = OcrFile(
@@ -99,7 +110,7 @@ class OcrFiles(
     private fun readLocked(manga: Manga, chapter: Chapter, source: Source): Memo {
         val downloaded = downloadedVolume(manga, chapter, source)
         val isDownloaded = isDownloaded(manga, chapter, source)
-        val downloadData = if (downloaded != null && isDownloaded) downloaded.ocrFile.load() else OcrFile.EMPTY
+        val downloadData = if (downloaded != null && isDownloaded) downloaded.loadChecked() else OcrFile.EMPTY
         return Memo(downloaded, isDownloaded, downloadData, internalOcrFile(manga, chapter, source).load())
     }
 
@@ -124,7 +135,7 @@ class OcrFiles(
             try {
                 if (isDownloaded && downloaded != null) {
                     val known = old?.takeIf { it.isDownloaded && it.downloaded?.identity == downloaded.identity }
-                        ?.downloadData
+                        ?.downloadData ?: downloaded.loadChecked()
                     val written = downloaded.ocrFile.savePage(pageIndex, page, known)
                     refreshAfterSave(key, old, written) { prev, data -> Memo(downloaded, isDownloaded, data, prev.internalData) }
                 } else {

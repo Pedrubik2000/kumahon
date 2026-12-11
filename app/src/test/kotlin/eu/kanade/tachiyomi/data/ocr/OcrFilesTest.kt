@@ -321,4 +321,50 @@ class OcrFilesTest {
         assertEquals(emptySet<Int>(), manager.pageIndexesOnDisk(manga, chapter, source))
         assertFalse(internalCacheFile(8L).exists())
     }
+
+    private fun downloadedVolume(vararg pageNames: String, ocrJson: String): OcrFiles {
+        val dir = File(tempDir, "vol").apply { mkdirs() }
+        pageNames.forEach { File(dir, it).writeBytes(byteArrayOf(1)) }
+        File(dir, ".ocr_cache.json").writeText(ocrJson)
+        val volume = UniFile.fromFile(dir)!!
+        return newManager(
+            downloadProvider = mockk { every { findChapterDir(any(), any(), any(), any(), any()) } returns volume },
+            downloadManager = mockk { every { isChapterDownloaded(any(), any(), any(), any(), any(), any()) } returns true },
+        )
+    }
+
+    private val oldFile = """{"pages":{"0":{"blocks":[],"language":"ja","version":2}},"version":2}"""
+
+    @Test
+    fun `an old OCR file of a volume whose cover moves to the front is dropped`(): Unit = runTest {
+        val manager = downloadedVolume("000.jpeg", "001.jpeg", "!cover.jpeg", ocrJson = oldFile)
+
+        assertNull(manager.loadPage(manga, chapter(5L), source, pageIndex = 0))
+        assertFalse(File(tempDir, "vol/.ocr_cache.json").exists())
+    }
+
+    @Test
+    fun `an old OCR file of a volume without a cover is kept`(): Unit = runTest {
+        val manager = downloadedVolume("000.jpeg", "001.jpeg", ocrJson = oldFile)
+
+        assertEquals(emptyList<OcrTextBlock>(), manager.loadPage(manga, chapter(5L), source, pageIndex = 0))
+    }
+
+    @Test
+    fun `an OCR file written in the new order is kept whatever the volume holds`(): Unit = runTest {
+        val manager = downloadedVolume("000.jpeg", "!cover.jpeg", ocrJson = oldFile.dropLast(1) + ",\"order\":2}")
+
+        assertEquals(emptyList<OcrTextBlock>(), manager.loadPage(manga, chapter(5L), source, pageIndex = 0))
+    }
+
+    @Test
+    fun `saving into a dropped file starts a new-order file`(): Unit = runTest {
+        val manager = downloadedVolume("000.jpeg", "!cover.jpeg", ocrJson = oldFile)
+
+        manager.savePage(manga, chapter(5L), source, pageIndex = 1, blocks = listOf(block("x")), language = "ja")
+
+        assertNull(manager.loadPage(manga, chapter(5L), source, pageIndex = 0))
+        assertEquals(listOf(block("x")), manager.loadPage(manga, chapter(5L), source, pageIndex = 1))
+        assertTrue(File(tempDir, "vol/.ocr_cache.json").readText().contains("\"order\":2"))
+    }
 }
