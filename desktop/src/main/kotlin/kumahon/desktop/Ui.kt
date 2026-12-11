@@ -85,21 +85,24 @@ private val jp: FontFamily = run {
     if (r.isFile && b.isFile) FontFamily(Font(r, FontWeight.Normal), Font(b, FontWeight.Bold), Font(b, FontWeight.SemiBold)) else FontFamily.Default
 }
 
-enum class Tab { Read, Review, Settings }
+enum class Tab { Read, Review, Dictionaries, Settings }
 
 @Composable
 fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null) {
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var openSeries by remember { mutableStateOf<String?>(null) }
-    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit); return }
+    val appScope = rememberCoroutineScope()
+    val dicts = remember(kit) { kit?.let { DictionariesModel(it.dict, appScope) } }
+    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refresh() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
-            Rail(tab, review.session.queue.size) { tab = it }
+            Rail(tab, review.session.queue.size, dicts != null) { tab = it }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (tab) {
                     Tab.Read -> LibraryScreen(library, openSeries, { openSeries = it }) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
+                    Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
                     Tab.Settings -> SettingsScreen(sync, syncNow, scan)
                 }
             }
@@ -108,10 +111,10 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
 }
 
 @Composable
-private fun Rail(tab: Tab, due: Int, pick: (Tab) -> Unit) {
+private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, pick: (Tab) -> Unit) {
     Column(Modifier.width(200.dp).fillMaxHeight().background(Color(0xFF0B0D12)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("kumahon", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 20.dp))
-        for ((t, label) in listOf(Tab.Read to "Read", Tab.Review to "Review", Tab.Settings to "Settings")) {
+        for ((t, label) in listOf(Tab.Read to "Read", Tab.Review to "Review", Tab.Dictionaries to "Dictionaries", Tab.Settings to "Settings").filter { dictionaries || it.first != Tab.Dictionaries }) {
             val on = t == tab
             Row(
                 Modifier.fillMaxWidth().height(48.dp)

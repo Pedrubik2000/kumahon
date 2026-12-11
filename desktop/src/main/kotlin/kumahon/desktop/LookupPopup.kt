@@ -85,6 +85,7 @@ class LookupHost(
     private val title: String,
     private val volume: String,
     val hasDictionaries: () -> Boolean = { true },
+    val addDictionaries: () -> Unit = {},
     private val target: ((() -> String) -> MineTarget) = { SrsMineTarget(srs, it) },
 ) {
     val session = LookupSession(scope, false, Dispatchers.Default)
@@ -192,7 +193,11 @@ private fun Popup(host: LookupHost, st: LookupState) {
             when {
                 frame == null && st.errorMessage != null -> Text(st.errorMessage!!, color = Look.quiet)
                 frame == null -> Text("Looking up...", color = Look.quiet)
-                frame.results.isEmpty() -> Text(if (host.hasDictionaries()) "No match." else "No dictionaries imported yet.", color = Look.quiet)
+                frame.results.isEmpty() && host.hasDictionaries() -> Text("No match.", color = Look.quiet)
+                frame.results.isEmpty() -> Column {
+                    Text("No dictionaries imported yet.", color = Look.quiet)
+                    Box(Modifier.padding(top = 12.dp).height(40.dp).background(Look.softOnRaised).clickable { host.addDictionaries() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Add dictionaries", fontWeight = FontWeight.Bold) }
+                }
                 else -> frame.results.forEach { r -> Entry(host, r) }
             }
         }

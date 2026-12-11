@@ -69,6 +69,28 @@ class DictionaryStore(private val root: File) : LookupSource {
         writeOrder(names, readOrder().second)
     }
 
+    class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean)
+
+    @Synchronized
+    fun entries(): List<Entry> {
+        val (order, enabled) = readOrder()
+        val all = DictionaryLayout.names(root)
+        val shown = DictionaryLayout.finalNames(all, order, emptySet())
+        return (shown + order.filter { it !in all }).map { n ->
+            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, enabled.isEmpty() || n in enabled, n !in all)
+        }
+    }
+
+    @Synchronized
+    fun setEnabled(name: String, on: Boolean): Boolean {
+        val all = entries().filter { !it.missing }.map { it.name }
+        val now = entries().filter { it.enabled && !it.missing }.map { it.name }.toSet()
+        val next = if (on) now + name else now - name
+        if (next.isEmpty()) return false
+        writeOrder(readOrder().first.ifEmpty { all }, if (next.containsAll(all)) emptySet() else next)
+        return true
+    }
+
     override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
 
     override suspend fun checkExisting(expressions: List<String>) = emptySet<String>()
