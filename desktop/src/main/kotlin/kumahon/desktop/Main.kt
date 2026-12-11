@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import kumahub.srs.FilePeerPrefs
 import kumahub.srs.Fsrs6
@@ -35,7 +36,12 @@ class Backend(dir: File, model: String) {
 fun main() {
     val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
     val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
+    data.mkdirs()
+    val lock = java.nio.channels.FileChannel.open(File(data, "kumahon.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE).tryLock() ?: return
+    Runtime.getRuntime().addShutdownHook(Thread { runCatching { lock.release() } })
     HoshiLoader.install(data)
+    LibArchive.home = data
+    File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     application {
         val scope = rememberCoroutineScope()
@@ -47,6 +53,7 @@ fun main() {
             review.load()
             if (backend.sync.paired()) sync.now()
         }
+        val win = rememberWindowState(size = DpSize(1280.dp, 800.dp))
         Window(
             onCloseRequest = {
                 if (closing) return@Window
@@ -59,7 +66,7 @@ fun main() {
             },
             visible = !closing,
             title = "kumahon",
-            state = rememberWindowState(size = DpSize(1280.dp, 800.dp)),
-        ) { App(review, backend.sync, { sync.now() }) }
+            state = win,
+        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
     }
 }

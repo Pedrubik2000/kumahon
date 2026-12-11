@@ -40,6 +40,28 @@ class PageNamesTest {
         assertFalse(PageNames.hasImageName(null))
     }
 
+    private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+
+    @Test
+    fun `a page is a known name or an image by its first bytes`() {
+        val jpeg = bytes(0xFF, 0xD8, 0xFF, 0xE0, 0, 16)
+        val junk = bytes(0, 5, 0x16, 7, 0, 0, 0, 0, 0x4D, 0x61, 0x63)
+        assertTrue(PageNames.isPage("1.png") { error("not read") })
+        assertTrue(PageNames.isPage("noext") { jpeg })
+        assertTrue(PageNames.isPage("Scan.JPEG") { jpeg })
+        assertFalse(PageNames.isPage("Scan.JPEG") { junk })
+        assertFalse(PageNames.isPage("__MACOSX/._001.jpeg") { junk })
+        assertFalse(PageNames.isPage("notes.txt") { ByteArray(0) })
+        assertTrue(PageNames.looksLikeImage(bytes(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0)))
+        assertTrue(PageNames.looksLikeImage("GIF89a..".toByteArray()))
+        assertTrue(PageNames.looksLikeImage("RIFF\u0001\u0002\u0003\u0004WEBPVP8 ".toByteArray()))
+        assertTrue(PageNames.looksLikeImage("\u0000\u0000\u0000\u0018ftypavif".toByteArray()))
+        assertTrue(PageNames.looksLikeImage("\u0000\u0000\u0000\u0018ftypheic".toByteArray()))
+        assertTrue(PageNames.looksLikeImage(bytes(0xFF, 0x0A, 1)))
+        assertFalse(PageNames.looksLikeImage("\u0000\u0000\u0000\u0018ftypmp42".toByteArray()))
+        assertFalse(PageNames.looksLikeImage(ByteArray(0)))
+    }
+
     private val bs = 92.toChar()
 
     @Test
