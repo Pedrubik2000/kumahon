@@ -59,6 +59,7 @@ class OcrFilesTest {
         },
         pageNames: (UniFile) -> List<String> = { emptyList() },
         onDropped: (Chapter) -> Unit = {},
+        localSourceDir: () -> UniFile? = { null },
     ): OcrFiles {
         val context = mockk<Context> {
             every { filesDir } returns tempDir
@@ -75,6 +76,7 @@ class OcrFilesTest {
             invalidationScope = CoroutineScope(Dispatchers.Unconfined),
             pageNames = pageNames,
             onDropped = onDropped,
+            localSourceDir = localSourceDir,
         )
     }
 
@@ -427,5 +429,69 @@ class OcrFilesTest {
 
         assertNull(manager.loadPage(manga, chapter(5L), source, pageIndex = 0))
         assertEquals(listOf(5L), dropped)
+    }
+
+    private val localSource = mockk<Source>(relaxed = true) {
+        every { id } returns 0L
+    }
+
+    private fun localChapter(chapterId: Long, file: String) = mockk<Chapter>(relaxed = true) {
+        every { id } returns chapterId
+        every { name } returns file.substringBeforeLast('.')
+        every { scanlator } returns null
+        every { url } returns "Jibaku Shounen Hanako-kun/$file"
+    }
+
+    private fun localManager(file: String, ocrJson: String, pageNames: (UniFile) -> List<String>): OcrFiles {
+        val root = File(tempDir, "local")
+        File(root, "Jibaku Shounen Hanako-kun").mkdirs()
+        File(root, "Jibaku Shounen Hanako-kun/$file").writeBytes(byteArrayOf(1))
+        File(tempDir, "ocr_cache/0/2/7.json").apply { parentFile!!.mkdirs() }.writeText(ocrJson)
+        return newManager(
+            pageNames = pageNames,
+            onDropped = { dropped += it.id },
+            localSourceDir = { UniFile.fromFile(root) },
+        )
+    }
+
+    @Test
+    fun `a local rar chapter is found by its url and its old OCR with a cover is dropped`(): Unit = runTest {
+        val manager = localManager("第01巻.rar", oldFile) { listOf("a/000.jpeg", "a/001.jpeg", "a/!cover.jpeg") }
+
+        assertNull(manager.loadPage(manga, localChapter(7L, "第01巻.rar"), localSource, pageIndex = 0))
+        assertFalse(File(tempDir, "ocr_cache/0/2/7.json").exists())
+        assertEquals(listOf(7L), dropped)
+    }
+
+    @Test
+    fun `a local rar chapter without a cover keeps its OCR and is stamped`(): Unit = runTest {
+        val manager = localManager("第01巻.rar", oldFile) { listOf("a/000.jpeg", "a/001.jpeg") }
+
+        assertEquals(emptyList<OcrTextBlock>(), manager.loadPage(manga, localChapter(7L, "第01巻.rar"), localSource, pageIndex = 0))
+        assertTrue(File(tempDir, "ocr_cache/0/2/7.json").readText().contains("\"order\":2"))
+    }
+
+    @Test
+    fun `an empty page list does not stamp and an epub is not checked`(): Unit = runTest {
+        localManager("v1.epub", oldFile) { error("never listed") }
+            .loadPage(manga, localChapter(7L, "v1.epub"), localSource, pageIndex = 0)
+        assertFalse(File(tempDir, "ocr_cache/0/2/7.json").readText().contains("order"))
+
+        localManager("v2.rar", oldFile) { emptyList() }
+            .loadPage(manga, localChapter(7L, "v2.rar"), localSource, pageIndex = 0)
+        assertFalse(File(tempDir, "ocr_cache/0/2/7.json").readText().contains("order"))
+    }
+
+    @Test
+    fun `a page list that throws is tried once`(): Unit = runTest {
+        var calls = 0
+        val manager = localManager("v3.rar", oldFile) { calls++; error("unreadable") }
+        val chapter = localChapter(7L, "v3.rar")
+
+        manager.pageIndexesOnDisk(manga, chapter, localSource)
+        manager.pageIndexesOnDisk(manga, chapter, localSource)
+
+        assertEquals(1, calls)
+        assertFalse(File(tempDir, "ocr_cache/0/2/7.json").readText().contains("order"))
     }
 }

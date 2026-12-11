@@ -28,6 +28,8 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.storage.service.StorageManager
+import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -44,6 +46,7 @@ class OcrFiles(
     downloadCache: DownloadCache = Injekt.get(),
     invalidationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val pageNames: (UniFile) -> List<String> = { it.pageNames(context) },
+    private val localSourceDir: () -> UniFile? = { Injekt.get<StorageManager>().getLocalSourceDirectory() },
     private val onDropped: (Chapter) -> Unit = { c ->
         invalidationScope.launch {
             Injekt.get<ChapterRepository>().update(ChapterUpdate(id = c.id, isOcrReady = false))
@@ -51,6 +54,7 @@ class OcrFiles(
     },
 ) {
     private val mutex = Mutex()
+    private val unreadable = HashSet<String>()
 
     private data class VolumeKey(val sourceId: Long, val mangaId: Long, val chapterId: Long)
 
@@ -77,13 +81,19 @@ class OcrFiles(
     private fun keyOf(manga: Manga, chapter: Chapter, source: Source) =
         VolumeKey(sourceId = source.id, mangaId = manga.id, chapterId = chapter.id)
 
-    private fun volumeFile(manga: Manga, chapter: Chapter, source: Source): UniFile? = downloadProvider.findChapterDir(
-        chapter.name,
-        chapter.scanlator,
-        chapter.url,
-        manga.ogTitle,
-        source,
-    )
+    private fun volumeFile(manga: Manga, chapter: Chapter, source: Source): UniFile? {
+        if (source.isLocal()) {
+            val parts = chapter.url.split('/', limit = 2)
+            if (parts.size == 2) localSourceDir()?.findFile(parts[0])?.findFile(parts[1])?.let { return it }
+        }
+        return downloadProvider.findChapterDir(
+            chapter.name,
+            chapter.scanlator,
+            chapter.url,
+            manga.ogTitle,
+            source,
+        )
+    }
 
     private fun downloadedVolume(volume: UniFile?): DownloadedVolume? {
         if (volume == null) return null
@@ -97,7 +107,14 @@ class OcrFiles(
     private fun loadChecked(ocr: OcrFile, volume: UniFile?, chapter: Chapter): OcrFileData? {
         val data = ocr.load() ?: return null
         if (data.order >= OcrFile.PAGE_ORDER) return data
-        val names = volume?.let { v -> runCatching { pageNames(v) }.getOrNull() } ?: return data
+        if (volume == null || volume.name?.endsWith(".epub", ignoreCase = true) == true) return data
+        val key = volume.filePath ?: volume.uri.toString()
+        if (key in unreadable) return data
+        val names = runCatching { pageNames(volume) }.getOrNull()
+        if (names.isNullOrEmpty()) {
+            if (names == null) unreadable += key
+            return data
+        }
         if (data.pages.isNotEmpty() && PageNames.coverMovesFirst(names)) {
             ocr.delete()
             onDropped(chapter)

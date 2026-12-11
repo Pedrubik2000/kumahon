@@ -64,6 +64,6 @@ class VolumePagesOrderTest {
 
     @Test
     fun `extensions are the reader's image types`() {
-        assertEquals(ImageUtil.ImageType.entries.map { it.extension }.toSet(), PageNames.extensions)
+        assertEquals(ImageUtil.ImageType.entries.map { it.extension }.toSet() + "jpeg", PageNames.extensions)
     }
 }

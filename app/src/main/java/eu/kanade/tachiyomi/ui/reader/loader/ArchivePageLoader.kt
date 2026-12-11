@@ -40,7 +40,7 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
             tmpDir.mkdirs()
             reader.useEntries { entries ->
                 entries
-                    .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
+                    .filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! }) }
                     .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
                     .forEach { entry ->
                         File(tmpDir, entry.name.substringAfterLast("/"))
@@ -66,7 +66,7 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
         }
         // SY <--
         entries
-            .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
+            .filter { it.isFile && (PageNames.hasImageName(it.name) || ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! }) }
             .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
             .mapIndexed { i, entry ->
                 // SY -->
