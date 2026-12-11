@@ -9,6 +9,7 @@ import chimahon.nearby.NearbyOrder
 import chimahon.nearby.NearbyRoutes
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.ocr.SidecarOcrStorage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -16,7 +17,6 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import java.io.File
-import java.io.IOException
 import java.net.URLEncoder
 import java.util.zip.ZipFile
 
@@ -45,7 +45,9 @@ internal class NearbyImport(
             val hit = here.filter { it.name !in failed }.firstNotNullOfOrNull { d ->
                 try {
                     c.have(d.address, d.name, mediaId, vol)?.let { Offer(d, it) }
-                } catch (e: IOException) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     log("${d.name} did not answer: $e")
                     failed += d.name
                     null
