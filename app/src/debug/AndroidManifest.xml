@@ -6,6 +6,9 @@
         <receiver
             android:name="eu.kanade.tachiyomi.data.releases.ReleasesDebugReceiver"
             android:exported="true" />
+        <receiver
+            android:name="eu.kanade.tachiyomi.ui.dictionary.DictAbDebugReceiver"
+            android:exported="true" />
     </application>
 
 </manifest>
