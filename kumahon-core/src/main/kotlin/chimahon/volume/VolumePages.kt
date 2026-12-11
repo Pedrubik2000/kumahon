@@ -9,7 +9,7 @@ interface VolumePages : AutoCloseable {
 }
 
 object PageNames {
-    private val extensions = setOf("avif", "gif", "heif", "jpg", "jxl", "png", "webp")
+    val extensions = setOf("avif", "gif", "heif", "jpg", "jxl", "png", "webp")
     private val natural = CaseInsensitiveSimpleNaturalComparator.getInstance<String>()
 
     fun hasImageName(name: String?): Boolean {
