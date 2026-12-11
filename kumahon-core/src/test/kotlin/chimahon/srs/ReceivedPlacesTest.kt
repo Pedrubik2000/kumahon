@@ -76,8 +76,10 @@ class ReceivedPlacesTest {
 
     @Test fun `a failed write does not throw`(@TempDir dir: File): Unit {
         val blocked = File(dir, "blocked").also { it.writeText("x") }
-        val p = ReceivedPlaces(File(blocked, "hub_places.json"))
+        val logged = mutableListOf<String>()
+        val p = ReceivedPlaces(File(blocked, "hub_places.json")) { logged += it }
         p.take(answer(part("PC", "t:x", 7, 50, t)), "Tab")
+        assertEquals(1, logged.size)
         assertEquals(7, p.of("t:x")!!.getInt("page"))
     }
 }

@@ -6,7 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-class ReceivedPlaces(private val file: File) {
+class ReceivedPlaces(private val file: File, private val log: (String) -> Unit = {}) {
     @Volatile private var hub: Map<String, JSONObject> = emptyMap()
     @Volatile private var applied: Map<String, Long> = emptyMap()
 
@@ -47,6 +47,6 @@ class ReceivedPlaces(private val file: File) {
             val part = File(file.path + ".part")
             part.writeText(JSONObject().put("places", JSONObject(hub as Map<*, *>)).put("applied", JSONObject(applied as Map<*, *>)).toString())
             Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        }
+        }.onFailure { log("hub places not saved: $it") }
     }
 }

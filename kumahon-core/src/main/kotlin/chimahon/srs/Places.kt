@@ -33,7 +33,7 @@ object Places {
 
     fun resume(places: List<JSONObject?>, vol: Double, pages: Int?): Int? {
         val p = places.filterNotNull()
-            .filter { it.optDouble("vol", -1.0) == vol }
+            .filter { it.optDouble("vol", -1.0).toFloat() == vol.toFloat() }
             .maxByOrNull { SyncProtocol.toMs(it.optLong("at")) } ?: return null
         val page = p.optInt("page", -1)
         return page.takeIf { it >= 0 && (pages == null || (it < pages && p.optInt("pages", pages) == pages)) }

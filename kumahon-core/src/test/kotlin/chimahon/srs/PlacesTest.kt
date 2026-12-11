@@ -80,7 +80,7 @@ class PlacesTest {
     @Test fun `float volumes match the way the tablet stores them`() {
         val vol = 3.1f.toDouble()
         assertEquals(9, Places.fromHub(place(vol, 9, null, ms + 1), 3.1f.toDouble(), 20, ms))
-        assertEquals(null, Places.fromHub(place(vol, 9, null, ms + 1), 3.1, 20, ms))
+        assertEquals(9, Places.fromHub(place(vol, 9, null, ms + 1), 3.1, 20, ms))
     }
 
     @Test fun `without a page count only a started page is checked`() {
@@ -99,5 +99,10 @@ class PlacesTest {
     @Test fun `a place from the future is ignored`() {
         assertEquals(null, Places.fromHub(place(1.0, 40, null, ms + 5000), 1.0, 100, ms, now = ms + 1000))
         assertEquals(40, Places.fromHub(place(1.0, 40, null, ms + 5000), 1.0, 100, ms, now = ms + 5000))
+    }
+
+    @Test fun `a fractional volume from a PC double matches the tablet float`() {
+        assertEquals(9, Places.fromHub(place(2.1, 9, null, ms + 1), 2.1f.toDouble(), 20, ms))
+        assertEquals(9, Places.fromHub(place(2.1f.toDouble(), 9, null, ms + 1), 2.1, 20, ms))
     }
 }

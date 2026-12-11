@@ -27,7 +27,7 @@ object Cards {
     private var received: ReceivedPlaces? = null
 
     @Synchronized
-    fun received(context: Context): ReceivedPlaces = received ?: ReceivedPlaces(File(context.applicationContext.filesDir, "kumasync/hub_places.json")).also { received = it }
+    fun received(context: Context): ReceivedPlaces = received ?: ReceivedPlaces(File(context.applicationContext.filesDir, "kumasync/hub_places.json"), { Log.w("kumahon", it) }).also { received = it }
 
     private var peer: PeerSync? = null
 

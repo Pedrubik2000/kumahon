@@ -96,11 +96,11 @@ class ChapterLoader(
         if (id == null || pages == null || manga.source != LocalSource.ID || chapter.chapter.read) return@attempt
         val local = HubPlaces.readAt(manga.id)[id] ?: 0L
         val hit = HubPlaces.find(manga.title, HubPlaces.anilistId(manga.id), chapter.chapter.chapter_number, pages, local) ?: return@attempt
-        HubPlaces.claim(hit)
         chapter.fromHub = hit.page.takeIf { it != chapter.requestedPage }
         chapter.chapter.last_page_read = hit.page
         chapter.requestedPage = hit.page
         if (Injekt.get<GetIncognitoState>().await(manga.source)) return@attempt
+        HubPlaces.claim(hit)
         Injekt.get<UpdateChapter>().await(ChapterUpdate(id = id, lastPageRead = hit.page.toLong()))
         Injekt.get<UpsertHistory>().await(HistoryUpdate(id, Date(hit.at), 0))
     }
