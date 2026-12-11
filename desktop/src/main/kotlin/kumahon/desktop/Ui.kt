@@ -88,11 +88,11 @@ private val jp: FontFamily = run {
 enum class Tab { Read, Review, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}) {
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var openSeries by remember { mutableStateOf<String?>(null) }
-    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen); return }
+    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed); return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
             Rail(tab, review.session.queue.size) { tab = it }
