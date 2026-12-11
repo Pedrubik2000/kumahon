@@ -11,6 +11,7 @@ class SettingsSync(
     private val state: File,
     private val device: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
+    private val defaults: Map<String, Any?> = emptyMap(),
 ) {
     companion object {
         const val PART = "settings"
@@ -49,7 +50,7 @@ class SettingsSync(
             val k = key(n) ?: continue
             val e = theirs.optJSONObject(n) ?: continue
             val m = mine.optJSONObject(n)
-            if (m != null && !newer(e, m)) continue
+            if (m != null && !newer(e, m, n)) continue
             val v = decode(e.opt("v"))
             val have = values[k]
             if (!same(json(have), json(v))) {
@@ -73,18 +74,18 @@ class SettingsSync(
         Files.move(part.toPath(), state.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    private fun newer(a: JSONObject, b: JSONObject): Boolean {
+    private fun newer(a: JSONObject, b: JSONObject, name: String): Boolean {
         if (a.optLong("t") != b.optLong("t")) return a.optLong("t") > b.optLong("t")
-        if (blank(a) != blank(b)) return blank(b)
+        if (blank(a, name) != blank(b, name)) return blank(b, name)
         return a.optString("by") > b.optString("by")
     }
 
-    private fun blank(e: JSONObject) = when (val v = e.opt("v")) {
+    private fun blank(e: JSONObject, name: String) = when (val v = e.opt("v")) {
         null, JSONObject.NULL -> true
         is String -> v.isEmpty()
         is JSONArray -> v.length() == 0
         else -> false
-    }
+    } || key(name)?.let { it in defaults && same(e.opt("v"), json(defaults[it])) } == true
 
     private fun json(v: Any?): Any = when (v) {
         null, JSONObject.NULL -> JSONObject.NULL

@@ -32,7 +32,7 @@ object AppSettings {
 
     private fun <T> Preference<T>.ifSet(): T? = if (isSet()) get() else null
 
-    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() })
+    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() }, defaults = ankiOf(AnkiProfile("", "")))
 
     fun install(app: android.content.Context) {
         val dl by lazy { Injekt.get<DownloadPreferences>() }

@@ -12,7 +12,7 @@ class SettingsSyncTest {
     private var clock = 1_000L
 
     private fun sync(name: String, device: String, keys: Set<String> = SettingsSync.ANDROID) =
-        SettingsSync(keys, File(dir, "$name.json"), { device }) { clock }
+        SettingsSync(keys, File(dir, "$name.json"), { device }, { clock })
 
     private fun entry(v: Any?, t: Long, by: String) = JSONObject().put("v", v ?: JSONObject.NULL).put("t", t).put("by", by)
 
@@ -106,6 +106,17 @@ class SettingsSyncTest {
         applied shouldBe emptyMap()
         tablet.incoming(real, mapOf("rd_token" to null, "anki_deck" to "")) { applied = it; emptySet() } shouldBe setOf("rd_token", "anki_deck")
         applied shouldBe mapOf("rd_token" to "real", "anki_deck" to "Mining")
+    }
+
+    @Test
+    fun `a reinstalled device's default values never beat real first-run values`() {
+        val defaults = mapOf("anki_tags" to "chimahon", "anki_dup_check" to true)
+        val phone = SettingsSync(SettingsSync.ANDROID, File(dir, "p.json"), { "Pixel 8a" }, { clock }, defaults)
+        val tablet = SettingsSync(SettingsSync.ANDROID, File(dir, "t.json"), { "SM-T970" }, { clock }, defaults)
+        val real = wire(phone.outgoing(mapOf("anki_tags" to "mine", "anki_dup_check" to false)))
+        val fresh = wire(tablet.outgoing(defaults))
+        phone.incoming(fresh, mapOf("anki_tags" to "mine", "anki_dup_check" to false)) { emptySet() } shouldBe emptySet()
+        tablet.incoming(real, defaults) { emptySet() } shouldBe setOf("anki_tags", "anki_dup_check")
     }
 
     @Test
