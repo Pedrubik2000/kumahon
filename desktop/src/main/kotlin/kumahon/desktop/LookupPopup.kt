@@ -1,0 +1,214 @@
+package kumahon.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import chimahon.LookupResult
+import chimahon.lookup.LookupEnv
+import chimahon.lookup.LookupSession
+import chimahon.lookup.LookupSource
+import chimahon.mine.Mine
+import chimahon.mine.MineCard
+import chimahon.mine.MineResult
+import chimahon.mine.MineTarget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kumahub.glossary.GlossaryNodes
+import kumahub.srs.PeerSync
+import kumahub.srs.Srs
+import kumahub.srs.WordKey
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+class SrsMineTarget(private val srs: Srs, private val meaning: () -> String) : MineTarget {
+    override suspend fun add(card: MineCard, count: () -> Unit): MineResult = withContext(Dispatchers.IO) {
+        synchronized(srs.mineLock) {
+            val found = find(srs, card.word, card.reading)
+            val c = found ?: srs.addCard(WordKey.furigana(card.word, card.reading), card.sentence, meaning(), card.show, card.episode, null, JSONObject().put("Reading", card.reading).toString(), "kumahon")
+            if (card.sentence.isNotBlank()) srs.addContext(c.id, card.show, card.episode, null, card.sentence, null)
+            if (found == null) count()
+            MineResult.Added(c.id, found == null, own = true)
+        }
+    }
+
+    companion object {
+        fun find(srs: Srs, word: String, reading: String): Srs.Card? {
+            val want = WordKey.lookupKey(word, reading) ?: return null
+            return srs.cards().sortedBy { it.id }.firstOrNull { PeerSync.keyOf(it) == want }
+        }
+    }
+}
+
+fun meaningOf(r: LookupResult): String =
+    r.term.glossaries.flatMap { GlossaryNodes.meaningLines(GlossaryNodes.build(it.glossary)) }.joinToString("\n")
+
+class LookupHost(
+    private val store: LookupSource,
+    private val srs: Srs,
+    private val scope: CoroutineScope,
+    private val syncLater: () -> Unit,
+    private val title: String,
+    private val volume: String,
+    val hasDictionaries: () -> Boolean = { true },
+    private val target: ((() -> String) -> MineTarget) = { SrsMineTarget(srs, it) },
+) {
+    val session = LookupSession(scope, false, Dispatchers.Default)
+    private val env = LookupEnv(store, false, { it }, null, {})
+    private val mine = Mine({}, syncLater, {}, { System.err.println(it) })
+    var open by mutableStateOf<OcrHit?>(null)
+        private set
+    val marks = mutableStateMapOf<String, String>()
+    var bounds: Rect? = null
+
+    fun show(hit: OcrHit) {
+        if (open?.key == hit.key) return
+        session.clear()
+        marks.clear()
+        open = hit
+        scope.launch(Dispatchers.IO) { session.push(hit.text, env, false, hit.sentence, hit.offset) }
+    }
+
+    fun close() {
+        open = null
+        session.clear()
+    }
+
+    fun escape() {
+        if (session.stack.activeIndex > 0) session.back() else close()
+    }
+
+    fun word(text: String) {
+        val hit = open ?: return
+        scope.launch(Dispatchers.IO) { session.push(text, env, true, hit.sentence, hit.offset) }
+    }
+
+    fun keyOf(r: LookupResult) = "${r.term.expression}|${r.term.reading}"
+
+    suspend fun check(results: List<LookupResult>) = withContext(Dispatchers.IO) {
+        for (r in results) if (SrsMineTarget.find(srs, r.term.expression, r.term.reading) != null) marks.putIfAbsent(keyOf(r), IN_CARDS)
+    }
+
+    fun mine(r: LookupResult) {
+        val hit = open ?: return
+        val key = keyOf(r)
+        if (marks[key] == ADDED || marks[key] == IN_CARDS) return
+        marks[key] = ADDING
+        scope.launch {
+            val card = MineCard(r.term.expression, r.term.reading, hit.sentence, title, volume, null)
+            marks[key] = when (val res = mine.mine(card, null, target { meaningOf(r) }, kumapie = false, forceOpen = false)) {
+                is MineResult.Added -> if (res.fresh) ADDED else IN_CARDS
+                is MineResult.Failed -> res.message
+                else -> FAILED
+            }
+        }
+    }
+
+    companion object {
+        const val ADDED = "Added"
+        const val IN_CARDS = "In your cards"
+        const val ADDING = "Adding..."
+        const val FAILED = "Could not add"
+    }
+}
+
+@Composable
+fun LookupLayer(host: LookupHost, box: Size, modifier: Modifier = Modifier) {
+    val hit = host.open ?: return
+    val st by host.session.state.collectAsState()
+    val d = LocalDensity.current
+    val pw = with(d) { 440.dp.toPx() }
+    val ph = with(d) { 380.dp.toPx() }.coerceAtMost(box.height * 0.7f)
+    val matched = st.stack.stack.firstOrNull()?.results?.firstOrNull()?.matched?.length ?: 1
+    val at = placePopup(hit.span(matched), Size(pw, ph), box, with(d) { 10.dp.toPx() })
+    host.bounds = Rect(at, Size(pw, ph))
+    Column(
+        modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(with(d) { pw.toDp() }, with(d) { ph.toDp() })
+            .shadow(24.dp).background(Look.raised).pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            st.stack.buildTabs().forEachIndexed { i, t ->
+                Box(
+                    Modifier.height(36.dp).then(if (t.active) Modifier.background(Look.softOnRaised) else Modifier).clickable { host.session.select(i) }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(t.label, color = if (t.active) Look.text else Look.quiet, fontWeight = if (t.active) FontWeight.Bold else FontWeight.Normal, maxLines = 1) }
+            }
+        }
+        val frame = st.stack.currentFrame
+        LaunchedEffect(frame?.id) { frame?.let { host.check(it.results) } }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            when {
+                frame == null && st.errorMessage != null -> Text(st.errorMessage!!, color = Look.quiet)
+                frame == null -> Text("Looking up...", color = Look.quiet)
+                frame.results.isEmpty() -> Text(if (host.hasDictionaries()) "No match." else "No dictionaries imported yet.", color = Look.quiet)
+                else -> frame.results.forEach { r -> Entry(host, r) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Entry(host: LookupHost, r: LookupResult) {
+    val mark = host.marks[host.keyOf(r)]
+    Column(Modifier.padding(bottom = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(r.term.expression, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (r.term.reading.isNotBlank() && r.term.reading != r.term.expression) Text(r.term.reading, color = Look.quiet)
+            }
+            val done = mark == LookupHost.ADDED || mark == LookupHost.IN_CARDS
+            Box(
+                Modifier.height(36.dp).then(if (done || mark == LookupHost.ADDING) Modifier else Modifier.background(Look.softOnRaised).clickable { host.mine(r) }).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(mark ?: "Add", fontWeight = FontWeight.Bold, color = if (done) Look.quiet else Look.text, maxLines = 1) }
+        }
+        for (g in r.term.glossaries) {
+            Text(g.dictName.uppercase(), color = Look.quiet, fontSize = 11.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+            for (line in GlossaryNodes.meaningLines(GlossaryNodes.build(g.glossary))) Words(line) { host.word(it) }
+        }
+    }
+}
+
+@Composable
+private fun Words(text: String, onWord: (String) -> Unit) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text, fontSize = 15.sp, onTextLayout = { layout = it },
+        modifier = Modifier.padding(vertical = 2.dp).pointerInput(text) {
+            detectTapGestures { p -> layout?.let { onWord(text.substring(it.getOffsetForPosition(p).coerceIn(0, text.length))) } }
+        },
+    )
+}

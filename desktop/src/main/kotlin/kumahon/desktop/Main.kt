@@ -14,6 +14,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import chimahon.anilist.AniListClient
 import chimahon.anilist.SeriesLinker
+import chimahon.ocr.LensHttp
 import okhttp3.OkHttpClient
 import kumahub.srs.FilePeerPrefs
 import kumahub.srs.Fsrs6
@@ -54,6 +55,7 @@ fun main() {
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
+    val kit = OcrKit(LensHttp(OkHttpClient()), DictionaryStore(File(data, "dictionaries")), backend.srs)
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
@@ -79,6 +81,6 @@ fun main() {
             visible = !closing,
             title = "kumahon",
             state = win,
-        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later) }
+        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit) }
     }
 }

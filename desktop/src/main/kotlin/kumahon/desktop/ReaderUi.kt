@@ -30,6 +30,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +51,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -64,6 +70,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import chimahon.ocr.LensHttp
+import kumahub.srs.Srs
 import java.io.File
 
 const val PLACE_DEBOUNCE_MS = 2_000L
@@ -72,6 +80,8 @@ object Look {
     val page = Color(0xFF080808)
     val bar = Color(0xFF151515).copy(alpha = 0.95f)
     val soft = Color(0xFF2A2A2A)
+    val raised = Color(0xFF1E1E1E)
+    val softOnRaised = Color(0xFF3D3D3D)
     val text = Color.White
     val quiet = Color(0xFFA6A6A6)
     val track = Color.White.copy(alpha = 0.17f)
@@ -107,7 +117,8 @@ fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null) {
+    val scope = rememberCoroutineScope()
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
         value = r
@@ -130,7 +141,9 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             places?.flush = { save(current) }
             onDispose { save(current); places?.flush = {} }
         }
-        ReaderView(pages, series, label, onBack, onFullscreen, start) { current = it }
+        val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }).also { it.load() } } }
+        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.list().isNotEmpty() }) } }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -146,14 +159,18 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
     val count = pages.count
-    val shown by produceState<List<ImageBitmap?>>(emptyList(), page, view) {
+    LaunchedEffect(page, view) {
+        lookup?.close()
+        ocr?.fill((page until minOf(count, page + view + 2)).toList())
+    }
+    val shown by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view) {
         val ids = listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
-        value = withContext(Dispatchers.IO) { ids.map { runCatching { decode(pages.bytes(it)) }.getOrNull() } }
+        value = withContext(Dispatchers.IO) { ids.map { it to runCatching { decode(pages.bytes(it)) }.getOrNull() } }
     }
     fun apply(k: ReaderKey?) {
         when (k) {
@@ -166,9 +183,21 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     val focus = remember { FocusRequester() }
     val wheel = remember { WheelGate() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    var boxSize by remember { mutableStateOf(Size.Zero) }
+    val shownRtl = shown.reversed()
+    val rects = pageRects(boxSize, shownRtl.map { (_, b) -> b?.let { Size(it.width.toFloat(), it.height.toFloat()) } })
+    fun hitAt(at: Offset): OcrHit? {
+        if (ocr == null) return null
+        shownRtl.forEachIndexed { i, (id, _) -> rects[i]?.takeIf { at.x in it.left..it.right && at.y in it.top..it.bottom }?.let { r -> hitOcr(ocr.blocks[id].orEmpty(), r, at, id)?.let { return it } } }
+        return null
+    }
     ProvideTextStyle(Look.base) {
         Column(
             Modifier.fillMaxSize().background(Look.page).focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && lookup?.open != null) {
+                    lookup.escape()
+                    return@onPreviewKeyEvent true
+                }
                 val k = if (e.type == KeyEventType.KeyDown) readerKey(e.key) else null
                 apply(k)
                 k != null
@@ -176,12 +205,25 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         ) {
             TopBar(title, volume, pages.damaged, view, onBack) { view = it; page = spreadStart(page, it) }
             Box(
-                Modifier.weight(1f).fillMaxWidth()
+                Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = Size(it.width.toFloat(), it.height.toFloat()) }
+                    .onPointerEvent(PointerEventType.Move) { e ->
+                        val p = e.changes.first().position
+                        if (lookup != null && e.keyboardModifiers.isShiftPressed && lookup.bounds?.contains(p) != true) hitAt(p)?.let(lookup::show)
+                    }
                     .onPointerEvent(PointerEventType.Scroll) { apply(wheel.feed(it.changes.first().scrollDelta.y, System.currentTimeMillis())) }
-                    .pointerInput(Unit) { detectTapGestures { apply(tapKey(it.x, size.width.toFloat())) } },
+                    .pointerInput(shown, boxSize, lookup) {
+                        detectTapGestures { p ->
+                            val h = if (lookup != null) hitAt(p) else null
+                            when {
+                                h != null -> lookup!!.show(h)
+                                lookup?.open != null -> lookup.close()
+                                else -> apply(tapKey(p.x, size.width.toFloat()))
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                val bitmaps = shown.reversed()
+                val bitmaps = shownRtl.map { it.second }
                 if (bitmaps.size == 1) {
                     val b = bitmaps[0]
                     if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) else Text("Cannot show this page.", color = Look.quiet)
@@ -193,8 +235,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         }
                     }
                 }
+                if (lookup != null) LookupLayer(lookup, boxSize, Modifier.align(Alignment.TopStart))
             }
-            BottomBar(page, count)
+            BottomBar(page, count, lookup != null)
         }
     }
 }
@@ -253,7 +296,7 @@ private fun Hint(keys: @Composable () -> Unit, label: String, enabled: Boolean =
 private fun KbdText(t: String) = Kbd { Text(t, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun BottomBar(page: Int, count: Int) {
+private fun BottomBar(page: Int, count: Int, look: Boolean) {
     Column(Modifier.fillMaxWidth().background(Look.bar)) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(Look.track)) {
             Box(Modifier.fillMaxWidth(((page + 1f) / count).coerceIn(0f, 1f)).fillMaxHeight().background(Look.accent))
@@ -266,8 +309,10 @@ private fun BottomBar(page: Int, count: Int) {
             Box(Modifier.padding(start = 4.dp).alpha(0.4f).height(40.dp).background(Look.soft).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("+1", fontWeight = FontWeight.Bold) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
             Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
-            Hint({ KbdText("Shift") }, "Look up", enabled = false)
+            Hint({ KbdText("Shift") }, "Look up", enabled = look)
             Hint({ KbdText("O") }, "OCR", enabled = false)
         }
     }
 }
+
+class OcrKit(val http: LensHttp, val dict: DictionaryStore, val srs: Srs)

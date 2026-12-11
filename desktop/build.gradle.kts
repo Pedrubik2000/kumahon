@@ -12,6 +12,7 @@ kotlin {
 
 dependencies {
     implementation(projects.kumahonCore)
+    implementation(projects.kumahonOcr)
     implementation(libs.org.json)
     implementation(libs.sqlite.jdbc)
     implementation(libs.jna)

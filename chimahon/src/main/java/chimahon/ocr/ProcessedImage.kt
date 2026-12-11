@@ -8,11 +8,6 @@ import android.graphics.Rect
 import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
-data class ProcessedImage(
-    val bytes: ByteArray,
-    val width: Int,
-    val height: Int,
-)
 
 internal fun processImageFromBytes(data: ByteArray): ProcessedImage {
     val bitmap = decodeBitmap(data)
