@@ -20,9 +20,9 @@ object NearbyDevices {
     private const val REFRESH_MS = 10_000L
     private val secrets = ConcurrentHashMap<String, String>()
 
-    fun paired(): List<String> = NearbyHost.store()?.peers().orEmpty().sorted()
+    fun paired(context: Context): List<String> = NearbyHost.store(context).peers().sorted()
 
-    fun unpair(name: String) { NearbyHost.store()?.removePeer(name) }
+    fun unpair(context: Context, name: String) { NearbyHost.store(context).removePeer(name) }
 
     fun found(context: Context, loop: Boolean): Flow<List<Device>> = flow {
         do {
@@ -32,11 +32,11 @@ object NearbyDevices {
     }.flowOn(Dispatchers.IO)
 
     suspend fun reachable(context: Context): List<Device> = withContext(Dispatchers.IO) {
-        if (paired().isEmpty()) emptyList() else scan(context).filter { it.paired }
+        if (paired(context).isEmpty()) emptyList() else scan(context).filter { it.paired }
     }
 
     suspend fun pair(context: Context, device: Device): PeerSync.PairState = withContext(Dispatchers.IO) {
-        val store = NearbyHost.store() ?: return@withContext PeerSync.PairState.Failed("This device's server is not running")
+        val store = NearbyHost.store(context)
         if (device.name in NearbyHost.broken.value) store.removePeer(device.name)
         val state = PeerSync.pairPeer(device.address, store, secrets.getOrPut(device.address) { PeerSync.newSecret() })
         if (state is PeerSync.PairState.Paired) { secrets.remove(device.address); NearbyHost.repaired(device.name) }
@@ -48,11 +48,11 @@ object NearbyDevices {
         state
     }
 
-    fun client(): NearbyClient? = NearbyHost.store()?.let { NearbyClient(it, { m -> Log.i("kumahon", m) }, NearbyHost::refused) }
+    fun client(context: Context): NearbyClient = NearbyClient(NearbyHost.store(context), { m -> Log.i("kumahon", m) }, NearbyHost::refused)
 
     private suspend fun scan(context: Context): List<Device> {
-        val own = NearbyHost.store()?.hubName.orEmpty()
-        val known = paired()
+        val own = NearbyHost.store(context).hubName
+        val known = paired(context)
         return NsdScan.scan(context, SCAN_MS, NearbyHost.SERVICE, own)
             .filter { !it.address.startsWith("127.") && !it.address.startsWith("10.0.2.2:") }
             .map { Device(it.name, it.address, it.name in known) }
@@ -70,7 +70,7 @@ object NearbyDevices {
             volumeNumber = volumeNumber,
             chardict = { id -> titles(id).firstNotNullOfOrNull { w -> CharacterDictionary.ownFolder(app, w)?.let { w to it } } },
             chardictOf = { w -> CharacterDictionary.ownFolder(app, w) },
-            cache = File(app.cacheDir, "nearby"),
+            cache = File(app.cacheDir, "nearby/out"),
             sending = { device, series, vol, size ->
                 Log.i("kumahon", "Nearby: sending vol. $vol of $series to $device")
                 val t = NearbyHost.transfers(app)

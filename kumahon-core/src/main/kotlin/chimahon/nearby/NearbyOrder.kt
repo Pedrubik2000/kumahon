@@ -21,7 +21,8 @@ object NearbyOrder {
 
     fun readableZip(file: File): Boolean = runCatching {
         ZipFile(file).use { z ->
-            z.entries().asSequence().take(3).forEach { e -> if (!e.isDirectory) z.getInputStream(e).use { it.readNBytes(4096) } }
+            val buf = ByteArray(4096)
+            z.entries().asSequence().take(3).forEach { e -> if (!e.isDirectory) z.getInputStream(e).use { it.read(buf) } }
             true
         }
     }.getOrDefault(false)

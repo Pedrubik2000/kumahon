@@ -13,6 +13,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.Inet4Address
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.resume
 
@@ -33,7 +34,7 @@ internal object NsdScan {
                     if (info.serviceName == skip) return
                     launch {
                         val i = resolve(nsd, info) ?: return@launch
-                        @Suppress("DEPRECATION") val host = i.host?.hostAddress ?: return@launch
+                        val host = hostOf(i) ?: return@launch
                         out.removeAll { it.name == i.serviceName }
                         out += Found(i.serviceName, "$host:${i.port}")
                     }
@@ -49,6 +50,13 @@ internal object NsdScan {
             coroutineContext.cancelChildren()
             out.toList()
         }
+    }
+
+    private fun hostOf(i: NsdServiceInfo): String? {
+        @Suppress("DEPRECATION")
+        val any = (if (Build.VERSION.SDK_INT >= 34) i.hostAddresses.firstOrNull { it is Inet4Address } else null) ?: i.host ?: return null
+        val text = any.hostAddress ?: return null
+        return if (any is Inet4Address) text else "[" + text.replace("%", "%25") + "]"
     }
 
     private suspend fun resolve(nsd: NsdManager, info: NsdServiceInfo): NsdServiceInfo? =

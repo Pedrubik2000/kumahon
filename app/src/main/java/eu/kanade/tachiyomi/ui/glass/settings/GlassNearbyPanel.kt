@@ -70,7 +70,7 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
     val failed = remember { mutableStateMapOf<String, String>() }
     val jobs = remember { mutableStateMapOf<String, Job>() }
 
-    val paired = remember(rev, found) { NearbyDevices.paired() }
+    val paired = remember(rev, found) { NearbyDevices.paired(context) }
     val here = found.associateBy { it.name }
     val rows = paired.map { DeviceRow(it, here[it]?.address, true, it in here) } +
         found.filter { !it.paired }.map { DeviceRow(it.name, it.address, false, true) }
@@ -144,7 +144,7 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
                             code != null -> NearbyAction(stringResource(MR.strings.nearby_cancel)) { jobs.remove(d.name)?.cancel(); codes.remove(d.name) }
                             isBroken -> NearbyAction(stringResource(MR.strings.nearby_pair), solid = true, enabled = d.name !in jobs) { pair(d) }
                             d.paired -> NearbyAction(stringResource(MR.strings.nearby_unpair)) {
-                                scope.launch(Dispatchers.IO) { NearbyDevices.unpair(d.name); rev++ }
+                                scope.launch(Dispatchers.IO) { NearbyDevices.unpair(context, d.name); rev++ }
                             }
                             else -> NearbyAction(stringResource(MR.strings.nearby_pair), solid = true, enabled = d.name !in jobs) { pair(d) }
                         }

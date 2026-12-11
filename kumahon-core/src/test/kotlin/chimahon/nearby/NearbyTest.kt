@@ -89,12 +89,43 @@ class NearbyTest {
         val series = File(root, "Series").apply { mkdirs() }
         (1..4).forEach { v -> File(series, "Vol. 0$v").apply { mkdirs(); File(this, "1.jpg").writeBytes(ByteArray(v)) } }
         val lib = library(root)
+        NearbyRoutes.graceMs = 0
         (1..4).forEach { v -> NearbyRoutes.fileOf(lib, 42, v, NearbyRoutes.locate(lib, q(v))!!); Thread.sleep(15) }
         assertEquals(2, File(root, "cache").listFiles { f -> f.name.endsWith(".zip") }!!.size)
         File(series, "Vol. 04/2.jpg").writeBytes(ByteArray(9))
         NearbyRoutes.fileOf(lib, 42, 4, NearbyRoutes.locate(lib, q(4))!!)
         assertEquals(2, File(root, "cache").listFiles { f -> f.name.endsWith(".zip") }!!.size)
         assertEquals(1, File(root, "cache").listFiles { f -> f.name.startsWith("vol-42-4-") }!!.size)
+        NearbyRoutes.graceMs = 5 * 60_000L
+    }
+
+    @Test fun aZipJustHandedOutIsNotDeletedByAnotherRequest() {
+        val root = File(dir, "lender4")
+        val series = File(root, "Series").apply { mkdirs() }
+        (1..4).forEach { v -> File(series, "Vol. 0$v").apply { mkdirs(); File(this, "1.jpg").writeBytes(ByteArray(v)) } }
+        val lib = library(root)
+        val first = NearbyRoutes.fileOf(lib, 42, 1, NearbyRoutes.locate(lib, q(1))!!)
+        (2..4).forEach { v -> NearbyRoutes.fileOf(lib, 42, v, NearbyRoutes.locate(lib, q(v))!!) }
+        assertTrue(first.isFile)
+        File(series, "Vol. 01/2.jpg").writeBytes(ByteArray(9))
+        NearbyRoutes.fileOf(lib, 42, 1, NearbyRoutes.locate(lib, q(1))!!)
+        assertTrue(first.isFile)
+    }
+
+    @Test fun theStoreOutlivesTheServer() {
+        val s = server("Tablet")
+        s.store.addPeer("PC", "s1")
+        s.stop()
+        assertEquals(setOf("PC"), s.store.peers())
+        val again = HubServer(s.store, 0, InetAddress.getLoopbackAddress()).also { it.route("/have") { HubServer.Reply(200, ByteArray(0)) }; it.start(); servers += it }
+        assertEquals(403, PeerSync.open(again.at(), "/have?anilist=42&vol=1", "PC", "wrong").responseCode)
+    }
+
+    @Test fun anAnswerThatDoesNotReadIsNotHere() {
+        val bad = server("Tablet").also { it.route("/have") { HubServer.Reply(200, "not json".toByteArray()) } }
+        val borrower = server("PC")
+        pair(bad, borrower)
+        assertNull(NearbyClient(borrower.store).have(bad.at(), "Tablet", 42, 1))
     }
 
     private fun pair(lender: HubServer, borrower: HubServer, secret: String = PeerSync.newSecret()) {

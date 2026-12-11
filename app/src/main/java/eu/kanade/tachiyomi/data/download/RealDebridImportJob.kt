@@ -204,7 +204,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         val uris = inputData.getStringArray(KEY_URIS)?.toList()
         val tokenMissing = uris == null && !onDevice && token.isEmpty()
         val nearbyPossible = uris == null && inputData.getLong(KEY_MEDIA_ID, 0) > 0 &&
-            inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true && nearbyFirst() && NearbyDevices.paired().isNotEmpty()
+            inputData.getIntArray(KEY_VOLUMES)?.isNotEmpty() == true && nearbyFirst() && NearbyDevices.paired(applicationContext).isNotEmpty()
         if (tokenMissing && !nearbyPossible) {
             done("Set the Real-Debrid API token in Settings > Downloads", error = true)
             return Result.success(output("No Real-Debrid token"))
@@ -248,7 +248,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 titleDir = dir ?: titleDir
                 nearbyGot = got
                 if (got.isNotEmpty()) servedBy = NearbyOrder.NEARBY
-                val all = dir != null && got.isNotEmpty() && (wanted - volumesIn(dir)).isEmpty()
+                val all = dir != null && got.isNotEmpty() && (wanted - got - volumesIn(dir)).isEmpty()
                 if (dir != null && got.isNotEmpty() && (all || tokenMissing)) {
                     val folder = dir.name.orEmpty()
                     ImportHandler.addMangaToLibrary(folder)

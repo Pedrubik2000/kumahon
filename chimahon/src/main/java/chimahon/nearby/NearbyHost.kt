@@ -25,11 +25,16 @@ object NearbyHost {
     val broken = MutableStateFlow<Set<String>>(emptySet())
     @Volatile var routes: ((HubServer) -> Unit)? = null
     @Volatile private var server: HubServer? = null
+    @Volatile private var hubStore: HubStore? = null
     @Volatile private var transfersStore: NearbyTransfers? = null
     private var registration: NsdManager.RegistrationListener? = null
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "kumahon-nearby").apply { isDaemon = true } }
 
-    fun store(): HubStore? = server?.store
+    fun store(context: Context): HubStore = hubStore ?: synchronized(this) {
+        hubStore ?: context.applicationContext.let { app ->
+            HubStore(File(app.filesDir, "nearby/nearby.json").also { it.parentFile?.mkdirs() }, name(app), app = SyncProtocol.KUMAHON) { Log.w("kumahon", it) }
+        }.also { hubStore = it }
+    }
 
     fun refused(device: String) { broken.update { it + device } }
 
@@ -60,7 +65,7 @@ object NearbyHost {
     fun rename(context: Context) {
         val app = context.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(NAME, name(app) + " " + java.util.UUID.randomUUID().toString().take(3)).apply()
-        worker.execute { close(app); runCatching { open(app) } }
+        worker.execute { close(app); hubStore = null; runCatching { open(app) } }
     }
 
     fun allow(device: String) { server?.allow(device); refresh() }
@@ -71,7 +76,7 @@ object NearbyHost {
 
     private fun open(app: Context) {
         if (server != null) return
-        val store = HubStore(File(app.filesDir, "nearby/nearby.json").also { it.parentFile?.mkdirs() }, name(app), app = SyncProtocol.KUMAHON) { Log.w("kumahon", it) }
+        val store = store(app)
         val s = HubServer(store, 0, onPairRequest = { _, _ -> refresh() }, log = { Log.i("kumahon", it) })
         routes?.invoke(s)
         s.start()

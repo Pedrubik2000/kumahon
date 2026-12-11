@@ -29,14 +29,14 @@ internal class NearbyImport(
 ) {
     class Offer(val device: NearbyDevices.Device, val have: NearbyClient.Have)
 
-    private val client = NearbyDevices.client()
+    private val client = NearbyDevices.client(context)
     private var devices: List<NearbyDevices.Device>? = null
     private val failed = mutableSetOf<String>()
     private var chardictDone = false
 
     suspend fun offers(mediaId: Long, wanted: Collection<Int>): Map<Int, Offer> = withContext(Dispatchers.IO) {
-        val c = client ?: return@withContext emptyMap()
-        if (NearbyDevices.paired().isEmpty()) return@withContext emptyMap()
+        val c = client
+        if (NearbyDevices.paired(context).isEmpty()) return@withContext emptyMap()
         val here = devices ?: NearbyDevices.reachable(context).also {
             devices = it
             log("${it.size} paired device(s) on this Wi-Fi: ${it.joinToString { d -> d.name }}")
@@ -57,10 +57,10 @@ internal class NearbyImport(
     }
 
     suspend fun place(mediaId: Long, vol: Int, offer: Offer, dir: UniFile, title: String): Boolean = withContext(Dispatchers.IO) {
-        val c = client ?: return@withContext false
+        val c = client
         val (to, name) = writer.target(dir, offer.have.name, title) ?: run { log("vol. $vol is already here"); return@withContext false }
         val d = offer.device
-        val part = File(File(context.cacheDir, "nearby").apply { mkdirs() }, NearbyOrder.partName(d.name, offer.have.tag, mediaId, vol))
+        val part = File(File(context.cacheDir, "nearby/in").apply { mkdirs() }, NearbyOrder.partName(d.name, offer.have.tag, mediaId, vol))
         status(context.stringResource(MR.strings.nearby_status_from, vol, d.name))
         val transfers = NearbyHost.transfers(context)
         val id = transfers.begin(title, vol, d.name, true, offer.have.size)
@@ -97,6 +97,7 @@ internal class NearbyImport(
             }
             chardict(c, offer)
         } catch (e: Exception) {
+            checkCancelled()
             logcat(LogPriority.WARN, e) { "Nearby: vol. $vol extras failed" }
         }
         true
@@ -109,8 +110,8 @@ internal class NearbyImport(
         if (!CharacterDictionary.enabled(context) || CharacterDictionary.ownFolder(context, work) != null) return
         val d = offer.device
         val scratch = System.nanoTime()
-        val zip = File(context.cacheDir, "nearby/chardict-$scratch.zip").apply { parentFile?.mkdirs() }
-        val tmp = File(context.cacheDir, "nearby/chardict-$scratch").apply { mkdirs() }
+        val zip = File(context.cacheDir, "nearby/in/chardict-$scratch.zip").apply { parentFile?.mkdirs() }
+        val tmp = File(context.cacheDir, "nearby/in/chardict-$scratch").apply { mkdirs() }
         try {
             if (!c.fetch(d.address, d.name, "/chardict?work=${URLEncoder.encode(work, "UTF-8")}", zip) { _, _ -> checkCancelled() }) return log("character folder of $work not received")
             ZipFile(zip).use { z ->

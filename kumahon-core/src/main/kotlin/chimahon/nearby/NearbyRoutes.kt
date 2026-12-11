@@ -24,6 +24,7 @@ object NearbyRoutes {
     const val OCR_FOLDER = ".ocr_cache.json"
     const val OCR_SUFFIX = ".ocr.json"
     const val KEEP_ZIPS = 2
+    @Volatile var graceMs = 5 * 60_000L
 
     class Located(val source: File, val name: String, val series: String, val size: Long, val tag: String, val ocr: File?) {
         val isDir get() = source.isDirectory
@@ -90,7 +91,8 @@ object NearbyRoutes {
         cache.mkdirs()
         val out = File(cache, "$prefix-$tag.zip")
         if (!out.isFile) {
-            cache.listFiles { f -> f.name.startsWith("$prefix-") && f != out }?.forEach { it.delete() }
+            val now = System.currentTimeMillis()
+            cache.listFiles { f -> f.name.startsWith("$prefix-") && f != out && now - f.lastModified() > graceMs }?.forEach { it.delete() }
             val tmp = File(cache, out.name + ".tmp")
             ZipOutputStream(tmp.outputStream().buffered()).use { z ->
                 z.setLevel(Deflater.NO_COMPRESSION)
@@ -105,7 +107,7 @@ object NearbyRoutes {
         out.setLastModified(System.currentTimeMillis())
         val family = prefix.substringBefore('-') + "-"
         cache.listFiles { f -> f.name.startsWith(family) && f.name.endsWith(".zip") }.orEmpty()
-            .sortedByDescending { it.lastModified() }.drop(keep).filter { it != out }.forEach { it.delete() }
+            .sortedByDescending { it.lastModified() }.drop(keep).filter { it != out && System.currentTimeMillis() - it.lastModified() > graceMs }.forEach { it.delete() }
         out
     }
 }

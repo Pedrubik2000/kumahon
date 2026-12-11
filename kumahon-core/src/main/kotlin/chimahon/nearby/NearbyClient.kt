@@ -24,8 +24,13 @@ class NearbyClient(private val me: HubStore, private val log: (String) -> Unit =
         if (c.responseCode != 200) return null
         val body = c.inputStream.readBytes()
         if (!PeerSync.verify(s, body, c.getHeaderField("X-Sig"))) { denied(device, 200); return null }
-        return JSONObject(String(body)).takeIf { it.optBoolean("has") }?.let {
-            Have(it.getLong("size"), it.getString("name"), it.optString("tag"), it.optBoolean("ocr"), it.optBoolean("chardict"), it.optString("work"))
+        return try {
+            JSONObject(String(body)).takeIf { it.optBoolean("has") }?.let {
+                Have(it.getLong("size"), it.getString("name"), it.optString("tag"), it.optBoolean("ocr"), it.optBoolean("chardict"), it.optString("work"))
+            }
+        } catch (e: Exception) {
+            log("Nearby: $device sent an answer that does not read: $e")
+            null
         }
     }
 
