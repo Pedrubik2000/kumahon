@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.ui.glass.discover
 
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** A candidate with Next Volume's numbers: [rank] = 0.6·z(fit) + 0.4·z(averageScore), [match] = rank percentile. */
-data class Pick(val entry: Entry, val fit: Double, val rank: Double, val match: Int) {
+data class Pick(val entry: AniListLibraryEntry, val fit: Double, val rank: Double, val match: Int) {
     val mediaId: Long get() = entry.mediaId
 }
 
@@ -28,7 +28,7 @@ sealed interface Reason {
  * Differences from the page: no filters (all candidates count), a tag is a spoiler when AniList marks it a media or a
  * general spoiler (the page only looks at media spoilers), the shuffle in [duel] is a fair one.
  */
-class NextVolumeRanking(all: List<Entry>, extra: List<Entry> = emptyList()) {
+class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibraryEntry> = emptyList()) {
 
     private val rated = all.filter { it.status in RATED }
 
@@ -104,7 +104,7 @@ class NextVolumeRanking(all: List<Entry>, extra: List<Entry> = emptyList()) {
             val titles = rated.filter { it.status != "DROPPED" }
                 .map { it to features(it).count { f -> f in top } }
                 .filter { it.second > 0 }
-                .sortedWith(compareByDescending<Pair<Entry, Int>> { it.second }.thenByDescending { it.first.score })
+                .sortedWith(compareByDescending<Pair<AniListLibraryEntry, Int>> { it.second }.thenByDescending { it.first.score })
                 .take(3)
                 .map { name(it.first) }
             out += Reason.Taste(top, titles)
@@ -120,10 +120,10 @@ class NextVolumeRanking(all: List<Entry>, extra: List<Entry> = emptyList()) {
         private val CANDIDATE = setOf("PLANNING", "CURRENT", "PAUSED")
 
         /** Genres + up to 6 non-spoiler tags of rank 60+ (the page's `feat`). */
-        fun features(e: Entry): List<String> =
+        fun features(e: AniListLibraryEntry): List<String> =
             e.genres + e.tags.filter { it.rank >= 60 && !it.spoiler }.map { it.name }.take(6)
 
-        fun name(e: Entry): String = e.native ?: e.romaji ?: e.english ?: ""
+        fun name(e: AniListLibraryEntry): String = e.native ?: e.romaji ?: e.english ?: ""
 
         private fun Double.orOne() = if (this == 0.0 || isNaN()) 1.0 else this
 

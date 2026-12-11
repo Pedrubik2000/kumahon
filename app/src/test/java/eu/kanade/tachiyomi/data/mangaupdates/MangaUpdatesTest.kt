@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.mangaupdates
 
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.mangaupdates.MangaUpdates.Candidate
 import io.kotest.matchers.shouldBe
@@ -9,7 +10,7 @@ class MangaUpdatesTest {
 
     private fun resource(name: String) = javaClass.getResource(name)!!.readText()
 
-    private val loafer = AniListLibrary.Entry(
+    private val loafer = AniListLibraryEntry(
         mediaId = 98478,
         status = "CURRENT",
         native = "スキップとローファー",

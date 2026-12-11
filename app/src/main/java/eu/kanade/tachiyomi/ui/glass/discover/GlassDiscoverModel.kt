@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.discover
 
+import chimahon.anilist.AniListLibraryTag
 import tachiyomi.core.common.util.lang.withIOContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,7 +10,7 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +100,7 @@ data class BrowseFilters(
 
 data class BrowseState(
     val filters: BrowseFilters,
-    val entries: List<Entry> = emptyList(),
+    val entries: List<AniListLibraryEntry> = emptyList(),
     /** last page loaded, 0 = none yet */
     val page: Int = 0,
     val hasNext: Boolean = true,
@@ -107,7 +108,7 @@ data class BrowseState(
 )
 
 /** AniList recommendations of the top completed titles: [by] = recommended id → title it came from. */
-data class Recs(val by: Map<Long, String> = emptyMap(), val extra: List<Entry> = emptyList())
+data class Recs(val by: Map<Long, String> = emptyMap(), val extra: List<AniListLibraryEntry> = emptyList())
 
 /** Discover page state; lives as long as the glass shell (created on the first Discover visit). */
 class GlassDiscoverModel(
@@ -133,7 +134,7 @@ class GlassDiscoverModel(
     var error by mutableStateOf<String?>(null)
         private set
 
-    val entries: StateFlow<List<Entry>?> = flow { emitAll(aniList.entries) } // first access reads the cache file
+    val entries: StateFlow<List<AniListLibraryEntry>?> = flow { emitAll(aniList.entries) } // first access reads the cache file
         .flowOn(Dispatchers.IO)
         .stateIn(screenModelScope, SharingStarted.Eagerly, null)
 
@@ -185,7 +186,7 @@ class GlassDiscoverModel(
     }
 
     /** "+ Home": Plan to read on AniList, then the list cache is refreshed. */
-    fun addHome(entry: Entry) {
+    fun addHome(entry: AniListLibraryEntry) {
         val id = entry.mediaId
         if (id in adding) return
         adding = adding + id
@@ -335,9 +336,9 @@ class GlassDiscoverModel(
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        class BrowsePage(val entries: List<Entry>, val hasNext: Boolean, val adultAllowed: Boolean?)
+        class BrowsePage(val entries: List<AniListLibraryEntry>, val hasNext: Boolean, val adultAllowed: Boolean?)
 
-        class RecPair(val from: Long, val rating: Int, val entry: Entry, val country: String?, val adult: Boolean?)
+        class RecPair(val from: Long, val rating: Int, val entry: AniListLibraryEntry, val country: String?, val adult: Boolean?)
 
         fun parseBrowse(body: String): BrowsePage {
             val d = json.decodeFromString<DResponse>(body).data
@@ -361,7 +362,7 @@ class GlassDiscoverModel(
 }
 
 /** status = the viewer's list status, "" when not on the list. */
-private fun DMedia.toEntry() = Entry(
+private fun DMedia.toEntry() = AniListLibraryEntry(
     mediaId = id,
     status = mediaListEntry?.status ?: "",
     native = title?.native,
@@ -376,7 +377,7 @@ private fun DMedia.toEntry() = Entry(
     format = format,
     genres = genres.orEmpty(),
     tags = tags.orEmpty().map {
-        AniListLibrary.Tag(it.name, it.rank ?: 0, it.isMediaSpoiler == true || it.isGeneralSpoiler == true)
+        AniListLibraryTag(it.name, it.rank ?: 0, it.isMediaSpoiler == true || it.isGeneralSpoiler == true)
     },
     averageScore = averageScore,
     popularity = popularity,

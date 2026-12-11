@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.setup
 
+import chimahon.anilist.AniListLibraryEntry
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.os.Build
@@ -85,7 +86,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 // The five steps and the summary of canvas `Setup-2` (the left column under the title).
 
 @Composable
-internal fun AniListStep(model: GlassSetupModel, signedIn: Boolean, entries: List<AniListLibrary.Entry>) {
+internal fun AniListStep(model: GlassSetupModel, signedIn: Boolean, entries: List<AniListLibraryEntry>) {
     val context = LocalContext.current
     if (!signedIn) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -346,7 +347,7 @@ internal fun DictionaryStep(model: GlassSetupModel) {
 }
 
 @Composable
-internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: List<AniListLibrary.Entry>) {
+internal fun SummaryStep(model: GlassSetupModel, names: List<String>, entries: List<AniListLibraryEntry>) {
     val context = LocalContext.current
     val reading = entries.count { it.status == "CURRENT" }
     val planning = entries.count { it.status == "PLANNING" }

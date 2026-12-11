@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.releases
 
+import chimahon.anilist.AniListLibraryEntry
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -89,7 +90,7 @@ class ReleaseFetchWorker(context: Context, params: WorkerParameters) : Coroutine
         private const val ID_FETCHING = -1913
 
         /** The title page's own queue input: the title's coverage in the sources' order, minus [exclude] (sources an auto-fetch already tried). Shared with [AutoFetch]. */
-        suspend fun coverageInOrder(entry: AniListLibrary.Entry, exclude: Set<Long> = emptySet()): List<Coverage> {
+        suspend fun coverageInOrder(entry: AniListLibraryEntry, exclude: Set<Long> = emptySet()): List<Coverage> {
             val service = Injekt.get<SourceCoverage>()
             return CoverageMatch.ordered(service.forTitle(entry).toList(), service.sources().map { it.id }).filterNot { it.sourceId in exclude }
         }

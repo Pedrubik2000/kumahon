@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListLibraryEntry
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-internal fun GlassPaceSection(entry: AniListLibrary.Entry, complete: Boolean) {
+internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
     val key = entry.mediaId
     val all by Pace.all.collectAsStateWithLifecycle()
     val s = all[key] ?: PaceState()

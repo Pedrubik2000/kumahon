@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListLibraryEntry
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -828,7 +829,7 @@ internal fun TopRow(
 }
 
 @Composable
-private fun HeroCover(entry: AniListLibrary.Entry?, modifier: Modifier = Modifier.fillMaxWidth()) {
+private fun HeroCover(entry: AniListLibraryEntry?, modifier: Modifier = Modifier.fillMaxWidth()) {
     AsyncImage(
         model = entry?.let { it.coverLarge ?: it.cover },
         contentDescription = null,
@@ -838,7 +839,7 @@ private fun HeroCover(entry: AniListLibrary.Entry?, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun HeroTitle(entry: AniListLibrary.Entry?, fallbackTitle: String?) {
+private fun HeroTitle(entry: AniListLibraryEntry?, fallbackTitle: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             entry?.let { it.native ?: it.romaji ?: it.english } ?: fallbackTitle.orEmpty(),
@@ -853,7 +854,7 @@ private fun HeroTitle(entry: AniListLibrary.Entry?, fallbackTitle: String?) {
 
 /** "18 vols · Finished · 2023", shared by the tablet Heading and the phone hero. */
 @Composable
-internal fun titleMetaLine(entry: AniListLibrary.Entry?): String {
+internal fun titleMetaLine(entry: AniListLibraryEntry?): String {
     val status = when (entry?.mediaStatus) {
         "FINISHED" -> stringResource(MR.strings.glass_title_finished)
         "RELEASING" -> stringResource(MR.strings.glass_title_releasing)
@@ -892,7 +893,7 @@ private fun stateTextOf(c: Coverage, count: Int): String = when (c.state) {
 
 @Composable
 private fun AniListPanel(
-    entry: AniListLibrary.Entry,
+    entry: AniListLibraryEntry,
     message: String?,
     onStatus: (String) -> Unit,
     onStars: (Int) -> Unit,
@@ -1046,7 +1047,7 @@ private fun SourceBar(
 /** The "volumes read on AniList" popover above its chip: number, -/+, slider; saves on release and on -/+ (debounced). */
 @Composable
 private fun VolumePopover(
-    entry: AniListLibrary.Entry,
+    entry: AniListLibraryEntry,
     max: Int,
     save: GlassTitleScreenModel.VolumeSave,
     onVolume: (n: Int, debounce: Boolean) -> Unit,

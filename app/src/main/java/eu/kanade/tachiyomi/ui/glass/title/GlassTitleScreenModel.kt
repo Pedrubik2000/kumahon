@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.anilist.AniListLibraryEntry
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.chapter.interactor.SetReadStatus
@@ -123,10 +124,10 @@ class GlassTitleScreenModel(
     data class Local(val manga: Manga, val track: DomainTrack?, val chapters: List<Chapter>, val volumes: List<LocalVolume>)
 
     /** An edit shown before AniList answers; dropped on failure (the control reverts). */
-    private val pending = MutableStateFlow<AniListLibrary.Entry?>(null)
+    private val pending = MutableStateFlow<AniListLibraryEntry?>(null)
 
     /** The list entry, else what Discover left in [AniListLibrary.remember] (status ""); null when neither knows it. */
-    val entry: StateFlow<AniListLibrary.Entry?> = combine(
+    val entry: StateFlow<AniListLibraryEntry?> = combine(
         flow { emitAll(library.entries) }, // first access reads the cache file: off the main thread
         pending,
     ) { entries, p -> p ?: entries.firstOrNull { it.mediaId == mediaId } ?: library.get(mediaId) }
@@ -293,7 +294,7 @@ class GlassTitleScreenModel(
      * local library series with no AniList track whose title or folder matches the entry's names
      * ([AniListLibrary.match]), linked to it when logged in so the next open (and the library) finds it by track.
      */
-    private suspend fun resolveLocal(aniListTracks: List<DomainTrack>, e: AniListLibrary.Entry?): Pair<Manga, DomainTrack?>? {
+    private suspend fun resolveLocal(aniListTracks: List<DomainTrack>, e: AniListLibraryEntry?): Pair<Manga, DomainTrack?>? {
         val linked = aniListTracks.filter { it.remoteId == mediaId }
             .mapNotNull { t -> getManga.await(t.mangaId)?.takeIf { it.source == LocalSource.ID }?.let { it to t } }
         if (linked.size > 1) {
@@ -359,7 +360,7 @@ class GlassTitleScreenModel(
         }
     }
 
-    private fun loadCoverage(e: AniListLibrary.Entry, force: Boolean) {
+    private fun loadCoverage(e: AniListLibraryEntry, force: Boolean) {
         coverageJob?.cancel()
         coverageJob = screenModelScope.launch {
             coverageService.forTitle(e, force).collect { c -> _coverage.update { it + (c.sourceId to c) } }

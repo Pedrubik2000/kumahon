@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.anilist
 
+import chimahon.anilist.AniListLibraryEntry
 import android.app.Application
 import chimahon.anilist.VolumeCountsLogic
 import eu.kanade.tachiyomi.data.coverage.SourceCoverage
@@ -69,7 +70,7 @@ class VolumeCounts(private val app: Application) {
     @Volatile
     private var done = false
 
-    suspend fun fill(entries: List<AniListLibrary.Entry>) {
+    suspend fun fill(entries: List<AniListLibraryEntry>) {
         if (done || !running.compareAndSet(false, true)) return
         try {
             val seed = coverage.cachedMaxVolumes()
@@ -79,7 +80,7 @@ class VolumeCounts(private val app: Application) {
                 return
             }
             val now = System.currentTimeMillis()
-            fun askMu(e: AniListLibrary.Entry) =
+            fun askMu(e: AniListLibraryEntry) =
                 VolumeCountsLogic.askMangaUpdates(known.value[e.mediaId], e.mediaStatus == "RELEASING", now)
             val todo = entries
                 .filter { (it.volumes ?: 0) <= 0 }

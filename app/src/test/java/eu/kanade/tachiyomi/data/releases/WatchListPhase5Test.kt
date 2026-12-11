@@ -4,7 +4,7 @@ import chimahon.releases.VolState
 import chimahon.releases.VolumeRow
 import chimahon.releases.WatchStatus
 import chimahon.releases.WatchedSeries
-import eu.kanade.tachiyomi.data.anilist.AniListLibrary.Entry
+import chimahon.anilist.AniListLibraryEntry
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -16,7 +16,7 @@ class WatchListPhase5Test {
 
     @Test
     fun `build keeps the watch switch and the auto-fetch choice of the stored series`() {
-        val e = Entry(1, "CURRENT", progressVolumes = 6, native = "x", volumes = null, mediaStatus = "RELEASING", format = "MANGA")
+        val e = AniListLibraryEntry(1, "CURRENT", progressVolumes = 6, native = "x", volumes = null, mediaStatus = "RELEASING", format = "MANGA")
         val stored = listOf(WatchedSeries(1, "mine", lastKnownVol = 2, autoFetch = false, watching = false))
         val built = WatchList.build(listOf(e), emptyMap(), stored).single()
         built.watching shouldBe false

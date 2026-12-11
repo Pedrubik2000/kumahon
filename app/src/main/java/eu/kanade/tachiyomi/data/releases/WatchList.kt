@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.releases
 
+import chimahon.anilist.AniListLibraryEntry
 import chimahon.releases.VolState
 import chimahon.releases.VolumeRow
 import chimahon.releases.WatchStatus
@@ -28,14 +29,14 @@ object WatchList {
      * watched (Pedro 2026-11-25: AniList's "finished" can hide a new part).
      * [stored] keeps its jpTitle (it may be an override), publisher, autoFetch and watching; only lastKnownVol and status follow AniList.
      */
-    fun build(entries: List<AniListLibrary.Entry>, localMax: Map<Long, Int>, stored: List<WatchedSeries>): List<WatchedSeries> =
+    fun build(entries: List<AniListLibraryEntry>, localMax: Map<Long, Int>, stored: List<WatchedSeries>): List<WatchedSeries> =
         buildWithSkips(entries, localMax, stored).first
 
     /** A READING entry that [build] left out: [reason] is NOVEL, ONE_SHOT or NO_NATIVE_TITLE. */
     data class Skipped(val mediaId: Long, val reason: String, val title: String)
 
     /** [build] plus why each READING entry was dropped (pure: the worker logs it). */
-    fun buildWithSkips(entries: List<AniListLibrary.Entry>, localMax: Map<Long, Int>, stored: List<WatchedSeries>): Pair<List<WatchedSeries>, List<Skipped>> {
+    fun buildWithSkips(entries: List<AniListLibraryEntry>, localMax: Map<Long, Int>, stored: List<WatchedSeries>): Pair<List<WatchedSeries>, List<Skipped>> {
         val old = stored.associateBy { it.anilistId }
         val skipped = mutableListOf<Skipped>()
         val list = entries.mapNotNull { e ->

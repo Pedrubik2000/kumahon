@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.mangadex
 
+import chimahon.anilist.AniListLibraryEntry
 import android.app.Application
 import coil3.network.NetworkHeaders
 import eu.kanade.tachiyomi.BuildConfig
@@ -42,7 +43,7 @@ class VolumeCovers(private val app: Application) {
      * Volume number → cover url (256 px). Cached for 30 days; [force] fetches again. Empty when MangaDex has none.
      * [rethrow]: a failed fetch throws instead of falling back to the old cache (the volume-count filler stops on it).
      */
-    suspend fun get(entry: AniListLibrary.Entry, force: Boolean = false, rethrow: Boolean = false): Map<Double, String> = withIOContext {
+    suspend fun get(entry: AniListLibraryEntry, force: Boolean = false, rethrow: Boolean = false): Map<Double, String> = withIOContext {
         val file = file(entry.mediaId)
         val cached = runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrNull()
         if (!force && cached != null && System.currentTimeMillis() - cached.fetchedAt < MAX_AGE) {
@@ -62,7 +63,7 @@ class VolumeCovers(private val app: Application) {
         }
     }
 
-    private suspend fun fetch(entry: AniListLibrary.Entry): Saved {
+    private suspend fun fetch(entry: AniListLibraryEntry): Saved {
         val mangaDexId = listOfNotNull(entry.romaji, entry.english, entry.native).distinct()
             .firstNotNullOfOrNull { title ->
                 val url = "$API/manga".toHttpUrl().newBuilder()

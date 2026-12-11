@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.data.anilist
+package chimahon.anilist
 
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
@@ -11,7 +11,6 @@ class AniListPacingTest {
 
     @Test
     fun `adopting 21 folders stays under AniList's 30 a minute`() {
-        // a bind is 2-3 requests (find the list entry, maybe its volumes again, then save): the limiter paces them
         (AniListPacing.PER_MINUTE < 30) shouldBe true
     }
 

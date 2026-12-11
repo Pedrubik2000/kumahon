@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.pace
 
+import chimahon.anilist.AniListLibraryEntry
 import android.app.Application
 import android.content.Context
 import chimahon.anilist.Cadence
@@ -224,7 +225,7 @@ object Pace {
 
     fun setCadence(key: Long, c: Cadence) = update(key) { it.copy(cadence = c) }
 
-    suspend fun detect(key: Long, entry: AniListLibrary.Entry) {
+    suspend fun detect(key: Long, entry: AniListLibraryEntry) {
         if (!PaceLogic.lookAgain(of(key), !synchronized(lookedRun) { lookedRun.add(key) })) return
         val found = runCatching { MangaUpdates().series(entry) }
         if (found.isFailure) {

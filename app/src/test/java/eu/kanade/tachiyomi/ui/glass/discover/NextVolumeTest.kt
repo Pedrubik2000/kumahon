@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.glass.discover
 
+import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.plusOrMinus
@@ -18,7 +19,7 @@ class NextVolumeTest {
         avg: Int? = null,
         mediaStatus: String = "FINISHED",
         volumes: Int? = null,
-    ) = AniListLibrary.Entry(
+    ) = AniListLibraryEntry(
         mediaId = id,
         status = status,
         score = score,

@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.natural.comparator)
     implementation(kotlinx.coroutines.core)
     implementation(kotlinx.serialization.json)
+    api(libs.okhttp.core)
+    testImplementation(kotlinx.coroutines.test)
     testImplementation(libs.org.json)
     testRuntimeOnly(libs.sqlite.jdbc)
     testImplementation(libs.junit.jupiter)
