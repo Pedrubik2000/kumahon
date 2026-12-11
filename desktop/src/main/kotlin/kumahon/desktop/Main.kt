@@ -34,7 +34,9 @@ class Backend(dir: File, model: String) {
 
 fun main() {
     val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
-    val backend = Backend(dataDir(System.getenv("APPDATA"), System.getProperty("user.home")), model)
+    val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
+    HoshiLoader.install(data)
+    val backend = Backend(data, model)
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
