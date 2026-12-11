@@ -2,8 +2,11 @@ package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
 import android.text.Html
+import chimahon.anki.AnkiCardCreator
+import chimahon.mine.MineCard
+import chimahon.mine.MineResult
 import chimahon.srs.Cards
-import chimahon.srs.SyncTrigger
+import chimahon.srs.OwnCardsTarget
 import kumahub.srs.Srs
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,12 +54,16 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
         val place = chimahon.ocr.KumapieLink.place
         val word = f["Word"].orEmpty()
         val reading = f["Reading"].orEmpty()
-        val (isNew, card) = synchronized(srs.mineLock) {
-            (Cards.find(app, word, reading) == null) to Cards.addMined(app, word, reading, f["Sentence"].orEmpty(), f["Meaning"].orEmpty(), place?.first, place?.second, image = image)
-        }
-        if (isNew) com.canopus.chimareader.data.AnkiStatsStorage.addCard(app, "manga")
-        SyncTrigger.request(app, "hachidori mine")
-        return card.note
+        val added = kotlinx.coroutines.runBlocking {
+            AnkiCardCreator.mineFor(app, "manga", syncReason = "hachidori mine").mine(
+                MineCard(word, reading, f["Sentence"].orEmpty(), place?.first, place?.second, image),
+                null,
+                OwnCardsTarget(app) { f["Meaning"].orEmpty() },
+                kumapie = false,
+                forceOpen = false,
+            )
+        } as? MineResult.Added ?: error("could not add the card")
+        return srs.card(added.id)!!.note
     }
 
     private fun problem(n: JSONObject): String? {

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
-import chimahon.anki.AnkiResult
+import chimahon.mine.MineResult
 import eu.kanade.tachiyomi.ui.glass.popup.WordMine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +21,7 @@ internal interface MineHost {
     fun toastAdded()
     fun toastExists()
     fun openCard(noteId: Long)
-    fun failed(result: AnkiResult)
+    fun failed(result: MineResult)
 }
 
 internal class WordMiner(
@@ -44,25 +44,25 @@ internal class WordMiner(
         return true
     }
 
-    private suspend fun handle(result: AnkiResult, expr: String, crop: Boolean) {
+    private suspend fun handle(result: MineResult, expr: String, crop: Boolean) {
         when (result) {
-            is AnkiResult.Success -> {
+            is MineResult.Added -> {
                 host.warnings(result.warnings)
                 host.setExisting(expr, true)
                 if (crop) {
                     if (host.isCurrent()) host.dismiss()
-                    if (!result.own) host.cropTriggered(result.noteId)
+                    if (!result.own) host.cropTriggered(result.id)
                 } else if (!result.own) {
                     host.toastAdded()
                 }
             }
-            is AnkiResult.CardExists -> {
+            is MineResult.Duplicate -> {
                 host.setExisting(expr, true)
                 host.toastExists()
             }
-            is AnkiResult.OpenCard -> {
+            is MineResult.Open -> {
                 host.setExisting(expr, true)
-                host.openCard(result.noteId)
+                host.openCard(result.id)
             }
             else -> host.failed(result)
         }
@@ -74,7 +74,7 @@ internal class WordMiner(
         optimistic: Boolean,
         forceOpen: Boolean,
         crop: Boolean,
-        write: suspend (begin: () -> Boolean) -> AnkiResult?,
+        write: suspend (begin: () -> Boolean) -> MineResult?,
     ) {
         val key = WordMine.key(expr, reading)
         val entry = if (forceOpen) null else WordMine.begin(key) { if (optimistic) host.setExisting(expr, false) }
@@ -85,15 +85,15 @@ internal class WordMiner(
         suspend fun guarded() {
             if (entry != null) entry.ran = true
             if (entry?.cancelled == true) { WordMine.drop(key, entry); return }
-            var answer: AnkiResult? = null
+            var answer: MineResult? = null
             try {
                 val written = write { entry == null || entry.start() }
                 if (written != null) withContext(main) { handle(written, expr, crop) }
                 answer = written
             } finally {
-                val ok = answer is AnkiResult.Success || answer is AnkiResult.CardExists || answer is AnkiResult.OpenCard
+                val ok = answer is MineResult.Added || answer is MineResult.Duplicate || answer is MineResult.Open
                 if (entry != null) {
-                    WordMine.finish(key, entry, ok, (answer as? AnkiResult.Success)?.ownCard)
+                    WordMine.finish(key, entry, ok, (answer as? MineResult.Added)?.undoId)
                     if (!ok && optimistic && !entry.cancelled) withContext(NonCancellable + main) {
                         host.setExisting(expr, false)
                         host.clearColours()

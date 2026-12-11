@@ -62,7 +62,7 @@ class MineTest {
             forceOpen: Boolean = false,
             target: AnkiFake = AnkiFake(anki),
         ): MineResult = runBlocking {
-            mine.mine(MineCard(word, "ねこ", "猫が好き", null, null, null), target, own, kumapie, ankiEnabled, forceOpen)
+            mine.mine(MineCard(word, "ねこ", "猫が好き", null, null, null), target.takeIf { ankiEnabled }, own, kumapie, forceOpen)
         }
     }
 
@@ -173,7 +173,7 @@ class MineTest {
     fun twoQuickTapsOnOneWordAreOneCardAndOneCount() {
         val r = Rig()
         val answers = runBlocking {
-            (1..2).map { async { r.mine.mine(MineCard("猫", "ねこ", "s", null, null, null), AnkiFake(MineResult.NotConfigured), r.own, false, true, false) } }.awaitAll()
+            (1..2).map { async { r.mine.mine(MineCard("猫", "ねこ", "s", null, null, null), AnkiFake(MineResult.NotConfigured), r.own, false, false) } }.awaitAll()
         }.map { it as Added }
         assertEquals(1, answers.count { it.fresh })
         assertEquals(1, answers.count { it.undoId != null })

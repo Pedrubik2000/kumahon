@@ -76,7 +76,7 @@ import chimahon.MediaInfo
 import chimahon.anki.AnkiCardCreator
 import chimahon.anki.AnkiMediaRequest
 import chimahon.anki.AnkiMediaWarning
-import chimahon.anki.AnkiResult
+import chimahon.mine.MineResult
 import chimahon.util.ImageEncoder
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.ui.dictionary.NativeDictionaryEntries
@@ -443,12 +443,12 @@ fun OcrLookupPopup(
             override fun toastAdded() { context.toast(MR.strings.anki_card_added) }
             override fun toastExists() { context.toast(MR.strings.anki_card_exists) }
             override fun openCard(noteId: Long) { chimahon.anki.AnkiDroidBridge(context).guiEditNote(noteId) }
-            override fun failed(result: AnkiResult) {
+            override fun failed(result: MineResult) {
                 if (glassCard) return
                 when (result) {
-                    is AnkiResult.PermissionDenied -> context.toast(MR.strings.pref_anki_permission_denied)
-                    is AnkiResult.Error -> context.toast(context.stringResource(MR.strings.anki_card_error, result.message))
-                    is AnkiResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
+                    is MineResult.Denied -> context.toast(MR.strings.pref_anki_permission_denied)
+                    is MineResult.Failed -> context.toast(context.stringResource(MR.strings.anki_card_error, result.message))
+                    is MineResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
                     else -> Unit
                 }
             }
@@ -471,33 +471,23 @@ fun OcrLookupPopup(
                     null
                 }
                 if (!begin()) return@mine null
-                val ankiResult = AnkiCardCreator.addToAnki(
-                    context = context,
-                    result = result,
-                    deck = ankiDeck,
-                    model = ankiModel,
-                    fieldMapJson = ankiFieldMap,
-                    tags = ankiTags,
-                    dupCheck = ankiDupCheck,
-                    dupScope = ankiDupScope,
-                    dupAction = ankiDupAction,
-                    sentence = miningSentence,
-                    offset = miningOffset,
-                    media = mediaInfo,
-                    glossaryIndex = glossaryIndex,
-                    screenshotBytes = encoding?.bytes,
-                    sentenceAudioBytes = sentenceAudioBytes,
-                    selection = result.matched,
-                    selectedDict = selectedDict,
-                    popupSelection = popupSelection,
-                    styles = styles,
+                val anki = if (ankiEnabled) {
+                    chimahon.anki.AnkiDroidTarget(
+                        context, result, ankiDeck, ankiModel, ankiFieldMap, ankiTags, ankiDupCheck, ankiDupScope, ankiDupAction,
+                        miningSentence, miningOffset, mediaInfo, encoding?.bytes, sentenceAudioBytes, "m4a", glossaryIndex,
+                        result.matched, selectedDict, popupSelection, styles, forceOpen, ankiSyncOnCreate, mediaRequest,
+                    )
+                } else {
+                    null
+                }
+                val ankiResult = AnkiCardCreator.mineFor(context, type, activeProfile.id, titleId).mine(
+                    chimahon.mine.MineCard(
+                        result.term.expression, result.term.reading, miningSentence, mediaInfo?.mangaTitle, mediaInfo?.chapterName, encoding?.bytes,
+                    ),
+                    anki,
+                    chimahon.srs.OwnCardsTarget(context) { AnkiCardCreator.plainMeaning(result) },
+                    kumapie = chimahon.ocr.KumapieLink.present(context),
                     forceOpen = forceOpen,
-                    type = type,
-                    syncOnCreate = ankiSyncOnCreate,
-                    profileId = activeProfile.id,
-                    titleId = titleId,
-                    mediaRequest = mediaRequest,
-                    ankiEnabled = ankiEnabled,
                 )
                 if (!shouldUseCropMode) {
                     android.util.Log.i("KumahonTiming", "mine timing ${android.os.SystemClock.elapsedRealtime() - t0} ms (${ankiResult::class.simpleName})")
