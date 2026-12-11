@@ -106,7 +106,7 @@ class DictionaryPreferences(
             readActiveId = { rawActiveProfileId().get() },
             writeActiveId = { rawActiveProfileId().set(it) },
         ).apply {
-            if (getProfiles().isEmpty()) {
+            if (getProfiles().isEmpty() && !isCorrupt()) {
                 val legacyDicts = dictionaryOrder().get()
                     .split(",")
                     .map { it.trim() }

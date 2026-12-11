@@ -46,6 +46,10 @@ object AppSettings {
         return p.copy(dictionaryOrder = all.map { it.id }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.id }.toSet())
     }
 
+    fun ankiOut(store: AnkiProfileStore, recorded: (String) -> Any?): Map<String, Any?> =
+        if (store.getProfiles().isNotEmpty()) ankiOf(store.getActiveProfile())
+        else ankiOf(AnkiProfile("", "")).keys.mapNotNull { k -> recorded(k)?.let { k to it } }.toMap()
+
     fun mainProfile(store: AnkiProfileStore): AnkiProfile = store.getProfiles().firstOrNull() ?: store.getActiveProfile()
 
     fun dictOrderOut(store: AnkiProfileStore, disk: Map<String, String>, hidden: Set<String>, recorded: String?): String =
@@ -111,7 +115,7 @@ object AppSettings {
                 (if (readable) profilesOut(profiles, disk(app), hidden(app), list) else list)?.let { DictProfiles.KEY to it },
             ).toMap()
         }
-        fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + dictValues() + mapOf(
+        fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + dictValues() + mapOf(
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
@@ -136,7 +140,7 @@ object AppSettings {
                 val anki = changes.filterKeys { it in SettingsSync.ANKI }
                 failed += anki.filterValues { it == null }.keys
                 if (anki.any { it.value != null }) {
-                    runCatching { profiles.updateProfile(withAnki(profiles.getActiveProfile(), anki)) }.onFailure { failed += anki.keys }
+                    runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
                 }
                 failed
             }

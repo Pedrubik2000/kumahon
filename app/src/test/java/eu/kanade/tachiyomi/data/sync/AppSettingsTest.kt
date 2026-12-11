@@ -213,4 +213,46 @@ class AppSettingsTest {
         ))
         assertEquals(listOf("A", "C", "B"), store.getProfiles()[0].dictionaryOrder)
     }
+
+    private fun corruptStore(): Triple<chimahon.anki.AnkiProfileStore, () -> String, () -> String> {
+        var raw = "{broken"
+        var act = "m"
+        return Triple(chimahon.anki.AnkiProfileStore({ raw }, { raw = it }, { act }, { act = it }), { raw }, { act })
+    }
+
+    @Test
+    fun `a corrupt list is told from an empty one and no write replaces it`() {
+        val (store, raw, active) = corruptStore()
+        assertEquals(true, store.isCorrupt())
+        store.migrateIfEmpty("Default", chimahon.anki.AnkiProfileStore.LegacyAnkiValues(), emptyList())
+        store.updateProfile(AnkiProfile(id = "x", name = "x"))
+        store.addProfile(AnkiProfile(id = "y", name = "y"))
+        store.edit { copy(name = "z") }
+        store.deleteProfile("y")
+        assertEquals("{broken", raw())
+        assertEquals("m", active())
+        var empty = ""
+        val fresh = chimahon.anki.AnkiProfileStore({ empty }, { empty = it }, { "" }, { })
+        assertEquals(false, fresh.isCorrupt())
+        fresh.migrateIfEmpty("Default", chimahon.anki.AnkiProfileStore.LegacyAnkiValues(), emptyList())
+        assertEquals(1, fresh.getProfiles().size)
+    }
+
+    @Test
+    fun `while the list is unreadable the anki keys go out as recorded not as a blank default`() {
+        val (store, _, _) = corruptStore()
+        val out = AppSettings.ankiOut(store) { k -> if (k == "anki_deck") "Mine" else null }
+        assertEquals(mapOf<String, Any?>("anki_deck" to "Mine"), out)
+        val (ok, _) = storeOf(AnkiProfile(id = "m", name = "Default", ankiDeck = "D"))
+        assertEquals("D", AppSettings.ankiOut(ok) { "x" }["anki_deck"])
+    }
+
+    @Test
+    fun `edit reads and writes the named or active profile in one step`() {
+        val (store, _) = storeOf(AnkiProfile(id = "m", name = "Default"), AnkiProfile(id = "o", name = "Novels"), active = "o")
+        store.edit { copy(ankiDeck = "A") }
+        store.edit("m") { copy(ankiDeck = "B") }
+        store.edit("none") { copy(ankiDeck = "C") }
+        assertEquals(listOf("B", "A"), store.getProfiles().map { it.ankiDeck })
+    }
 }

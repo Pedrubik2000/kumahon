@@ -1020,7 +1020,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                     TextButton(
                         onClick = {
                             if (newName.isNotBlank()) {
-                                profileStore.updateProfile(profile.copy(name = newName.trim()))
+                                profileStore.edit(profile.id) { copy(name = newName.trim()) }
                                 showRenameDialog = null
                             }
                         },
@@ -1128,7 +1128,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                         DropdownMenuItem(
                                             text = { Text(name) },
                                             onClick = {
-                                                profileStore.updateProfile(profileStore.getActiveProfile().copy(languageCode = code))
+                                                profileStore.edit { copy(languageCode = code) }
                                                 langExpanded = false
                                             },
                                         )
@@ -1209,7 +1209,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                     }
                     fullList.toList()
                 }
-                profileStore.updateProfile(profileStore.getActiveProfile().copy(dictionaryOrder = newOrder))
+                profileStore.edit { copy(dictionaryOrder = newOrder) }
             }
         }
 
@@ -1257,13 +1257,13 @@ object SettingsDictionaryScreen : SearchableSettings {
                             val newOrder = orderedDicts.filter { d -> d != dictName }
                             val newEnabled = enabledDicts - dictName
                             val newDisplayModes = dictionaryDisplayModes - dictName
-                            profileStore.updateProfile(
-                                profileStore.getActiveProfile().copy(
+                            profileStore.edit {
+                                copy(
                                     dictionaryOrder = newOrder,
                                     enabledDictionaries = newEnabled,
                                     dictionaryDisplayModes = newDisplayModes,
-                                ),
-                            )
+                                )
+                            }
                             loadDictionaryList(context)
                             dictToDelete = null
                         },
@@ -1456,9 +1456,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                                             DropdownMenuItem(
                                                                 text = { Text(label) },
                                                                 onClick = {
-                                                                    profileStore.updateProfile(
-                                                                        profileStore.getActiveProfile().copy(dictionaryCollapseMode = mode),
-                                                                    )
+                                                                    profileStore.edit { copy(dictionaryCollapseMode = mode) }
                                                                     collapseMenuExpanded = false
                                                                 },
                                                             )
@@ -1585,13 +1583,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                                                         DropdownMenuItem(
                                                                             text = { Text(label) },
                                                                             onClick = {
-                                                                                val currentProfile = profileStore.getActiveProfile()
-                                                                                val newModes = currentProfile.dictionaryDisplayModes + (dictName to mode)
-                                                                                profileStore.updateProfile(
-                                                                                    currentProfile.copy(
-                                                                                        dictionaryDisplayModes = newModes,
-                                                                                    ),
-                                                                                )
+                                                                                profileStore.edit { copy(dictionaryDisplayModes = dictionaryDisplayModes + (dictName to mode)) }
                                                                                 dictModeExpanded = false
                                                                             },
                                                                         )
@@ -1605,15 +1597,17 @@ object SettingsDictionaryScreen : SearchableSettings {
                                                     ) {
                                                         IconButton(
                                                             onClick = {
-                                                                val currentProfile = profileStore.getActiveProfile()
-                                                                val newEnabled = if (currentProfile.enabledDictionaries.isEmpty()) {
-                                                                    dictionaries.filter { it != dictName }.toSet()
-                                                                } else if (dictName in currentProfile.enabledDictionaries) {
-                                                                    currentProfile.enabledDictionaries - dictName
-                                                                } else {
-                                                                    currentProfile.enabledDictionaries + dictName
+                                                                profileStore.edit {
+                                                                    copy(
+                                                                        enabledDictionaries = if (enabledDictionaries.isEmpty()) {
+                                                                            dictionaries.filter { it != dictName }.toSet()
+                                                                        } else if (dictName in enabledDictionaries) {
+                                                                            enabledDictionaries - dictName
+                                                                        } else {
+                                                                            enabledDictionaries + dictName
+                                                                        },
+                                                                    )
                                                                 }
-                                                                profileStore.updateProfile(currentProfile.copy(enabledDictionaries = newEnabled))
                                                             },
                                                             modifier = Modifier.size(32.dp),
                                                         ) {
@@ -1665,7 +1659,7 @@ object SettingsDictionaryScreen : SearchableSettings {
         val activeProfile = remember(rawProfiles, rawActiveProfileId) { profileStore.getActiveProfile() }
 
         val updateProfile: (chimahon.anki.AnkiProfile.() -> chimahon.anki.AnkiProfile) -> Unit = { transform ->
-            profileStore.updateProfile(profileStore.getActiveProfile().transform())
+            profileStore.edit(transform = transform)
         }
 
         var pendingPermissionCheck by remember { mutableStateOf(false) }
@@ -1822,7 +1816,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                     }
 
                     if (detectedMap.isNotEmpty()) {
-                        profileStore.updateProfile(profileStore.getActiveProfile().copy(ankiFieldMap = org.json.JSONObject(detectedMap).toString()))
+                        profileStore.edit { copy(ankiFieldMap = org.json.JSONObject(detectedMap).toString()) }
                     }
                 }
             }
