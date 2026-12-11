@@ -99,9 +99,11 @@ object HachidoriHost {
         for (name in listOf("language.json", "transforms.json")) {
             val bytes = checkNotNull(HachidoriHost::class.java.getResourceAsStream("/hachidori/ja/$name")) { "language pack ja is missing" }.use { it.readBytes() }
             val f = File(root, "ja/$name")
-            if (!f.isFile || f.length() != bytes.size.toLong()) {
+            if (!f.isFile || !f.readBytes().contentEquals(bytes)) {
                 f.parentFile.mkdirs()
-                f.writeBytes(bytes)
+                val part = File.createTempFile("lang-", ".part", f.parentFile)
+                part.writeBytes(bytes)
+                Files.move(part.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             }
         }
         return root
@@ -119,13 +121,15 @@ object HachidoriHost {
         return Engine(client, hosting = true)
     }
 
-    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir()): EngineHost =
-        EngineHost.start(log) {
+    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir()): EngineHost {
+        val migrated = java.util.concurrent.atomic.AtomicBoolean(false)
+        return EngineHost.start(log) {
             engineFor(port) {
-                DictMigration.migrate(File(data, "hachidori/dicts"), dicts)
+                if (migrated.compareAndSet(false, true)) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
                 PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).serve(port)
             }
         }
+    }
 }
 
 fun extractNative(dir: File, resource: String, base: String, hint: String): File {

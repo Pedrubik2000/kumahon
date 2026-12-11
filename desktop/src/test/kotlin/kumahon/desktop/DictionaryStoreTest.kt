@@ -56,7 +56,6 @@ class DictionaryStoreTest {
         store.setOrder(listOf("Tiny2", "Tiny"))
         assertEquals(listOf("Tiny2", "Tiny"), store.list())
         assertEquals(listOf("Tiny2", "Tiny"), store.lookup("食べる").results.first().term.glossaries.map { it.dictName })
-        assertTrue(File(dir, "hachidori/dicts/dictionaries.json").readText().indexOf("Tiny2") < File(dir, "hachidori/dicts/dictionaries.json").readText().indexOf("\"Tiny\""))
         store.setEnabled("Tiny2", false)
         assertEquals(listOf("Tiny"), store.lookup("食べる").results.first().term.glossaries.map { it.dictName })
     }
@@ -314,5 +313,61 @@ class DictionaryStoreTest {
 
     @Test fun theStoreIsHostedInKumapiesFolder(): Unit {
         assertTrue(io.github.pedrubik2000.hachidori.PcStore.defaultDir().path.replace(File.separatorChar, '/').endsWith("kumapie/dictionaries"))
+    }
+
+    @Test fun reorderAndSwitchesWriteOnlyOurProfilesAndNeverTheSharedList(): Unit {
+        val store = HdTest.store(dir, HdTest.names("A", "B"))
+        val list = File(dir, "hachidori/dicts/dictionaries.json")
+        val before = list.readText()
+        store.setOrder(listOf("B", "A"))
+        store.setEnabled("A", false)
+        assertEquals(before, list.readText())
+        assertEquals(listOf("B"), store.list())
+        assertTrue(File(dir, "hachidori/profiles.json").readText().contains("\"B\""))
+    }
+
+    @Test fun aFailingMigrationDoesNotStopTheStoreAndRunsOnlyOncePerStart(): Unit {
+        HdTest.native()
+        val native = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test")
+        val free = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        val data = File(dir, "data")
+        File(data, "hachidori/dicts/Jit").mkdirs()
+        File(data, "hachidori/dicts/Jit/index.json").writeText("{}")
+        val shared = File(dir, "shared").apply { writeText("a file where the folder should be") }
+        val logs = mutableListOf<String>()
+        val host = HachidoriHost.start(data, free, { logs += it }, native, shared)
+        val end = System.currentTimeMillis() + 20_000
+        while (!host.ready && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertTrue(logs.any { it.startsWith("dictionary move") })
+        assertEquals(1, logs.count { it.startsWith("dictionary move") })
+    }
+
+    @Test fun theLanguagePackIsRewrittenWhenOnlyItsContentDiffers(): Unit {
+        val root = HachidoriHost.languages(dir)
+        val f = File(root, "ja/language.json")
+        val good = f.readBytes()
+        val flipped = good.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
+        f.writeBytes(flipped)
+        assertEquals(good.size, flipped.size)
+        HachidoriHost.languages(dir)
+        assertTrue(f.readBytes().contentEquals(good))
+        assertTrue(root.walkTopDown().none { it.name.endsWith(".part") })
+    }
+
+    @Test fun popupImagesComeFromTheStoresMediaCallAsDataUris(): Unit {
+        val http = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0)
+        http.createContext("/hd/media") { x ->
+            val ok = String(x.requestBody.readBytes(), Charsets.UTF_8).contains("a.png")
+            x.sendResponseHeaders(if (ok) 200 else 404, if (ok) 3L else -1L)
+            x.responseBody.use { if (ok) it.write(byteArrayOf(1, 2, 3)) }
+        }
+        http.start()
+        try {
+            val store = DictionaryStore(File(dir, "hachidori"), EngineHost.of(Engine(HdClient(http.address.port), false)))
+            fun r(glossary: String) = chimahon.LookupResult("m", "m", emptyArray(), chimahon.TermResult("m", "", "", arrayOf(chimahon.GlossaryEntry("Rich", glossary, "", "")), emptyArray(), emptyArray()), 0)
+            val uris = store.loadMedia("m", listOf(r("""{"tag":"img","path":"a.png"}"""), r("""{"tag":"img","path":"gone.png"}"""), r("""["plain"]""")))
+            assertEquals(setOf("Rich" + 0.toChar() + "a.png"), uris.keys)
+            assertEquals("data:image/png;base64,AQID", uris.values.single())
+        } finally { http.stop(0) }
     }
 }

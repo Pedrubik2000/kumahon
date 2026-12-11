@@ -84,7 +84,6 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
     @Synchronized
     fun setOrder(names: List<String>) {
         writeOrder(names, readOrder().second)
-        runCatching { engine().client.setOrder(names.filter { n -> installed().any { it.name == n } }) }
     }
 
     class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean, val title: String = name)
@@ -108,11 +107,47 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         val all = installed().map { it.name }
         if (!on && all.none { it != name && it !in disabled }) return false
         writeOrder(order + all.filter { it !in order }, if (on) disabled - name else disabled + name)
-        runCatching { engine().client.setEnabled(name, on) }
         return true
     }
 
-    override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
+    override fun loadMedia(query: String, results: List<LookupResult>): Map<String, String> {
+        val client = host.engine?.client ?: return emptyMap()
+        val wanted = linkedSetOf<Pair<String, String>>()
+        for (r in results) for (g in r.term.glossaries) for (p in imagePaths(g.glossary)) if (wanted.size < MAX_MEDIA) wanted += g.dictName to p
+        val out = LinkedHashMap<String, String>()
+        for ((dict, path) in wanted) {
+            val bytes = runCatching { client.media(dict, path) }.getOrNull()?.takeIf { it.size <= MAX_MEDIA_BYTES } ?: continue
+            val uri = "data:${mime(path)};base64," + java.util.Base64.getEncoder().encodeToString(bytes)
+            for (candidate in setOf(path, path.removePrefix("./"), path.removePrefix("/"))) out[dict + NUL + candidate] = uri
+        }
+        return out
+    }
+
+    private fun imagePaths(glossary: String): Set<String> {
+        val text = glossary.trim()
+        if (!(text.startsWith("{") || text.startsWith("[")) || !(text.contains("\"img\"") || text.contains("\"image\""))) return emptySet()
+        val found = linkedSetOf<String>()
+        fun walk(x: Any?) {
+            when (x) {
+                is JSONObject -> {
+                    if (x.optString("tag") == "img" || x.optString("type") == "image") (x.optString("path").ifBlank { x.optString("src") }).takeIf { it.isNotBlank() }?.let(found::add)
+                    x.keys().forEach { walk(x.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until x.length()) walk(x.opt(i))
+            }
+        }
+        runCatching { walk(if (text.startsWith("[")) JSONArray(text) else JSONObject(text)) }
+        return found
+    }
+
+    private fun mime(path: String) = when (path.substringAfterLast('.', "").lowercase()) {
+        "jpg", "jpeg" -> "image/jpeg"
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "svg" -> "image/svg+xml"
+        "bmp" -> "image/bmp"
+        else -> "image/png"
+    }
 
     override suspend fun checkExisting(expressions: List<String>) = emptySet<String>()
 
@@ -122,7 +157,7 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         val c = e.client
         return try {
             val have = installed().map { it.name }
-            val wanted = ordered(readOrder()).filter { it in have }
+            val wanted = ordered(readOrder(), have)
             HachidoriJson.lookup(c.lookup(query, MAX_RESULTS, SCAN_LENGTH, "ja", wanted), c.styles())
         } catch (x: java.io.IOException) {
             host.retry()
@@ -134,8 +169,7 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
 
     fun close() {}
 
-    private fun ordered(o: Pair<List<String>, Set<String>>): List<String> {
-        val all = installed().map { it.name }
+    private fun ordered(o: Pair<List<String>, Set<String>>, all: List<String> = installed().map { it.name }): List<String> {
         return (o.first.filter { it in all } + all.filter { it !in o.first }).filter { it !in o.second }
     }
 
@@ -220,6 +254,9 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         const val STARTING = "Starting the dictionary engine…"
         const val NOT_RUNNING = "The dictionary engine is not running."
         private const val MOVED = "moved"
+        private const val MAX_MEDIA = 20
+        private const val MAX_MEDIA_BYTES = 256 * 1024
+        private val NUL = 0.toChar().toString()
         const val MAX_RESULTS = 20
         const val SCAN_LENGTH = 25
         private const val LANGUAGE = """{"language":"ja"}"""
