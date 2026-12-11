@@ -637,34 +637,17 @@ object AnkiCardCreator {
             .replace(Regex("[^A-Za-z0-9]"), "")
             .ifBlank { "png" }
             .lowercase()
-        val hash = try {
-            val digest = java.security.MessageDigest.getInstance("SHA-1").digest(bytes)
-            digest.joinToString("") { "%02x".format(it) }.take(12)
-        } catch (_: Exception) {
-            System.currentTimeMillis().toString()
-        }
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }.take(12)
         return "chimahon_dict_$hash.$extension"
     }
 
     private fun generateScreenshotFilename(bytes: ByteArray): String {
-        val hash = try {
-            val md = java.security.MessageDigest.getInstance("SHA-1")
-            val digest = md.digest(bytes)
-            digest.joinToString("") { "%02x".format(it) }.take(12)
-        } catch (e: Exception) {
-            "screenshot_${System.currentTimeMillis()}"
-        }
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }.take(12)
         return "chimahon_$hash.webp"
     }
 
     private fun generateSentenceAudioFilename(bytes: ByteArray, extension: String): String {
-        val hash = try {
-            val md = java.security.MessageDigest.getInstance("SHA-1")
-            val digest = md.digest(bytes)
-            digest.joinToString("") { "%02x".format(it) }.take(12)
-        } catch (e: Exception) {
-            "audio_${System.currentTimeMillis()}"
-        }
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }.take(12)
         val safeExtension = extension
             .substringBefore('?')
             .substringAfterLast('.', extension)

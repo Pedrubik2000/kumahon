@@ -100,7 +100,7 @@ object CardFields {
         glossaryIndex: Int? = null,
         styles: List<DictionaryStyle> = emptyList(),
         exportMedia: ExportMediaContext? = null,
-        withSession: WithLookupSession = { null },
+        withSession: WithLookupSession,
     ): Map<String, String> = fieldMap.mapValues { (_, template) ->
         formatField(template, result, cloze, media, screenshotFilename, wordAudioFilename, sentenceAudioFilename, selectedDict, popupSelection, glossaryIndex, styles, exportMedia, withSession)
     }
@@ -118,7 +118,7 @@ object CardFields {
         glossaryIndex: Int?,
         styles: List<DictionaryStyle>,
         exportMedia: ExportMediaContext?,
-        withSession: WithLookupSession = { null },
+        withSession: WithLookupSession,
     ): String {
         if (template.isBlank()) return ""
         return MARKER_PATTERN.replace(template) { match ->

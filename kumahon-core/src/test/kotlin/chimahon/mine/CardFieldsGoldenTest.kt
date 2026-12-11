@@ -15,7 +15,6 @@ import java.io.File
 
 class CardFieldsGoldenTest {
 
-
     private fun fill(
         template: String,
         result: LookupResult,
@@ -184,7 +183,7 @@ class CardFieldsGoldenTest {
             out["fieldmap/$i"] = parse(j).entries.joinToString("\n") { "${it.key}=${it.value}" }
         }
         val fm = parse(fieldMaps[4])
-        out["buildFields"] = CardFields.buildFields(r, fm, cl, media, "s.webp", "w.mp3", "sa.m4a", null, null, null, emptyList(), null)
+        out["buildFields"] = CardFields.buildFields(r, fm, cl, media, "s.webp", "w.mp3", "sa.m4a", null, null, null, emptyList(), null, { null })
             .entries.joinToString("\n") { "${it.key}=${it.value}" }
 
         for ((i, g) in structured.withIndex()) {
