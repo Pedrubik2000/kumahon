@@ -37,8 +37,13 @@ class OcrFile(
 
     fun savePage(index: Int, page: OcrPageData, known: OcrFileData? = null): OcrFileData? {
         val base = known ?: load() ?: return null
-        val updated = base.copy(pages = base.pages + (index to page), order = PAGE_ORDER)
+        val updated = base.copy(pages = base.pages + (index to page))
         return if (storage.write(json.encodeToString(updated))) updated else null
+    }
+
+    fun stamp(data: OcrFileData): OcrFileData {
+        val stamped = data.copy(order = PAGE_ORDER)
+        return if (storage.write(json.encodeToString(stamped))) stamped else data
     }
 
     fun delete() = storage.delete()

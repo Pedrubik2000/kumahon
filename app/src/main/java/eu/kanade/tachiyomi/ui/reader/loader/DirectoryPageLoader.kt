@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.loader
 
-import chimahon.volume.PageNames
 import android.app.Application
+import chimahon.volume.PageNames
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage

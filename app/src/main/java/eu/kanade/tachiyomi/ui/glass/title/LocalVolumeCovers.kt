@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
-import chimahon.volume.PageNames
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import chimahon.volume.PageNames
 import eu.kanade.domain.chapter.model.toSChapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
