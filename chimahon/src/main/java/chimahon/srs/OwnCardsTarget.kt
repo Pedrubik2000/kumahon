@@ -4,27 +4,24 @@ import android.content.Context
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
 import chimahon.mine.MineTarget
-import chimahon.mine.WordLocks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kumahub.srs.Srs
 
 class OwnCardsTarget(private val context: Context, private val meaning: () -> String = { "" }) : MineTarget {
-    override suspend fun add(card: MineCard, locks: WordLocks, count: () -> Unit): MineResult =
-        locks.withLock("own\u0000${card.word}") {
-            withContext(Dispatchers.IO) {
-                val (isNew, mined) = synchronized(Cards.store(context).mineLock) {
-                    (Cards.find(context, card.word, card.reading) == null) to Cards.addMined(
-                        context, card.word, card.reading, card.sentence, meaning(), card.show, card.episode,
-                        page = null, image = card.image,
-                    )
-                }
-                if (isNew) count()
-                MineResult.Added(mined.id, isNew)
+    override suspend fun add(card: MineCard, count: () -> Unit): MineResult =
+        withContext(Dispatchers.IO) {
+            val (isNew, mined) = synchronized(Cards.store(context).mineLock) {
+                (Cards.find(context, card.word, card.reading) == null) to Cards.addMined(
+                    context, card.word, card.reading, card.sentence, meaning(), card.show, card.episode,
+                    page = null, image = card.image,
+                )
             }
+            if (isNew) count()
+            MineResult.Added(mined.id, isNew)
         }
 
-    override suspend fun delete(id: Long): Boolean? = withContext(Dispatchers.IO) {
+    suspend fun delete(id: Long): Boolean? = withContext(Dispatchers.IO) {
         runCatching {
             val store = Cards.store(context)
             val c = store.card(id)

@@ -8,7 +8,6 @@ import chimahon.mine.CardFields
 import chimahon.mine.Mine
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
-import chimahon.mine.WordLocks
 import chimahon.srs.Cards
 import chimahon.srs.OwnCardsTarget
 import kotlinx.coroutines.CancellationException
@@ -25,7 +24,6 @@ sealed class AnkiResult {
 object AnkiCardCreator {
 
     private const val TAG = "AnkiCardCreator"
-    private val locks = WordLocks()
 
     private val decksNotInAnki = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -68,7 +66,6 @@ object AnkiCardCreator {
             syncHub = { chimahon.srs.SyncTrigger.request(context, "mined") },
             syncKumapie = { Cards.later { Cards.sync(context) } },
             log = { android.util.Log.w("kumahon", it) },
-            locks = locks,
         )
         val card = MineCard(result.term.expression, result.term.reading, sentence, media?.mangaTitle, media?.chapterName, screenshotBytes)
         val answer = mine.mine(
@@ -76,7 +73,7 @@ object AnkiCardCreator {
             kumapie = chimahon.ocr.KumapieLink.present(context), ankiEnabled = ankiEnabled, forceOpen = forceOpen,
         )
         return when (answer) {
-            is MineResult.Added -> AnkiResult.Success(answer.id, anki.warnings, answer.own, answer.undo?.id)
+            is MineResult.Added -> AnkiResult.Success(answer.id, anki.warnings, answer.own, answer.undoId)
             is MineResult.Duplicate -> AnkiResult.CardExists(answer.id)
             is MineResult.Open -> AnkiResult.OpenCard(answer.id)
             is MineResult.Failed -> AnkiResult.Error(answer.message)

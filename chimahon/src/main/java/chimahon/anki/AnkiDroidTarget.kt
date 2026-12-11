@@ -14,7 +14,8 @@ import chimahon.mine.Marker
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
 import chimahon.mine.MineTarget
-import chimahon.mine.WordLocks
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import chimahon.mine.WithLookupSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+private val addLocks = List(16) { Mutex() }
 private const val TAG = "AnkiCardCreator"
 private const val TRANSPARENT_IMAGE_DATA_URI =
     "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
@@ -66,9 +68,7 @@ class AnkiDroidTarget(
     var warnings: List<AnkiMediaWarning> = emptyList()
         private set
 
-    override suspend fun delete(id: Long): Boolean? = false
-
-    override suspend fun add(card: MineCard, locks: WordLocks, count: () -> Unit): MineResult {
+    override suspend fun add(card: MineCard, count: () -> Unit): MineResult {
         android.util.Log.d(TAG, "addToAnki: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
 
         val bridge = AnkiDroidBridge(context)
@@ -113,12 +113,14 @@ class AnkiDroidTarget(
             val hasScreenshotMarker = fieldMap.values.any { it.contains("{${Marker.SCREENSHOT}}") }
 
             val lockKey = "${if (dupScope == "deck") effectiveDeck else ""}\u0000${result.term.expression}"
-            locks.withLock(lockKey) {
+            addLocks[lockKey.hashCode().ushr(1) % addLocks.size].withLock {
                 var overwriteNoteId: Long? = null
                 if (dupCheck || forceOpen) {
                     val targetDeckId = if (dupScope == "deck" && effectiveDeck.isNotBlank()) {
                         try {
                             bridge.getDeckId(effectiveDeck)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             null
                         }
@@ -394,12 +396,12 @@ class AnkiDroidTarget(
     private suspend fun resolveDictionaryMediaPlaceholders(
         fields: Map<String, String>,
         exportMedia: ExportMediaContext,
-        bridge: AnkiDroidBridge?,
+        bridge: AnkiDroidBridge,
     ): Map<String, String> = withContext(Dispatchers.IO) {
         val references = exportMedia.references
         if (references.isEmpty()) return@withContext fields
 
-        val media: List<Pair<DictionaryMediaReference, ByteArray?>> = if (bridge == null) emptyList() else Injekt.get<DictionaryRepository>().withSession { session ->
+        val media: List<Pair<DictionaryMediaReference, ByteArray?>> = Injekt.get<DictionaryRepository>().withSession { session ->
             references.map { ref ->
                 ref to session?.let { runCatching { HoshiDicts.getMediaFile(it, ref.dictionary, ref.path) }.getOrNull() }
             }
@@ -407,7 +409,7 @@ class AnkiDroidTarget(
         val replacements = linkedMapOf<String, String>()
         for (reference in references) replacements[reference.placeholder] = TRANSPARENT_IMAGE_DATA_URI
         for ((reference, bytes) in media) {
-            if (bytes != null) storeDictionaryMedia(reference, bytes, bridge!!)?.let { replacements[reference.placeholder] = it }
+            if (bytes != null) storeDictionaryMedia(reference, bytes, bridge)?.let { replacements[reference.placeholder] = it }
         }
 
         fields.mapValues { (_, value) ->
