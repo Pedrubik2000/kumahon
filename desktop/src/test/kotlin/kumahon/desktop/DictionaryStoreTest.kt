@@ -109,9 +109,9 @@ class DictionaryStoreTest {
     }
 
     private fun waitReady(h: EngineHost) {
-        val latch = java.util.concurrent.CountDownLatch(1)
-        h.whenReady { latch.countDown() }
-        assertTrue(latch.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        val until = System.currentTimeMillis() + 20_000
+        while (!h.ready && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue(h.ready)
     }
 
     @Test fun usesTheStoreThatAnswersAndStartsItsOwnOnlyWhenNothingDoes(): Unit {

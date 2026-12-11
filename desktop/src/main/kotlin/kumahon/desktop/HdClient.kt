@@ -60,16 +60,11 @@ class EngineHost private constructor(private val run: (() -> Engine)?, private v
     @Volatile var ready = false
         private set
     @Volatile var changed: () -> Unit = {}
-    private val waiting = ArrayList<() -> Unit>()
     private val running = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    fun whenReady(f: () -> Unit) {
-        val now = synchronized(this) { if (!ready) waiting += f; ready }
-        if (now) f()
-    }
 
     fun retry() {
         val r = run ?: return
+        if (engine?.hosting == true) return
         if (!running.compareAndSet(false, true)) return
         Thread {
             try {
@@ -78,8 +73,7 @@ class EngineHost private constructor(private val run: (() -> Engine)?, private v
                 log("hachidori store: $e")
             }
             running.set(false)
-            val todo = synchronized(this) { ready = true; waiting.toList().also { waiting.clear() } }
-            todo.forEach { it() }
+            ready = true
             if (engine != null) changed()
         }.apply { isDaemon = true; name = "hachidori-start"; start() }
     }
