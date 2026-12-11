@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
+import chimahon.volume.PageNames
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import eu.kanade.domain.chapter.model.toSChapter
-import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -76,13 +76,13 @@ object LocalVolumeCovers {
     /** The first page's bytes; the archive is closed before returning. */
     private fun firstImage(format: Format): ByteArray? = when (format) {
         is Format.Directory -> format.file.listFiles()
-            ?.sortedWith { f1, f2 -> f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty()) }
+            ?.sortedWith { f1, f2 -> PageNames.compare(f1.name.orEmpty(), f2.name.orEmpty()) }
             ?.find { !it.isDirectory && ImageUtil.isImage(it.name) { it.openInputStream() } }
             ?.openInputStream()?.use { it.readBytes() }
         is Format.Archive -> format.file.archiveReader(app).use { reader ->
             val entry = reader.useEntries { entries ->
                 entries
-                    .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                    .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
                     .find { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
             }
             entry?.let { e -> reader.getInputStream(e.name)?.use { it.readBytes() } }

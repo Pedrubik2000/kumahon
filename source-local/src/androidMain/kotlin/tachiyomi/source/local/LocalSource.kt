@@ -1,5 +1,6 @@
 package tachiyomi.source.local
 
+import chimahon.volume.PageNames
 import android.content.Context
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.source.Source
@@ -448,9 +449,7 @@ class LocalSource(
                 is Format.Directory -> {
                     val entry = format.file.listFiles()
                         ?.sortedWith { f1, f2 ->
-                            f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(
-                                f2.name.orEmpty(),
-                            )
+                            PageNames.compare(f1.name.orEmpty(), f2.name.orEmpty())
                         }
                         ?.find {
                             !it.isDirectory && ImageUtil.isImage(it.name) { it.openInputStream() }
@@ -462,7 +461,7 @@ class LocalSource(
                     format.file.archiveReader(context).use { reader ->
                         val entry = reader.useEntries { entries ->
                             entries
-                                .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                                .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
                                 .find { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
                         }
 

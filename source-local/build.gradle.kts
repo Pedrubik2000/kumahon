@@ -24,6 +24,7 @@ kotlin {
                 implementation(projects.core.archive)
                 implementation(projects.core.common)
                 implementation(projects.coreMetadata)
+                implementation(project(":kumahon-core"))
 
                 // Move ChapterRecognition to separate module?
                 implementation(projects.domain)
