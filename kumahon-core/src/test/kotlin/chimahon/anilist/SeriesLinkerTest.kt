@@ -24,6 +24,11 @@ class SeriesLinkerTest {
     }
 
     @Test
+    fun `a title that is all brackets still links`(): Unit = runBlocking {
+        linker(SeriesLinker.Found(3, listOf("【推しの子】"))).idFor("【推しの子】") shouldBe 3L
+    }
+
+    @Test
     fun `an AniList edition in brackets is not the plain series`(): Unit = runBlocking {
         linker(SeriesLinker.Found(9, listOf("Frieren (Colored)"))).idFor("Frieren") shouldBe null
     }

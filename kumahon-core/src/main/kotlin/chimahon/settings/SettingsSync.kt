@@ -34,7 +34,7 @@ class SettingsSync(
         for (n in names) {
             val v = json(values[key(n)])
             val was = old.optJSONObject(n)
-            out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) 0L else now()).put("by", device()))
+            out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) -1L else now()).put("by", device()))
         }
         write(out)
         return out
@@ -42,7 +42,7 @@ class SettingsSync(
 
     fun incoming(theirs: JSONObject?, values: Map<String, Any?>, apply: (Map<String, Any?>) -> Set<String> = { emptySet() }): Set<String> {
         if (theirs == null || theirs.length() == 0) return emptySet()
-        val mine = read() ?: JSONObject()
+        val mine = if (!state.exists()) JSONObject() else read() ?: return emptySet()
         val changes = LinkedHashMap<String, Any?>()
         val taken = LinkedHashMap<String, JSONObject>()
         for (n in theirs.keys()) {
@@ -73,7 +73,18 @@ class SettingsSync(
         Files.move(part.toPath(), state.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    private fun newer(a: JSONObject, b: JSONObject) = a.optLong("t").let { t -> t > b.optLong("t") || (t > 0 && t == b.optLong("t") && a.optString("by") > b.optString("by")) }
+    private fun newer(a: JSONObject, b: JSONObject): Boolean {
+        if (a.optLong("t") != b.optLong("t")) return a.optLong("t") > b.optLong("t")
+        if (blank(a) != blank(b)) return blank(b)
+        return a.optString("by") > b.optString("by")
+    }
+
+    private fun blank(e: JSONObject) = when (val v = e.opt("v")) {
+        null, JSONObject.NULL -> true
+        is String -> v.isEmpty()
+        is JSONArray -> v.length() == 0
+        else -> false
+    }
 
     private fun json(v: Any?): Any = when (v) {
         null, JSONObject.NULL -> JSONObject.NULL

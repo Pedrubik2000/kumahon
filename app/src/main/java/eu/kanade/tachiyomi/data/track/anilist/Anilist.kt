@@ -278,7 +278,8 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
             trackPreferences.anilistName().set(name) // chimahon
             saveCredentials(username.toString(), oauth.accessToken)
         } catch (e: Throwable) {
-            if (before == null) trackPreferences.trackToken(this).delete() else interceptor.setAuth(before)
+            interceptor.setAuth(before)
+            if (before == null) trackPreferences.trackToken(this).delete()
             throw e
         }
     }

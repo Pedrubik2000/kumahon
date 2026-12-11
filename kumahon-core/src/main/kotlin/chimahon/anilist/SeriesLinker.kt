@@ -7,7 +7,7 @@ class SeriesLinker(private val search: suspend (String) -> List<Found>) {
     class Found(val id: Long, val titles: List<String>)
 
     suspend fun idFor(series: String): Long? {
-        val query = BRACKETS.replace(series, " ").trim()
+        val query = BRACKETS.replace(series, " ").trim().ifEmpty { series }
         val want = SyncProtocol.normaliseTitle(query).ifEmpty { return null }
         val ids = search(query).filter { f -> f.titles.any { exact(it) == want } }.map { it.id }.distinct()
         return ids.singleOrNull()

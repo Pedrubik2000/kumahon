@@ -53,15 +53,15 @@ class SettingsSyncTest {
     }
 
     @Test
-    fun `first outgoing is time zero, later ones stamp only what changed`() {
+    fun `first outgoing is before any time, later ones stamp only what changed`() {
         val s = sync("a", "tab")
         val first = s.outgoing(mapOf("rd_token" to "k1", "anki_deck" to "Mining"))
-        first.getJSONObject("shared.rd_token").getLong("t") shouldBe 0L
+        first.getJSONObject("shared.rd_token").getLong("t") shouldBe -1L
         clock = 2_000
         val second = s.outgoing(mapOf("rd_token" to "k2", "anki_deck" to "Mining"))
         second.getJSONObject("shared.rd_token").getLong("t") shouldBe 2_000L
         second.getJSONObject("shared.rd_token").getString("by") shouldBe "tab"
-        second.getJSONObject("kumahon.anki_deck").getLong("t") shouldBe 0L
+        second.getJSONObject("kumahon.anki_deck").getLong("t") shouldBe -1L
     }
 
     @Test
@@ -96,22 +96,36 @@ class SettingsSyncTest {
     }
 
     @Test
-    fun `a reinstalled device's time zero blanks never beat time zero values`() {
+    fun `a reinstalled device takes the real first-run values and its blanks never beat them`() {
         val phone = sync("phone", "Pixel 8a")
-        phone.outgoing(mapOf("rd_token" to "real", "anki_deck" to "Mining"))
-        val fresh = wire(sync("fresh", "SM-T970").outgoing(mapOf("rd_token" to null, "anki_deck" to "")))
+        val real = wire(phone.outgoing(mapOf("rd_token" to "real", "anki_deck" to "Mining")))
+        val tablet = sync("fresh", "SM-T970")
+        val blanks = wire(tablet.outgoing(mapOf("rd_token" to null, "anki_deck" to "")))
         var applied = emptyMap<String, Any?>()
-        phone.incoming(fresh, mapOf("rd_token" to "real", "anki_deck" to "Mining")) { applied = it; emptySet() } shouldBe emptySet()
+        phone.incoming(blanks, mapOf("rd_token" to "real", "anki_deck" to "Mining")) { applied = it; emptySet() } shouldBe emptySet()
         applied shouldBe emptyMap()
+        tablet.incoming(real, mapOf("rd_token" to null, "anki_deck" to "")) { applied = it; emptySet() } shouldBe setOf("rd_token", "anki_deck")
+        applied shouldBe mapOf("rd_token" to "real", "anki_deck" to "Mining")
     }
 
     @Test
-    fun `a broken state file counts as a first run`() {
+    fun `two real first-run values settle on the same one everywhere`() {
+        val a = sync("a", "aaa")
+        val z = sync("z", "zzz")
+        val fromA = wire(a.outgoing(mapOf("anki_deck" to "A")))
+        val fromZ = wire(z.outgoing(mapOf("anki_deck" to "Z")))
+        a.incoming(fromZ, mapOf("anki_deck" to "A")) { emptySet() } shouldBe setOf("anki_deck")
+        z.incoming(fromA, mapOf("anki_deck" to "Z")) { emptySet() } shouldBe emptySet()
+    }
+
+    @Test
+    fun `a broken state file counts as a first run and takes nothing`() {
         val s = sync("a", "tab")
         s.outgoing(mapOf("rd_token" to "k"))
         File(dir, "a.json").writeText("{\"shared.rd_tok")
+        s.incoming(JSONObject().put("shared.rd_token", entry("x", 5, "pc")), mapOf("rd_token" to "k")) { emptySet() } shouldBe emptySet()
         clock = 9_000
-        s.outgoing(mapOf("rd_token" to "stale")).getJSONObject("shared.rd_token").getLong("t") shouldBe 0L
+        s.outgoing(mapOf("rd_token" to "stale")).getJSONObject("shared.rd_token").getLong("t") shouldBe -1L
     }
 
     @Test
