@@ -198,8 +198,8 @@ private fun Popup(host: LookupHost, st: LookupState) {
                 frame == null -> Text("Looking up...", color = Look.quiet)
                 frame.results.isEmpty() && host.anyDictionary -> Text("No match.", color = Look.quiet)
                 frame.results.isEmpty() -> Column {
-                    Text("No dictionaries imported yet.", color = Look.quiet)
-                    Box(Modifier.padding(top = 12.dp).height(40.dp).background(Look.softOnRaised).clickable { host.addDictionaries() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Add dictionaries", fontWeight = FontWeight.Bold) }
+                    Text("No dictionary is on yet.", color = Look.quiet)
+                    Box(Modifier.padding(top = 12.dp).height(40.dp).background(Look.softOnRaised).clickable { host.addDictionaries() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Dictionaries", fontWeight = FontWeight.Bold) }
                 }
                 else -> frame.results.forEach { r -> Entry(host, r) }
             }

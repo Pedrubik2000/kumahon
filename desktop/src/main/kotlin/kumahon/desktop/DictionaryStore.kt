@@ -46,7 +46,7 @@ class DictionaryStore(private val root: File) : LookupSource {
                 check(staged.renameTo(dest)) { "Could not place $name in $type" }
             }
             val (order, disabled) = readOrder()
-            if (name !in order) writeOrder(order + name, disabled)
+            writeOrder(if (name in order) order else order + name, disabled - name)
             return name
         } finally {
             tmp.deleteRecursively()
@@ -117,9 +117,7 @@ class DictionaryStore(private val root: File) : LookupSource {
     private fun readOrder(): Pair<List<String>, Set<String>> = runCatching {
         val j = JSONObject(orderFile.readText())
         fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
-        val order = strings(j.optJSONArray("dictionaryOrder"))
-        val legacy = strings(j.optJSONArray("enabledDictionaries")).toSet()
-        order to if (j.has("disabled")) strings(j.optJSONArray("disabled")).toSet() else if (legacy.isEmpty()) emptySet() else (order + DictionaryLayout.names(root)).filter { it !in legacy }.toSet()
+        strings(j.optJSONArray("dictionaryOrder")) to strings(j.optJSONArray("disabled")).toSet()
     }.getOrDefault(emptyList<String>() to emptySet())
 
     private fun writeOrder(order: List<String>, disabled: Set<String>) {

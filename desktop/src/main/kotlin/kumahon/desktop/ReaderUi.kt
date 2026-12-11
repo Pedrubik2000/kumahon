@@ -142,7 +142,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             onDispose { save(current); places?.flush = {} }
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
-        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.entries().any { !it.missing } }, onDictionaries) } }
+        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { k.dict.entries().any { !it.missing && it.enabled } }, onDictionaries) } }
         ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
