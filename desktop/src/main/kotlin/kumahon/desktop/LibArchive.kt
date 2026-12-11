@@ -11,6 +11,7 @@ interface ArchiveApi : Library {
     fun archive_read_new(): Pointer
     fun archive_read_support_format_rar(a: Pointer): Int
     fun archive_read_support_format_rar5(a: Pointer): Int
+    fun archive_read_support_format_zip(a: Pointer): Int
     fun archive_read_set_options(a: Pointer, options: String): Int
     fun archive_read_open_filename_w(a: Pointer, name: WString, block: Long): Int
     fun archive_read_next_header(a: Pointer, entry: PointerByReference): Int
@@ -23,7 +24,7 @@ interface ArchiveApi : Library {
     fun archive_read_free(a: Pointer): Int
 }
 
-class Extracted(val files: List<Pair<String, File>>, val cut: Boolean, val failed: List<Int>)
+class Extracted(val files: List<Pair<String, File>>, val cut: Boolean, val tooBig: Boolean, val failed: List<Int>)
 
 object LibArchive {
     var home: File = File(System.getProperty("java.io.tmpdir"), "kumahon")
@@ -46,13 +47,16 @@ object LibArchive {
 
     private fun isCut(msg: String) = msg.startsWith("Truncated") || msg == "I/O error when unstoring file"
 
-    private class Entry(val file: File?, val cut: Boolean, val failed: Boolean)
+    private class Entry(val file: File?, val cut: Boolean, val failed: Boolean, val big: Boolean)
 
-    private fun copyEntry(a: Pointer, name: String, target: File, keep: (String, ByteArray) -> Boolean): Entry {
+    private fun copyEntry(a: Pointer, name: String, target: File, room: Long, keep: (String, ByteArray) -> Boolean): Entry {
         val buf = ByteArray(65536)
         var out: java.io.OutputStream? = null
         var cut = false
         var failed = false
+        var big = false
+        var rejected = false
+        var size = 0L
         try {
             while (true) {
                 val n = api.archive_read_data(a, buf, buf.size.toLong())
@@ -64,17 +68,24 @@ object LibArchive {
                 }
                 if (out == null) {
                     if (!keep(name, buf.copyOf(minOf(n.toInt(), HEAD)))) {
+                        rejected = true
                         api.archive_read_data_skip(a)
                         break
                     }
                     out = target.outputStream()
                 }
                 out.write(buf, 0, n.toInt())
+                size += n
+                if (size > room || target.parentFile.usableSpace < MIN_FREE) {
+                    big = true
+                    break
+                }
             }
         } finally {
             out?.close()
         }
-        return Entry(target.takeIf { out != null }, cut, failed)
+        if (out == null && !rejected && keep(name, ByteArray(0))) target.createNewFile() else if (out == null) return Entry(null, cut, failed, big)
+        return Entry(target, cut, failed, big)
     }
 
     fun extract(archive: File, dir: File, keep: (String, ByteArray) -> Boolean): Extracted {
@@ -82,11 +93,13 @@ object LibArchive {
         try {
             api.archive_read_support_format_rar(a)
             api.archive_read_support_format_rar5(a)
+            api.archive_read_support_format_zip(a)
             api.archive_read_set_options(a, "hdrcharset=UTF-8")
             check(api.archive_read_open_filename_w(a, WString(archive.absolutePath), 65536) == OK) { message(a) }
             val found = ArrayList<Pair<String, File>>()
             val failed = ArrayList<Int>()
             var cut = false
+            var tooBig = false
             var total = 0L
             val entry = PointerByReference()
             while (true) {
@@ -101,7 +114,7 @@ object LibArchive {
                 val e = entry.value
                 if (api.archive_entry_filetype(e) and FILE_TYPE_MASK != REGULAR) continue
                 val name = (api.archive_entry_pathname_utf8(e) ?: api.archive_entry_pathname(e))?.getString(0, "UTF-8")?.replace('\\', '/') ?: continue
-                val got = copyEntry(a, name, File(dir, "${found.size}"), keep)
+                val got = copyEntry(a, name, File(dir, "${found.size}"), MAX_TOTAL - total, keep)
                 got.file?.let {
                     found += name to it
                     if (got.failed) failed += found.size - 1
@@ -111,12 +124,12 @@ object LibArchive {
                     cut = true
                     break
                 }
-                if (total > MAX_TOTAL || dir.usableSpace < MIN_FREE) {
-                    cut = true
+                if (got.big || total >= MAX_TOTAL || dir.usableSpace < MIN_FREE) {
+                    tooBig = true
                     break
                 }
             }
-            return Extracted(found, cut, failed)
+            return Extracted(found, cut, tooBig, failed)
         } finally {
             api.archive_read_free(a)
         }

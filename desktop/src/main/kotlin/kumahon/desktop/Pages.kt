@@ -70,6 +70,7 @@ private fun rarPages(f: File, cache: File): Pages {
         val order = PageNames.order(got.files.indices.toList()) { got.files[it].first }
         val damaged = when {
             got.cut -> "cut short: ${order.size} pages"
+            got.tooBig -> "too big: stopped at ${order.size} pages"
             got.failed.isNotEmpty() -> "damaged page ${order.indexOf(got.failed.first()) + 1}"
             else -> null
         }

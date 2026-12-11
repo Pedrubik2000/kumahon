@@ -103,6 +103,43 @@ class ReaderTest {
         }
     }
 
+    private fun stored(f: File, vararg entries: Pair<String, ByteArray>): File {
+        ZipOutputStream(f.outputStream()).use { z ->
+            for ((n, b) in entries) {
+                val e = ZipEntry(n)
+                e.method = ZipEntry.STORED
+                e.size = b.size.toLong()
+                e.compressedSize = b.size.toLong()
+                e.crc = java.util.zip.CRC32().also { it.update(b) }.value
+                z.putNextEntry(e); z.write(b); z.closeEntry()
+            }
+        }
+        return f
+    }
+
+    private val isPage = { n: String, h: ByteArray -> chimahon.volume.PageNames.isPage(n) { h } }
+
+    @Test fun emptyPageKeepsItsIndex(@TempDir dir: File): Unit {
+        val z = stored(File(dir, "e.zip"), "a.jpg" to jpg, "x.jpg" to ByteArray(0), "b.jpg" to jpg, "n.txt" to ByteArray(0))
+        val out = File(dir, "out").also { it.mkdirs() }
+        val got = LibArchive.extract(z, out, isPage)
+        assertEquals(listOf("a.jpg", "x.jpg", "b.jpg"), got.files.map { it.first })
+        assertEquals(0L, got.files[1].second.length())
+        assertTrue(!got.cut && got.failed.isEmpty())
+    }
+
+    @Test fun entryCutAtOnceIsKeptEmpty(@TempDir dir: File): Unit {
+        val big = ByteArray(200_000) { 1 }.also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte(); it[2] = 0xFF.toByte() }
+        val whole = stored(File(dir, "w.zip"), "a.jpg" to jpg, "b.jpg" to big).readBytes()
+        val cutAt = whole.size - 199_000
+        val z = File(dir, "c.zip").also { it.writeBytes(whole.copyOf(cutAt)) }
+        val out = File(dir, "out").also { it.mkdirs() }
+        val got = LibArchive.extract(z, out, isPage)
+        assertEquals(listOf("a.jpg", "b.jpg"), got.files.map { it.first })
+        assertTrue(got.cut)
+        assertEquals(0L, got.files[1].second.length())
+    }
+
     @Test fun misnamedArchivesStillOpen(@TempDir dir: File): Unit {
         val z = zip(File(dir, "a.rar"), "p1.jpg", "p2.jpg")
         openVolume(z, File(dir, "cache"))!!.use { assertEquals(2, it.count) }
