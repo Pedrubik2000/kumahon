@@ -74,6 +74,7 @@ dependencies {
     implementation(projects.i18nKmk)
     implementation(libs.unifile)
 
+    testImplementation(libs.org.json)
     testImplementation(libs.bundles.test)
     testImplementation(kotlinx.coroutines.test)
     testRuntimeOnly(libs.junit.platform.launcher)

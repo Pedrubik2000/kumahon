@@ -208,13 +208,13 @@ object AnkiCardCreator {
     /** Decks [checkExistingCards] found missing in Anki (see there). */
     private val decksNotInAnki = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    private data class DictionaryMediaReference(
+    internal data class DictionaryMediaReference(
         val dictionary: String,
         val path: String,
         val placeholder: String,
     )
 
-    private class ExportMediaContext {
+    internal class ExportMediaContext {
         private val items = linkedMapOf<Pair<String, String>, DictionaryMediaReference>()
 
         val references: List<DictionaryMediaReference>
@@ -816,7 +816,7 @@ object AnkiCardCreator {
 
     private val MARKER_PATTERN = Regex("""\{([\w\W]+?)\}""")
 
-    private fun buildFields(
+    internal fun buildFields(
         result: LookupResult,
         fieldMap: Map<String, String>,
         cloze: Cloze? = null,
@@ -833,7 +833,7 @@ object AnkiCardCreator {
         formatField(template, result, cloze, media, screenshotFilename, wordAudioFilename, sentenceAudioFilename, selectedDict, popupSelection, glossaryIndex, styles, exportMedia)
     }
 
-    private fun formatField(
+    internal fun formatField(
         template: String,
         result: LookupResult,
         cloze: Cloze?,
