@@ -13,6 +13,9 @@
 #include <vector>
 
 #include "hoshidicts/include/hoshidicts.h"
+#ifdef _WIN32
+#include "hoshidicts/src/fspath.hpp"
+#endif
 
 namespace {
     struct Slot {
@@ -454,6 +457,14 @@ Java_chimahon_HoshiDicts_getMediaFile(JNIEnv *env, jobject, jlong session,
     return result;
 }
 
+static FILE* open_rb(const std::string& path) {
+#ifdef _WIN32
+    return _wfopen(hoshi::fs_path(path).c_str(), L"rb");
+#else
+    return fopen(path.c_str(), "rb");
+#endif
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_chimahon_HoshiDicts_probeEntryTypes(JNIEnv *env, jobject, jstring dict_path) {
     auto dir = jstring_to_std_string(env, dict_path);
@@ -467,7 +478,7 @@ Java_chimahon_HoshiDicts_probeEntryTypes(JNIEnv *env, jobject, jstring dict_path
         return result;
     };
 
-    FILE* hashFile = fopen(hashPath.c_str(), "rb");
+    FILE* hashFile = open_rb(hashPath);
     if (!hashFile) return make_zeros();
 
     uint32_t capacity;
@@ -483,7 +494,7 @@ Java_chimahon_HoshiDicts_probeEntryTypes(JNIEnv *env, jobject, jstring dict_path
     }
     fclose(hashFile);
 
-    FILE* blobsFile = fopen(blobsPath.c_str(), "rb");
+    FILE* blobsFile = open_rb(blobsPath);
     if (!blobsFile) return make_zeros();
 
     fseek(blobsFile, 0, SEEK_END);

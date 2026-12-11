@@ -90,6 +90,7 @@ class DictionaryStoreTest {
         assertEquals(listOf(title), store.list())
         val hit = store.lookup("食べる").single()
         assertEquals(listOf(title), hit.term.glossaries.map { it.dictName })
+        assertTrue(chimahon.HoshiDicts.probeEntryTypes(File(dir, "dictionaries/term/$title").absolutePath).sum() > 0)
         store.remove(title)
         assertTrue(store.list().isEmpty())
     }
