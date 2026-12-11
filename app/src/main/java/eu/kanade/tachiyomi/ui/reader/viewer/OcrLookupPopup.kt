@@ -382,7 +382,7 @@ fun OcrLookupPopup(
             val fieldMap = org.json.JSONObject(ankiFieldMap)
             fieldMap.keys().asSequence().any { key ->
                 val value = fieldMap.getString(key)
-                value.contains(chimahon.anki.Marker.SCREENSHOT)
+                value.contains(chimahon.mine.Marker.SCREENSHOT)
             }
         } catch (e: Exception) {
             false
@@ -394,7 +394,7 @@ fun OcrLookupPopup(
             val fieldMap = org.json.JSONObject(ankiFieldMap)
             fieldMap.keys().asSequence().any { key ->
                 val value = fieldMap.getString(key)
-                value.contains(chimahon.anki.Marker.SENTENCE_AUDIO)
+                value.contains(chimahon.mine.Marker.SENTENCE_AUDIO)
             }
         } catch (e: Exception) {
             false

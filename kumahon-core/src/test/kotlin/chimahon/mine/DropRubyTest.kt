@@ -1,4 +1,4 @@
-package chimahon.anki
+package chimahon.mine
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

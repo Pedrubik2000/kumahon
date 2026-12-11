@@ -82,12 +82,12 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import chimahon.HoshiDicts
-import chimahon.anki.AnkiCardCreator
 import chimahon.anki.AnkiDroidBridge
 import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiScreenshotMode
 import chimahon.anki.LapisPreset
-import chimahon.anki.Marker
+import chimahon.mine.CardFields
+import chimahon.mine.Marker
 import chimahon.ocr.CropPresets
 import com.canopus.chimareader.data.FontManager
 import eu.kanade.presentation.more.settings.Preference
@@ -1704,7 +1704,7 @@ object SettingsDictionaryScreen : SearchableSettings {
         var isLoading by remember { mutableStateOf(false) }
 
         val fieldMap = remember(fieldMapJson) {
-            AnkiCardCreator.parseFieldMap(fieldMapJson)
+            CardFields.parseFieldMap(fieldMapJson)
         }
         val customFieldNames by remember(fieldMap, modelFields) {
             derivedStateOf {

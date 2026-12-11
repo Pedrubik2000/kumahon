@@ -2651,8 +2651,8 @@ class ReaderActivity : BaseActivity() {
             while (keyIterator.hasNext()) {
                 val key = keyIterator.next()
                 val value = fieldMap.getString(key)
-                logcat(LogPriority.DEBUG) { "Checking field: key=$key, value=$value, contains SCREENSHOT=${value.contains(chimahon.anki.Marker.SCREENSHOT)}" }
-                if (value.contains(chimahon.anki.Marker.SCREENSHOT)) {
+                logcat(LogPriority.DEBUG) { "Checking field: key=$key, value=$value, contains SCREENSHOT=${value.contains(chimahon.mine.Marker.SCREENSHOT)}" }
+                if (value.contains(chimahon.mine.Marker.SCREENSHOT)) {
                     fields[key] = "<img src=\"$filename\">"
                     logcat(LogPriority.DEBUG) { "Added screenshot field: key=$key, imgTag=<img src=\"$filename\">" }
                 }

@@ -1,5 +1,6 @@
 package chimahon.anki
 
+import chimahon.mine.Marker
 import org.json.JSONObject
 
 object LapisPreset {
