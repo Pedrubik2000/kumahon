@@ -62,7 +62,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.reader.glass.paceAt
 import eu.kanade.presentation.reader.glass.rememberPaceNow
 import eu.kanade.tachiyomi.data.pace.Pace
-import eu.kanade.tachiyomi.data.pace.PaceLogic
+import chimahon.anilist.PaceLogic
 import eu.kanade.tachiyomi.ui.glass.HomeSort
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt

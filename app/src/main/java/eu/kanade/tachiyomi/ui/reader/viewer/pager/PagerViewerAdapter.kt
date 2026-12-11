@@ -126,7 +126,7 @@ class PagerViewerAdapter(
 
         val stop = paceNext?.takeIf { it.from == chapters.currChapter }
             ?: ChapterTransition.Next(chapters.currChapter, null).also { paceNext = it }
-        val cut = eu.kanade.tachiyomi.data.pace.PaceLogic.cut(newItems, { it is ReaderPage && viewer.activity.viewModel.paceBlocks(it) }, stop)
+        val cut = chimahon.anilist.PaceLogic.cut(newItems, { it is ReaderPage && viewer.activity.viewModel.paceBlocks(it) }, stop)
         paceCut = cut != null
         if (cut != null) {
             newItems.clear()

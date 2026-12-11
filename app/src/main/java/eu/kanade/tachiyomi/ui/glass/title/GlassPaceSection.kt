@@ -33,11 +33,11 @@ import eu.kanade.presentation.reader.glass.PaceNotes
 import eu.kanade.presentation.reader.glass.paceAt
 import eu.kanade.presentation.reader.glass.rememberPaceNow
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
-import eu.kanade.tachiyomi.data.pace.Cadence
+import chimahon.anilist.Cadence
 import eu.kanade.tachiyomi.data.pace.Pace
-import eu.kanade.tachiyomi.data.pace.PaceLogic
-import eu.kanade.tachiyomi.data.pace.PaceState
-import eu.kanade.tachiyomi.data.pace.Speed
+import chimahon.anilist.PaceLogic
+import chimahon.anilist.PaceState
+import chimahon.anilist.Speed
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

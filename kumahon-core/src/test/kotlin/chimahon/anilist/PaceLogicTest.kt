@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.data.pace
+package chimahon.anilist
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
