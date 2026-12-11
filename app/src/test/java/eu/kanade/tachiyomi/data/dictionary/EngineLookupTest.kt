@@ -96,11 +96,12 @@ class EngineLookupTest {
     }
 
     @Test
-    fun `media bytes come from hdw_media and hdw_media_data and reach the repository's data uris`() {
-        val b = Fake(mutableMapOf("hdw_media" to "3", "hdw_media_data" to "ÿ"))
+    fun `media bytes come from one hdw_media_bytes call and reach the repository's data uris`() {
+        val b = Fake(mutableMapOf("hdw_media_bytes" to "\u0001\u0002\u00ff"))
         val e = EngineLookup(b, hosting = false, pack)
         assertEquals(listOf<Byte>(1, 2, -1), e.mediaFile("Rich", "a.png")!!.toList())
-        assertNull(EngineLookup(Fake(mutableMapOf("hdw_media" to "0")), false, pack).mediaFile("Rich", "a.png"))
+        assertEquals(listOf("hdw_media_bytes"), b.calls)
+        assertNull(EngineLookup(Fake(mutableMapOf("hdw_media_bytes" to "")), false, pack).mediaFile("Rich", "a.png"))
         val repo = DictionaryRepository(null)
         repo.engine = object : LookupEngine {
             override fun lookup(query: String, languageCode: String) = LookupResult2(emptyList(), emptyList(), emptyMap(), "from engine")

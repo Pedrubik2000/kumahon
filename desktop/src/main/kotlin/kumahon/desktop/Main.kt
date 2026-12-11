@@ -32,7 +32,7 @@ fun firstGoodInterval(): Int {
 }
 
 /** One store and one sync per process, in [dir] (`srs\ja.db`, `peer.properties`); [model] = this computer's name. */
-class Backend(private val dir: File, model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "hachidori"), HachidoriHost.start(dir), File(dir, "dictionaries"))) {
+class Backend(private val dir: File, model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "hachidori"), HachidoriHost.start(dir), File(dir, "dictionaries"), File(dir, "hachidori/dicts"))) {
     val srs = Srs(JdbcSqlDb(File(dir, "srs/ja.db").also { it.parentFile.mkdirs() }), model)
     val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
     val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() }, dictionaries = dict)

@@ -4,6 +4,7 @@ import chimahon.LookupEngine
 import chimahon.LookupResult2
 import chimahon.lookup.HachidoriJson
 import io.github.pedrubik2000.hachidori.DictionaryBackend
+import io.github.pedrubik2000.hachidori.MEDIA_BYTES
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -105,10 +106,8 @@ class EngineLookup(
         if (json.startsWith(ERROR)) null else HachidoriJson.kanji(json)
     }
 
-    override fun mediaFile(dictName: String, path: String): ByteArray? = guarded({ null }) {
-        val size = backend.call("hdw_media", args(dictName, path)).toIntOrNull() ?: 0
-        if (size > 0) backend.call("hdw_media_data", "[]").toByteArray(Charsets.ISO_8859_1) else null
-    }
+    override fun mediaFile(dictName: String, path: String): ByteArray? =
+        backend.call(MEDIA_BYTES, args(dictName, path)).takeIf { it.isNotEmpty() && !it.startsWith(ERROR) }?.toByteArray(Charsets.ISO_8859_1)
 
     companion object {
         const val ERROR = "!native-error:"
