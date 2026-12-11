@@ -328,7 +328,6 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
      */
     private suspend fun isLocalVolumes(track: Track) = getManga.await(track.manga_id)?.source == LocalSource.ID
 
-
     suspend fun findWithVolumes(track: Track): Pair<Track, Int>? = api.findLibMangaWithVolumes(track, getUsername().toInt())
 
     suspend fun writeVolumes(track: Track, volume: Int): Track = api.updateLibManga(track, progressVolumes = volume)

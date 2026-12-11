@@ -14,7 +14,6 @@ import tachiyomi.domain.track.model.Track as DomainTrack
 
 class AnilistApi(private val core: AniListClient) {
 
-
     suspend fun addLibManga(track: Track, progressVolumes: Int? = null): Track {
         track.library_id = core.addLibManga(
             mediaId = track.remote_id,
@@ -39,7 +38,6 @@ class AnilistApi(private val core: AniListClient) {
         )
         return track
     }
-
 
     suspend fun deleteLibManga(track: DomainTrack) = core.deleteLibManga(track.libraryId)
 
@@ -87,8 +85,6 @@ class AnilistApi(private val core: AniListClient) {
     companion object {
         private const val CLIENT_ID = "16801"
         private const val BASE_URL = "https://anilist.co/api/v2/"
-
-        
 
         fun authUrl(): Uri = "${BASE_URL}oauth/authorize".toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)
