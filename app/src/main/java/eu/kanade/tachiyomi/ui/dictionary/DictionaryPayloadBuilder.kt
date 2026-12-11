@@ -15,9 +15,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
 
-/** Represents one entry in the scrollable lookup-history tab bar shown inside the WebView. */
-data class TabInfo(val label: String, val active: Boolean)
-
 internal fun orderLookupResultsForDisplay(
     results: List<LookupResult>,
     profile: AnkiProfile,

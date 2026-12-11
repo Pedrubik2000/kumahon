@@ -61,3 +61,10 @@ data class LookupResult(
     val term: TermResult,
     val preprocessorSteps: Int,
 )
+
+data class LookupResult2(
+    val results: List<LookupResult>,
+    val styles: List<DictionaryStyle>,
+    val mediaDataUris: Map<String, String>,
+    val error: String?,
+)

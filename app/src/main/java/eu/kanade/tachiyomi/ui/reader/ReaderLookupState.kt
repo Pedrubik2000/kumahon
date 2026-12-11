@@ -18,7 +18,7 @@ data class OcrPopupState(
     val activeProfile: chimahon.anki.AnkiProfile,
     val mediaInfo: chimahon.MediaInfo? = null,
     val sourcePage: ReaderPage? = null,
-    val deferredLookup: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>? = null,
+    val deferredLookup: kotlinx.coroutines.Deferred<chimahon.LookupResult2>? = null,
 )
 
 internal data class OcrSelectionPanelState(

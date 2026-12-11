@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.ui.reader.viewer
+package chimahon.lookup
 
 import eu.kanade.tachiyomi.ui.dictionary.TabInfo
 import io.kotest.matchers.shouldBe

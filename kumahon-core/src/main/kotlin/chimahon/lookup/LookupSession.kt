@@ -1,12 +1,7 @@
-package eu.kanade.tachiyomi.ui.reader.viewer
+package chimahon.lookup
 
-import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import chimahon.DictionaryRepository
 import chimahon.LookupResult
+import chimahon.LookupResult2
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -14,17 +9,20 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-internal interface LookupSource {
-    fun lookup(query: String): DictionaryRepository.LookupResult2
+interface LookupSource {
+    fun lookup(query: String): LookupResult2
     fun loadMedia(query: String, results: List<LookupResult>): Map<String, String>
     suspend fun checkExisting(expressions: List<String>): Set<String>
 }
 
-internal class LookupEnv(
+class LookupEnv(
     val source: LookupSource,
     val ankiEnabled: Boolean,
     val order: (List<LookupResult>) -> List<LookupResult>,
@@ -32,18 +30,39 @@ internal class LookupEnv(
     val onStart: () -> Unit,
 )
 
-internal class LookupSession(
+data class LookupState(
+    val stack: LookupStack = LookupStack(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val lookupGeneration: Int = 0,
+)
+
+class LookupSession(
     private val scope: CoroutineScope,
     initialLoading: Boolean,
+    private val main: CoroutineDispatcher,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val main: CoroutineDispatcher = Dispatchers.Main,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    private val log: (tag: String, message: String) -> Unit = { _, _ -> },
 ) {
-    var stack by mutableStateOf(LookupStack())
-    var isLoading by mutableStateOf(initialLoading)
-    var errorMessage by mutableStateOf<String?>(null)
-    var lookupGeneration by mutableIntStateOf(0)
-    var lastRenderedLookupGeneration by mutableIntStateOf(-1)
+    private val mutable = MutableStateFlow(LookupState(isLoading = initialLoading))
+    val state: StateFlow<LookupState> = mutable
+
+    var stack: LookupStack
+        get() = mutable.value.stack
+        set(v) = mutable.update { it.copy(stack = v) }
+    var isLoading: Boolean
+        get() = mutable.value.isLoading
+        set(v) = mutable.update { it.copy(isLoading = v) }
+    var errorMessage: String?
+        get() = mutable.value.errorMessage
+        set(v) = mutable.update { it.copy(errorMessage = v) }
+    var lookupGeneration: Int
+        get() = mutable.value.lookupGeneration
+        set(v) = mutable.update { it.copy(lookupGeneration = v) }
+    var lastRenderedLookupGeneration: Int = -1
+
+    private fun now() = System.nanoTime() / 1_000_000
 
     fun reset() {
         stack = LookupStack()
@@ -76,7 +95,7 @@ internal class LookupSession(
         isRecursive: Boolean = false,
         sentenceContext: String,
         sentenceOffsetContext: Int,
-        deferredResult: Deferred<DictionaryRepository.LookupResult2>? = null,
+        deferredResult: Deferred<LookupResult2>? = null,
         entryJsons: List<String>? = null,
     ) {
         if (entryJsons != null) {
@@ -109,7 +128,7 @@ internal class LookupSession(
         env.onStart()
         val shouldShowLoading = !isRecursive && lastRenderedLookupGeneration < 0
 
-        fun handleResult(result: DictionaryRepository.LookupResult2, orderedResults: List<LookupResult>, phaseStart: Long) {
+        fun handleResult(result: LookupResult2, orderedResults: List<LookupResult>, phaseStart: Long) {
             if (generation != lookupGeneration) return
             if (isRecursive && result.results.isEmpty()) {
                 if (shouldShowLoading) isLoading = false
@@ -149,9 +168,9 @@ internal class LookupSession(
                     val existing = env.source.checkExisting(uniqueExpressions)
                     withContext(main) {
                         patch(frame.id) { it.copy(existingExpressions = existing) }
-                        Log.i(
+                        log(
                             "DictionaryPopup",
-                            "anki_check_ms=${android.os.SystemClock.elapsedRealtime() - phaseStart} expressions=${uniqueExpressions.size}",
+                            "anki_check_ms=${now() - phaseStart} expressions=${uniqueExpressions.size}",
                         )
                     }
                 }
@@ -169,7 +188,7 @@ internal class LookupSession(
 
         val deferred = deferredResult ?: if (isRecursive) {
             val result = runCatching { env.source.lookup(finalQuery) }.getOrElse {
-                DictionaryRepository.LookupResult2(
+                LookupResult2(
                     results = emptyList(),
                     styles = emptyList(),
                     mediaDataUris = emptyMap(),
@@ -177,13 +196,13 @@ internal class LookupSession(
                 )
             }
             val orderedResults = env.order(result.results)
-            handleResult(result, orderedResults, android.os.SystemClock.elapsedRealtime())
+            handleResult(result, orderedResults, now())
             return
         } else {
             scope.async(io) {
-                val t0 = android.os.SystemClock.elapsedRealtime()
+                val t0 = now()
                 env.source.lookup(finalQuery)
-                    .also { Log.i("KumahonTiming", "lookup timing ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+                    .also { log("KumahonTiming", "lookup timing ${now() - t0} ms") }
             }
         }
 
@@ -193,7 +212,7 @@ internal class LookupSession(
                     isLoading = true
                 }
                 errorMessage = null
-                val phaseStart = android.os.SystemClock.elapsedRealtime()
+                val phaseStart = now()
                 try {
                     val result = deferred.await()
                     val orderedResults = withContext(compute) { env.order(result.results) }
@@ -207,7 +226,7 @@ internal class LookupSession(
             }
         } else {
             errorMessage = null
-            val phaseStart = android.os.SystemClock.elapsedRealtime()
+            val phaseStart = now()
             try {
                 @OptIn(ExperimentalCoroutinesApi::class)
                 val result = deferred.getCompleted()

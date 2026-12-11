@@ -21,7 +21,7 @@ class SpanishFixtureTest {
         try {
             store.import(File(zips, "JMdict_spanish.zip"))
             store.import(File(zips, "sankoku8-opus-es-jp.zip"))
-            fun trees(vararg words: String) = words.flatMap { store.lookup(it) }.flatMap { r -> r.term.glossaries.map { GlossaryTree.parse(it.glossary) } }
+            fun trees(vararg words: String) = words.flatMap { store.lookup(it).results }.flatMap { r -> r.term.glossaries.map { GlossaryTree.parse(it.glossary) } }
             fun expected(name: String) = GlossaryTree.parse(File(gloss, "$name.json").readText())
             val shimeru = trees("締める", "絞める", "閉める", "占める", "締め")
             val results = listOf(

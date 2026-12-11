@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +74,10 @@ import androidx.compose.ui.window.PopupProperties
 import chimahon.DictionaryRepository
 import chimahon.LookupResult
 import chimahon.MediaInfo
+import chimahon.lookup.LookupEnv
+import chimahon.lookup.LookupSession
+import chimahon.lookup.LookupSource
+import chimahon.lookup.LookupStack
 import chimahon.anki.AnkiCardCreator
 import chimahon.anki.AnkiMediaRequest
 import chimahon.anki.AnkiMediaWarning
@@ -120,7 +125,7 @@ private data class RecursivePopupRequest(
     val tapY: Float? = null,
     val anchorWidth: Float = 0f,
     val anchorHeight: Float = 0f,
-    val deferredResult: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>,
+    val deferredResult: kotlinx.coroutines.Deferred<chimahon.LookupResult2>,
     val entryJsons: List<String>? = null,
 )
 
@@ -149,7 +154,7 @@ fun OcrLookupPopup(
     onMiningBusy: () -> Unit = {},
     onAnkiMediaWarnings: (List<AnkiMediaWarning>) -> Unit = {},
     onCropTriggered: ((Long, Int?) -> Unit)? = null,
-    initialLookupDeferred: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>? = null,
+    initialLookupDeferred: kotlinx.coroutines.Deferred<chimahon.LookupResult2>? = null,
     initialEntryJsons: List<String>? = null,
     usePopup: Boolean = true,
     onTermMatched: ((Int, Int) -> Unit)? = null,
@@ -165,8 +170,9 @@ fun OcrLookupPopup(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val session = remember { LookupSession(scope, initialLookupDeferred?.isCompleted != true) }
-    val lookupStackState = session.stack
+    val session = remember { LookupSession(scope, initialLookupDeferred?.isCompleted != true, main = kotlinx.coroutines.Dispatchers.Main, log = { tag, message -> android.util.Log.i(tag, message) }) }
+    val lookupState by session.state.collectAsState()
+    val lookupStackState = lookupState.stack
     val currentFrame = lookupStackState.currentFrame
     val results = currentFrame?.results ?: emptyList()
     val styles = currentFrame?.styles ?: emptyList()
@@ -249,9 +255,9 @@ fun OcrLookupPopup(
     val rootDone = lookupStackState.stack.firstOrNull()?.query == lookupString
     val status = when {
         !glass || !visible -> null
-        session.errorMessage != null -> LookupStatus.Error
-        slowLookup && (session.isLoading || !rootDone) -> LookupStatus.Loading
-        rootDone && !session.isLoading && results.isEmpty() && currentFrame?.entryJsons == null -> LookupStatus.Empty
+        lookupState.errorMessage != null -> LookupStatus.Error
+        slowLookup && (lookupState.isLoading || !rootDone) -> LookupStatus.Loading
+        rootDone && !lookupState.isLoading && results.isEmpty() && currentFrame?.entryJsons == null -> LookupStatus.Empty
         else -> null
     }
     val quickCard = remember(results.firstOrNull(), quickPick, glassCard, quickCardPref, status) {
@@ -305,7 +311,7 @@ fun OcrLookupPopup(
         isRecursive: Boolean = false,
         sentenceContext: String = fullText,
         sentenceOffsetContext: Int = charOffset,
-        deferredResult: kotlinx.coroutines.Deferred<chimahon.DictionaryRepository.LookupResult2>? = null,
+        deferredResult: kotlinx.coroutines.Deferred<chimahon.LookupResult2>? = null,
         entryJsons: List<String>? = null,
     ) {
         val source = object : LookupSource {
@@ -668,7 +674,7 @@ fun OcrLookupPopup(
             } ?: emptyList()
             if (recursiveNavMode == "popup") {
                 val resolvedResult = CompletableDeferred(
-                    chimahon.DictionaryRepository.LookupResult2(
+                    chimahon.LookupResult2(
                         results = emptyList(),
                         styles = emptyList(),
                         mediaDataUris = emptyMap(),
@@ -700,7 +706,7 @@ fun OcrLookupPopup(
                 val result = runCatching {
                     repository.lookup(cleanQuery, termPaths, activeProfile.languageCode)
                 }.getOrElse {
-                    chimahon.DictionaryRepository.LookupResult2(
+                    chimahon.LookupResult2(
                         results = emptyList(),
                         styles = emptyList(),
                         mediaDataUris = emptyMap(),
@@ -711,7 +717,7 @@ fun OcrLookupPopup(
                 val matched = orderedResults.firstOrNull()?.matched
                 if (!matched.isNullOrBlank()) {
                     val resolvedResult = CompletableDeferred(
-                        chimahon.DictionaryRepository.LookupResult2(
+                        chimahon.LookupResult2(
                             results = orderedResults,
                             styles = result.styles,
                             mediaDataUris = result.mediaDataUris,
@@ -926,7 +932,7 @@ fun OcrLookupPopup(
             modifier = modifier
                 .width(actualWidthDp)
                 .height(actualHeightDp)
-                .alpha(if (!quickMeasuring && (showQuick || status != null || contentReady || session.isLoading || session.errorMessage != null)) 1f else 0f)
+                .alpha(if (!quickMeasuring && (showQuick || status != null || contentReady || lookupState.isLoading || lookupState.errorMessage != null)) 1f else 0f)
                 .pointerInput(Unit) {
                     if (!popupSwipeToDismissPref) return@pointerInput
                     awaitPointerEventScope {
@@ -983,7 +989,7 @@ fun OcrLookupPopup(
                         controller = entries,
                         profile = activeProfile,
                         existingExpressions = existingExpressions,
-                        placeholder = if (session.isLoading || currentFrame == null) "" else "No results found",
+                        placeholder = if (lookupState.isLoading || currentFrame == null) "" else "No results found",
                         cardOwnsFirst = glassCard,
                         wordAudioEnabled = wordAudioEnabled,
                         // Suppress autoplay when the popup is hidden (warm popup still in composition).
@@ -993,7 +999,7 @@ fun OcrLookupPopup(
                         showPitchNumber = showPitchNumber,
                         showPitchText = showPitchText,
                         aiSense = !glass,
-                        readyKey = session.lookupGeneration to session.isLoading,
+                        readyKey = lookupState.lookupGeneration to lookupState.isLoading,
                         onAnki = onAnkiLookup ?: { _, _, _, _, _ -> },
                         onLookup = { word, x, y, sentence, offset, type -> onRecursiveLookup(word, sentence, offset, x, y, type) },
                         onReady = {
@@ -1007,9 +1013,9 @@ fun OcrLookupPopup(
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    if (session.errorMessage != null) {
+                    if (lookupState.errorMessage != null) {
                         Text(
-                            text = session.errorMessage!!,
+                            text = lookupState.errorMessage!!,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(16.dp).align(Alignment.Center),
                         )
@@ -1105,7 +1111,7 @@ fun OcrLookupPopup(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (visible && !quickMeasuring && (showQuick || status != null || contentReady || session.isLoading || session.errorMessage != null)) 1f else 0f)
+                .alpha(if (visible && !quickMeasuring && (showQuick || status != null || contentReady || lookupState.isLoading || lookupState.errorMessage != null)) 1f else 0f)
                 .offset(
                     x = with(LocalDensity.current) { if (visible) layoutResult.x.toDp() else hideOffset },
                     y = with(LocalDensity.current) { if (visible) layoutResult.y.toDp() else hideOffset },

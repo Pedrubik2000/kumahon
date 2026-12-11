@@ -1,11 +1,11 @@
-package eu.kanade.tachiyomi.ui.reader.viewer
+package chimahon.lookup
 
 import chimahon.DictionaryStyle
 import chimahon.LookupResult
 import eu.kanade.tachiyomi.ui.dictionary.TabInfo
 import java.util.UUID
 
-internal data class LookupFrame(
+data class LookupFrame(
     val id: String = UUID.randomUUID().toString(),
     val query: String,
     val sentence: String,
@@ -17,7 +17,7 @@ internal data class LookupFrame(
     val entryJsons: List<String>? = null,
 )
 
-internal data class LookupStack(
+data class LookupStack(
     val stack: List<LookupFrame> = emptyList(),
     val activeIndex: Int = 0,
 ) {

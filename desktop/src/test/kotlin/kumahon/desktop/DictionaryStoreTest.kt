@@ -28,34 +28,44 @@ class DictionaryStoreTest {
     @Test fun importsListsAndDeinflects(): Unit {
         assertEquals("Tiny", store.import(zip("tiny-yomitan.zip")))
         assertEquals(listOf("Tiny"), store.list())
-        val r = store.lookup("食べた").first()
+        val r = store.lookup("食べた").results.first()
         assertEquals("食べる", r.deinflected)
-        assertEquals("見る", store.lookup("見られる").first().term.expression)
-        assertTrue(store.lookup("zzz").isEmpty())
+        assertEquals("見る", store.lookup("見られる").results.first().term.expression)
+        assertTrue(store.lookup("zzz").results.isEmpty())
+    }
+
+    @Test fun answersThroughTheLookupPort(): Unit {
+        store.import(zip("tiny-yomitan.zip"))
+        val source: chimahon.lookup.LookupSource = store
+        val answer = source.lookup("食べた")
+        assertEquals("食べる", answer.results.first().deinflected)
+        assertEquals(null, answer.error)
+        assertTrue(source.lookup("zzz").results.isEmpty())
+        assertTrue(source.loadMedia("食べた", answer.results).isEmpty())
     }
 
     @Test fun removeAndReimportLeaveNoLockedFile(): Unit {
         store.import(zip("tiny-yomitan.zip"))
-        assertEquals(1, store.lookup("走った").size)
+        assertEquals(1, store.lookup("走った").results.size)
         store.remove("Tiny")
         assertTrue(store.list().isEmpty())
         assertTrue(!File(dir, "dictionaries/term/Tiny").exists())
-        assertTrue(store.lookup("走った").isEmpty())
+        assertTrue(store.lookup("走った").results.isEmpty())
         store.import(zip("tiny-yomitan.zip"))
-        assertEquals(1, store.lookup("走った").size)
+        assertEquals(1, store.lookup("走った").results.size)
         store.import(zip("tiny-yomitan.zip"))
         assertEquals(listOf("Tiny"), store.list())
-        assertEquals(1, store.lookup("走った").size)
+        assertEquals(1, store.lookup("走った").results.size)
     }
 
     @Test fun orderDecidesWhichGlossaryComesFirst(): Unit {
         store.import(zip("tiny-yomitan.zip"))
         store.import(zip("tiny2-yomitan.zip"))
         assertEquals(listOf("Tiny", "Tiny2"), store.list())
-        assertEquals(listOf("Tiny", "Tiny2"), store.lookup("食べる").first().term.glossaries.map { it.dictName })
+        assertEquals(listOf("Tiny", "Tiny2"), store.lookup("食べる").results.first().term.glossaries.map { it.dictName })
         store.setOrder(listOf("Tiny2", "Tiny"))
         assertEquals(listOf("Tiny2", "Tiny"), store.list())
-        assertEquals(listOf("Tiny2", "Tiny"), store.lookup("食べる").first().term.glossaries.map { it.dictName })
+        assertEquals(listOf("Tiny2", "Tiny"), store.lookup("食べる").results.first().term.glossaries.map { it.dictName })
         val again = DictionaryStore(File(dir, "dictionaries"))
         try {
             assertEquals(listOf("Tiny2", "Tiny"), again.list())
@@ -79,7 +89,7 @@ class DictionaryStoreTest {
         }
         assertEquals("a_b", store.import(zipTitled("a:b")))
         assertEquals(listOf("a_b"), store.list())
-        assertEquals(1, store.lookup("食べる").size)
+        assertEquals(1, store.lookup("食べる").results.size)
         assertTrue(File(dir, "dictionaries/term/a_b").isDirectory)
         assertTrue(dir.listFiles()!!.all { it.name.endsWith(".zip") || it.name == "dictionaries" })
     }
@@ -88,7 +98,7 @@ class DictionaryStoreTest {
         val title = "辞書テスト㋕"
         assertEquals(title, store.import(zipTitled(title)))
         assertEquals(listOf(title), store.list())
-        val hit = store.lookup("食べる").single()
+        val hit = store.lookup("食べる").results.single()
         assertEquals(listOf(title), hit.term.glossaries.map { it.dictName })
         assertTrue(chimahon.HoshiDicts.probeEntryTypes(File(dir, "dictionaries/term/$title").absolutePath).sum() > 0)
         store.remove(title)

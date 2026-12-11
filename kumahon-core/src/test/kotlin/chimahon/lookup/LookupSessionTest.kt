@@ -1,10 +1,9 @@
-package eu.kanade.tachiyomi.ui.reader.viewer
+package chimahon.lookup
 
-import chimahon.DictionaryRepository
+import chimahon.LookupResult2
 import chimahon.LookupResult
+import chimahon.TermResult
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -14,15 +13,18 @@ import org.junit.jupiter.api.Test
 
 class LookupSessionTest {
 
-    private fun hit(expression: String): LookupResult = mockk(relaxed = true) {
-        every { matched } returns expression
-        every { term.expression } returns expression
-    }
+    private fun hit(expression: String) = LookupResult(
+        expression,
+        expression,
+        emptyArray(),
+        TermResult(expression, "", "", emptyArray(), emptyArray(), emptyArray()),
+        0,
+    )
 
     private fun result(vararg expressions: String) =
-        DictionaryRepository.LookupResult2(expressions.map(::hit), emptyList(), emptyMap(), null)
+        LookupResult2(expressions.map(::hit), emptyList(), emptyMap(), null)
 
-    private class FakeSource(val answer: (String) -> DictionaryRepository.LookupResult2) : LookupSource {
+    private class FakeSource(val answer: (String) -> LookupResult2) : LookupSource {
         val queries = mutableListOf<String>()
         override fun lookup(query: String) = answer(query).also { queries += query }
         override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
@@ -52,7 +54,7 @@ class LookupSessionTest {
     @Test
     fun `a newer lookup drops the older result`() = runTest {
         val s = session()
-        val slow = CompletableDeferred<DictionaryRepository.LookupResult2>()
+        val slow = CompletableDeferred<LookupResult2>()
         val e = env(FakeSource { result(it) })
         s.push("古い", e, sentenceContext = "", sentenceOffsetContext = 0, deferredResult = slow)
         s.push("新しい", e, sentenceContext = "", sentenceOffsetContext = 0)
@@ -90,6 +92,50 @@ class LookupSessionTest {
         s.push("給食", env(FakeSource { result("給食") }, anki = true), sentenceContext = "", sentenceOffsetContext = 0)
         testScheduler.advanceUntilIdle()
         s.stack.currentFrame?.existingExpressions shouldBe setOf("給食")
+    }
+
+    @Test
+    fun `a failing lookup sets the error and stops loading`(): Unit = runTest {
+        val s = session()
+        val failed = CompletableDeferred<LookupResult2>().apply { completeExceptionally(IllegalStateException("no dictionary")) }
+        s.push("給食", env(FakeSource { result() }), sentenceContext = "", sentenceOffsetContext = 0, deferredResult = failed)
+        testScheduler.advanceUntilIdle()
+        s.errorMessage shouldBe "no dictionary"
+        s.isLoading shouldBe false
+        s.stack.stack.size shouldBe 0
+    }
+
+    @Test
+    fun `a recursive lookup that fails is dropped without an error`(): Unit = runTest {
+        val s = session()
+        s.push("猫", env(FakeSource { error("boom") }), isRecursive = true, sentenceContext = "", sentenceOffsetContext = 0)
+        s.errorMessage shouldBe null
+        s.stack.stack.size shouldBe 0
+    }
+
+    @Test
+    fun `results come out in the order the env gives`(): Unit = runTest {
+        val s = session()
+        val e = LookupEnv(FakeSource { result("a", "b", "c") }, false, { it.reversed() }, null) {}
+        s.push("abc", e, sentenceContext = "", sentenceOffsetContext = 0)
+        testScheduler.advanceUntilIdle()
+        s.stack.currentFrame?.results?.map { it.matched } shouldBe listOf("c", "b", "a")
+    }
+
+    @Test
+    fun `nested lookups stack, back and select move and a new one from an earlier tab drops the rest`(): Unit = runTest {
+        val s = session()
+        val e = env(FakeSource { result(it) })
+        s.push("給食", e, sentenceContext = "", sentenceOffsetContext = 0)
+        testScheduler.advanceUntilIdle()
+        s.push("給", e, isRecursive = true, sentenceContext = "", sentenceOffsetContext = 0)
+        s.push("食", e, isRecursive = true, sentenceContext = "", sentenceOffsetContext = 0)
+        s.stack.stack.map { it.query } shouldBe listOf("給食", "給", "食")
+        s.back()
+        s.stack.currentFrame?.query shouldBe "給"
+        s.select(0)
+        s.push("猫", e, isRecursive = true, sentenceContext = "", sentenceOffsetContext = 0)
+        s.stack.stack.map { it.query } shouldBe listOf("給食", "猫")
     }
 
     @Test
