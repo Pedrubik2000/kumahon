@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.sync
 
 import chimahon.anki.AnkiProfile
+import chimahon.chardict.CharacterDictionary
+import chimahon.settings.DictOrder
 import chimahon.settings.SettingsSync
 import chimahon.srs.Cards
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -28,11 +30,28 @@ object AppSettings {
         ankiDupAction = c["anki_dup_action"] as? String ?: p.ankiDupAction,
     )
 
+    fun dictsOf(p: AnkiProfile, disk: List<String>): List<DictOrder.Dict> =
+        (p.dictionaryOrder + disk.filter { it !in p.dictionaryOrder }).distinct().map { t ->
+            DictOrder.Dict(t, enabled = p.enabledDictionaries.isEmpty() || t in p.enabledDictionaries, hidden = t == CharacterDictionary.TITLE)
+        }
+
+    fun dictOrderOf(p: AnkiProfile, disk: List<String>): String = DictOrder.of(dictsOf(p, disk).filter { it.title in disk })
+
+    fun withDictOrder(p: AnkiProfile, disk: List<String>, order: String): AnkiProfile {
+        val all = DictOrder.apply(dictsOf(p, disk), order)
+        return p.copy(dictionaryOrder = all.map { it.title }, enabledDictionaries = if (all.all { it.enabled }) emptySet() else all.filter { it.enabled }.map { it.title }.toSet())
+    }
+
+    private fun disk(app: android.content.Context): List<String> {
+        val root = File(app.getExternalFilesDir(null), "dictionaries")
+        return listOf("term", "frequency", "pitch", "kanji").flatMap { t -> File(root, t).listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() }.distinct()
+    }
+
     fun longs(v: Any?): List<Long>? = (v as? List<*>)?.map { (it as Number).toLong() }
 
     private fun <T> Preference<T>.ifSet(): T? = if (isSet()) get() else null
 
-    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() }, defaults = ankiOf(AnkiProfile("", "")))
+    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() }, defaults = ankiOf(AnkiProfile("", "")) + (DictOrder.KEY to DictOrder.EMPTY))
 
     fun install(app: android.content.Context) {
         val dl by lazy { Injekt.get<DownloadPreferences>() }
@@ -40,6 +59,7 @@ object AppSettings {
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
         fun values(): Map<String, Any?> = ankiOf(profiles.getActiveProfile()) + mapOf(
+            DictOrder.KEY to dictOrderOf(profiles.getActiveProfile(), disk(app)),
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
@@ -55,6 +75,7 @@ object AppSettings {
                             "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
                             "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                             "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
+                            DictOrder.KEY -> if (v is String) profiles.updateProfile(withDictOrder(profiles.getActiveProfile(), disk(app), v))
                             "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
                         }
                     }.onFailure { failed += k }

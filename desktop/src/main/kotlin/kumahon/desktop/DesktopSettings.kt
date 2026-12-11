@@ -1,6 +1,7 @@
 package kumahon.desktop
 
 import chimahon.anilist.SeriesLinker
+import chimahon.settings.DictOrder
 import chimahon.settings.SettingsSync
 import org.json.JSONObject
 import java.io.File
@@ -8,9 +9,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
-class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis) {
+class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis, private val dictionaries: DictionaryStore? = null) {
     private val file = File(dir, "settings.json")
-    private val sync = SettingsSync(SettingsSync.DESKTOP, File(dir, "settings-sync.json"), device, now)
+    private val sync = SettingsSync(SettingsSync.DESKTOP, File(dir, "settings-sync.json"), device, now, mapOf(DictOrder.KEY to DictOrder.EMPTY))
 
     @Synchronized fun values(): Map<String, Any?>? = if (!file.exists()) emptyMap() else
         runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrNull()
@@ -18,13 +19,22 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     val anilistToken: String? get() = values()?.get("anilist_token") as? String
     val realDebridToken: String? get() = values()?.get("rd_token") as? String
 
-    @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it)) } }
+    private fun dictValues(): Map<String, Any?> = dictionaries?.let { mapOf(DictOrder.KEY to DictOrder.of(it.entries().map { e -> DictOrder.Dict(e.name, enabled = e.enabled) })) }.orEmpty()
+
+    @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it + dictValues())) } }
+
+    private fun applyOrder(order: String?) {
+        val store = dictionaries ?: return
+        val here = store.entries().map { DictOrder.Dict(it.name, enabled = it.enabled) }
+        val all = DictOrder.apply(here + DictOrder.missingFrom(here, order), order)
+        store.setState(all.map { it.title }, all.filter { !it.enabled }.map { it.title }.toSet())
+    }
 
     @Synchronized fun take(answer: JSONObject): Set<String> {
         val have = values() ?: return emptySet()
-        return sync.incoming(answer.optJSONObject(SettingsSync.PART), have) { changes ->
+        return sync.incoming(answer.optJSONObject(SettingsSync.PART), have + dictValues()) { changes ->
             val o = JSONObject(have)
-            for ((k, v) in changes) if (v == null) o.remove(k) else o.put(k, v)
+            for ((k, v) in changes) if (k == DictOrder.KEY) applyOrder(v as? String) else if (v == null) o.remove(k) else o.put(k, v)
             val part = File(file.path + ".part")
             part.writeText(o.toString())
             Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

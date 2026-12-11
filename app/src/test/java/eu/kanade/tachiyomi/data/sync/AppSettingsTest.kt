@@ -46,4 +46,25 @@ class AppSettingsTest {
         assertEquals(emptyList<Long>(), AppSettings.longs(emptyList<Any>()))
         assertNull(AppSettings.longs(null))
     }
+
+    @Test
+    fun `the tablet dictionary order leaves without the character dictionary and comes back in place`() {
+        val disk = listOf("JMdict", "Shinmeikai", "JPDB")
+        val p = AnkiProfile(id = "1", name = "n", dictionaryOrder = listOf("JMdict", "Character Dictionary", "Gone", "Shinmeikai", "JPDB"), enabledDictionaries = setOf("JMdict", "Character Dictionary", "Gone", "Shinmeikai"))
+        val out = AppSettings.dictOrderOf(p, disk)
+        assertEquals("""[{"t":"JMdict","l":"ja","on":true},{"t":"Shinmeikai","l":"ja","on":true},{"t":"JPDB","l":"ja","on":false}]""", out)
+        val back = AppSettings.withDictOrder(p, disk, """[{"t":"JPDB","l":"ja","on":true},{"t":"JMdict","l":"ja","on":false}]""")
+        assertEquals(listOf("JPDB", "Character Dictionary", "Gone", "Shinmeikai", "JMdict"), back.dictionaryOrder)
+        assertEquals(setOf("JPDB", "Character Dictionary", "Gone", "Shinmeikai"), back.enabledDictionaries)
+    }
+
+    @Test
+    fun `all on is the empty set and a profile without dictionaries sends the empty list`() {
+        val disk = listOf("A", "B")
+        val p = AnkiProfile(id = "1", name = "n", dictionaryOrder = listOf("A", "B"), enabledDictionaries = setOf("A"))
+        val back = AppSettings.withDictOrder(p, disk, """[{"t":"B","l":"ja","on":true},{"t":"A","l":"ja","on":true}]""")
+        assertEquals(emptySet<String>(), back.enabledDictionaries)
+        assertEquals(listOf("B", "A"), back.dictionaryOrder)
+        assertEquals("[]", AppSettings.dictOrderOf(AnkiProfile(id = "2", name = "x"), emptyList()))
+    }
 }

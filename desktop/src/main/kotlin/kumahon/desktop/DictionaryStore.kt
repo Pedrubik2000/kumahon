@@ -79,6 +79,9 @@ class DictionaryStore(private val root: File) : LookupSource {
     }
 
     @Synchronized
+    fun setState(names: List<String>, disabled: Set<String>) = writeOrder(names, disabled)
+
+    @Synchronized
     fun setEnabled(name: String, on: Boolean) {
         val (order, disabled) = readOrder()
         val all = DictionaryLayout.names(root)
