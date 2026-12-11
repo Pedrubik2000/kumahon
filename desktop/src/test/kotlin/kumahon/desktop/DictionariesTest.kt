@@ -94,25 +94,26 @@ class DictionariesTest {
         assertFalse(first in store!!.list())
         assertEquals(1, DictionaryStore(root).list().size)
         m.toggle(names.reversed().last())
-        assertTrue(m.entries.none { it.enabled })
-        assertTrue(store!!.lookup("é£Ÿã�¹ã�Ÿ").results.isEmpty())
+        assertEquals(1, m.entries.count { it.enabled })
+        assertTrue(m.entries.first { it.name == names.reversed().last() }.enabled)
         m.toggle(first)
-        m.toggle(names.reversed().last())
         assertTrue(m.entries.all { it.enabled })
         assertEquals(before, store!!.lookup("食べた").results.size)
     }
 
-    @Test fun removingTheOnlyEnabledOneKeepsTheOthersOff(): Unit = runBlocking {
+    @Test fun theLastEnabledOneCannotBeSwitchedOffAndRemovingItTurnsAnotherOn(): Unit = runBlocking {
         native()
         val m = model()
         m.importAll(listOf(zip("tiny-yomitan.zip"), zip("tiny2-yomitan.zip")))
         val (a, b) = m.entries.map { it.name }
         m.toggle(a)
+        assertFalse(m.entries.first { it.name == a }.enabled)
+        m.toggle(b)
+        assertTrue(m.entries.first { it.name == b }.enabled)
         m.remove(b)
         assertEquals(listOf(a), m.entries.map { it.name })
-        assertFalse(m.entries.single().enabled)
-        assertTrue(store!!.list().isEmpty())
-        assertTrue(File(root, "order.json").readText().contains("\"disabled\":[\"$a\"]"))
+        assertTrue(m.entries.single().enabled)
+        assertEquals(listOf(a), store!!.list())
     }
 
     @Test fun aMissingOneKeepsItsOnOffAndItsPlace(): Unit = runBlocking {

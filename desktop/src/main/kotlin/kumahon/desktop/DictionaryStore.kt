@@ -3,6 +3,7 @@ package kumahon.desktop
 import chimahon.DictionaryLayout
 import chimahon.DictionaryPaths
 import chimahon.HoshiDicts
+import chimahon.settings.DictTitles
 import chimahon.LookupResult2
 import chimahon.LookupResult
 import chimahon.lookup.LookupSource
@@ -27,7 +28,8 @@ class DictionaryStore(private val root: File) : LookupSource {
         clearLeftovers()
         val tmp = Files.createTempDirectory(root.toPath(), ".import").toFile()
         try {
-            val name = safeName(titleOf(zip))
+            val title = titleOf(zip)
+            val name = safeName(title)
             val source = File(tmp, "in.zip")
             retitle(zip, name, source)
             val out = File(tmp, "out").apply { mkdirs() }
@@ -47,6 +49,7 @@ class DictionaryStore(private val root: File) : LookupSource {
             }
             val (order, disabled) = readOrder()
             writeOrder(if (name in order) order else order + name, disabled - name)
+            if (name != title) writeTitles(readTitles() + (name to title))
             return name
         } finally {
             tmp.deleteRecursively()
@@ -58,7 +61,12 @@ class DictionaryStore(private val root: File) : LookupSource {
         closeSession()
         for (type in DictionaryLayout.TYPES) File(File(root, type), name).deleteRecursively()
         val (order, disabled) = readOrder()
-        writeOrder(order - name, disabled - name)
+        writeTitles(readTitles() - name)
+        val left = order - name
+        val here = DictionaryLayout.names(root)
+        val on = left.filter { it in here && it !in disabled }
+        val first = left.firstOrNull { it in here }
+        writeOrder(left, if (on.isEmpty() && first != null) disabled - first - name else disabled - name)
     }
 
     fun list(): List<String> = ordered(readOrder())
@@ -68,21 +76,28 @@ class DictionaryStore(private val root: File) : LookupSource {
         writeOrder(names, readOrder().second)
     }
 
-    class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean)
+    class Entry(val name: String, val types: List<String>, val enabled: Boolean, val missing: Boolean, val title: String = name)
 
     fun entries(): List<Entry> {
         val (order, disabled) = readOrder()
         val all = DictionaryLayout.names(root)
+        val titles = readTitles()
+        val dirs = DictionaryLayout.TYPES.map { File(root, it) }
         return (order + all.filter { it !in order }).map { n ->
-            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, n !in disabled, n !in all)
+            Entry(n, DictionaryLayout.TYPES.filter { File(File(root, it), n).isDirectory }, n !in disabled, n !in all, if (n !in all) n else titles[n] ?: DictTitles.of(dirs, n) ?: n)
         }
     }
 
     @Synchronized
-    fun setEnabled(name: String, on: Boolean) {
+    fun setState(names: List<String>, disabled: Set<String>) = writeOrder(names, disabled)
+
+    @Synchronized
+    fun setEnabled(name: String, on: Boolean): Boolean {
         val (order, disabled) = readOrder()
         val all = DictionaryLayout.names(root)
+        if (!on && all.none { it != name && it !in disabled }) return false
         writeOrder(order + all.filter { it !in order }, if (on) disabled - name else disabled + name)
+        return true
     }
 
     override fun loadMedia(query: String, results: List<LookupResult>) = emptyMap<String, String>()
@@ -130,6 +145,17 @@ class DictionaryStore(private val root: File) : LookupSource {
             part.delete()
             throw e
         }
+    }
+
+    private val titlesFile get() = File(root, "titles.json")
+
+    private fun readTitles(): Map<String, String> = runCatching { JSONObject(titlesFile.readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
+
+    private fun writeTitles(m: Map<String, String>) {
+        root.mkdirs()
+        val part = File.createTempFile("titles-", ".part", root)
+        part.writeText(JSONObject(m).toString())
+        Files.move(part.toPath(), titlesFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun clearLeftovers() {

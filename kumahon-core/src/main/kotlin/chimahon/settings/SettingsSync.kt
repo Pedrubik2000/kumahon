@@ -16,13 +16,15 @@ class SettingsSync(
     companion object {
         const val PART = "settings"
         private const val APP = "kumahon."
-        val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token")
+        val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order")
         val ANKI = setOf("anki_deck", "anki_model", "anki_field_map", "anki_tags", "anki_dup_check", "anki_dup_scope", "anki_dup_action")
         val ANDROID = SHARED.keys + ANKI + setOf("rd_sources_order", "rd_sources_off")
         val DESKTOP = SHARED.keys
     }
 
     fun name(key: String): String? = if (key in keys) SHARED[key] ?: (APP + key) else null
+
+    fun recorded(key: String): Any? = name(key)?.let { read()?.optJSONObject(it)?.opt("v") }
 
     fun key(name: String): String? = keys.firstOrNull { name(it) == name }
 
@@ -83,7 +85,7 @@ class SettingsSync(
 
     private fun blank(e: JSONObject, name: String) = when (val v = e.opt("v")) {
         null, JSONObject.NULL -> true
-        is String -> v.isEmpty()
+        is String -> v.isEmpty() || v == "[]"
         is JSONArray -> v.length() == 0
         else -> false
     } || key(name)?.let { it in defaults && same(e.opt("v"), json(defaults[it])) } == true

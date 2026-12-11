@@ -226,7 +226,7 @@ fun DictionariesScreen(m: DictionariesModel) {
                             Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = if (e.missing) Look.quiet else Look.text)
                             Text(if (e.missing) "Files missing. Remove it and add it again." else e.types.joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                         }
-                        if (!e.missing) Switch(e.enabled, enabled = !m.busy) { sc.launch { m.toggle(e.name) } }
+                        if (!e.missing) Switch(e.enabled, enabled = !m.busy && !(e.enabled && m.entries.count { it.enabled && !it.missing } == 1)) { sc.launch { m.toggle(e.name) } }
                         Box(Modifier.size(ROW).alpha(if (m.busy) 0.4f else 1f).clickable(enabled = !m.busy) { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
                     }
                 }
