@@ -39,6 +39,6 @@ object Places {
         return page.takeIf { it >= 0 && (pages == null || (it < pages && p.optInt("pages", pages) == pages)) }
     }
 
-    fun fromHub(hub: JSONObject?, vol: Double, pages: Int?, localAt: Long): Int? =
-        hub?.takeIf { SyncProtocol.toMs(it.optLong("at")) > SyncProtocol.toMs(localAt) }?.let { resume(listOf(it), vol, pages) }
+    fun fromHub(hub: JSONObject?, vol: Double, pages: Int?, localAt: Long, now: Long = System.currentTimeMillis()): Int? =
+        hub?.takeIf { SyncProtocol.toMs(it.optLong("at")).let { at -> at > SyncProtocol.toMs(localAt) && at <= now } }?.let { resume(listOf(it), vol, pages) }
 }

@@ -81,7 +81,6 @@ class ChapterLoader(
                 ) {
                     chapter.requestedPage = /* SY --> */ page ?: /* SY <-- */ chapter.chapter.last_page_read
                 }
-                if (page == null) applyHub(chapter, pages.size)
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
             } catch (e: Throwable) {
@@ -91,17 +90,19 @@ class ChapterLoader(
         }
     }
 
-    private suspend fun applyHub(chapter: ReaderChapter, pages: Int) {
-        val id = chapter.chapter.id ?: return
-        val anilist = HubPlaces.anilistId(manga.id)
+    suspend fun applyHub(chapter: ReaderChapter) = HubPlaces.attempt {
+        val id = chapter.chapter.id
+        val pages = chapter.pages?.size
+        if (id == null || pages == null || manga.source != LocalSource.ID || chapter.chapter.read) return@attempt
         val local = HubPlaces.readAt(manga.id)[id] ?: 0L
-        val hub = HubPlaces.page(manga.title, anilist, chapter.chapter.chapter_number.toDouble(), pages, local) ?: return
-        chapter.chapter.last_page_read = hub
-        chapter.requestedPage = hub
-        chapter.fromHub = hub
-        if (Injekt.get<GetIncognitoState>().await(manga.source)) return
-        Injekt.get<UpdateChapter>().await(ChapterUpdate(id = id, lastPageRead = hub.toLong()))
-        Injekt.get<UpsertHistory>().await(HistoryUpdate(id, Date(HubPlaces.at(manga.title, anilist)), 0))
+        val hit = HubPlaces.find(manga.title, HubPlaces.anilistId(manga.id), chapter.chapter.chapter_number, pages, local) ?: return@attempt
+        HubPlaces.claim(hit)
+        chapter.fromHub = hit.page.takeIf { it != chapter.requestedPage }
+        chapter.chapter.last_page_read = hit.page
+        chapter.requestedPage = hit.page
+        if (Injekt.get<GetIncognitoState>().await(manga.source)) return@attempt
+        Injekt.get<UpdateChapter>().await(ChapterUpdate(id = id, lastPageRead = hit.page.toLong()))
+        Injekt.get<UpsertHistory>().await(HistoryUpdate(id, Date(hit.at), 0))
     }
 
     /**

@@ -35,7 +35,7 @@ object Cards {
     @Synchronized
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
-        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) }, answered = received(app)::take).also {
+        PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) }, answered = { received(app).take(it, peer?.deviceName().orEmpty()) }).also {
             it.places = {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 placesOf(app).also { Log.i("KumahonTiming", "sync: places read ${android.os.SystemClock.elapsedRealtime() - t0} ms") }

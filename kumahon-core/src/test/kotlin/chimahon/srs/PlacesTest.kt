@@ -95,4 +95,9 @@ class PlacesTest {
         assertEquals(6, Places.resume(listOf(place(4.0, 6, null, ms), place(4.0, 2, null, ms - 1), place(5.0, 30, null, ms + 9000)), 4.0, 50))
         assertEquals(null, Places.resume(listOf(null, null), 4.0, 50))
     }
+
+    @Test fun `a place from the future is ignored`() {
+        assertEquals(null, Places.fromHub(place(1.0, 40, null, ms + 5000), 1.0, 100, ms, now = ms + 1000))
+        assertEquals(40, Places.fromHub(place(1.0, 40, null, ms + 5000), 1.0, 100, ms, now = ms + 5000))
+    }
 }

@@ -166,7 +166,7 @@ class GlassTitleScreenModel(
                 var empty = emptySet<String>()
                 combine(chapterRepository.getChapterByMangaIdAsFlow(pair.first.id), deletedUrls) { chapters, deleted -> chapters to deleted }.transform { (chapters, deleted) ->
                     val readAt = HubPlaces.readAt(pair.first.id)
-                    fun hubPage(c: Chapter) = if (c.read) null else HubPlaces.page(pair.first.title, pair.second?.remoteId, c.chapterNumber, null, readAt[c.id] ?: 0L)?.toLong()
+                    fun hubPage(c: Chapter) = if (c.read) null else HubPlaces.find(pair.first.title, pair.second?.remoteId, c.chapterNumber.toFloat(), null, readAt[c.id] ?: 0L)?.page?.toLong()
                     fun load(): LocalLoad {
                         // deleted here and not replaced since (dateUpload unchanged); an emptied folder lists as "unreadable", so emptyUrls alone would miss them
                         val gone = chapters.filter { deleted[it.url] == it.dateUpload }.mapTo(mutableSetOf()) { it.url }
