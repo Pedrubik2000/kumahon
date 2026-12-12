@@ -83,6 +83,7 @@ fun main() {
                 scope.launch(Dispatchers.IO) {
                     backend.places.flush()
                     runCatching { hd.dispose() }
+                    runCatching { HachidoriHost.close() }
                     if (backend.sync.paired()) Thread { backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }

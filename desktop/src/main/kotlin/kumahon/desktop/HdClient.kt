@@ -1,7 +1,6 @@
 package kumahon.desktop
 
-import io.github.pedrubik2000.hachidori.PcBackend
-import io.github.pedrubik2000.hachidori.PcRemote
+import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -128,25 +127,17 @@ object HachidoriHost {
         return EngineHost.start(log) {
             engineFor(port) {
                 if (migrated.compareAndSet(false, true)) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
-                if (!host(nativeDir, port, dicts)) throw IOException("port $port is taken")
+                if (backend(nativeDir, port, dicts).local == null) throw IOException("port $port is hosted by the other app")
             }
         }
     }
 
-    private var shared: PcStore? = null
-    private var server: com.sun.net.httpserver.HttpServer? = null
+    private var shared: PcShared? = null
 
-    @Synchronized private fun host(nativeDir: File, port: Int, dicts: File): Boolean {
-        if (server != null) return true
-        val store = shared ?: PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).also { shared = it }
-        return try { server = store.serve(port); true } catch (e: java.net.BindException) { false }
-    }
+    @Synchronized fun backend(nativeDir: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir()): PcShared =
+        shared ?: PcShared(dicts, port, { System.err.println("store: $it") }) { PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)) }.also { shared = it }
 
-    fun backend(nativeDir: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir()): PcBackend {
-        val remote = PcRemote(port)
-        if (server == null && remote.alive()) return remote
-        return if (host(nativeDir, port, dicts)) checkNotNull(shared) else remote
-    }
+    @Synchronized fun close() { shared?.close() }
 }
 
 fun extractNative(dir: File, resource: String, base: String, hint: String): File {
