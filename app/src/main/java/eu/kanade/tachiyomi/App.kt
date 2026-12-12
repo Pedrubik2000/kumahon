@@ -317,6 +317,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         chimahon.srs.SyncTrigger.onForeground(this)
+        eu.kanade.tachiyomi.data.dictionary.ActiveProfileSync.follow(this, Injekt.get<eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences>().profileStore)
         SecureActivityDelegate.onApplicationStart()
 
 

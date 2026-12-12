@@ -950,6 +950,7 @@ object SettingsDictionaryScreen : SearchableSettings {
 
     @Composable
     private fun getAnkiProfileGroup(): Preference.PreferenceGroup {
+        val context = androidx.compose.ui.platform.LocalContext.current
         val dictionaryPreferences = remember { Injekt.get<DictionaryPreferences>() }
         val rawProfiles by dictionaryPreferences.rawProfiles().collectAsState()
         val rawActiveProfileId by dictionaryPreferences.rawActiveProfileId().collectAsState()
@@ -985,6 +986,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                     syncId = "",
                                 )
                                 profileStore.addProfile(newProfile)
+                                eu.kanade.tachiyomi.data.dictionary.ActiveProfileSync.pushed(context, profileStore)
                                 showNewDialog = false
                             }
                         },
@@ -1084,7 +1086,10 @@ object SettingsDictionaryScreen : SearchableSettings {
                                     item {
                                         androidx.compose.material3.FilterChip(
                                             selected = profile.id == activeProfile.id,
-                                            onClick = { profileStore.setActiveProfile(profile.id) },
+                                            onClick = {
+                                                profileStore.setActiveProfile(profile.id)
+                                                eu.kanade.tachiyomi.data.dictionary.ActiveProfileSync.pushed(context, profileStore)
+                                            },
                                             label = { Text(profile.name) },
                                         )
                                     }
