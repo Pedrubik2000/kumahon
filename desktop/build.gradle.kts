@@ -35,6 +35,7 @@ tasks.test {
     useJUnitPlatform()
     jvmArgs("-Xss16m")
     System.getProperty("kumahon.shots")?.let { systemProperty("kumahon.shots", it) }
+    System.getProperty("kumahon.window")?.let { systemProperty("kumahon.window", it) }
 }
 
 compose.desktop {

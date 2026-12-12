@@ -1,5 +1,7 @@
 package kumahon.desktop
 
+import io.github.pedrubik2000.hachidori.PcRemote
+import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,14 +124,24 @@ object HachidoriHost {
     }
 
     fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir()): EngineHost {
-        val migrated = java.util.concurrent.atomic.AtomicBoolean(false)
         return EngineHost.start(log) {
             engineFor(port) {
-                if (migrated.compareAndSet(false, true)) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
-                PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).serve(port)
+                val s = backend(data, port, dicts, nativeDir, log)
+                if (s.local == null) runCatching { s.state(null) }.onFailure { log("store takeover: $it") }
+                if (s.local == null) throw IOException("port $port is hosted by the other app")
             }
         }
     }
+
+    private val shared = HashMap<Pair<File, Int>, PcShared>()
+
+    @Synchronized fun backend(data: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir(), nativeDir: File = data, log: (String) -> Unit = { System.err.println(it) }): PcShared =
+        shared.getOrPut(dicts.absoluteFile to port) {
+            if (!PcRemote(port).alive()) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
+            PcShared(dicts, port, { log("store: $it") }) { PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)) }
+        }
+
+    @Synchronized fun close() { shared.values.forEach { it.close() }; shared.clear() }
 }
 
 fun extractNative(dir: File, resource: String, base: String, hint: String): File {
