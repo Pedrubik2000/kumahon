@@ -66,7 +66,8 @@ class LogicTest {
             assertEquals(listOf(2L), m.session.queue)
             status = 404
             m.show(); m.answer(3).join()
-            assertNull(m.card)
+            assertTrue(m.offline)
+            assertEquals(listOf(2L), m.session.queue)
         }
         FakeKumapie(dir) { _, _ -> 404 to "not kumapie" }.use { k ->
             val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))

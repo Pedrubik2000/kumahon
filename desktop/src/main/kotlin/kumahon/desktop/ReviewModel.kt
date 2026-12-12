@@ -72,7 +72,9 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
                 withContext(Dispatchers.IO) { runCatching { api.answer(key, c.word, rating, id) } }
             }
             if (session.current != c.id) return@launch
-            val gone = (res.exceptionOrNull() as? KumapieCards.Refused)?.code.let { it == 404 || it == 409 }
+            val code = (res.exceptionOrNull() as? KumapieCards.Refused)?.code
+            if (code == 404) { offline = true; return@launch }
+            val gone = code == 409
             if (res.isFailure && !gone) return@launch
             if (!gone && res.getOrNull() == null) { offline = true; return@launch }
             pending = null
