@@ -891,6 +891,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         trackMangaStats(page)
+        recordReadingPage(page, currentPageText)
 
         if (selectedChapter != getCurrentChapter()) {
             logcat { "Setting ${selectedChapter.chapter.url} as active" }
@@ -905,6 +906,18 @@ class ReaderViewModel @JvmOverloads constructor(
         if (isOcrEnabled()) scanOcrPages(page)
 
         eventChannel.trySend(Event.PageChanged)
+    }
+
+    private val readingRecorder by lazy { mihon.feature.stats.capture.ReadingRecorder() }
+
+    private fun recordReadingPage(page: ReaderPage, text: String) {
+        val manga = manga ?: return
+        if (incognitoMode) return
+        readingRecorder.page(manga.id, manga.title, page.chapter.chapter.id ?: return, page.index, text)
+    }
+
+    fun recordReadingPause() {
+        if (manga != null && !incognitoMode) readingRecorder.pause()
     }
 
     private fun downloadNextChapters() {
