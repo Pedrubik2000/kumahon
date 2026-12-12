@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import chimahon.srs.Cards
+import chimahon.srs.KumapieCards
 import chimahon.srs.SyncTrigger
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
@@ -43,9 +44,20 @@ object KumapieLink {
 
     fun present(context: Context): Boolean = authority(context) != null
 
+    private fun kumapieOwn(k: KumapieCards, action: String, body: JSONObject): String {
+        if (action != "rate") return if (action == "undo") "{}" else "null"
+        val row = k.card(body.optString("word"), body.optString("reading"))?.takeIf { Srs.DELETED !in it.card.tags.split(' ') } ?: return "null"
+        if (k.rate(row, body.optInt("ease"), HashMap()) == 0) return "null"
+        KumapieColours.clear()
+        val due = k.card(row.key, row.card.word)?.card?.due
+        return JSONObject().put("state", Srs.state(due))
+            .put("rated", JSONObject().put("notes", JSONArray().put(row.card.id)).put("cards", 1).put("undo", "kumapie")).toString()
+    }
+
     private fun own(context: Context, body: JSONObject, withMarked: Boolean = false): String {
         val action = body.getString("action")
         if (action != "state" && action != "rate" && action != "undo" && action != "mark") return "null"
+        if (action != "state") KumapieCards.of(context)?.let { return kumapieOwn(it, action, body) }
         val srs = Cards.store(context)
         if (action == "mark") {
             val word = body.optString("word").takeIf { it.isNotBlank() } ?: return "null"
@@ -115,7 +127,8 @@ object KumapieLink {
         val out = context.contentResolver.call(Uri.parse("content://$authority"), action, null, extras)
             ?: return@runCatching "null"
         if (action != "state") KumapieColours.clear()
-        if (action == "mark" && out.containsKey("marked") && body.optString("word").isNotBlank()) {
+        val ownStore = KumapieCards.of(context) == null
+        if (ownStore && action == "mark" && out.containsKey("marked") && body.optString("word").isNotBlank()) {
             Cards.store(context).setMarked(body.optString("word"), out.getBoolean("marked"))
             KumapieColours.clear()
             Cards.later { Cards.sync(context) }
@@ -128,7 +141,7 @@ object KumapieLink {
             }
             if (out.containsKey("undone")) put("undone", out.getBoolean("undone"))
         }
-        if (action == "rate" && (answer.optJSONObject("rated")?.optJSONArray("notes")?.length() ?: 0) > 0) {
+        if (ownStore && action == "rate" && (answer.optJSONObject("rated")?.optJSONArray("notes")?.length() ?: 0) > 0) {
             val word = body.optString("word")
             val reading = body.optString("reading")
             val where = whereOf(body)
@@ -136,7 +149,7 @@ object KumapieLink {
                 if (word.isNotBlank()) Cards.addMined(context, word, reading, where?.sentence.orEmpty(), "", where?.title, where?.volume, where?.page)
                 Cards.sync(context)
             }
-        } else if (action == "undo" && answer.optBoolean("undone")) {
+        } else if (ownStore && action == "undo" && answer.optBoolean("undone")) {
             Cards.later { Cards.sync(context) }
         }
         answer.toString()

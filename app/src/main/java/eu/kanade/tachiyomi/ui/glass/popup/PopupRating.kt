@@ -21,10 +21,11 @@ object PopupRating {
      * the card here with that meaning and this context, as mining it would. Card and rating are one transaction ([PopupRate.rateNew]):
      * a rating that is not written leaves no card.
      */
-    fun ratePopupCard(context: Context, word: String, reading: String, ease: Int, answerMs: Long, text: String = "", newCardMeaning: String? = null): String? {
+    fun ratePopupCard(context: Context, word: String, reading: String, ease: Int, answerMs: Long, text: String = "", newCardMeaning: String? = null,
+                      retry: MutableMap<String, Long> = HashMap()): String? {
         chimahon.srs.KumapieCards.of(context)?.let { k ->
             val row = k.card(word, reading)?.takeIf { kumahub.srs.Srs.DELETED !in it.card.tags.split(' ') } ?: return null
-            if (k.rate(row.key, row.card.word, ease, kumahub.srs.Srs.newId()) == 0) return null
+            if (k.rate(row, ease, retry) == 0) return null
             chimahon.ocr.KumapieColours.clear()
             return "kumapie:${row.card.id}"
         }

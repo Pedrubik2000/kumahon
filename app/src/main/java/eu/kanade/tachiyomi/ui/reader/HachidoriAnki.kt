@@ -63,8 +63,13 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
                 forceOpen = false,
             )
         } as? MineResult.Added ?: error("could not add the card")
+        if (chimahon.srs.KumapieCards.of(app) != null) return added.id
         return srs.card(added.id)!!.note
     }
+
+    private fun carded(word: String, reading: String): Boolean = chimahon.srs.KumapieCards.of(app)
+        ?.let { k -> k.card(word, reading)?.let { Srs.DELETED !in it.card.tags.split(' ') } ?: false }
+        ?: (Cards.find(app, word, reading) != null)
 
     private fun problem(n: JSONObject): String? {
         val f = fields(n)
@@ -72,7 +77,7 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
             n.optString("deckName", NAME) != NAME -> "deck was not found: ${n.optString("deckName")}"
             n.optString("modelName", NAME) != NAME -> "model was not found: ${n.optString("modelName")}"
             f["Word"].isNullOrEmpty() -> "cannot create note because it is empty"
-            n.optJSONObject("options")?.optBoolean("allowDuplicate") != true && Cards.find(app, f["Word"]!!, f["Reading"].orEmpty()) != null ->
+            n.optJSONObject("options")?.optBoolean("allowDuplicate") != true && carded(f["Word"]!!, f["Reading"].orEmpty()) ->
                 "cannot create note because it is a duplicate"
             else -> null
         }

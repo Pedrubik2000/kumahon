@@ -66,6 +66,7 @@ fun GlassCardPage(noteId: Long, onClose: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(noteId) {
         view = withContext(Dispatchers.IO) {
+            if (chimahon.srs.KumapieCards.of(context) != null) return@withContext null
             val srs = Cards.store(context)
             val card = srs.cards(listOf(noteId)).firstOrNull() ?: return@withContext null
             val reading = runCatching { JSONObject(card.fields).optString("Reading") }.getOrDefault("")
@@ -171,6 +172,7 @@ private fun Stat(value: String, label: String) = Column {
 }
 
 private fun delete(context: android.content.Context, id: Long) {
+    if (chimahon.srs.KumapieCards.of(context) != null) return
     val store = Cards.store(context)
     val c = store.card(id) ?: return
     if (Srs.DELETED in c.tags.split(' ')) return
