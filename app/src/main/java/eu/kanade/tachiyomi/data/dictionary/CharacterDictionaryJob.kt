@@ -47,9 +47,18 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val app = applicationContext
         removeLegacy(app)
-        if (!CharacterDictionary.enabled(app)) return Result.success()
+        if (!CharacterDictionary.enabled(app)) {
+            if (!withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }.failed) OwnedChars.markSynced(app)
+            return Result.success()
+        }
         sweep(app)
-        if (CharacterDictionary.pending(app).isEmpty()) return Result.success()
+        val synced = withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }
+        val rebuild = synced.rebuild.filter { OwnedChars.due(app, it) }
+        var ownedFailed = synced.failed || rebuild.size < synced.rebuild.size
+        if (CharacterDictionary.pending(app).isEmpty() && rebuild.isEmpty()) {
+            if (!ownedFailed) OwnedChars.markSynced(app)
+            return Result.success()
+        }
         // one build at a time: a REPLACEd job's blocking build may still be running; this one tries again later and touches nothing
         if (!running.compareAndSet(false, true)) return Result.retry()
 
@@ -90,17 +99,40 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
                         check(r.success && r.termCount > 0 && imported != null) { "import of $work failed" }
                         CharacterDictionary.install(app, work, imported, mine.get())
                     }
+                    if (!withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }) ownedFailed = true
                     Log.i(TAG, "built $work: ${built.characters} characters from ${built.media.size} media")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "build of $work failed", e)
                     failure = e.message ?: e.toString()
+                    ownedFailed = true
                 } finally {
                     zip.delete()
                     tmp.deleteRecursively()
                 }
             }
+            for (work in rebuild) {
+                if (!CharacterDictionary.enabled(app)) break
+                if (OwnedChars.installed(work)) continue
+                val zip = File(app.cacheDir, "kumahon-characters-${System.currentTimeMillis()}.zip")
+                try {
+                    val built = withContext(Dispatchers.IO) {
+                        CharacterDictionaryBuilder(images = AndroidImages::download, resizer = AndroidImages.resizer, title = CharacterDictionary.dirOf(app, work).name, onProgress = { say("$work: $it") }).buildForTitles(listOf(work), zip)
+                    }
+                    val ok = built.resolved.isNotEmpty() && withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }
+                    if (ok) OwnedChars.succeeded(app, work) else { OwnedChars.failed(app, work); ownedFailed = true }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    OwnedChars.failed(app, work)
+                    ownedFailed = true
+                    OwnedChars.sink(true, "chardict owned import ${OwnedChars.key(work)} failed: ${e.message ?: e}")
+                } finally {
+                    zip.delete()
+                }
+            }
+            if (!ownedFailed) OwnedChars.markSynced(app)
             failure?.let { CharacterDictionary.setError(app, it) }
             return Result.success()
         } finally {
@@ -129,7 +161,7 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
 
         /** A minute from now, unmetered, and only when a work has no dictionary yet (or the old one is still to remove); a job already waiting or running is kept. */
         fun schedule(context: Context) {
-            if (CharacterDictionary.legacyGone(context) && !CharacterDictionary.needsBuild(context)) return
+            if (CharacterDictionary.legacyGone(context) && !CharacterDictionary.needsBuild(context) && !OwnedChars.needsSync(context)) return
             val request = OneTimeWorkRequestBuilder<CharacterDictionaryJob>()
                 .addTag(TAG)
                 .setInitialDelay(1, TimeUnit.MINUTES)

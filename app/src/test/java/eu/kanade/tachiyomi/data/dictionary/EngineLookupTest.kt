@@ -363,4 +363,21 @@ class EngineLookupTest {
         assertFalse(File(old, "term/Jitendex").exists())
         assertEquals(1, org.json.JSONArray(File(own, "dictionaries.json").readText()).length())
     }
+
+    @Test
+    fun `a character entry from the store keeps its face image through the media call`() {
+        val glossary = org.json.JSONArray().put(JSONObject().put("tag", "img").put("path", "faces/frieren.jpg")).toString()
+        val term = JSONObject().put("expression", "x").put("reading", "").put("rules", "").put("score", 0)
+            .put("glossaries", org.json.JSONArray().put(JSONObject().put("dictionary", "Frieren · characters").put("glossary", glossary).put("definitionTags", "").put("termTags", "")))
+            .put("frequencies", org.json.JSONArray()).put("pitches", org.json.JSONArray())
+        val json = JSONObject().put("dictionaryCount", 1).put("results", org.json.JSONArray().put(JSONObject().put("matched", "x").put("deinflected", "x").put("trace", org.json.JSONArray()).put("term", term).put("preprocessorSteps", 0))).toString()
+        val b = Fake(mutableMapOf("hdw_lookup" to json, "hdw_styles" to "[]", "hdw_media_bytes" to "JPG"))
+        val repo = DictionaryRepository(null)
+        repo.engine = EngineLookup(b, hosting = false, pack)
+        val result = repo.lookup("x", DictionaryPaths())
+        assertEquals("Frieren · characters", result.results.single().term.glossaries.single().dictName)
+        val media = repo.loadMediaAsync("x", result.results)
+        assertTrue(media.keys.contains("Frieren · characters" + 0.toChar() + "faces/frieren.jpg"))
+        assertEquals(listOf("hdw_lookup", "hdw_styles", "hdw_media_bytes"), b.calls)
+    }
 }
