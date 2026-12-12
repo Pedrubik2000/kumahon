@@ -11,6 +11,7 @@ import kumahub.srs.Srs
 class OwnCardsTarget(private val context: Context, private val meaning: () -> String = { "" }) : MineTarget {
     override suspend fun add(card: MineCard, count: () -> Unit): MineResult =
         withContext(Dispatchers.IO) {
+            KumapieCards.of(context)?.let { return@withContext it.mine(card, meaning(), count) }
             val (isNew, mined) = synchronized(Cards.store(context).mineLock) {
                 (Cards.find(context, card.word, card.reading) == null) to Cards.addMined(
                     context, card.word, card.reading, card.sentence, meaning(), card.show, card.episode,
@@ -23,6 +24,7 @@ class OwnCardsTarget(private val context: Context, private val meaning: () -> St
 
     suspend fun delete(id: Long): Boolean? = withContext(Dispatchers.IO) {
         runCatching {
+            KumapieCards.of(context)?.let { return@runCatching it.delete(id) }
             val store = Cards.store(context)
             val c = store.card(id)
             when {

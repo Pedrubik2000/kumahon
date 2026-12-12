@@ -66,12 +66,13 @@ fun GlassCardPage(noteId: Long, onClose: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(noteId) {
         view = withContext(Dispatchers.IO) {
-            val srs = Cards.store(context)
-            val card = srs.cards(listOf(noteId)).firstOrNull() ?: return@withContext null
+            val k = chimahon.srs.KumapieCards.of(context)
+            val srs = if (k == null) Cards.store(context) else null
+            val card = runCatching { if (k != null) k.byId(noteId)?.card else srs!!.cards(listOf(noteId)).firstOrNull() }.getOrNull() ?: return@withContext null
             val reading = runCatching { JSONObject(card.fields).optString("Reading") }.getOrDefault("")
-            val places = srs.contexts(card.id).map { Place(plain(it.sentence.orEmpty()), where(it.title, it.volume, it.page), it.image) }
-                .ifEmpty { listOf(Place(plain(card.sentence), where(card.show, card.episode, null), null)) }
-            val (reviews, lapses) = srs.counts(listOf(card.id))[card.id] ?: (0 to 0)
+            val places = srs?.contexts(card.id).orEmpty().map { Place(plain(it.sentence.orEmpty()), where(it.title, it.volume, it.page), it.image) }
+                .ifEmpty { listOf(Place(plain(card.sentence), where(card.show, card.episode, null), k?.picture(card)?.path)) }
+            val (reviews, lapses) = srs?.counts(listOf(card.id))?.get(card.id) ?: (0 to 0)
             val picture = places.first().image?.let { path ->
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(path, it) }
                 BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = (bounds.outWidth / 480).coerceAtLeast(1) })?.asImageBitmap()
@@ -171,6 +172,7 @@ private fun Stat(value: String, label: String) = Column {
 }
 
 private fun delete(context: android.content.Context, id: Long) {
+    chimahon.srs.KumapieCards.of(context)?.let { it.delete(id); return }
     val store = Cards.store(context)
     val c = store.card(id) ?: return
     if (Srs.DELETED in c.tags.split(' ')) return

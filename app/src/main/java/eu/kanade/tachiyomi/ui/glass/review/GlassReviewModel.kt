@@ -18,6 +18,7 @@ import android.os.ParcelFileDescriptor
 import chimahon.anki.SentenceTts
 import chimahon.audio.WordAudioService
 import chimahon.srs.Cards
+import chimahon.srs.KumapieCards
 import kumahub.srs.Fsrs6
 import kumahub.srs.Srs
 import eu.kanade.presentation.glass.glassReviewDue
@@ -38,6 +39,8 @@ import java.io.File
 private const val AUDIO_TAG = "KumahonAudio"
 private const val TIMING = "KumahonTiming"
 
+@Volatile private var ownFlushed = false
+
 class ReviewPitch(val reading: String, val positions: List<Int>)
 
 data class ReviewFace(val where: String, val sentence: String, val image: File?)
@@ -46,7 +49,7 @@ data class ReviewFace(val where: String, val sentence: String, val image: File?)
 suspend fun refreshReviewDue(context: Context) {
     val n = withContext(Dispatchers.IO) {
         try {
-            Cards.store(context).due(System.currentTimeMillis()).size
+            KumapieCards.of(context)?.due()?.size ?: Cards.store(context).due(System.currentTimeMillis()).size
         } catch (e: Exception) {
             Log.w("kumahon", "review due count failed: $e")
             0
@@ -61,7 +64,11 @@ suspend fun refreshReviewDue(context: Context) {
  */
 class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenModel {
 
-    private class Loaded(val due: List<Srs.Card>, val noCards: Boolean, val next: Long?)
+    private class Loaded(val due: List<Srs.Card>, val noCards: Boolean, val next: Long?, val kumapie: KumapieCards? = null, val keys: Map<Long, String> = emptyMap())
+
+    private var kumapie: KumapieCards? = null
+    private val keys = HashMap<Long, String>()
+    private val retryIds = HashMap<Long, Long>()
 
     var session by mutableStateOf(ReviewLogic.Session())
         private set
@@ -93,7 +100,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     private var pitchJob: Job? = null
     private var shownTapAt = 0L
 
-    val canUndo: Boolean get() = session.prev != null
+    val canUndo: Boolean get() = session.prev != null && kumapie == null
 
     private val cards = HashMap<Long, Srs.Card>() // main thread only
     private val io = Mutex()
@@ -111,7 +118,10 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         screenModelScope.launch { phoneVoice = withContext(Dispatchers.IO) { phoneVoiceAvailable() } }
         if (session.canReload) load()
         screenModelScope.launch {
-            withContext(Dispatchers.IO) { Cards.sync(app) }
+            withContext(Dispatchers.IO) {
+                if (KumapieCards.of(app) == null) Cards.sync(app)
+                else if (!ownFlushed && runCatching { Cards.store(app).cards().isNotEmpty() }.getOrDefault(false)) ownFlushed = Cards.sync(app)
+            }
             if (session.canReload) load()
         }
     }
@@ -330,7 +340,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     }
 
     /** One rating's write: the Undo of THIS rating checks [written] (final once its turn in [io] came); [undone] = Undo was pressed first. */
-    private class Write(val card: Long) {
+    private class Write(val card: Long, val reviewId: Long) {
         @Volatile var written = false
         @Volatile var undone = false
     }
@@ -347,7 +357,9 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         val t0 = SystemClock.elapsedRealtime()
         if (!shown || t0 - shownTapAt < 400) return
         val ms = t0 - shownAt
-        val w = Write(c.id)
+        val w = Write(c.id, KumapieCards.answerId(retryIds, c.id, System.currentTimeMillis()))
+        val k = kumapie
+        val key = keys[c.id]
         lastWrite = w
         session = session.answer(rating)
         glassReviewDue.intValue = session.queue.size
@@ -356,9 +368,14 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                 val ok = io.withLock {
                     withContext(Dispatchers.IO) {
                         try {
-                            Cards.store(app).rate(c.id, rating, answerMs = ms)
+                            if (k != null) {
+                                if (key == null || k.rate(key, c.word, rating, w.reviewId) == 0) return@withContext null
+                            } else Cards.store(app).rate(c.id, rating, answerMs = ms)
                             w.written = true
                             true
+                        } catch (e: IllegalStateException) {
+                            Log.w("kumahon", "review rate refused: $e")
+                            if (k != null && key != null && k.refused(key, c.word)) null else false
                         } catch (e: Exception) {
                             Log.w("kumahon", "review rate failed, card put back: $e")
                             false
@@ -366,7 +383,14 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                     }
                 }
                 Log.i(TIMING, "rate timing ${SystemClock.elapsedRealtime() - t0} ms (written, ok=$ok)")
-                if (!ok) {
+                if (ok == null) {
+                    if (lastWrite === w) lastWrite = null
+                    val s = session
+                    session = s.copy(queue = s.queue.filter { it != c.id }, again = s.again - c.id)
+                    glassReviewDue.intValue = session.queue.size
+                    if (s.current == c.id) showCurrent()
+                } else if (!ok) {
+                    if (k != null) retryIds[c.id] = w.reviewId
                     if (lastWrite === w) lastWrite = null
                     if (!w.undone) { // Undo already put the card back when it was pressed first
                         val s = session
@@ -375,7 +399,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                         showCurrent()
                         Toast.makeText(app, "The rating was not saved.", Toast.LENGTH_SHORT).show()
                     }
-                } else syncLater()
+                } else if (k == null) syncLater()
             }
         }
         showCurrent()
@@ -383,6 +407,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     }
 
     fun undo() {
+        if (kumapie != null) return
         val w = lastWrite ?: return
         val id = session.prev?.current ?: return
         if (id != w.card) return
@@ -426,6 +451,10 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
             io.withLock {
                 val l = withContext(Dispatchers.IO) {
                     try {
+                        KumapieCards.of(app)?.let { k ->
+                            val rows = k.due()
+                            return@withContext Loaded(rows.map { it.card }, false, null, k, rows.associate { it.card.id to it.key })
+                        }
                         val s = Cards.store(app)
                         val due = s.due(System.currentTimeMillis())
                         val all = if (due.isEmpty()) s.cards() else emptyList()
@@ -437,6 +466,8 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                 }
                 loading = false
                 if (l == null) return@withLock
+                kumapie = l.kumapie
+                keys.putAll(l.keys)
                 if (l.due.isNotEmpty()) {
                     if (session.canReload) {
                         l.due.forEach { cards[it.id] = it }
@@ -469,10 +500,15 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
             load() // the queue ran out: sync may have brought more
             return
         }
+        val current = cards[id]
         screenModelScope.launch {
             val read = io.withLock {
                 withContext(Dispatchers.IO) {
                     try {
+                        kumapie?.let { k ->
+                            val c = current ?: return@withContext null
+                            return@withContext listOf(ReviewFace(ReviewLogic.whereLine(c.show, c.episode, null), ReviewLogic.cardSentence(c.sentence), k.picture(c))) to emptyList<String>()
+                        }
                         val s = Cards.store(app)
                         val c = s.card(id) ?: return@withContext null
                         val now = System.currentTimeMillis()

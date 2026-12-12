@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import chimahon.srs.Cards
+import chimahon.srs.KumapieCards
 import chimahon.srs.SyncTrigger
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
@@ -43,9 +44,52 @@ object KumapieLink {
 
     fun present(context: Context): Boolean = authority(context) != null
 
+    private fun extrasOf(body: JSONObject) = Bundle().apply {
+        putString("word", body.optString("word"))
+        putString("reading", body.optString("reading"))
+        putInt("ease", body.optInt("ease"))
+        putLong("ms", body.optLong("ms"))
+        putBoolean("known", body.optBoolean("known"))
+        putString("text", body.optString("text"))
+        body.optJSONObject("rated")?.let { r ->
+            val notes = r.getJSONArray("notes")
+            putLongArray("notes", LongArray(notes.length()) { notes.getLong(it) })
+            putInt("cards", r.getInt("cards"))
+            putString("undo", r.getString("undo"))
+        }
+    }
+
+    private fun wordsCall(context: Context, action: String, body: JSONObject): Bundle? =
+        authority(context)?.let { context.contentResolver.call(Uri.parse("content://$it"), action, null, extrasOf(body)) }
+
+    private val popupRetry = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun kumapieOwn(context: Context, k: KumapieCards, action: String, body: JSONObject, withMarked: Boolean): String {
+        if (action == "undo") return "{}"
+        if (action == "mark") {
+            val out = wordsCall(context, "mark", body)?.takeIf { it.containsKey("marked") } ?: return "null"
+            KumapieColours.clear()
+            return JSONObject().put("marked", out.getBoolean("marked")).toString()
+        }
+        val row = k.card(body.optString("word"), body.optString("reading"))?.takeUnless { KumapieCards.gone(it.card) }
+        if (action == "state") {
+            val words = runCatching { wordsCall(context, "state", body) }.getOrNull()
+            val out = JSONObject()
+            (row?.let { Srs.state(it.card.due) } ?: words?.getString("state"))?.let { out.put("state", it) }
+            if (withMarked) out.put("marked", words?.takeIf { it.containsKey("marked") }?.getBoolean("marked") ?: false)
+            return if (out.length() == 0) "null" else out.toString()
+        }
+        if (row == null || k.rate(row, body.optInt("ease"), popupRetry) == 0) return "null"
+        KumapieColours.clear()
+        val due = k.card(row.key, row.card.word)?.card?.due
+        return JSONObject().put("state", Srs.state(due))
+            .put("rated", JSONObject().put("notes", JSONArray().put(row.card.id)).put("cards", 1).put("undo", "kumapie")).toString()
+    }
+
     private fun own(context: Context, body: JSONObject, withMarked: Boolean = false): String {
         val action = body.getString("action")
         if (action != "state" && action != "rate" && action != "undo" && action != "mark") return "null"
+        KumapieCards.of(context)?.let { return kumapieOwn(context, it, action, body, withMarked) }
         val srs = Cards.store(context)
         if (action == "mark") {
             val word = body.optString("word").takeIf { it.isNotBlank() } ?: return "null"
@@ -98,24 +142,11 @@ object KumapieLink {
             return@runCatching context.contentResolver.call(Uri.parse("content://$authority"), "sense", null, ask)
                 ?.getString("json") ?: "null"
         }
-        val extras = Bundle().apply {
-            putString("word", body.optString("word"))
-            putString("reading", body.optString("reading"))
-            putInt("ease", body.optInt("ease"))
-            putLong("ms", body.optLong("ms"))
-            putBoolean("known", body.optBoolean("known"))
-            putString("text", body.optString("text"))
-            body.optJSONObject("rated")?.let { r ->
-                val notes = r.getJSONArray("notes")
-                putLongArray("notes", LongArray(notes.length()) { notes.getLong(it) })
-                putInt("cards", r.getInt("cards"))
-                putString("undo", r.getString("undo"))
-            }
-        }
-        val out = context.contentResolver.call(Uri.parse("content://$authority"), action, null, extras)
+        val out = context.contentResolver.call(Uri.parse("content://$authority"), action, null, extrasOf(body))
             ?: return@runCatching "null"
         if (action != "state") KumapieColours.clear()
-        if (action == "mark" && out.containsKey("marked") && body.optString("word").isNotBlank()) {
+        val ownStore = KumapieCards.of(context) == null
+        if (ownStore && action == "mark" && out.containsKey("marked") && body.optString("word").isNotBlank()) {
             Cards.store(context).setMarked(body.optString("word"), out.getBoolean("marked"))
             KumapieColours.clear()
             Cards.later { Cards.sync(context) }
@@ -128,7 +159,7 @@ object KumapieLink {
             }
             if (out.containsKey("undone")) put("undone", out.getBoolean("undone"))
         }
-        if (action == "rate" && (answer.optJSONObject("rated")?.optJSONArray("notes")?.length() ?: 0) > 0) {
+        if (ownStore && action == "rate" && (answer.optJSONObject("rated")?.optJSONArray("notes")?.length() ?: 0) > 0) {
             val word = body.optString("word")
             val reading = body.optString("reading")
             val where = whereOf(body)
@@ -136,7 +167,7 @@ object KumapieLink {
                 if (word.isNotBlank()) Cards.addMined(context, word, reading, where?.sentence.orEmpty(), "", where?.title, where?.volume, where?.page)
                 Cards.sync(context)
             }
-        } else if (action == "undo" && answer.optBoolean("undone")) {
+        } else if (ownStore && action == "undo" && answer.optBoolean("undone")) {
             Cards.later { Cards.sync(context) }
         }
         answer.toString()

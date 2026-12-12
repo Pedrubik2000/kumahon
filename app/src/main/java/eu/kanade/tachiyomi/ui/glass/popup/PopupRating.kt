@@ -21,7 +21,14 @@ object PopupRating {
      * the card here with that meaning and this context, as mining it would. Card and rating are one transaction ([PopupRate.rateNew]):
      * a rating that is not written leaves no card.
      */
-    fun ratePopupCard(context: Context, word: String, reading: String, ease: Int, answerMs: Long, text: String = "", newCardMeaning: String? = null): String? {
+    fun ratePopupCard(context: Context, word: String, reading: String, ease: Int, answerMs: Long, text: String = "", newCardMeaning: String? = null,
+                      retry: MutableMap<String, Long> = HashMap()): String? {
+        chimahon.srs.KumapieCards.of(context)?.let { k ->
+            val row = k.card(word, reading)?.takeIf { kumahub.srs.Srs.DELETED !in it.card.tags.split(' ') } ?: return null
+            if (k.rate(row, ease, retry) == 0) return null
+            chimahon.ocr.KumapieColours.clear()
+            return "kumapie:${row.card.id}"
+        }
         val sentence = chimahon.ocr.KumapieLink.sentence
         val place = chimahon.ocr.KumapieLink.place
         val had = Cards.shownCard(context, word, reading, text)
@@ -47,6 +54,7 @@ object PopupRating {
 
     /** Takes back the rating [token] ([ratePopupCard]'s answer) when it is still the card's newest; false = not undone. Blocking. */
     fun undoPopupCard(context: Context, token: String): Boolean {
+        if (token.startsWith("kumapie:")) return false
         val (card, rev) = token.split(":").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return false
         val undone = PopupRate.undo(Cards.store(context), card, rev) { SyncTrigger.request(context, "popup undo") }
         if (undone) chimahon.ocr.KumapieColours.clear()

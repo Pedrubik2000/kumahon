@@ -137,6 +137,7 @@ internal fun GlassLookupCard(
     var answered by remember(expression, reading) { mutableStateOf<Pair<String, String>?>(null) }
     var note by remember(expression, reading) { mutableStateOf<String?>(null) }
     val shownAt = remember(expression, reading) { SystemClock.elapsedRealtime() }
+    val retryIds = remember(expression, reading) { java.util.concurrent.ConcurrentHashMap<String, Long>() }
     val once = remember(expression, reading) { RateOnce() }
 
     // loading (word == null): no state shown yet, no bar. Loaded: the state is the page's colour. The card exists only when kumahon's own
@@ -190,7 +191,7 @@ internal fun GlassLookupCard(
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val token = withContext(kotlinx.coroutines.NonCancellable) {
                 PopupRating.lock.withLock {
-                    withContext(Dispatchers.IO) { runCatching { PopupRating.ratePopupCard(context, expression, reading, ease, ms, matched, if (makesCard && result != null) chimahon.anki.AnkiCardCreator.plainMeaning(result) else null) }.onFailure { android.util.Log.w("GlassLookupCard", "rating failed: $it") }.getOrNull() }
+                    withContext(Dispatchers.IO) { runCatching { PopupRating.ratePopupCard(context, expression, reading, ease, ms, matched, if (makesCard && result != null) chimahon.anki.AnkiCardCreator.plainMeaning(result) else null, retryIds) }.onFailure { android.util.Log.w("GlassLookupCard", "rating failed: $it") }.getOrNull() }
                 }
             }
             android.util.Log.i("KumahonTiming", "rate timing ${SystemClock.elapsedRealtime() - t0} ms (written, ok=${token != null})")
