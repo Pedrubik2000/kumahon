@@ -17,9 +17,13 @@ internal fun pageCharacters(text: String): Pair<Long, Long> {
 
 internal fun pageLocator(chapterId: Long, pageIndex: Int): String = "$chapterId:$pageIndex"
 
-internal fun pageTextHash(text: String, locator: String): String =
+internal fun endTime(lastAt: Long, now: Long, idleMs: Long): Long = minOf(now, lastAt + idleMs)
+
+internal fun isRepeat(previousLocator: String?, locator: String): Boolean = previousLocator == locator
+
+internal fun pageHash(locator: String): String =
     MessageDigest.getInstance("SHA-1")
-        .digest((text.ifBlank { locator }).toByteArray())
+        .digest(locator.toByteArray())
         .joinToString("") { "%02x".format(it) }
 
 internal fun pageUnitUuid(titleId: String, locator: String): String =

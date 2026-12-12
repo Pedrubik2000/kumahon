@@ -29,10 +29,23 @@ class ReadingMathTest {
     }
 
     @Test
-    fun `hash falls back to the locator without text`(): Unit {
-        assertEquals(pageTextHash("", "1:2"), pageTextHash("  ", "1:2"))
-        assertNotEquals(pageTextHash("", "1:2"), pageTextHash("", "1:3"))
-        assertEquals(40, pageTextHash("あ", "1:2").length)
+    fun `hash depends on the locator only`(): Unit {
+        assertEquals(pageHash("1:2"), pageHash("1:2"))
+        assertNotEquals(pageHash("1:2"), pageHash("1:3"))
+        assertEquals(40, pageHash("1:2").length)
+    }
+
+    @Test
+    fun `pause end time is capped at the idle timeout`(): Unit {
+        assertEquals(130_000L, endTime(10_000, 7_200_000, 120_000))
+        assertEquals(15_000L, endTime(10_000, 15_000, 120_000))
+    }
+
+    @Test
+    fun `the same locator twice in a row is a repeat`(): Unit {
+        assertTrue(isRepeat("1:2", "1:2"))
+        assertFalse(isRepeat("1:2", "1:3"))
+        assertFalse(isRepeat(null, "1:2"))
     }
 
     @Test

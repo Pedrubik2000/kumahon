@@ -23,6 +23,7 @@ import tachiyomi.domain.immersion.model.LanguageTag
 import tachiyomi.domain.immersion.model.MillisecondDuration
 import tachiyomi.domain.immersion.model.NetCharacterProgress
 import tachiyomi.domain.immersion.model.NonNegativeCounter
+import tachiyomi.domain.immersion.model.PersistenceResult
 import tachiyomi.domain.immersion.model.SessionEvent
 import tachiyomi.domain.immersion.model.SessionId
 import tachiyomi.domain.immersion.model.SessionStatus
@@ -36,7 +37,7 @@ import uy.kohesive.injekt.api.get
 import java.time.ZoneId
 import java.util.UUID
 
-class ReadingRecorder {
+object ReadingRecorder {
 
     private sealed interface Command {
         data class Page(
@@ -58,27 +59,12 @@ class ReadingRecorder {
         val offset: Int,
         var lastAt: Long,
         var sequence: Long,
+        var lastLocator: String? = null,
         val seen: MutableMap<String, Int> = mutableMapOf(),
     )
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var open: Open? = null
-
-    init {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            for (command in commands) {
-                try {
-                    when (command) {
-                        is Command.Page -> onPage(command)
-                        is Command.Pause -> open?.let { end(it, command.at) }
-                    }
-                } catch (e: Exception) {
-                    open = null
-                    logcat(LogPriority.WARN, e) { "Reading recorder dropped an event" }
-                }
-            }
-        }
-    }
 
     fun page(mangaId: Long, mangaTitle: String, chapterId: Long, pageIndex: Int, text: String) {
         commands.trySend(
@@ -102,7 +88,7 @@ class ReadingRecorder {
         val titleIdentity = ImmersionTitleIdentityAdapter.manga(c.mangaId, "")
         open?.let {
             if (it.mangaId != c.mangaId || isIdleGap(it.lastAt, c.at, idle)) {
-                end(it, minOf(c.at, it.lastAt + idle))
+                end(it, endTime(it.lastAt, c.at, idle))
             }
         }
         val titleId = titleIdentity.id
@@ -145,13 +131,14 @@ class ReadingRecorder {
                 timezoneOffsetSeconds = offset,
                 type = EventType.SESSION_STARTED,
             )
-            repository.startSession(title, start, startEvent)
+            if (!repository.startSession(title, start, startEvent).ok()) return
             session = Open(id, c.mangaId, c.at, offset, c.at, 1).also { open = it }
         } else {
             active = activeMillis(session.lastAt, c.at, idle)
         }
 
         val locator = pageLocator(c.chapterId, c.pageIndex)
+        if (isRepeat(session.lastLocator, locator)) return
         val (gross, unique) = pageCharacters(c.text)
         val replays = session.seen[locator]
         val sequence = session.sequence + 1
@@ -166,7 +153,7 @@ class ReadingRecorder {
                 titleId = titleId,
                 sourceKind = SourceKind.MANGA_PAGE,
                 canonicalLocator = locator,
-                normalizedTextHash = pageTextHash(c.text, locator),
+                normalizedTextHash = pageHash(locator),
                 chapterOrSectionId = c.chapterId.toString(),
                 pageOrCueIndex = c.pageIndex.toLong(),
                 firstExposedAtEpochMillis = c.at,
@@ -180,7 +167,11 @@ class ReadingRecorder {
             replayOrdinal = replays?.plus(1) ?: 0,
             exposurePolicy = PAGE_EXPOSURE_POLICY,
         )
-        repository.appendExposure(event)
+        if (!repository.appendExposure(event).ok()) {
+            open = null
+            return
+        }
+        session.lastLocator = locator
         session.sequence = sequence
         session.lastAt = c.at
         session.seen[locator] = event.replayOrdinal
@@ -190,7 +181,7 @@ class ReadingRecorder {
         open = null
         val endAt = maxOf(at, session.lastAt)
         val active = endAt - session.lastAt
-        repository.appendEventBatch(
+        val paused = repository.appendEventBatch(
             listOf(
                 SessionEvent(
                     id = EventId(UUID.randomUUID().toString()),
@@ -203,6 +194,7 @@ class ReadingRecorder {
                 ),
             ),
         )
+        if (paused.any { !it.ok() }) return
         repository.finalizeSession(
             session.id,
             SessionStatus.COMPLETED,
@@ -211,4 +203,27 @@ class ReadingRecorder {
         )
         ImmersionRollupJob.start(Injekt.get<Application>())
     }
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                repository.recoverAbandonedSessions(System.currentTimeMillis() - idleMs)
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Reading recorder could not recover sessions" }
+            }
+            for (command in commands) {
+                try {
+                    when (command) {
+                        is Command.Page -> onPage(command)
+                        is Command.Pause -> open?.let { end(it, endTime(it.lastAt, command.at, idleMs)) }
+                    }
+                } catch (e: Exception) {
+                    open = null
+                    logcat(LogPriority.WARN, e) { "Reading recorder dropped an event" }
+                }
+            }
+        }
+    }
+
+    private fun PersistenceResult.ok() = this is PersistenceResult.Applied || this is PersistenceResult.AlreadyApplied
 }
