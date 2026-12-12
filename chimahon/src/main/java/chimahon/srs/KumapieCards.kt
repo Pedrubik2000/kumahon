@@ -134,11 +134,14 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun mine(m: MineCard, meaning: String, count: () -> Unit, now: Long = System.currentTimeMillis()): MineResult {
         val plain = wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, null, now) ?: return MineResult.Failed("No card for this word")
         val had = card(plain.key, plain.word)?.card
-        val image = m.image?.let { bytes -> imageName(now).also { writeFile(it, bytes) } }
         if (had != null && !gone(had)) {
-            addContext(plain.key, plain.word, m, image, now)
+            if (m.sentence.isNotBlank()) {
+                val picture = m.image?.let { bytes -> runCatching { imageName(now).also { writeFile(it, bytes) } }.getOrNull() }
+                addContext(plain.key, plain.word, m, picture, now)
+            }
             return MineResult.Added(had.id, fresh = false)
         }
+        val image = m.image?.let { bytes -> imageName(now).also { writeFile(it, bytes) } }
         val w = (if (image == null) plain else wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, image, now)!!)
             .let { if (had != null) it.copy(modified = maxOf(now, had.modified + 1)) else it }
         insert(w)
