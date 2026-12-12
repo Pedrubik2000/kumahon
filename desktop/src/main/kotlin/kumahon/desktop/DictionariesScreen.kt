@@ -54,7 +54,7 @@ import java.awt.Frame
 import java.io.File
 import kotlin.math.roundToInt
 
-class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val pick: () -> List<File> = ::chooseZips) {
+class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val switched: () -> Unit = {}, private val pick: () -> List<File> = ::chooseZips) {
     var entries by mutableStateOf(emptyList<DictionaryStore.Entry>())
         private set
     var engine by mutableStateOf<String?>(DictionaryStore.STARTING)
@@ -88,7 +88,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
 
     suspend fun use(id: String) {
         if (busy) return
-        guarded { store.setActive(id) }
+        guarded { store.setActive(id); switched() }
     }
 
     fun refreshLater() {

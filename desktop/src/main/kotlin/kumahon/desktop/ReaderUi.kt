@@ -329,4 +329,4 @@ private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?) {
     }
 }
 
-class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null)
+class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null)

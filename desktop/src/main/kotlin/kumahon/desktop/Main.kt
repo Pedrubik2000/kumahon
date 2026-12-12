@@ -63,7 +63,8 @@ fun main() {
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
-    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd)
+    val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
+    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active)
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
@@ -71,6 +72,7 @@ fun main() {
         val sync = remember { SyncControl(scope, backend.sync, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
             launch(Dispatchers.IO) { hd.start() }
+            launch(Dispatchers.IO) { active.follow() }
             withContext(Dispatchers.IO) { runCatching { backend.importOld() }.onFailure { System.err.println("import to kumapie: $it") } }
             review.load()
             if (backend.sync.paired()) sync.now()
@@ -91,6 +93,14 @@ fun main() {
             visible = !closing,
             title = "kumahon",
             state = win,
-        ) { App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit) }
+        ) {
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val l = object : java.awt.event.WindowAdapter() {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { scope.launch(Dispatchers.IO) { active.follow() } }
+                }
+                window.addWindowFocusListener(l)
+                onDispose { window.removeWindowFocusListener(l) }
+            }
+            App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit) }
     }
 }
