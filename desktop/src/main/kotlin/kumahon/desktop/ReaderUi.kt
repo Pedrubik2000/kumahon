@@ -194,7 +194,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     }
     val density = LocalDensity.current.density
     fun look(h: OcrHit) {
-        if (hd?.on == true) hd.show(h, h.span(1).let { (it.left / density).toInt() to (it.top / density).toInt() }, pages::bytes) else lookup?.show(h)
+        if (hd?.on != true || !hd.show(h, h.span(1).let { (it.left / density).toInt() to (it.top / density).toInt() }, pages::bytes)) lookup?.show(h)
     }
     ProvideTextStyle(Look.base) {
         Column(

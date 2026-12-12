@@ -46,7 +46,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     var bounds by mutableStateOf<java.awt.Rectangle?>(null)
         private set
     @Volatile private var page: (() -> ByteArray?)? = null
-    private var started = false
+    @Volatile private var started = false
     private var shownKey: String? = null
 
     init {
@@ -60,25 +60,26 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     private fun work(block: () -> Unit) {
         busy = true
         problem = null
-        try { block() } catch (e: Exception) { System.err.println("hachidori: $e"); problem = "Could not start Hachidori: ${e.message ?: e}" } finally { on = started && pc.enabled; busy = false }
+        try { block() } catch (e: Exception) { System.err.println("hachidori: $e"); problem = "Could not start Hachidori: ${e.message ?: e}" } finally { on = started && pc.enabled && pc.popupComponent() != null; busy = false }
     }
 
     fun start() {
         if (ext == null) return
         work {
-            pc.start(File(data, "hachidori-pc"), ext, store(), jcef, osrPopup = false, app = "kumahon")
             started = true
+            pc.start(File(data, "hachidori-pc"), ext, store(), jcef, osrPopup = false, app = "kumahon")
         }
     }
 
     fun set(value: Boolean) {
-        if (!started) { problem = "Hachidori is not installed next to kumahon.exe (hachidori-ext folder)."; return }
+        if (!started) { problem = if (ext == null) "Hachidori is not installed next to kumahon.exe (hachidori-ext folder)." else "Hachidori is still starting. Try again in a moment."; return }
         work { pc.enabled = value }
     }
 
     fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {
         if (showing && hit.key == shownKey) return true
         shownKey = hit.key
+        bounds = null
         page = { bytes(hit.page) }
         return pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)
     }
