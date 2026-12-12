@@ -22,6 +22,7 @@ object HachidoriMode {
 
     fun get(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = RemoteBackend(context.applicationContext, STORE)
+        if (it.wordAudio == null) it.wordAudio = chimahon.audio.WordAudioSource.KUMAPIE_URL
         if (it.appAnki == null) it.appAnki = HachidoriAnki(context) { note -> browsed.value = note }::answer
     }
 

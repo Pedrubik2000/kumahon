@@ -10,4 +10,5 @@ interface WordAudioPreferences {
     fun wordAudioLocalUri(): Preference<String>
     fun wordAudioLocalEnabled(): Preference<Boolean>
     fun wordAudioDefaultSeeded(): Preference<Boolean>
+    fun wordAudioKumapieSeeded(): Preference<Boolean>
 }

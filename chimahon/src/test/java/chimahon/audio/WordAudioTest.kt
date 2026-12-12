@@ -51,6 +51,8 @@ class WordAudioTest {
         override fun wordAudioLocalUri() = Fake("")
         override fun wordAudioLocalEnabled() = Fake(false)
         override fun wordAudioDefaultSeeded(): Preference<Boolean> = seeded
+        val kumapie = Fake(false)
+        override fun wordAudioKumapieSeeded(): Preference<Boolean> = kumapie
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -60,7 +62,7 @@ class WordAudioTest {
         val p = Prefs("[]")
         WordAudioSource.seedDefault(p, json)
         val list = json.decodeFromString<List<WordAudioSource>>(p.src.get())
-        assertEquals(listOf(WordAudioSource.JPOD101_URL), list.map { it.url })
+        assertEquals(listOf(WordAudioSource.KUMAPIE_URL, WordAudioSource.JPOD101_URL), list.map { it.url })
         assertTrue(p.seeded.get())
     }
 
@@ -69,7 +71,7 @@ class WordAudioTest {
         val own = WordAudioSource(name = "mine", url = "https://example.com/{term}")
         val p = Prefs(json.encodeToString(listOf(own)))
         WordAudioSource.seedDefault(p, json)
-        assertEquals(listOf("mine", "JapanesePod101"), json.decodeFromString<List<WordAudioSource>>(p.src.get()).map { it.name })
+        assertEquals(listOf("kumapie", "mine", "JapanesePod101"), json.decodeFromString<List<WordAudioSource>>(p.src.get()).map { it.name })
 
         // the user removes the default: it must not come back
         p.src.set("[]")

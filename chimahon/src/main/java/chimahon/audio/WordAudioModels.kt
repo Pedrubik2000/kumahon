@@ -23,6 +23,10 @@ data class WordAudioSource(
         const val JPOD101_URL =
             "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji={term}&kana={reading}"
 
+        const val KUMAPIE_URL = KumapieAudio.URL
+
+        fun createKumapie() = WordAudioSource(id = "default_kumapie", name = "kumapie", url = KUMAPIE_URL, isDefault = true)
+
         /** Direct audio (no setup): the plain-audio branch of WordAudioService handles it. */
         fun createJpod101() = WordAudioSource(
             id = "default_jpod101",
@@ -33,6 +37,7 @@ data class WordAudioSource(
 
         /** Adds the default source last, once. Own sources stay first. */
         fun seedDefault(prefs: WordAudioPreferences, json: kotlinx.serialization.json.Json) {
+            seedKumapie(prefs, json)
             if (prefs.wordAudioDefaultSeeded().get()) return
             val own = try {
                 json.decodeFromString<List<WordAudioSource>>(prefs.wordAudioSources().get())
@@ -41,6 +46,13 @@ data class WordAudioSource(
             }
             prefs.wordAudioSources().set(json.encodeToString(own + createJpod101()))
             prefs.wordAudioDefaultSeeded().set(true)
+        }
+
+        private fun seedKumapie(prefs: WordAudioPreferences, json: kotlinx.serialization.json.Json) {
+            if (prefs.wordAudioKumapieSeeded().get()) return
+            val own = runCatching { json.decodeFromString<List<WordAudioSource>>(prefs.wordAudioSources().get()) }.getOrNull() ?: return
+            prefs.wordAudioSources().set(json.encodeToString(listOf(createKumapie()) + own.filter { it.id != "default_kumapie" }))
+            prefs.wordAudioKumapieSeeded().set(true)
         }
 
         fun createLocal() = WordAudioSource(

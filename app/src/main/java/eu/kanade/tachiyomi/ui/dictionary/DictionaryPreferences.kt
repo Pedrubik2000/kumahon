@@ -293,4 +293,6 @@ class DictionaryPreferences(
 
     /** The default online source (JapanesePod101) was added once; removing it later sticks. */
     override fun wordAudioDefaultSeeded() = preferenceStore.getBoolean("pref_word_audio_default_seeded", false)
+
+    override fun wordAudioKumapieSeeded() = preferenceStore.getBoolean("pref_word_audio_kumapie_seeded", false)
 }
