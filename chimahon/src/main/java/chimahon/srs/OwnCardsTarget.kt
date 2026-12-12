@@ -24,7 +24,7 @@ class OwnCardsTarget(private val context: Context, private val meaning: () -> St
 
     suspend fun delete(id: Long): Boolean? = withContext(Dispatchers.IO) {
         runCatching {
-            KumapieCards.of(context)?.let { return@runCatching it.undoMine(id) }
+            KumapieCards.of(context)?.let { return@runCatching it.delete(id) }
             val store = Cards.store(context)
             val c = store.card(id)
             when {

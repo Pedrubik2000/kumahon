@@ -28,8 +28,8 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
         "modelFieldNames" -> JSONArray(FIELDS).also { require(p.getString("modelName") == NAME) { "model was not found: ${p.getString("modelName")}" } }
         "findNotes" -> JSONArray(find(p.getString("query")).map { it.note }.distinct())
         "findCards" -> JSONArray(find(p.getString("query")).map { it.id })
-        "notesInfo" -> JSONArray(srs.cards(ids(p, "notes")).groupBy { it.note }.map { (note, cards) -> noteInfo(note, cards) })
-        "cardsInfo" -> JSONArray(srs.cardsById(ids(p, "cards")).map(::cardInfo))
+        "notesInfo" -> JSONArray(byIds(ids(p, "notes")) { srs.cards(it) }.groupBy { it.note }.map { (note, cards) -> noteInfo(note, cards) })
+        "cardsInfo" -> JSONArray(byIds(ids(p, "cards")) { srs.cardsById(it) }.map(::cardInfo))
         "canAddNotes" -> JSONArray(list(p, "notes").map { problem(it) == null })
         "canAddNotesWithErrorDetail" -> JSONArray(list(p, "notes").map { n ->
             problem(n)?.let { JSONObject().put("canAdd", false).put("error", it) } ?: JSONObject().put("canAdd", true)
@@ -68,8 +68,14 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
     }
 
     private fun carded(word: String, reading: String): Boolean = chimahon.srs.KumapieCards.of(app)
-        ?.let { k -> k.card(word, reading)?.let { Srs.DELETED !in it.card.tags.split(' ') } ?: false }
+        ?.let { k -> k.card(word, reading)?.let { !chimahon.srs.KumapieCards.gone(it.card) } ?: false }
         ?: (Cards.find(app, word, reading) != null)
+
+    private fun kumapieCards(k: chimahon.srs.KumapieCards, ids: Collection<Long>): List<Srs.Card> =
+        ids.mapNotNull { id -> k.byId(id)?.card?.takeUnless(chimahon.srs.KumapieCards::gone)?.copy(note = id) }
+
+    private fun byIds(ids: List<Long>, own: (List<Long>) -> List<Srs.Card>): List<Srs.Card> =
+        chimahon.srs.KumapieCards.of(app)?.let { kumapieCards(it, ids) } ?: own(ids)
 
     private fun problem(n: JSONObject): String? {
         val f = fields(n)
@@ -87,7 +93,7 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
         val terms = TOKEN.findAll(query).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }
             .filter { it.isNotEmpty() && it.lowercase() !in setOf("or", "and") }
             .map { t -> t.split(COLON, limit = 2).map(::unescape) }.toList()
-        terms.firstOrNull { it.size == 2 && it[0].lowercase() == "nid" }?.let { t -> return srs.cards(t[1].split(',').mapNotNull { it.trim().toLongOrNull() }) }
+        terms.firstOrNull { it.size == 2 && it[0].lowercase() == "nid" }?.let { t -> return byIds(t[1].split(',').mapNotNull { it.trim().toLongOrNull() }) { srs.cards(it) } }
         val words = terms.mapNotNull { t ->
             when {
                 t.size == 2 && t[0].lowercase() == "word" -> t[1]
@@ -97,7 +103,10 @@ class HachidoriAnki(context: Context, private val browse: (Long) -> Unit = {}) {
             }
         }.map(::strip).toSet()
         val ivl = terms.firstNotNullOfOrNull { t -> t.takeIf { it.size == 2 && it[0].startsWith("prop") }?.get(1)?.let { IVL.find(it)?.groupValues?.get(1)?.toDouble() } }
-        return srs.cards().filter { c -> (words.isEmpty() || plain(c.word) in words) && (ivl == null || (c.stability ?: 0.0) >= ivl) }
+        val k = chimahon.srs.KumapieCards.of(app)
+        val pool = if (k == null) srs.cards() else if (words.isEmpty()) emptyList()
+            else kumapieCards(k, k.known().filterValues { plain(it.second) in words }.keys)
+        return pool.filter { c -> (words.isEmpty() || plain(c.word) in words) && (ivl == null || (c.stability ?: 0.0) >= ivl) }
     }
 
     private fun values(c: Srs.Card) = mapOf(

@@ -39,6 +39,8 @@ import java.io.File
 private const val AUDIO_TAG = "KumahonAudio"
 private const val TIMING = "KumahonTiming"
 
+@Volatile private var ownFlushed = false
+
 class ReviewPitch(val reading: String, val positions: List<Int>)
 
 data class ReviewFace(val where: String, val sentence: String, val image: File?)
@@ -116,7 +118,10 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         screenModelScope.launch { phoneVoice = withContext(Dispatchers.IO) { phoneVoiceAvailable() } }
         if (session.canReload) load()
         screenModelScope.launch {
-            withContext(Dispatchers.IO) { if (KumapieCards.of(app) == null) Cards.sync(app) }
+            withContext(Dispatchers.IO) {
+                if (KumapieCards.of(app) == null) Cards.sync(app)
+                else if (!ownFlushed && runCatching { Cards.store(app).cards().isNotEmpty() }.getOrDefault(false)) ownFlushed = Cards.sync(app)
+            }
             if (session.canReload) load()
         }
     }
@@ -368,6 +373,9 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                             } else Cards.store(app).rate(c.id, rating, answerMs = ms)
                             w.written = true
                             true
+                        } catch (e: IllegalStateException) {
+                            Log.w("kumahon", "review rate refused: $e")
+                            if (k == null) false else null
                         } catch (e: Exception) {
                             Log.w("kumahon", "review rate failed, card put back: $e")
                             false
@@ -492,11 +500,15 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
             load() // the queue ran out: sync may have brought more
             return
         }
+        val current = cards[id]
         screenModelScope.launch {
             val read = io.withLock {
                 withContext(Dispatchers.IO) {
                     try {
-                        if (kumapie != null) return@withContext null
+                        kumapie?.let { k ->
+                            val c = current ?: return@withContext null
+                            return@withContext listOf(ReviewFace(ReviewLogic.whereLine(c.show, c.episode, null), ReviewLogic.cardSentence(c.sentence), k.picture(c))) to emptyList<String>()
+                        }
                         val s = Cards.store(app)
                         val c = s.card(id) ?: return@withContext null
                         val now = System.currentTimeMillis()

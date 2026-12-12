@@ -10,6 +10,7 @@ import kumahub.srs.CardWire
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
@@ -19,12 +20,30 @@ class KumapieCards(private val context: Context, private val authority: String) 
     companion object {
         val AUTHORITIES = listOf("io.github.pedrubik2000.kumapie.cards", "io.github.pedrubik2000.kumapie.cards.debug")
 
-        private val mined = ConcurrentHashMap<Long, CardWire.Wire>()
+        private val seen = ConcurrentHashMap<Long, Pair<String, String>>()
+        private var probed = false
+        private var found: String? = null
 
         fun authorityOf(resolves: (String) -> Boolean): String? = AUTHORITIES.firstOrNull(resolves)
 
-        fun of(context: Context): KumapieCards? =
-            authorityOf { context.packageManager.resolveContentProvider(it, 0) != null }?.let { KumapieCards(context.applicationContext, it) }
+        @Synchronized
+        fun of(context: Context): KumapieCards? {
+            if (!probed) {
+                found = authorityOf { context.packageManager.resolveContentProvider(it, 0) != null }?.takeIf { a ->
+                    try {
+                        context.contentResolver.query(Uri.parse("content://$a/card?key=&word="), null, null, null, null)?.close()
+                        true
+                    } catch (e: SecurityException) {
+                        android.util.Log.w("kumahon", "kumapie cards refused this build, own store stays: $e")
+                        false
+                    } catch (e: Exception) {
+                        true
+                    }
+                }
+                probed = true
+            }
+            return found?.let { KumapieCards(context.applicationContext, it) }
+        }
 
         fun wire(word: String, reading: String, sentence: String, meaning: String, show: String?, episode: String?, image: String?, now: Long): CardWire.Wire? {
             val fields = JSONObject().put("Reading", reading).apply { if (image != null) put("Image", "<img src=\"$image\">") }.toString()
@@ -37,6 +56,12 @@ class KumapieCards(private val context: Context, private val authority: String) 
         fun <K> answerId(retry: MutableMap<K, Long>, card: K, now: Long): Long = retry.remove(card) ?: Srs.newId(now)
 
         fun imageName(now: Long, rand: Int = Random.nextInt(1000)) = "kumahon_${now}_$rand.webp"
+
+        private val PICTURE = Regex(""".*\.(jpe?g|png|webp|avif|gif)""", RegexOption.IGNORE_CASE)
+
+        fun pictureOf(fields: String): String? = CardWire.media(fields).firstOrNull { PICTURE.matches(it) }
+
+        fun gone(card: Srs.Card) = Srs.DELETED in card.tags.split(' ')
     }
 
     private fun uri(path: String, key: String? = null, word: String? = null): Uri = Uri.parse("content://$authority/$path").buildUpon()
@@ -59,7 +84,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
                     d(stability)?.takeIf { diff != null }, diff, last?.takeUnless(it::isNull)?.let(it::getLong), l("due")), hasState))
             }
         }
-    } ?: throw IllegalStateException("kumapie cards provider answered nothing")
+    }?.onEach { seen[it.card.id] = it.key to it.card.word } ?: throw IllegalStateException("kumapie cards provider answered nothing")
 
     fun due(): List<Row> = rows(context.contentResolver.query(uri("due"), null, null, null, null))
 
@@ -67,6 +92,10 @@ class KumapieCards(private val context: Context, private val authority: String) 
 
     fun card(word: String, reading: String, now: Long = System.currentTimeMillis()): Row? =
         wire(word, reading, "", "", null, null, null, now)?.let { card(it.key, it.word) }
+
+    fun byId(id: Long): Row? = seen[id]?.let { (key, word) -> card(key, word) }
+
+    fun known(): Map<Long, Pair<String, String>> = HashMap(seen)
 
     fun insert(w: CardWire.Wire) {
         context.contentResolver.insert(uri("card"), ContentValues().apply { put("card", CardWire.json(w).toString()) })
@@ -78,7 +107,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
 
     fun rate(row: Row, rating: Int, retry: MutableMap<String, Long>): Int {
         val id = answerId(retry, row.key, System.currentTimeMillis())
-        return try { rate(row.key, row.card.word, rating, id) } catch (e: Exception) { retry[row.key] = id; throw e }
+        return try { rate(row.key, row.card.word, rating, id) } catch (e: IllegalStateException) { 0 } catch (e: Exception) { retry[row.key] = id; throw e }
     }
 
     fun writeFile(name: String, bytes: ByteArray) {
@@ -86,27 +115,34 @@ class KumapieCards(private val context: Context, private val authority: String) 
         (context.contentResolver.openOutputStream(uri("media/$name"), "w") ?: throw IllegalStateException("kumapie gave no file for $name")).use { it.write(bytes) }
     }
 
+    fun picture(card: Srs.Card): File? = pictureOf(card.fields)?.let { name ->
+        File(context.cacheDir, "kumapie_media/$name").takeIf { it.isFile } ?: runCatching {
+            val f = File(context.cacheDir, "kumapie_media/$name").apply { parentFile?.mkdirs() }
+            val tmp = File(f.path + ".part")
+            context.contentResolver.openInputStream(uri("media/$name"))!!.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+            f.takeIf { tmp.renameTo(it) }
+        }.getOrNull()
+    }
+
     fun mine(m: MineCard, meaning: String, count: () -> Unit, now: Long = System.currentTimeMillis()): MineResult {
         val plain = wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, null, now) ?: return MineResult.Failed("No card for this word")
         val had = card(plain.key, plain.word)?.card
-        if (had != null && Srs.DELETED !in had.tags.split(' ')) return MineResult.Added(had.id, fresh = false)
+        if (had != null && !gone(had)) return MineResult.Added(had.id, fresh = false)
         val image = m.image?.let { bytes -> imageName(now).also { writeFile(it, bytes) } }
         val w = (if (image == null) plain else wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, image, now)!!)
             .let { if (had != null) it.copy(modified = maxOf(now, had.modified + 1)) else it }
         insert(w)
         val id = card(w.key, w.word)?.card?.id ?: throw IllegalStateException("kumapie lost card ${w.key}")
-        mined[id] = w
         count()
         chimahon.ocr.KumapieColours.clear()
         return MineResult.Added(id, fresh = true)
     }
 
-    fun undoMine(id: Long, now: Long = System.currentTimeMillis()): Boolean? {
-        val w = mined[id] ?: return false
-        val current = card(w.key, w.word)?.card?.let(CardWire::of) ?: return false
-        if (Srs.DELETED in current.tags.split(' ')) return null.also { mined.remove(id) }
-        insert(deleted(current, now))
-        mined.remove(id)
+    fun delete(id: Long, now: Long = System.currentTimeMillis()): Boolean? {
+        val current = byId(id)?.card ?: return false
+        if (gone(current)) return null
+        insert(deleted(CardWire.of(current) ?: return false, now))
+        chimahon.ocr.KumapieColours.clear()
         return true
     }
 }
