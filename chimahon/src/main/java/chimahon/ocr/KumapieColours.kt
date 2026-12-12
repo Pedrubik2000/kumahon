@@ -7,6 +7,7 @@ import android.util.LruCache
 import chimahon.chardict.CharacterDictionary
 import chimahon.lang.JapaneseModel
 import chimahon.lang.WordColourer
+import chimahon.lang.WordOutline
 import chimahon.srs.Cards
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -18,21 +19,12 @@ import java.util.concurrent.Executors
  * the known list and marks kumapie's sync brought), on every device; kumapie's provider answers only faces, sense, marks and mining.
  */
 object KumapieColours {
-    // Darker than kumapie's subtitle colours: these draw on the OCR boxes' white background.
-    val COLOURS = mapOf("u" to 0xFFD32F2F.toInt(), "d" to 0xFF2E7D32.toInt(), "b" to 0xFF1565C0.toInt())
+    val COLOURS = WordOutline.COLOURS
 
-    /** The outline colour of a box whose word colours are [colours]: red beats green beats blue; null = no coloured word. */
-    /**
-     * No coloured outline for furigana (only kana, 3 characters or fewer) or a tiny box (its short side under 2 % of the
-     * page's short side): [shortSide] = the box's short side / the page's (his pick 2026-12-02; tune with his examples).
-     */
-    fun outlineSkipped(text: String, shortSide: Float): Boolean {
-        val t = text.filterNot { it.isWhitespace() }
-        return shortSide < 0.02f || (t.length <= 3 && t.all { it in '぀'..'ヿ' })
-    }
+    fun outlineSkipped(text: String, shortSide: Float): Boolean = WordOutline.skipped(text, shortSide)
 
     fun outlineColour(colours: IntArray?): Int? =
-        colours?.let { c -> listOf("u", "d", "b").firstNotNullOfOrNull { k -> COLOURS.getValue(k).takeIf { it in c } } }
+        colours?.let { c -> WordOutline.pick(COLOURS.filterValues { it in c }.keys)?.let(COLOURS::getValue) }
     /** The colours are read again after a minute (cards fall due), as kumapie's provider did. */
     private const val MAX_AGE_MS = 60_000L
 

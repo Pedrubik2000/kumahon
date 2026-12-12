@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import chimahon.lang.WordOutline
 import kumahub.srs.CardWire
 import kumahub.srs.Srs
 import okhttp3.MediaType.Companion.toMediaType
@@ -44,6 +45,12 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         call("/answer", JSONObject().put("key", key).put("word", word).put("rating", rating).put("timeMs", id / 1000).put("id", id))
 
     fun mine(card: JSONObject, media: List<String> = emptyList()) = call("/mine", JSONObject().put("card", card).put("media", JSONArray(media)))
+
+    fun outlines(texts: List<String>): List<String?>? {
+        val o = try { call("/colours", JSONObject().put("text", texts.joinToString("\n"))) } catch (e: Refused) { null } ?: return null
+        val a = o.getJSONArray("rows")
+        return WordOutline.perText(texts, List(a.length()) { a.getJSONArray(it).let { r -> Triple(r.getInt(0), r.getInt(1), r.getString(2)) } })
+    }
 
     fun state(word: String, reading: String) = call("/state", JSONObject().put("word", word).put("reading", reading))
 
