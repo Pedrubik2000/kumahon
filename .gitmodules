@@ -1,7 +1,7 @@
 [submodule "chimahon/src/main/cpp/hoshidicts"]
 	path = chimahon/src/main/cpp/hoshidicts
-	url = https://github.com/sohilsayed/hoshidicts
-	branch = main
+	url = https://github.com/Pedrubik2000/hoshidicts
+	branch = kumahon-win
 [submodule "kumahub"]
 	path = kumahub
 	url = https://github.com/Pedrubik2000/KumaHub
