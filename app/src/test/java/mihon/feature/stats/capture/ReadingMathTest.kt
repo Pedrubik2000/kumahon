@@ -36,9 +36,10 @@ class ReadingMathTest {
     }
 
     @Test
-    fun `pause end time is capped at the idle timeout`(): Unit {
-        assertEquals(130_000L, endTime(10_000, 7_200_000, 120_000))
-        assertEquals(15_000L, endTime(10_000, 15_000, 120_000))
+    fun `a page under a second only counts inside an open session`(): Unit {
+        assertFalse(keepsPage(false, 999))
+        assertTrue(keepsPage(false, 1_000))
+        assertTrue(keepsPage(true, 10))
     }
 
     @Test

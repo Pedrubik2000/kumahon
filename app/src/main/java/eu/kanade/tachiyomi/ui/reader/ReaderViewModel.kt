@@ -916,9 +916,8 @@ class ReaderViewModel @JvmOverloads constructor(
         val chapterId = page.chapter.chapter.id ?: return
         lastReadingPage = page
         val key = OcrCacheKey(chapterId, page.index, state.value.ocrSource)
-        viewModelScope.launchIO {
-            val text = ocrCache.get(key)?.joinToString("") { it.fullText }.orEmpty()
-            mihon.feature.stats.capture.ReadingRecorder.page(manga.id, manga.title, chapterId, page.index, text)
+        mihon.feature.stats.capture.ReadingRecorder.page(manga.id, manga.title, chapterId, page.index) {
+            ocrCache.get(key)?.joinToString("") { it.fullText }.orEmpty()
         }
     }
 

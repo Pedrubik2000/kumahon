@@ -1223,7 +1223,7 @@ class ReaderActivity : BaseActivity() {
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }
-        viewModel.recordReadingPause()
+        if (!isChangingConfigurations) viewModel.recordReadingPause()
         if (hachidoriAttached) HachidoriMode.get(this).flush()
 
         super.onPause()

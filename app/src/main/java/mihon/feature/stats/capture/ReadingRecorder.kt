@@ -34,22 +34,27 @@ import tachiyomi.domain.immersion.service.ImmersionStatsPreferences
 import tachiyomi.domain.immersion.service.ImmersionStatsVersions
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
 object ReadingRecorder {
 
     private sealed interface Command {
-        data class Page(
-            val mangaId: Long,
-            val mangaTitle: String,
-            val chapterId: Long,
-            val pageIndex: Int,
-            val text: String,
-            val at: Long,
-        ) : Command
+        data class Page(val page: Viewed) : Command
 
         data class Pause(val at: Long) : Command
+    }
+
+    private class Viewed(
+        val mangaId: Long,
+        val mangaTitle: String,
+        val chapterId: Long,
+        val pageIndex: Int,
+        val text: suspend () -> String,
+        val since: Long,
+    ) {
+        val locator = pageLocator(chapterId, pageIndex)
     }
 
     private class Open(
@@ -59,16 +64,16 @@ object ReadingRecorder {
         val offset: Int,
         var lastAt: Long,
         var sequence: Long,
-        var lastLocator: String? = null,
         val seen: MutableMap<String, Int> = mutableMapOf(),
     )
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var open: Open? = null
+    private var viewed: Viewed? = null
 
-    fun page(mangaId: Long, mangaTitle: String, chapterId: Long, pageIndex: Int, text: String) {
+    fun page(mangaId: Long, mangaTitle: String, chapterId: Long, pageIndex: Int, text: suspend () -> String) {
         commands.trySend(
-            Command.Page(mangaId, mangaTitle, chapterId, pageIndex, text, System.currentTimeMillis()),
+            Command.Page(Viewed(mangaId, mangaTitle, chapterId, pageIndex, text, System.currentTimeMillis())),
         )
     }
 
@@ -83,81 +88,47 @@ object ReadingRecorder {
             Injekt.get<ImmersionStatsPreferences>().readerIdleTimeoutSeconds().get(),
         ) * 1000L
 
-    private suspend fun onPage(c: Command.Page) {
-        val idle = idleMs
-        val titleIdentity = ImmersionTitleIdentityAdapter.manga(c.mangaId, "")
-        open?.let {
-            if (it.mangaId != c.mangaId || isIdleGap(it.lastAt, c.at, idle)) {
-                end(it, endTime(it.lastAt, c.at, idle))
-            }
-        }
-        val titleId = titleIdentity.id
-        var session = open
-        var active = 0L
-        if (session == null) {
-            val zone = ZoneId.systemDefault()
-            val offset = zone.rules.getOffset(java.time.Instant.ofEpochMilli(c.at)).totalSeconds
-            val id = SessionId(UUID.randomUUID().toString())
-            val title = ImmersionTitle(
-                id = titleId,
-                mediaKind = titleIdentity.mediaKind,
-                sourceKey = titleIdentity.sourceKey,
-                profileId = titleIdentity.profileId,
-                languageTag = LanguageTag("ja"),
-                displayTitle = c.mangaTitle.ifBlank { "Manga ${c.mangaId}" },
-                libraryId = titleIdentity.libraryId,
-                mediaId = titleIdentity.mediaId,
-                createdAtEpochMillis = c.at,
-                updatedAtEpochMillis = c.at,
-            )
-            val start = ImmersionSessionStart(
-                id = id,
-                deviceId = Injekt.get<SyncPreferences>().uniqueDeviceID(),
-                titleId = titleId,
-                mediaKind = title.mediaKind,
-                languageTag = title.languageTag,
-                profileId = title.profileId,
-                startedAtEpochMillis = c.at,
-                startZoneId = zone.id,
-                startOffsetSeconds = offset,
-                captureVersion = ImmersionStatsVersions.CAPTURE,
-                schemaVersion = ImmersionStatsVersions.SCHEMA,
-            )
-            val startEvent = SessionEvent(
-                id = EventId(UUID.randomUUID().toString()),
-                sessionId = id,
-                sequence = 1,
-                occurredAtEpochMillis = c.at,
-                timezoneOffsetSeconds = offset,
-                type = EventType.SESSION_STARTED,
-            )
-            if (!repository.startSession(title, start, startEvent).ok()) return
-            session = Open(id, c.mangaId, c.at, offset, c.at, 1).also { open = it }
-        } else {
-            active = activeMillis(session.lastAt, c.at, idle)
-        }
+    private suspend fun onPage(next: Viewed) {
+        val current = viewed
+        if (current != null && isRepeat(current.locator, next.locator)) return
+        current?.let { leave(it, next.since) }
+        viewed = next
+    }
 
-        val locator = pageLocator(c.chapterId, c.pageIndex)
-        if (isRepeat(session.lastLocator, locator)) return
-        val (gross, unique) = pageCharacters(c.text)
-        val replays = session.seen[locator]
-        val sequence = session.sequence + 1
+    private suspend fun onPause(at: Long) {
+        viewed?.let { leave(it, at) }
+        viewed = null
+        open?.let { end(it) }
+    }
+
+    private suspend fun leave(page: Viewed, leftAt: Long) {
+        val idle = idleMs
+        val active = activeMillis(page.since, leftAt, idle)
+        val gap = isIdleGap(page.since, leftAt, idle)
+        open?.let { if (it.mangaId != page.mangaId) end(it) }
+        if (!keepsPage(open != null, active)) return
+        val session = open ?: start(page) ?: return
+        val text = page.text()
+        val (gross, unique) = pageCharacters(text)
+        val replays = session.seen[page.locator]
+        val at = page.since + active
+        val titleId = ImmersionTitleIdentityAdapter.manga(page.mangaId, "").id
         val event = ExposureEvent(
             id = EventId(UUID.randomUUID().toString()),
             sessionId = session.id,
-            sequence = sequence,
-            occurredAtEpochMillis = c.at,
+            sequence = session.sequence + 1,
+            occurredAtEpochMillis = at,
             timezoneOffsetSeconds = session.offset,
             source = ImmersionSourceUnit(
-                id = SourceUnitId(pageUnitUuid(titleId.value, locator)),
+                id = SourceUnitId(pageUnitUuid(titleId.value, page.locator)),
                 titleId = titleId,
                 sourceKind = SourceKind.MANGA_PAGE,
-                canonicalLocator = locator,
-                normalizedTextHash = pageHash(locator),
-                chapterOrSectionId = c.chapterId.toString(),
-                pageOrCueIndex = c.pageIndex.toLong(),
-                firstExposedAtEpochMillis = c.at,
-                lastExposedAtEpochMillis = c.at,
+                canonicalLocator = page.locator,
+                normalizedTextHash = pageHash(page.locator),
+                chapterOrSectionId = page.chapterId.toString(),
+                pageOrCueIndex = page.pageIndex.toLong(),
+                firstExposedAtEpochMillis = page.since,
+                lastExposedAtEpochMillis = at,
                 characterCounts = CharacterVolume(NonNegativeCounter(gross), NonNegativeCounter(unique)),
             ),
             activeDuration = MillisecondDuration(active),
@@ -168,57 +139,81 @@ object ReadingRecorder {
             exposurePolicy = PAGE_EXPOSURE_POLICY,
         )
         if (!repository.appendExposure(event).ok()) {
-            open = null
+            end(session)
             return
         }
-        session.lastLocator = locator
-        session.sequence = sequence
-        session.lastAt = c.at
-        session.seen[locator] = event.replayOrdinal
+        session.sequence = event.sequence
+        session.lastAt = at
+        session.seen[page.locator] = event.replayOrdinal
+        if (gap) end(session)
     }
 
-    private suspend fun end(session: Open, at: Long) {
-        open = null
-        val endAt = maxOf(at, session.lastAt)
-        val active = endAt - session.lastAt
-        val paused = repository.appendEventBatch(
-            listOf(
-                SessionEvent(
-                    id = EventId(UUID.randomUUID().toString()),
-                    sessionId = session.id,
-                    sequence = session.sequence + 1,
-                    occurredAtEpochMillis = endAt,
-                    timezoneOffsetSeconds = session.offset,
-                    type = EventType.PAUSED,
-                    activeDuration = MillisecondDuration(active),
-                ),
-            ),
+    private suspend fun start(page: Viewed): Open? {
+        val zone = ZoneId.systemDefault()
+        val offset = zone.rules.getOffset(Instant.ofEpochMilli(page.since)).totalSeconds
+        val titleIdentity = ImmersionTitleIdentityAdapter.manga(page.mangaId, "")
+        val id = SessionId(UUID.randomUUID().toString())
+        val title = ImmersionTitle(
+            id = titleIdentity.id,
+            mediaKind = titleIdentity.mediaKind,
+            sourceKey = titleIdentity.sourceKey,
+            profileId = titleIdentity.profileId,
+            languageTag = LanguageTag("ja"),
+            displayTitle = page.mangaTitle.ifBlank { "Manga ${page.mangaId}" },
+            libraryId = titleIdentity.libraryId,
+            mediaId = titleIdentity.mediaId,
+            createdAtEpochMillis = page.since,
+            updatedAtEpochMillis = page.since,
         )
-        if (paused.any { !it.ok() }) return
+        val start = ImmersionSessionStart(
+            id = id,
+            deviceId = Injekt.get<SyncPreferences>().uniqueDeviceID(),
+            titleId = title.id,
+            mediaKind = title.mediaKind,
+            languageTag = title.languageTag,
+            profileId = title.profileId,
+            startedAtEpochMillis = page.since,
+            startZoneId = zone.id,
+            startOffsetSeconds = offset,
+            captureVersion = ImmersionStatsVersions.CAPTURE,
+            schemaVersion = ImmersionStatsVersions.SCHEMA,
+        )
+        val startEvent = SessionEvent(
+            id = EventId(UUID.randomUUID().toString()),
+            sessionId = id,
+            sequence = 1,
+            occurredAtEpochMillis = page.since,
+            timezoneOffsetSeconds = offset,
+            type = EventType.SESSION_STARTED,
+        )
+        if (!repository.startSession(title, start, startEvent).ok()) return null
+        return Open(id, page.mangaId, page.since, offset, page.since, 1).also { open = it }
+    }
+
+    private suspend fun end(session: Open) {
+        open = null
         repository.finalizeSession(
             session.id,
             SessionStatus.COMPLETED,
-            endAt,
-            MillisecondDuration(endAt - session.startedAt),
+            session.lastAt,
+            MillisecondDuration(session.lastAt - session.startedAt),
         )
         ImmersionRollupJob.start(Injekt.get<Application>())
     }
 
     init {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                repository.recoverAbandonedSessions(System.currentTimeMillis() - idleMs)
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Reading recorder could not recover sessions" }
-            }
+            repository.recoverAbandonedSessions(System.currentTimeMillis() - idleMs)
             for (command in commands) {
                 try {
                     when (command) {
-                        is Command.Page -> onPage(command)
-                        is Command.Pause -> open?.let { end(it, endTime(it.lastAt, command.at, idleMs)) }
+                        is Command.Page -> onPage(command.page)
+                        is Command.Pause -> onPause(command.at)
                     }
                 } catch (e: Exception) {
+                    open?.let { runCatching { end(it) } }
                     open = null
+                    viewed = null
                     logcat(LogPriority.WARN, e) { "Reading recorder dropped an event" }
                 }
             }

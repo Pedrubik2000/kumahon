@@ -17,7 +17,9 @@ internal fun pageCharacters(text: String): Pair<Long, Long> {
 
 internal fun pageLocator(chapterId: Long, pageIndex: Int): String = "$chapterId:$pageIndex"
 
-internal fun endTime(lastAt: Long, now: Long, idleMs: Long): Long = minOf(now, lastAt + idleMs)
+internal const val MIN_PAGE_MILLIS = 1_000L
+
+internal fun keepsPage(sessionOpen: Boolean, activeMs: Long): Boolean = sessionOpen || activeMs >= MIN_PAGE_MILLIS
 
 internal fun isRepeat(previousLocator: String?, locator: String): Boolean = previousLocator == locator
 
