@@ -79,7 +79,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {
         if (showing && hit.key == shownKey) return true
         shownKey = hit.key
-        bounds = null
+        if (!showing) bounds = null
         page = { bytes(hit.page) }
         return pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)
     }

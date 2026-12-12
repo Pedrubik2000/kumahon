@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import io.github.pedrubik2000.hachidori.PcRemote
 import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import org.json.JSONArray
@@ -126,7 +127,7 @@ object HachidoriHost {
         return EngineHost.start(log) {
             engineFor(port) {
                 val s = backend(data, port, dicts, nativeDir, log)
-                if (s.local == null) runCatching { s.state(null) }
+                if (s.local == null) runCatching { s.state(null) }.onFailure { log("store takeover: $it") }
                 if (s.local == null) throw IOException("port $port is hosted by the other app")
             }
         }
@@ -136,7 +137,7 @@ object HachidoriHost {
 
     @Synchronized fun backend(data: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir(), nativeDir: File = data, log: (String) -> Unit = { System.err.println(it) }): PcShared =
         shared.getOrPut(dicts.absoluteFile to port) {
-            runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
+            if (!PcRemote(port).alive()) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
             PcShared(dicts, port, { log("store: $it") }) { PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)) }
         }
 
