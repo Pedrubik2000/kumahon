@@ -62,13 +62,15 @@ fun main() {
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
-    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards)
+    val hd = HdMode(data, hdExtension()) { HachidoriHost.store(data) }
+    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd)
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
         val review = remember { ReviewModel(backend.cards, scope) }
         val sync = remember { SyncControl(scope, backend.sync, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
+            launch(Dispatchers.IO) { hd.start() }
             withContext(Dispatchers.IO) { runCatching { backend.importOld() }.onFailure { System.err.println("import to kumapie: $it") } }
             review.load()
             if (backend.sync.paired()) sync.now()
@@ -80,6 +82,7 @@ fun main() {
                 closing = true
                 scope.launch(Dispatchers.IO) {
                     backend.places.flush()
+                    runCatching { hd.dispose() }
                     if (backend.sync.paired()) Thread { backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }

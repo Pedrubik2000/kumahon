@@ -97,4 +97,12 @@ class LogicTest {
         assertEquals("abc", FilePeerPrefs(f).get("secret"))
         assertFalse(File(dir, "p.properties.tmp").exists())
     }
+
+    @Test fun sceneJpegScalesTheLongSideTo1280() {
+        val s = org.jetbrains.skia.Surface.makeRasterN32Premul(2560, 1000)
+        val png = s.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes
+        val out = org.jetbrains.skia.Image.makeFromEncoded(sceneJpeg(png)!!)
+        assertEquals(1280 to 500, out.width to out.height)
+        assertNull(sceneJpeg(byteArrayOf(1, 2, 3)))
+    }
 }

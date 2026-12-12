@@ -126,10 +126,15 @@ object HachidoriHost {
         return EngineHost.start(log) {
             engineFor(port) {
                 if (migrated.compareAndSet(false, true)) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
-                PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).serve(port)
+                store(nativeDir, dicts).serve(port)
             }
         }
     }
+
+    private var shared: PcStore? = null
+
+    @Synchronized fun store(nativeDir: File, dicts: File = PcStore.defaultDir()): PcStore =
+        shared ?: PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)).also { shared = it }
 }
 
 fun extractNative(dir: File, resource: String, base: String, hint: String): File {

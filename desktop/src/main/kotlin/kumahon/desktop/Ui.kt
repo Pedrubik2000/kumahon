@@ -101,7 +101,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
                     Tab.Read -> LibraryScreen(library, openSeries, { openSeries = it }) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
-                    Tab.Settings -> SettingsScreen(sync, syncNow, scan)
+                    Tab.Settings -> SettingsScreen(sync, syncNow, scan, kit?.hd)
                 }
             }
         }
@@ -256,7 +256,7 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
 
 
 @Composable
-fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>) {
+fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>, hd: HdMode? = null) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(sync.status()) }
     var hub by remember { mutableStateOf(sync.hub()) }
@@ -313,6 +313,18 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
                 PillButton("Sync now", primary = sync.paired(), enabled = !busy && sync.paired()) { work { withContext(Dispatchers.IO) { sync.setHub(hub) }; syncNow() } }
             }
             pairNote?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp) }
+        }
+        if (hd != null) Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Hachidori", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Hachidori popup", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("In the reader, Hachidori's popup replaces kumahon's. It uses kumapie's dictionaries.", color = K.secondary, fontSize = 15.sp, lineHeight = 22.sp)
+                }
+                PillButton(if (hd.on) "On" else "Off", primary = hd.on, enabled = !hd.busy) { scope.launch(Dispatchers.IO) { hd.set(!hd.on) } }
+            }
+            if (hd.busy) Text("Starting Hachidori… The first start downloads about 150 MB.", color = K.secondary, fontSize = 15.sp)
+            hd.problem?.let { Text(it, color = K.ice, fontSize = 15.sp, lineHeight = 22.sp) }
         }
     }
 }
