@@ -1050,7 +1050,6 @@ object SettingsDictionaryScreen : SearchableSettings {
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             if (remember(rawProfiles) { profileStore.isCorrupt() }) {
-                                val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = "Your dictionary profiles are damaged.",
@@ -1058,7 +1057,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                         color = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(onClick = { eu.kanade.tachiyomi.data.sync.AppSettings.resetProfiles(appContext) }) { Text("Reset") }
+                                    TextButton(onClick = { dictionaryPreferences.resetBrokenProfiles() }) { Text("Reset") }
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

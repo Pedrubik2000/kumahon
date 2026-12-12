@@ -35,7 +35,7 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val cards = KumapieCards(File(dir.parentFile, "kumapie/local-token"))
     private val syncStore = Srs(JdbcSqlDb(File(dir, "srs/sync.db").also { it.parentFile.mkdirs() }), model)
     val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
-    val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() }, dictionaries = dict)
+    val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() })
     val sync: PeerSync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { syncStore }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
         .also { it.places = places::send }
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")::searchTitles))
