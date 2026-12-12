@@ -62,7 +62,7 @@ fun main() {
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
-    val hd = HdMode(data, hdExtension()) { HachidoriHost.store(data) }
+    val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd)
     application {
         val scope = rememberCoroutineScope()

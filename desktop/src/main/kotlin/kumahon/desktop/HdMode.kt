@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
+import io.github.pedrubik2000.hachidori.PcBackend
 import io.github.pedrubik2000.hachidori.PcStore
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMipmap
@@ -29,7 +30,7 @@ fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
     }
 }.getOrNull()
 
-class HdMode(private val data: File, private val ext: File?, private val store: () -> PcStore) {
+class HdMode(private val data: File, private val ext: File?, private val store: () -> PcBackend) {
     val pc = HachidoriPc().also { it.log = { m -> System.err.println("hachidori: $m") } }
     var on by mutableStateOf(false)
         private set
