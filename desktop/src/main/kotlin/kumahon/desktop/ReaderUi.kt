@@ -148,7 +148,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards) { current = it }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -199,7 +199,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     }
     val outlines = remember { mutableStateMapOf<Int, Pair<List<OcrTextBlock>, List<String?>>>() }
     val outlineKeys = shownRtl.map { (id, _) -> ocr?.blocks?.get(id) }
-    LaunchedEffect(outlineKeys, lookup?.open == null) {
+    LaunchedEffect(outlineKeys, lookup?.open == null, cards) {
         if (cards == null || ocr == null) return@LaunchedEffect
         for ((id, _) in shownRtl) {
             val blocks = ocr.blocks[id] ?: continue
@@ -262,7 +262,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         }
                     }
                 }
-                Canvas(Modifier.fillMaxSize()) {
+                if (cards != null) Canvas(Modifier.fillMaxSize()) {
                     shownRtl.forEachIndexed { i, (id, _) ->
                         val r = rects.getOrNull(i) ?: return@forEachIndexed
                         val (blocks, states) = outlines[id] ?: return@forEachIndexed
@@ -356,4 +356,14 @@ private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?) {
     }
 }
 
-class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null)
+class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null, val outline: FileFlag? = null)
+
+class FileFlag(private val file: File) {
+    var on by mutableStateOf(file.exists())
+        private set
+
+    fun set(v: Boolean) {
+        runCatching { if (v) file.createNewFile() else file.delete() }
+        on = file.exists()
+    }
+}

@@ -64,7 +64,7 @@ fun main() {
     val backend = Backend(data, model)
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
-    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active)
+    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }

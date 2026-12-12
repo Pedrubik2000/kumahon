@@ -102,7 +102,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
                     Tab.Read -> LibraryScreen(library, openSeries, { openSeries = it }) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
-                    Tab.Settings -> SettingsScreen(sync, syncNow, scan, kit?.hd)
+                    Tab.Settings -> SettingsScreen(sync, syncNow, scan, kit?.hd, kit?.outline)
                 }
             }
         }
@@ -257,7 +257,7 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
 
 
 @Composable
-fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>, hd: HdMode? = null) {
+fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>, hd: HdMode? = null, outline: FileFlag? = null) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(sync.status()) }
     var hub by remember { mutableStateOf(sync.hub()) }
@@ -314,6 +314,13 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
                 PillButton("Sync now", primary = sync.paired(), enabled = !busy && sync.paired()) { work { withContext(Dispatchers.IO) { sync.setHub(hub) }; syncNow() } }
             }
             pairNote?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp) }
+        }
+        if (outline != null) Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Outline boxes by word colour", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Only boxes with a coloured word: red, then green, then blue. Needs kumapie open on this PC.", color = K.secondary, fontSize = 15.sp, lineHeight = 22.sp)
+            }
+            PillButton(if (outline.on) "On" else "Off", primary = outline.on) { outline.set(!outline.on) }
         }
         if (hd != null) Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Hachidori", fontSize = 22.sp, fontWeight = FontWeight.Bold)
