@@ -134,15 +134,28 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun mine(m: MineCard, meaning: String, count: () -> Unit, now: Long = System.currentTimeMillis()): MineResult {
         val plain = wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, null, now) ?: return MineResult.Failed("No card for this word")
         val had = card(plain.key, plain.word)?.card
-        if (had != null && !gone(had)) return MineResult.Added(had.id, fresh = false)
         val image = m.image?.let { bytes -> imageName(now).also { writeFile(it, bytes) } }
+        if (had != null && !gone(had)) {
+            addContext(plain.key, plain.word, m, image, now)
+            return MineResult.Added(had.id, fresh = false)
+        }
         val w = (if (image == null) plain else wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, image, now)!!)
             .let { if (had != null) it.copy(modified = maxOf(now, had.modified + 1)) else it }
         insert(w)
         val id = card(w.key, w.word)?.card?.id ?: throw IllegalStateException("kumapie lost card ${w.key}")
+        addContext(w.key, w.word, m, image, now)
         count()
         chimahon.ocr.KumapieColours.clear()
         return MineResult.Added(id, fresh = true)
+    }
+
+    fun addContext(key: String, word: String, m: MineCard, image: String?, time: Long): Boolean {
+        if (m.sentence.isBlank()) return false
+        val c = JSONObject().put("time", time).put("title", m.show ?: JSONObject.NULL).put("volume", m.episode ?: JSONObject.NULL)
+            .put("page", JSONObject.NULL).put("sentence", m.sentence).put("image", image ?: JSONObject.NULL)
+        return runCatching {
+            context.contentResolver.insert(uri("context"), ContentValues().apply { put("key", key); put("word", word); put("context", c.toString()) }) != null
+        }.onFailure { android.util.Log.w("kumahon", "kumapie context: $it") }.getOrDefault(false)
     }
 
     fun delete(id: Long, now: Long = System.currentTimeMillis()): Boolean? {
