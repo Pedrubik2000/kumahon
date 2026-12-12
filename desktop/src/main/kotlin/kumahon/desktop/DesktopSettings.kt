@@ -3,7 +3,8 @@ package kumahon.desktop
 import chimahon.anilist.SeriesLinker
 import chimahon.settings.DictOrder
 import chimahon.settings.DictProfiles
-import chimahon.settings.SettingsSync
+import chimahon.settings.KumahonSettings
+import kumahub.settings.SettingsSync
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -12,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis, private val dictionaries: DictionaryStore? = null) {
     private val file = File(dir, "settings.json")
-    private val sync = SettingsSync(SettingsSync.DESKTOP, File(dir, "settings-sync.json"), device, now, mapOf(DictOrder.KEY to DictOrder.EMPTY))
+    private val sync = KumahonSettings.sync(KumahonSettings.DESKTOP, File(dir, "settings-sync.json"), device, now, mapOf(DictOrder.KEY to DictOrder.EMPTY))
 
     @Synchronized fun values(): Map<String, Any?>? = if (!file.exists()) emptyMap() else
         runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrNull()

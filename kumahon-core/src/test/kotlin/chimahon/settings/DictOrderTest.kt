@@ -130,8 +130,8 @@ class DictOrderTest {
 
     private fun tie(mine: String, theirs: String, myDevice: String, theirDevice: String): Set<String> {
         val state = File(dir, "state.json").apply { writeText(JSONObject().put("shared.dict_order", entry(mine, 5, myDevice)).toString()) }
-        val s = SettingsSync(SettingsSync.ANDROID, state, { myDevice }, { 9 })
-        return s.incoming(JSONObject().put("shared.dict_order", entry(theirs, 5, theirDevice)), mapOf(DictOrder.KEY to mine))
+        val s = KumahonSettings.sync(KumahonSettings.ANDROID, state, { myDevice }, { 9 })
+        return s.incoming(JSONObject().put("shared.dict_order", entry(theirs, 5, theirDevice)), mapOf(DictOrder.KEY to mine)) { emptySet() }
     }
 
     @Test
@@ -143,14 +143,14 @@ class DictOrderTest {
 
     @Test
     fun `a fresh device sends nothing while a real order wins`() {
-        val s = SettingsSync(SettingsSync.DESKTOP, File(dir, "fresh.json"), { "pc" }, { 9 }, mapOf(DictOrder.KEY to DictOrder.EMPTY))
+        val s = KumahonSettings.sync(KumahonSettings.DESKTOP, File(dir, "fresh.json"), { "pc" }, { 9 }, mapOf(DictOrder.KEY to DictOrder.EMPTY))
         s.outgoing(mapOf(DictOrder.KEY to "[]")).length() shouldBe 0
         val real = """[{"t":"A","l":"ja","on":true}]"""
-        s.incoming(JSONObject().put("shared.dict_order", entry(real, -1, "tablet")), mapOf(DictOrder.KEY to "[]")) shouldBe setOf(DictOrder.KEY)
+        s.incoming(JSONObject().put("shared.dict_order", entry(real, -1, "tablet")), mapOf(DictOrder.KEY to "[]")) { emptySet() } shouldBe setOf(DictOrder.KEY)
     }
 
     @Test
     fun `the key is the one kumapie uses`() {
-        SettingsSync(SettingsSync.DESKTOP, File(dir, "k.json"), { "pc" }).name(DictOrder.KEY) shouldBe "shared.dict_order"
+        KumahonSettings.sync(KumahonSettings.DESKTOP, File(dir, "k.json"), { "pc" }).name(DictOrder.KEY) shouldBe "shared.dict_order"
     }
 }

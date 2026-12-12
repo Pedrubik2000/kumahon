@@ -263,7 +263,7 @@ class AppSettingsTest {
         assertEquals("[]", raw())
         store.migrateIfEmpty("Default", chimahon.anki.AnkiProfileStore.LegacyAnkiValues(), listOf("A", "B", "C"))
         val file = java.io.File.createTempFile("sync", ".json").also { it.deleteOnExit() }
-        val settings = chimahon.settings.SettingsSync(chimahon.settings.SettingsSync.ANDROID, file, { "tab" })
+        val settings = chimahon.settings.KumahonSettings.sync(chimahon.settings.KumahonSettings.ANDROID, file, { "tab" })
         settings.reset(mapOf(DictProfiles.KEY to AppSettings.profilesOut(store, disk3, noHidden, null)), DictOrder.KEY, DictProfiles.KEY)
         val theirs = """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Anime","order":[]},{"id":"bbbbbbbbbbbb","name":"Novels","order":[]}]"""
         val answer = org.json.JSONObject().put("shared.dict_profiles", org.json.JSONObject().put("v", theirs).put("t", 5L).put("by", "pc"))
