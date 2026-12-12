@@ -128,6 +128,7 @@ object Cards {
 
     /** [find]'s card with its four answer intervals from the real FSRS state; null when kumahon's own store has no card of the word. Blocking (SQLite). */
     fun preview(context: Context, word: String, reading: String, now: Long = System.currentTimeMillis(), text: String = ""): Preview? {
+        KumapieCards.of(context)?.let { k -> return k.card(word, reading)?.takeIf { Srs.DELETED !in it.card.tags.split(' ') }?.let { Preview(it.card, List(4) { "" }) } }
         val card = shownCard(context, word, reading, text) ?: return null // [text] as the popup's state asks: the same card or none
         val fsrs = store(context).fsrs
         val before = card.stability?.let { Fsrs6.State(it, card.difficulty!!) }
