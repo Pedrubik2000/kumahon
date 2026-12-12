@@ -48,12 +48,17 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
         val app = applicationContext
         removeLegacy(app)
         if (!CharacterDictionary.enabled(app)) {
-            withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }
+            if (!withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }.failed) OwnedChars.markSynced(app)
             return Result.success()
         }
         sweep(app)
-        val rebuild = withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }
-        if (CharacterDictionary.pending(app).isEmpty() && rebuild.isEmpty()) return Result.success()
+        val synced = withContext(Dispatchers.IO) { OwnedChars.syncAll(app) }
+        val rebuild = synced.rebuild.filter { OwnedChars.due(app, it) }
+        var ownedFailed = synced.failed || rebuild.size < synced.rebuild.size
+        if (CharacterDictionary.pending(app).isEmpty() && rebuild.isEmpty()) {
+            if (!ownedFailed) OwnedChars.markSynced(app)
+            return Result.success()
+        }
         // one build at a time: a REPLACEd job's blocking build may still be running; this one tries again later and touches nothing
         if (!running.compareAndSet(false, true)) return Result.retry()
 
@@ -94,13 +99,14 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
                         check(r.success && r.termCount > 0 && imported != null) { "import of $work failed" }
                         CharacterDictionary.install(app, work, imported, mine.get())
                     }
-                    withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }
+                    if (!withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }) ownedFailed = true
                     Log.i(TAG, "built $work: ${built.characters} characters from ${built.media.size} media")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "build of $work failed", e)
                     failure = e.message ?: e.toString()
+                    ownedFailed = true
                 } finally {
                     zip.delete()
                     tmp.deleteRecursively()
@@ -108,20 +114,25 @@ class CharacterDictionaryJob(context: Context, params: WorkerParameters) : Corou
             }
             for (work in rebuild) {
                 if (!CharacterDictionary.enabled(app)) break
+                if (OwnedChars.installed(work)) continue
                 val zip = File(app.cacheDir, "kumahon-characters-${System.currentTimeMillis()}.zip")
                 try {
                     val built = withContext(Dispatchers.IO) {
                         CharacterDictionaryBuilder(images = AndroidImages::download, resizer = AndroidImages.resizer, title = CharacterDictionary.dirOf(app, work).name, onProgress = { say("$work: $it") }).buildForTitles(listOf(work), zip)
                     }
-                    if (built.resolved.isNotEmpty()) withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }
+                    val ok = built.resolved.isNotEmpty() && withContext(Dispatchers.IO) { OwnedChars.keepAndImport(app, zip, work) }
+                    if (ok) OwnedChars.succeeded(app, work) else { OwnedChars.failed(app, work); ownedFailed = true }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    OwnedChars.failed(app, work)
+                    ownedFailed = true
                     OwnedChars.sink(true, "chardict owned import ${OwnedChars.key(work)} failed: ${e.message ?: e}")
                 } finally {
                     zip.delete()
                 }
             }
+            if (!ownedFailed) OwnedChars.markSynced(app)
             failure?.let { CharacterDictionary.setError(app, it) }
             return Result.success()
         } finally {

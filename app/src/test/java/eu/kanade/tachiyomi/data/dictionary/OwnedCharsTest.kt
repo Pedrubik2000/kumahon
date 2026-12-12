@@ -84,10 +84,52 @@ class OwnedCharsTest {
         logged()
         val store = Fake(keys = mutableListOf(OwnedChars.key("Stale"), OwnedChars.key("Kept")))
         val z = zip(dir, "k")
-        val rebuild = OwnedChars.sync(store, listOf("Kept", "Lost", "NoZip")) { if (it == "Lost") z else null }
+        val outcome = OwnedChars.sync(store, listOf("Kept", "Lost", "NoZip")) { if (it == "Lost") z else null }
+        val rebuild = outcome.rebuild
+        assertFalse(outcome.failed)
         assertEquals(listOf(OwnedChars.key("Stale")), store.removed)
         assertEquals(listOf(OwnedChars.key("Lost")), store.imported)
         assertEquals(listOf("NoZip"), rebuild)
         assertEquals(OwnedChars.Plan(listOf("B"), listOf(OwnedChars.key("Z"))), OwnedChars.plan(listOf(OwnedChars.key("A"), OwnedChars.key("Z")), listOf("A", "B")))
+    }
+
+    @Test
+    fun `the old session's copy is dropped once the series is in the store and kept until then`(@TempDir dir: File) {
+        logged()
+        val store = Fake()
+        val chars = listOf("/chardicts/frieren")
+        assertEquals(chars, OwnedChars.chooseChars(chars, "Frieren"))
+        OwnedChars.importOne(store, zip(dir, "f"), "Frieren")
+        assertEquals(emptyList<String>(), OwnedChars.chooseChars(chars, "Frieren"))
+        assertEquals(chars, OwnedChars.chooseChars(chars, "Other"))
+        OwnedChars.removeOne(store, OwnedChars.key("Frieren"))
+        assertEquals(chars, OwnedChars.chooseChars(chars, "Frieren"))
+        OwnedChars.sync(Fake(keys = mutableListOf(OwnedChars.key("Frieren"))), listOf("Frieren")) { null }
+        assertEquals(emptyList<String>(), OwnedChars.chooseChars(chars, "Frieren"))
+    }
+
+    @Test
+    fun `a failed import means the backfill is not finished and a repeat run resumes with what is missing`(@TempDir dir: File) {
+        logged()
+        val store = Fake(answers = mutableMapOf(OwnedChars.key("Bad") to JSONObject().put("success", false).put("error", "title taken by another dictionary")))
+        val z = zip(dir, "r")
+        val first = OwnedChars.sync(store, listOf("Good", "Bad")) { z }
+        assertTrue(first.failed)
+        store.imported.clear()
+        val second = OwnedChars.sync(store, listOf("Good", "Bad")) { z }
+        assertEquals(listOf(OwnedChars.key("Bad")), store.imported)
+        assertTrue(second.failed)
+    }
+
+    @Test
+    fun `a series that keeps failing waits a day, then two, then four`() {
+        val day = 24L * 3600_000
+        assertTrue(OwnedChars.due(0, 0, 0))
+        assertFalse(OwnedChars.due(1, 1000, 1000 + day - 1))
+        assertTrue(OwnedChars.due(1, 1000, 1000 + day))
+        assertFalse(OwnedChars.due(2, 1000, 1000 + day))
+        assertTrue(OwnedChars.due(2, 1000, 1000 + 2 * day))
+        assertEquals(4 * day, OwnedChars.backoffMs(3))
+        assertEquals(16 * day, OwnedChars.backoffMs(30))
     }
 }
