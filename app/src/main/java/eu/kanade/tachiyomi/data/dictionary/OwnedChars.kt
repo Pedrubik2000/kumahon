@@ -48,6 +48,15 @@ object OwnedChars {
         return chooseChars(chars, work)
     }
 
+    @Volatile private var changed = false
+
+    private fun announce(context: Context) {
+        if (!changed) return
+        changed = false
+        runCatching { io.github.pedrubik2000.hachidori.Hachidori.get(context).dictionariesChanged() }
+            .onFailure { sink(true, "chardict owned refresh failed: ${it.message ?: it}") }
+    }
+
     private fun saveInstalled(context: Context) { prefs(context).edit().putStringSet("installed", installedKeys.toSet()).apply() }
 
     fun key(work: String) = "chars:" + CharacterEntry.workKey(work)
@@ -83,6 +92,7 @@ object OwnedChars {
             val report = store.import(zip, key)
             if (report.optBoolean("success")) {
                 synchronized(this) { installedKeys = installedKeys + key }
+                changed = true
                 sink(false, "chardict owned import $key ok")
                 true
             } else {
@@ -97,7 +107,10 @@ object OwnedChars {
 
     fun removeOne(store: Store, key: String): Boolean = try {
         store.remove(key).also {
-            if (it) synchronized(this) { installedKeys = installedKeys - key }
+            if (it) {
+                synchronized(this) { installedKeys = installedKeys - key }
+                changed = true
+            }
             sink(!it, "chardict owned remove $key ${if (it) "ok" else "failed: not removed"}")
         }
     } catch (e: Exception) {
@@ -151,7 +164,7 @@ object OwnedChars {
     fun keepAndImport(context: Context, built: File, work: String): Boolean {
         val kept = keptZip(context, work).also { it.parentFile?.mkdirs() }
         retitle(built, title(work), kept)
-        return importOne(Hachidori(HachidoriStores.backend(context)), kept, work).also { saveInstalled(context) }
+        return importOne(Hachidori(HachidoriStores.backend(context)), kept, work).also { saveInstalled(context); announce(context) }
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("kumahon_chardict_owned", Context.MODE_PRIVATE)
@@ -164,7 +177,7 @@ object OwnedChars {
         val works = if (CharacterDictionary.enabled(context)) CharacterDictionary.works(context).filter { CharacterEntry.workKey(it).isNotEmpty() && CharacterDictionary.dirOf(context, it).isDirectory } else emptyList()
         val rebuild = try {
             sync(Hachidori(HachidoriStores.backend(context)), works) { work -> keptZip(context, work).takeIf { it.isFile } }
-                .also { saveInstalled(context) }
+                .also { saveInstalled(context); announce(context) }
         } catch (e: Exception) {
             sink(true, "chardict owned sync failed: ${e.message ?: e}")
             Outcome(emptyList(), true)
