@@ -23,6 +23,7 @@ import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Proves the shared :kumahon-core links: interval in days after a first "good" rating. */
@@ -31,14 +32,22 @@ fun firstGoodInterval(): Int {
     return fsrs.interval(fsrs.next(null, 0, 3).stability)
 }
 
-/** One store and one sync per process, in [dir] (`srs\ja.db`, `peer.properties`); [model] = this computer's name. */
-class Backend(private val dir: File, model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "hachidori"), HachidoriHost.start(dir), File(dir, "dictionaries"), File(dir, "hachidori/dicts"))) {
-    val srs = Srs(JdbcSqlDb(File(dir, "srs/ja.db").also { it.parentFile.mkdirs() }), model)
+class Backend(private val dir: File, private val model: String, val dict: DictionaryStore = DictionaryStore(File(dir, "hachidori"), HachidoriHost.start(dir), File(dir, "dictionaries"), File(dir, "hachidori/dicts"))) {
+    val cards = KumapieCards(File(dir.parentFile, "kumapie/local-token"))
+    private val syncStore = Srs(JdbcSqlDb(File(dir, "srs/sync.db").also { it.parentFile.mkdirs() }), model)
     val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
     val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() }, dictionaries = dict)
-    val sync: PeerSync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { srs }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
+    val sync: PeerSync = PeerSync(FilePeerPrefs(File(dir, "peer.properties")), { syncStore }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
         .also { it.places = places::send }
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")::searchTitles))
+
+    fun importOld() {
+        val old = File(dir, "srs/ja.db")
+        val marker = File(dir, "srs/imported-to-kumapie")
+        if (!old.isFile || marker.exists()) return
+        val srs = Srs(JdbcSqlDb(old), model)
+        try { cards.importOld(srs, marker) } finally { srs.db.close() }
+    }
 
     suspend fun link() {
         if (settings.anilistToken != null) filler.fill(listLibrary(libraryDir(dir)).map { it.name })
@@ -54,14 +63,14 @@ fun main() {
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
-    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.srs)
+    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards)
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
-        val review = remember { ReviewModel(backend.srs, scope) } // the application's scope outlives every screen
-        // a sync may bring cards: read the queue again (only happens while nothing was answered)
-        val sync = remember { SyncControl(scope, backend.sync, afterSync = { review.load(); scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }).also { c -> review.onAnswer = { c.later() } } }
+        val review = remember { ReviewModel(backend.cards, scope) }
+        val sync = remember { SyncControl(scope, backend.sync, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) { runCatching { backend.importOld() }.onFailure { System.err.println("import to kumapie: $it") } }
             review.load()
             if (backend.sync.paired()) sync.now()
         }

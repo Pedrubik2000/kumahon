@@ -141,7 +141,6 @@ fun ReviewScreen(m: ReviewModel) {
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
-                e.isCtrlPressed && e.key == Key.Z -> { m.undo(); true }
                 e.key == Key.Spacebar && !m.shown -> { m.show(); true }
                 m.shown && e.key in answerKeys -> { m.answer(answerKeys.indexOf(e.key) + 1); true }
                 else -> false
@@ -158,11 +157,9 @@ fun ReviewScreen(m: ReviewModel) {
                     Text("${s.dueCount} due", color = K.green, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Box(Modifier.weight(1f))
-            PillButton("Undo  Ctrl+Z", enabled = m.canUndo) { m.undo() }
         }
         val card = m.card
-        if (card == null) {
+        if (card == null || m.offline) {
             if (!m.loading) EmptyReview(m, Modifier.fillMaxWidth().weight(1f).padding(top = 24.dp)) else Box(Modifier.weight(1f))
         } else {
             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
@@ -249,9 +246,13 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("No cards due.", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Cards you mine on this PC appear here; reviews of the same word on the tablet count too.", color = K.secondary, fontSize = 17.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            m.nextDue?.let { Text(ReviewLogic.nextLabel(it, System.currentTimeMillis()), color = K.ice, fontSize = 16.sp) }
+            if (m.offline) {
+                Text(KumapieCards.OFFLINE, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                PillButton("Retry", primary = true) { m.retry() }
+            } else {
+                Text("No cards due.", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Cards you mine on this PC appear here; reviews of the same word on the tablet count too.", color = K.secondary, fontSize = 17.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }

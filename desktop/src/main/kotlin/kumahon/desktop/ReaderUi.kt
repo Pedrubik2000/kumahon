@@ -71,7 +71,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import chimahon.ocr.LensHttp
-import kumahub.srs.Srs
 import java.io.File
 
 const val PLACE_DEBOUNCE_MS = 2_000L
@@ -142,7 +141,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             onDispose { save(current); places?.flush = {} }
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
-        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.srs, scope, placed, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
+        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
         ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
@@ -318,4 +317,4 @@ private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?) {
     }
 }
 
-class OcrKit(val http: LensHttp, val dict: DictionaryStore, val srs: Srs)
+class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards)

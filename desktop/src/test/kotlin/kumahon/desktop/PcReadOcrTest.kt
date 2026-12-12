@@ -25,8 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kumahub.srs.JdbcSqlDb
-import kumahub.srs.Srs
+import kumahub.srs.WordKey
+import org.json.JSONObject
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Surface
@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -218,24 +217,13 @@ class PcReadOcrTest {
         while (!cond()) { check(System.currentTimeMillis() < end) { "timeout: $what" }; Thread.sleep(20) }
     }
 
-    private val dbs = mutableListOf<JdbcSqlDb>()
-
-    @AfterEach
-    fun closeDbs() {
-        dbs.forEach { it.close() }
-        dbs.clear()
-    }
-
-    private fun host(dir: File, src: LookupSource = Fake(), synced: () -> Unit = {}): Pair<LookupHost, Srs> {
-        val db = JdbcSqlDb(File(dir, "ja.db")).also { dbs += it }
-        val srs = Srs(db, "test")
-        return LookupHost(src, srs, CoroutineScope(Dispatchers.Default), synced, "Hanako", "v1") to srs
-    }
+    private fun host(dir: File, src: LookupSource = Fake(), cards: KumapieCards = KumapieCards(File(dir, "no-token"))) =
+        LookupHost(src, cards, CoroutineScope(Dispatchers.Default), "Hanako", "v1")
 
     @Test
     fun lookupStackGoesBackOneLevelThenCloses(@TempDir dir: File) {
         val src = Fake()
-        val (h, _) = host(dir, src)
+        val h = host(dir, src)
         val hit = hitOcr(listOf(vertical), rect, at(0.67f, 0.2f + 0.3f * 2.5f / 7f))!!
         h.show(hit)
         await("first frame") { h.session.stack.stack.size == 1 }
@@ -251,27 +239,47 @@ class PcReadOcrTest {
     }
 
     @Test
-    fun mineAddsTheWordToTheOwnStoreOnceAndSaysSo(@TempDir dir: File) {
-        var synced = 0
-        val (h, srs) = host(dir, synced = { synced++ })
-        val hit = hitOcr(listOf(vertical), rect, at(0.67f, 0.2f + 0.3f * 2.5f / 7f))!!
-        h.show(hit)
+    fun mineSendsTheCardToKumapieOnceAndSaysSo(@TempDir dir: File) {
+        val mined = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+        FakeKumapie(dir) { path, b ->
+            200 to when (path) {
+                "/state" -> WordKey.lookupKey(b.getString("word"), b.getString("reading")).let { k -> JSONObject().put("key", k).put("exists", mined.containsKey(k)) }.toString()
+                "/mine" -> b.getJSONObject("card").let { mined[it.getString("key")] = it; JSONObject().put("key", it.getString("key")).toString() }
+                else -> """{"added":true}"""
+            }
+        }.use { k ->
+            val h = host(dir, cards = k.cards)
+            val hit = hitOcr(listOf(vertical), rect, at(0.67f, 0.2f + 0.3f * 2.5f / 7f))!!
+            h.show(hit)
+            await("frame") { h.session.stack.currentFrame != null }
+            val r = h.session.stack.currentFrame!!.results.first()
+            h.mine(r)
+            await("added") { h.marks[h.keyOf(r)] == LookupHost.ADDED }
+            val card = mined.values.single()
+            assertEquals("a meaning of は晴れ\nanother one", card.getString("meaning"))
+            assertEquals("Hanako", card.getString("show"))
+            assertEquals("kumahon", card.getString("tags"))
+            assertEquals(card.getLong("created"), card.getLong("modified"))
+            val ctx = k.calls.single { it.first == "/addContext" }.second
+            assertEquals(card.getString("key"), ctx.getString("key"))
+            assertEquals("今日は晴れです本当に", ctx.getJSONObject("context").getString("sentence"))
+            val h2 = host(dir, cards = k.cards)
+            h2.show(hit)
+            await("frame2") { h2.session.stack.currentFrame != null }
+            runBlocking { h2.check(h2.session.stack.currentFrame!!.results) }
+            assertEquals(LookupHost.IN_CARDS, h2.marks[h2.keyOf(r)])
+            assertEquals(1, k.paths().count { it == "/mine" })
+        }
+    }
+
+    @Test
+    fun mineWithoutKumapieSaysSo(@TempDir dir: File) {
+        val h = host(dir)
+        h.show(hitOcr(listOf(vertical), rect, at(0.67f, 0.2f + 0.3f * 2.5f / 7f))!!)
         await("frame") { h.session.stack.currentFrame != null }
         val r = h.session.stack.currentFrame!!.results.first()
         h.mine(r)
-        await("added") { h.marks[h.keyOf(r)] == LookupHost.ADDED }
-        val card = srs.cards().single()
-        assertEquals("今日は晴れです本当に", srs.contexts(card.id).single().sentence)
-        assertEquals("a meaning of は晴れ\nanother one", card.meaning)
-        assertEquals("Hanako", card.show)
-        assertEquals(1, synced)
-        h.mine(r)
-        assertEquals(1, srs.cards().size)
-        val (h2, _) = host(dir)
-        h2.show(hit)
-        await("frame2") { h2.session.stack.currentFrame != null }
-        runBlocking { h2.check(h2.session.stack.currentFrame!!.results) }
-        assertEquals(LookupHost.IN_CARDS, h2.marks[h2.keyOf(r)])
+        await("offline") { h.marks[h.keyOf(r)] == KumapieCards.OFFLINE }
     }
 
     @Test
@@ -305,7 +313,7 @@ class PcReadOcrTest {
         val block = OcrTextBlock(0.55f, 0.1f, 0.7f, 0.45f, listOf("ä»Šæ—¥ã�¯æ™´ã‚Œã�§ã�™"), vertical = true, lineGeometries = listOf(OcrLineGeometry(0.55f, 0.1f, 0.7f, 0.45f)))
         val bytes = png(800, 1200)
         val pages = Pages(listOf("1.png", "2.png", "3.png"), { bytes })
-        val (host, _) = host(dir)
+        val host = host(dir)
         val ocr = PageOcr(null, { bytes }, { emptyList() }, bg)
         ocr.blocks[0] = listOf(block)
         var seen = 0
@@ -332,7 +340,7 @@ class PcReadOcrTest {
     @Test
     fun theLastLookupWinsAndCloseClearsTheBounds(@TempDir dir: File) {
         val src = Fake()
-        val (h, _) = host(dir, src)
+        val h = host(dir, src)
         val a = hitOcr(listOf(vertical), rect, at(0.67f, 0.21f))!!
         val b = hitOcr(listOf(vertical), rect, at(0.67f, 0.45f))!!
         repeat(30) { h.show(a); h.show(b) }
@@ -346,7 +354,7 @@ class PcReadOcrTest {
     private fun shotScene(w: Int, h: Int, pageW: Int, pageH: Int, block: OcrTextBlock, dir: File, src: LookupSource = Fake()): Triple<ImageComposeScene, LookupHost, Pages> {
         val bytes = png(pageW, pageH)
         val pages = Pages(listOf("1.png"), { bytes })
-        val (host, _) = host(dir, src)
+        val host = host(dir, src)
         val ocr = PageOcr(null, { bytes }, { emptyList() }, bg)
         ocr.blocks[0] = listOf(block)
         val scene = ImageComposeScene(w, h, Density(1f)) { ReaderView(pages, "hanako", "v1", {}, {}, 0, ocr, host) }

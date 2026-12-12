@@ -40,38 +40,35 @@ import chimahon.lookup.LookupEnv
 import chimahon.lookup.LookupSession
 import chimahon.lookup.LookupState
 import chimahon.lookup.LookupSource
-import chimahon.mine.Mine
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
-import chimahon.mine.MineTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kumahub.glossary.GlossaryNodes
-import kumahub.srs.PeerSync
+import kumahub.srs.CardWire
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-class SrsMineTarget(private val srs: Srs, private val meaning: () -> String) : MineTarget {
-    override suspend fun add(card: MineCard, count: () -> Unit): MineResult = withContext(Dispatchers.IO) {
-        synchronized(srs.mineLock) {
-            val found = find(srs, card.word, card.reading)
-            val c = found ?: srs.addCard(WordKey.furigana(card.word, card.reading), card.sentence, meaning(), card.show, card.episode, null, JSONObject().put("Reading", card.reading).toString(), "kumahon")
-            if (card.sentence.isNotBlank()) srs.addContext(c.id, card.show, card.episode, null, card.sentence, null)
-            if (found == null) count()
-            MineResult.Added(c.id, found == null, own = true)
-        }
+fun mineToKumapie(api: KumapieCards, card: MineCard, meaning: String, now: Long = System.currentTimeMillis()): MineResult {
+    val offline = MineResult.Failed(KumapieCards.OFFLINE)
+    val have = api.state(card.word, card.reading) ?: return offline
+    val fresh = !have.optBoolean("exists")
+    val key = if (!fresh) have.getString("key") else {
+        val fields = JSONObject().put("Reading", card.reading).toString()
+        val w = CardWire.of(Srs.Card(0, 0, 0, WordKey.furigana(card.word, card.reading), card.sentence, meaning, fields, "kumahon", card.show, card.episode, null, now, now, null, null, null, null))
+            ?: return MineResult.Failed(LookupHost.FAILED)
+        (api.mine(CardWire.json(w)) ?: return offline).getString("key")
     }
-
-    companion object {
-        fun find(srs: Srs, word: String, reading: String): Srs.Card? {
-            val want = WordKey.lookupKey(word, reading) ?: return null
-            return srs.cards().sortedBy { it.id }.firstOrNull { PeerSync.keyOf(it) == want }
-        }
+    if (card.sentence.isNotBlank()) {
+        val context = JSONObject().put("time", now).put("title", card.show ?: JSONObject.NULL).put("volume", card.episode ?: JSONObject.NULL)
+            .put("page", JSONObject.NULL).put("sentence", card.sentence).put("image", JSONObject.NULL)
+        api.addContext(key, card.word, context) ?: return offline
     }
+    return MineResult.Added(0, fresh, own = true)
 }
 
 fun meaningOf(r: LookupResult): String =
@@ -79,18 +76,15 @@ fun meaningOf(r: LookupResult): String =
 
 class LookupHost(
     private val store: LookupSource,
-    private val srs: Srs,
+    private val cards: KumapieCards,
     private val scope: CoroutineScope,
-    private val syncLater: () -> Unit,
     private val title: String,
     private val volume: String,
     private val hasDictionaries: () -> Boolean = { true },
     val addDictionaries: () -> Unit = {},
-    private val target: ((() -> String) -> MineTarget) = { SrsMineTarget(srs, it) },
 ) {
     val session = LookupSession(scope, false, Dispatchers.Default)
     private val env = LookupEnv(store, false, { it }, null, {})
-    private val mine = Mine({}, syncLater, {}, { System.err.println(it) })
     var open by mutableStateOf<OcrHit?>(null)
         private set
     val marks = mutableStateMapOf<String, String>()
@@ -130,7 +124,7 @@ class LookupHost(
     fun keyOf(r: LookupResult) = "${r.term.expression}|${r.term.reading}"
 
     suspend fun check(results: List<LookupResult>) = withContext(Dispatchers.IO) {
-        for (r in results) if (SrsMineTarget.find(srs, r.term.expression, r.term.reading) != null) marks.putIfAbsent(keyOf(r), IN_CARDS)
+        for (r in results) if (runCatching { cards.state(r.term.expression, r.term.reading)?.optBoolean("exists") }.getOrNull() == true) marks.putIfAbsent(keyOf(r), IN_CARDS)
     }
 
     fun mine(r: LookupResult) {
@@ -140,7 +134,8 @@ class LookupHost(
         marks[key] = ADDING
         scope.launch {
             val card = MineCard(r.term.expression, r.term.reading, hit.sentence, title, volume, null)
-            marks[key] = when (val res = mine.mine(card, null, target { meaningOf(r) }, kumapie = false, forceOpen = false)) {
+            val res = withContext(Dispatchers.IO) { runCatching { mineToKumapie(cards, card, meaningOf(r)) }.onFailure { System.err.println("mine ${card.word}: $it") }.getOrNull() }
+            marks[key] = when (res) {
                 is MineResult.Added -> if (res.fresh) ADDED else IN_CARDS
                 is MineResult.Failed -> res.message
                 else -> FAILED
