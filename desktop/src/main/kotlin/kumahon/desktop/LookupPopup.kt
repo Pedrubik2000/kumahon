@@ -53,6 +53,7 @@ import kumahub.glossary.GlossaryNodes
 import kumahub.srs.CardWire
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -223,7 +224,10 @@ private fun Entry(host: LookupHost, r: LookupResult, media: Map<String, String> 
         for (g in r.term.glossaries) {
             Text(g.dictName.uppercase(), color = Look.quiet, fontSize = 11.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
             for (line in GlossaryNodes.meaningLines(GlossaryNodes.build(g.glossary))) Words(line) { host.word(it) }
-            for (b in remember(g, media) { glossaryImages(g.dictName, g.glossary, media) }) androidx.compose.foundation.Image(b, null, Modifier.padding(top = 6.dp).widthIn(max = 200.dp).heightIn(max = 200.dp))
+            val pictures by androidx.compose.runtime.produceState(emptyList<androidx.compose.ui.graphics.ImageBitmap>(), g, media) {
+                value = withContext(Dispatchers.Default) { glossaryImages(g.dictName, g.glossary, media) }
+            }
+            for (b in pictures) androidx.compose.foundation.Image(b, null, Modifier.padding(top = 6.dp).widthIn(max = 200.dp).heightIn(max = 200.dp))
         }
     }
 }
@@ -239,11 +243,42 @@ private fun Words(text: String, onWord: (String) -> Unit) {
     )
 }
 
+fun imagePaths(glossary: String): Set<String> {
+    val text = glossary.trim()
+    if (!(text.startsWith("{") || text.startsWith("[")) || !(text.contains("\"img\"") || text.contains("\"image\""))) return emptySet()
+    val found = linkedSetOf<String>()
+    fun walk(x: Any?) {
+        when (x) {
+            is JSONObject -> {
+                if (x.optString("tag") == "img" || x.optString("type") == "image") (x.optString("path").ifBlank { x.optString("src") }).takeIf { it.isNotBlank() }?.let(found::add)
+                x.keys().forEach { walk(x.opt(it)) }
+            }
+            is JSONArray -> for (i in 0 until x.length()) walk(x.opt(i))
+        }
+    }
+    runCatching { walk(if (text.startsWith("[")) JSONArray(text) else JSONObject(text)) }
+    return found
+}
+
+private val decoded = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>) = size > 40
+}
+
+private fun decode(uri: String, max: Int = 400): androidx.compose.ui.graphics.ImageBitmap? = synchronized(decoded) { decoded[uri] } ?: runCatching {
+    org.jetbrains.skia.Image.makeFromEncoded(java.util.Base64.getDecoder().decode(uri.substringAfter("base64,"))).use { img ->
+        val k = minOf(1f, max.toFloat() / maxOf(img.width, img.height))
+        val w = (img.width * k).toInt().coerceAtLeast(1)
+        val h = (img.height * k).toInt().coerceAtLeast(1)
+        org.jetbrains.skia.Surface.makeRasterN32Premul(w, h).use { s ->
+            s.canvas.drawImageRect(img, org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()))
+            s.makeImageSnapshot().use { it.toComposeImageBitmap() }
+        }
+    }
+}.getOrNull()?.also { b -> synchronized(decoded) { decoded[uri] = b } }
+
 fun glossaryImages(dict: String, glossary: String, media: Map<String, String>, max: Int = 3): List<androidx.compose.ui.graphics.ImageBitmap> {
-    val prefix = dict + 0.toChar()
-    return media.entries.asSequence()
-        .filter { (k, _) -> k.startsWith(prefix) && glossary.contains(k.removePrefix(prefix)) }
-        .map { it.value }.distinct()
-        .mapNotNull { uri -> runCatching { org.jetbrains.skia.Image.makeFromEncoded(java.util.Base64.getDecoder().decode(uri.substringAfter("base64,"))).toComposeImageBitmap() }.getOrNull() }
-        .take(max).toList()
+    val nul = 0.toChar()
+    return imagePaths(glossary).asSequence()
+        .mapNotNull { p -> listOf(p, p.removePrefix("./"), p.removePrefix("/")).firstNotNullOfOrNull { media[dict + nul + it] } }
+        .distinct().mapNotNull(::decode).take(max).toList()
 }
