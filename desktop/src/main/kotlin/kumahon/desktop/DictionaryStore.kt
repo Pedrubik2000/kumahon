@@ -123,23 +123,6 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         return out
     }
 
-    private fun imagePaths(glossary: String): Set<String> {
-        val text = glossary.trim()
-        if (!(text.startsWith("{") || text.startsWith("[")) || !(text.contains("\"img\"") || text.contains("\"image\""))) return emptySet()
-        val found = linkedSetOf<String>()
-        fun walk(x: Any?) {
-            when (x) {
-                is JSONObject -> {
-                    if (x.optString("tag") == "img" || x.optString("type") == "image") (x.optString("path").ifBlank { x.optString("src") }).takeIf { it.isNotBlank() }?.let(found::add)
-                    x.keys().forEach { walk(x.opt(it)) }
-                }
-                is JSONArray -> for (i in 0 until x.length()) walk(x.opt(i))
-            }
-        }
-        runCatching { walk(if (text.startsWith("[")) JSONArray(text) else JSONObject(text)) }
-        return found
-    }
-
     private fun mime(path: String) = when (path.substringAfterLast('.', "").lowercase()) {
         "jpg", "jpeg" -> "image/jpeg"
         "gif" -> "image/gif"
