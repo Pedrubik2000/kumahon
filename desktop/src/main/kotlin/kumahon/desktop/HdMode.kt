@@ -52,6 +52,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     init {
         pc.scenePicture = { page?.invoke()?.let(::sceneJpeg) }
         pc.sceneAudio = { null }
+        pc.wordAudio = "http://127.0.0.1:5050/?term={term}&reading={reading}"
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; bounds = null }
         pc.onPopupBounds = { bounds = it }
