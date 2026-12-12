@@ -14,7 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chimahon.ocr.OcrBitmapDecoder
-import chimahon.ocr.toTextBlocks
+import chimahon.ocr.pageBlocks
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.model.toDbChapter
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
@@ -32,7 +32,7 @@ import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.ocr.OcrFiles
 import eu.kanade.tachiyomi.data.ocr.isOcrAllowedForLanguage
-import eu.kanade.tachiyomi.data.ocr.retryWithBackoff
+import eu.kanade.tachiyomi.data.ocr.pageRecognizer
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
@@ -1972,15 +1972,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 return emptyList()
             }
 
-            val ocrResults = retryWithBackoff(times = 3) {
-                eu.kanade.tachiyomi.data.ocr.recognizePage(
-                    bytes = imageBytes,
-                    language = ocrLang,
-                    engineType = ocrSource.recognitionEngine,
-                )
-            }
-
-            val blocks = ocrResults.toTextBlocks(ocrLang.bcp47)
+            val blocks = pageRecognizer(ocrSource.recognitionEngine).pageBlocks(imageBytes, ocrLang, ocrLang.bcp47)
 
             savePersistentOcrBlocks(
                 ocrSource = ocrSource,
