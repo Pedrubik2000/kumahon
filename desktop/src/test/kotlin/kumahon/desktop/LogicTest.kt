@@ -10,13 +10,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class LogicTest {
-    @Volatile private var after = 0 // written by the sync coroutine, read by the test thread
+    @Volatile private var after = 0
 
     @Test fun dataDirChoice() {
         assertEquals(File("/u/AppData/Roaming", "kumahon"), dataDir("/u/AppData/Roaming", "/u"))
@@ -52,14 +53,36 @@ class LogicTest {
             assertEquals(1, m.session.done)
         }
     }
+
+    @Test fun aDeletedCardIsDroppedAndAFailedQueueIsOffline(@TempDir dir: File): Unit = runBlocking {
+        val queue = """{"cards":[{"id":1,"key":"k1","word":"約束","due":5},{"id":2,"key":"k2","word":"実行","due":5}]}"""
+        var status = 409
+        var served = 0
+        FakeKumapie(dir) { path, _ -> if (path == "/queue") 200 to (if (served++ == 0) queue else """{"cards":[]}""") else status to """{"error":"gone"}""" }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))
+            m.load()
+            m.show(); m.answer(3).join()
+            assertEquals(2L, m.card!!.id)
+            assertEquals(listOf(2L), m.session.queue)
+            status = 404
+            m.show(); m.answer(3).join()
+            assertNull(m.card)
+        }
+        FakeKumapie(dir) { _, _ -> 404 to "not kumapie" }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))
+            m.load()
+            assertTrue(m.offline)
+        }
+    }
+
     @Test fun debouncedSyncRunsOnce(@TempDir dir: File) = runBlocking {
         val srs = Srs(JdbcSqlDb(File(dir, "ja.db")), "TEST")
         val prefs = FilePeerPrefs(File(dir, "p.properties"))
         prefs.put(PeerSync.PAIRED, "true"); prefs.put(PeerSync.SECRET, "s")
-        prefs.put(PeerSync.HUB, "127.0.0.1:1") // nothing listens: sync() fails fast, but it runs and afterSync follows
+        prefs.put(PeerSync.HUB, "127.0.0.1:1")
         after = 0
         val control = SyncControl(CoroutineScope(Dispatchers.IO), PeerSync(prefs, { srs }, "TEST"), waitMs = 300) { after++ }
-        repeat(5) { control.later(); delay(50) } // a burst of answers: each restarts the wait
+        repeat(5) { control.later(); delay(50) }
         assertEquals(0, after)
         delay(1000)
         assertEquals(1, after)

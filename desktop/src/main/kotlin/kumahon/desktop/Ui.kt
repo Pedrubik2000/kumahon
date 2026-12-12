@@ -66,7 +66,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** The Android Glass palette, so the PC looks like the tablet. */
 private object K {
     val page = Color(0xFF07090D)
     val panel = Color(0xFF14171D)
@@ -78,7 +77,6 @@ private object K {
     val ice = Color(0xFF9CC9FF)
 }
 
-/** Windows' Yu Gothic for the Japanese glyphs; another machine falls back to the system font. */
 private val jp: FontFamily = run {
     val r = File("C:/Windows/Fonts/YuGothR.ttc")
     val b = File("C:/Windows/Fonts/YuGothB.ttc")
@@ -129,7 +127,6 @@ private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, pick: (Tab) -> Unit)
     }
 }
 
-// ---- Review ----
 
 private val answerKeys = listOf(Key.One, Key.Two, Key.Three, Key.Four)
 
@@ -257,7 +254,6 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
     }
 }
 
-// ---- Settings ----
 
 @Composable
 fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>) {
@@ -268,7 +264,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
     var hits by remember { mutableStateOf(emptyList<String>()) }
     var pairNote by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    fun saveHub(v: String) { scope.launch(Dispatchers.IO) { sync.setHub(v) } } // file write: off the UI thread
+    fun saveHub(v: String) { scope.launch(Dispatchers.IO) { sync.setHub(v) } }
     fun work(block: suspend () -> Unit) {
         if (busy) return
         busy = true

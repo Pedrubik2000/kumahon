@@ -11,8 +11,11 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
+import java.time.Duration
 
-class KumapieCards(private val token: File, private val base: String = "http://127.0.0.1:8773", private val http: OkHttpClient = OkHttpClient()) {
+class KumapieCards(private val token: File, private val base: String = "http://127.0.0.1:8773", private val http: OkHttpClient = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(20)).callTimeout(Duration.ofSeconds(25)).build()) {
+    class Refused(val code: Int, message: String) : IOException(message)
+
     companion object {
         const val OFFLINE = "Open kumapie to review and mine"
         private val JSON_MIME = "application/json; charset=utf-8".toMediaType()
@@ -49,7 +52,7 @@ class KumapieCards(private val token: File, private val base: String = "http://1
     fun import(cards: List<JSONObject>, reviews: List<JSONObject>, media: List<String> = emptyList()) =
         call("/import", JSONObject().put("cards", JSONArray(cards)).put("reviews", JSONArray(reviews)).put("media", JSONArray(media)))
 
-    fun importOld(old: Srs, marker: File, mediaDir: File? = null, limit: Int = 2_000_000): Boolean {
+    fun importOld(old: Srs, marker: File, mediaDir: File? = null, limit: Int = 1_000_000): Boolean {
         if (marker.exists() || version() == null) return false
         val keys = HashMap<Long, String>()
         val cards = old.cards().mapNotNull { c ->
@@ -63,7 +66,8 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         }
         val rows = old.dump().getJSONArray("revlog")
         val reviews = List(rows.length()) { rows.getJSONObject(it) }.mapNotNull { r ->
-            keys[r.getLong("card")]?.let { JSONObject().put("id", r.getLong("id")).put("key", it).put("time", r.getLong("time")).put("ease", r.getInt("rating")) }
+            keys[r.getLong("card")]?.let { JSONObject().put("id", r.getLong("id")).put("key", it).put("time", r.getLong("time")).put("ease", r.getInt("rating"))
+                .apply { r.optString("device").ifEmpty { null }?.let { d -> put("device", d) } } }
         }
         val media = mediaDir?.let { d -> cards.flatMap { CardWire.media(it) }.toSet().map { File(d, it) }.filter { it.isFile }.map { it.toPath().toRealPath().toString() } }.orEmpty()
         val none = emptyList<JSONObject>()
@@ -73,9 +77,10 @@ class KumapieCards(private val token: File, private val base: String = "http://1
             val a = import(c, r, m) ?: return false
             got[0] += a.optInt("cards"); got[1] += a.optInt("reviews"); got[2] += a.optInt("skipped")
         }
-        marker.writeText("${System.currentTimeMillis()}\n")
-        System.err.println("import to kumapie: sent ${cards.size} cards, ${reviews.size} reviews, ${media.size} media in ${calls.size} calls; kumapie took ${got[0]} cards, ${got[1]} reviews, skipped ${got[2]}")
-        return true
+        val whole = got[0] == cards.size && got[1] == reviews.size && got[2] == 0
+        System.err.println("import to kumapie: sent ${cards.size} cards, ${reviews.size} reviews, ${media.size} media in ${calls.size} calls; kumapie took ${got[0]} cards, ${got[1]} reviews, skipped ${got[2]}" + if (whole) "" else "; incomplete, no marker")
+        if (whole) marker.writeText("${System.currentTimeMillis()}\n")
+        return whole
     }
 
     private fun call(path: String, body: JSONObject?): JSONObject? {
@@ -86,7 +91,7 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         res.use {
             if (it.code == 401) return null
             val text = it.body.string()
-            if (!it.isSuccessful) throw IOException("kumapie $path ${it.code}: $text")
+            if (!it.isSuccessful) throw Refused(it.code, "kumapie $path ${it.code}: $text")
             return JSONObject(text)
         }
     }

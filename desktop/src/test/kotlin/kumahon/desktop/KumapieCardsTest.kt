@@ -93,6 +93,7 @@ class KumapieCardsTest {
         assertTrue(imports.drop(firstReview).all { it.getJSONArray("cards").length() == 0 })
         val card = imports.first { it.getJSONArray("cards").length() > 0 }.getJSONArray("cards").getJSONObject(0)
         assertEquals("sentence 0", card.getJSONArray("contexts").getJSONObject(0).getString("sentence"))
+        assertEquals("TEST", imports.first { it.getJSONArray("reviews").length() > 0 }.getJSONArray("reviews").getJSONObject(0).getString("device"))
         assertTrue(marker.exists())
         val before = k.calls.size
         assertFalse(k.cards.importOld(srs, marker, media))
@@ -106,6 +107,22 @@ class KumapieCardsTest {
         val marker = File(dir, "imported")
         assertTrue(runCatching { k.cards.importOld(srs, marker) }.isFailure)
         assertFalse(marker.exists())
+        srs.db.close()
+    }
+
+    @Test fun droppedCardsOrSkippedReviewsLeaveNoMarker(@TempDir dir: File): Unit {
+        val srs = Srs(JdbcSqlDb(File(dir, "ja.db")), "TEST")
+        val c = srs.addCard("約束[やくそく]", "", "m", null, null, null, JSONObject().put("Reading", "やくそく").toString())
+        srs.rate(c.id, 3)
+        val marker = File(dir, "imported")
+        val answers = listOf(
+            """{"cards":0,"reviews":0,"skipped":0}""" to """{"cards":0,"reviews":0,"skipped":1}""",
+            """{"cards":1,"reviews":0,"skipped":0}""" to """{"cards":0,"reviews":0,"skipped":1}""",
+            """{"cards":1,"reviews":0,"skipped":0}""" to """{"cards":0,"reviews":1,"skipped":0}""",
+        )
+        for ((i, a) in answers.withIndex()) FakeKumapie(File(dir, "k$i").also { it.mkdirs() }) { path, b ->
+            200 to if (path != "/import") "{}" else if (b.getJSONArray("cards").length() > 0) a.first else a.second
+        }.use { k -> assertEquals(i == 2, k.cards.importOld(srs, marker)); assertEquals(i == 2, marker.exists()) }
         srs.db.close()
     }
 }

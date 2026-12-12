@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
-/** Renders the screens offscreen (no window) at 1280x800 into C:\dojo\work\kumahon-desktop\shots. */
 class ShotsTest {
     private val out = File("C:/dojo/work/kumahon-desktop/shots").also { it.mkdirs() }
 
@@ -23,7 +22,7 @@ class ShotsTest {
         val scene = ImageComposeScene(1280, 800, Density(1f), content = content)
         try {
             var image = scene.render(0)
-            for (i in 1..5) image = scene.render(i * 100_000_000L) // let effects and state settle
+            for (i in 1..5) image = scene.render(i * 100_000_000L)
             val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
             File(out, name).writeBytes(bytes)
             assertTrue(bytes.size > 5_000)

@@ -26,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Proves the shared :kumahon-core links: interval in days after a first "good" rating. */
 fun firstGoodInterval(): Int {
     val fsrs = Fsrs6()
     return fsrs.interval(fsrs.next(null, 0, 3).stability)
@@ -80,7 +79,6 @@ fun main() {
                 if (closing) return@Window
                 closing = true
                 scope.launch(Dispatchers.IO) {
-                    // the blocking sync cannot be cancelled: give it a daemon thread and stop waiting after 10 s
                     backend.places.flush()
                     if (backend.sync.paired()) Thread { backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()

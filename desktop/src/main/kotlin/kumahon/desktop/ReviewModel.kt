@@ -45,7 +45,6 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
         io.withLock {
             val q = withContext(Dispatchers.IO) { runCatching { api.queue(System.currentTimeMillis()) } }
             loading = false
-            if (q.isFailure) return
             val list = q.getOrNull()
             offline = list == null
             if (list.isNullOrEmpty() || !session.canReload) return
@@ -72,10 +71,12 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
                 if (session.current != c.id) return@launch
                 withContext(Dispatchers.IO) { runCatching { api.answer(key, c.word, rating, id) } }
             }
-            if (res.isFailure || session.current != c.id) return@launch
-            if (res.getOrNull() == null) { offline = true; return@launch }
+            if (session.current != c.id) return@launch
+            val gone = (res.exceptionOrNull() as? KumapieCards.Refused)?.code.let { it == 404 || it == 409 }
+            if (res.isFailure && !gone) return@launch
+            if (!gone && res.getOrNull() == null) { offline = true; return@launch }
             pending = null
-            session = session.answer(rating)
+            session = if (gone) session.copy(queue = session.queue.drop(1), prev = null) else session.answer(rating)
             if (setCurrent() == null) load()
         } finally { busy = false }
     }
