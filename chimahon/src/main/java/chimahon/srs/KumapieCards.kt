@@ -4,12 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import chimahon.mine.KumapieWire
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
 import kumahub.srs.CardWire
 import kumahub.srs.Srs
-import kumahub.srs.WordKey
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
@@ -43,11 +42,6 @@ class KumapieCards(private val context: Context, private val authority: String) 
                 probed = true
             }
             return found?.let { KumapieCards(context.applicationContext, it) }
-        }
-
-        fun wire(word: String, reading: String, sentence: String, meaning: String, show: String?, episode: String?, image: String?, now: Long): CardWire.Wire? {
-            val fields = JSONObject().put("Reading", reading).apply { if (image != null) put("Image", "<img src=\"$image\">") }.toString()
-            return CardWire.of(Srs.Card(0, 0, 0, WordKey.furigana(word, reading), sentence, meaning, fields, "kumahon", show, episode, null, now, now, null, null, null, null))
         }
 
         fun deleted(w: CardWire.Wire, now: Long): CardWire.Wire =
@@ -94,7 +88,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun card(key: String, word: String): Row? = rows(context.contentResolver.query(uri("card", key, word), null, null, null, null)).firstOrNull()
 
     fun card(word: String, reading: String, now: Long = System.currentTimeMillis()): Row? =
-        wire(word, reading, "", "", null, null, null, now)?.let { card(it.key, it.word) }
+        KumapieWire.card(word, reading, "", "", null, null, null, now)?.let { card(it.key, it.word) }
 
     fun byId(id: Long): Row? = seen[id]?.let { (key, word) -> card(key, word) }
 
@@ -132,7 +126,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
     }
 
     fun mine(m: MineCard, meaning: String, count: () -> Unit, now: Long = System.currentTimeMillis()): MineResult {
-        val plain = wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, null, now) ?: return MineResult.Failed("No card for this word")
+        val plain = KumapieWire.card(m, meaning, null, now) ?: return MineResult.Failed("No card for this word")
         val had = card(plain.key, plain.word)?.card
         if (had != null && !gone(had)) {
             if (m.sentence.isNotBlank()) {
@@ -142,7 +136,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
             return MineResult.Added(had.id, fresh = false)
         }
         val image = m.image?.let { bytes -> imageName(now).also { writeFile(it, bytes) } }
-        val w = (if (image == null) plain else wire(m.word, m.reading, m.sentence, meaning, m.show, m.episode, image, now)!!)
+        val w = (if (image == null) plain else KumapieWire.card(m, meaning, image, now)!!)
             .let { if (had != null) it.copy(modified = maxOf(now, had.modified + 1)) else it }
         insert(w)
         val id = card(w.key, w.word)?.card?.id ?: throw IllegalStateException("kumapie lost card ${w.key}")
@@ -154,8 +148,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
 
     fun addContext(key: String, word: String, m: MineCard, image: String?, time: Long): Boolean {
         if (m.sentence.isBlank()) return false
-        val c = JSONObject().put("time", time).put("title", m.show ?: JSONObject.NULL).put("volume", m.episode ?: JSONObject.NULL)
-            .put("page", JSONObject.NULL).put("sentence", m.sentence).put("image", image ?: JSONObject.NULL)
+        val c = KumapieWire.context(m, image, time)
         return runCatching {
             context.contentResolver.insert(uri("context"), ContentValues().apply { put("key", key); put("word", word); put("context", c.toString()) }) != null
         }.onFailure { android.util.Log.w("kumahon", "kumapie context: $it") }.getOrDefault(false)
