@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
 import java.awt.Rectangle
 import java.awt.Robot
 import java.io.File
@@ -37,11 +36,13 @@ class HdWindowTest {
         ImageIO.write(Robot().createScreenCapture(Rectangle(b.x, b.y, b.width, b.height)), "png", File(out, name))
     }
 
-    @Test fun popupBoxOverTheReader(@TempDir dir: File) {
+    @Test fun popupBoxOverTheReader() {
         assumeTrue(out != null && ext.isDirectory && jcef.isDirectory && zip.isFile && rar.isFile)
-        out!!.mkdirs()
+        val dir = File(out, "data").apply { deleteRecursively(); mkdirs() }
         val store = PcStore(File(dir, "dicts"), HachidoriHost.dll(dir), languages = HachidoriHost.languages(dir))
-        assertTrue(store.importZip(zip).getBoolean("success"))
+        val report = store.importZip(zip)
+        println("import $report")
+        assertTrue(report.getBoolean("success"), report.toString())
         val hd = HdMode(dir, ext, jcef) { store }
         hd.start()
         hd.set(true)
