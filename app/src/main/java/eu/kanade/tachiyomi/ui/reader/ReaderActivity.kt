@@ -1223,6 +1223,7 @@ class ReaderActivity : BaseActivity() {
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }
+        if (!isChangingConfigurations) viewModel.recordReadingPause()
         if (hachidoriAttached) HachidoriMode.get(this).flush()
 
         super.onPause()
@@ -1236,6 +1237,7 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
         eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPrefetch.paused = false
         viewModel.restartReadTimer()
+        viewModel.recordReadingResume()
         attachHachidori()
 
         setMenuVisibility(viewModel.state.value.menuVisible)
