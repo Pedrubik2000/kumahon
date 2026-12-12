@@ -1,6 +1,11 @@
 package kumahon.desktop
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.drawscope.Stroke
+import chimahon.lang.WordOutline
+import chimahon.ocr.OcrTextBlock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -143,7 +148,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd) { current = it }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -159,7 +164,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
@@ -191,6 +196,15 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         if (ocr == null) return null
         shownRtl.forEachIndexed { i, (id, _) -> rects[i]?.takeIf { at.x in it.left..it.right && at.y in it.top..it.bottom }?.let { r -> hitOcr(ocr.blocks[id].orEmpty(), r, at, id)?.let { return it } } }
         return null
+    }
+    val outlines = remember { mutableStateMapOf<Int, Pair<List<OcrTextBlock>, List<String?>>>() }
+    val outlineKeys = shownRtl.map { (id, _) -> ocr?.blocks?.get(id) }
+    LaunchedEffect(outlineKeys, lookup?.open == null) {
+        if (cards == null || ocr == null) return@LaunchedEffect
+        for ((id, _) in shownRtl) {
+            val blocks = ocr.blocks[id] ?: continue
+            withContext(Dispatchers.IO) { runCatching { cards.outlines(blocks.map { it.lines.joinToString("") }) }.getOrNull() }?.let { outlines[id] = blocks to it }
+        }
     }
     val density = LocalDensity.current.density
     fun look(h: OcrHit) {
@@ -245,6 +259,19 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         bitmaps.forEachIndexed { i, b ->
                             if (b != null) Image(b, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Fit, alignment = if (i == 0) Alignment.CenterEnd else Alignment.CenterStart)
                             else Box(Modifier.weight(1f))
+                        }
+                    }
+                }
+                Canvas(Modifier.fillMaxSize()) {
+                    shownRtl.forEachIndexed { i, (id, _) ->
+                        val r = rects.getOrNull(i) ?: return@forEachIndexed
+                        val (blocks, states) = outlines[id] ?: return@forEachIndexed
+                        blocks.forEachIndexed { j, b ->
+                            val s = states.getOrNull(j) ?: return@forEachIndexed
+                            val w = (b.xmax - b.xmin) * r.width
+                            val h = (b.ymax - b.ymin) * r.height
+                            if (!WordOutline.skipped(b.lines.joinToString(""), minOf(w, h) / minOf(r.width, r.height)))
+                                drawRect(Color(WordOutline.COLOURS.getValue(s)), Offset(r.left + b.xmin * r.width, r.top + b.ymin * r.height), Size(w, h), style = Stroke(3.dp.toPx()))
                         }
                     }
                 }

@@ -47,6 +47,15 @@ class KumapieCardsTest {
         assertEquals(1_700_000_000_000_123L, body.getLong("id"))
     }
 
+    @Test fun outlinesJoinThePageAndSplitTheRowsPerBox(@TempDir dir: File): Unit = FakeKumapie(dir) { _, _ -> 200 to """{"rows":[[0,1,"k"],[3,1,"d"]]}""" }.use { k ->
+        assertEquals(listOf(null, "d"), k.cards.outlines(listOf("猫が", "犬")))
+        assertEquals("/colours" to "猫が\n犬", k.calls.single().let { it.first to it.second.getString("text") })
+    }
+
+    @Test fun outlinesWithoutADictionaryAreNone(@TempDir dir: File): Unit = FakeKumapie(dir) { _, _ -> 409 to """{"error":"dict"}""" }.use { k ->
+        assertNull(k.cards.outlines(listOf("猫")))
+    }
+
     @Test fun wrongOrMissingTokenIsOffline(@TempDir dir: File): Unit = FakeKumapie(dir).use { k ->
         k.tokenFile.writeText("b".repeat(64))
         assertNull(k.cards.version())
