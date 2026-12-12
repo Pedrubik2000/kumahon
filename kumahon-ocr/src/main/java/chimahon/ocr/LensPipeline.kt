@@ -1,7 +1,6 @@
 package chimahon.ocr
 
 import kotlinx.coroutines.delay
-import java.io.IOException
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -12,19 +11,19 @@ private const val MAX_RETRIES = 3
 private const val RETRY_DELAY_MS = 1_000L
 
 suspend fun <T> retryOcr(block: suspend () -> T): T {
-    var lastError: Throwable? = null
     for (attempt in 1..MAX_RETRIES) {
         try {
             return block()
-        } catch (error: Throwable) {
-            lastError = error
-            if (attempt == MAX_RETRIES) {
-                break
-            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: IllegalArgumentException) {
+            throw error
+        } catch (error: Exception) {
+            if (attempt == MAX_RETRIES) throw error
             delay(attempt * RETRY_DELAY_MS)
         }
     }
-    throw IOException("OCR pipeline failed after $MAX_RETRIES attempts", lastError)
+    error("unreachable")
 }
 
 fun mergeRawChunks(
