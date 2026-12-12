@@ -23,7 +23,7 @@ data class WordAudioSource(
         const val JPOD101_URL =
             "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji={term}&kana={reading}"
 
-        const val KUMAPIE_URL = "http://127.0.0.1:5050/?term={term}&reading={reading}"
+        const val KUMAPIE_URL = KumapieAudio.URL
 
         fun createKumapie() = WordAudioSource(id = "default_kumapie", name = "kumapie", url = KUMAPIE_URL, isDefault = true)
 
