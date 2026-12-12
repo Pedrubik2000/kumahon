@@ -92,6 +92,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     var openSeries by remember { mutableStateOf<String?>(null) }
     val appScope = rememberCoroutineScope()
     val dicts = remember(kit) { kit?.let { DictionariesModel(it.dict, appScope, switched = { it.active?.pushed() }) } }
+    LaunchedEffect(dicts) { kit?.active?.onFollowed = { dicts?.refreshLater() } }
     reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {

@@ -26,6 +26,7 @@ object ActiveProfile {
     }
 
     fun follow(call: (String, String) -> String, current: String, seen: Long, known: (String) -> Boolean): Pair<String, Long>? {
+        if (current.isBlank()) return null
         val e = exchange(call).optJSONObject(NAME)
         if (e == null) {
             exchange(call, entry(current, 0))
@@ -33,6 +34,6 @@ object ActiveProfile {
         }
         val t = e.optLong("t")
         val id = syncId(e.optString("v"))
-        return if (t > seen && id != current && known(id)) id to t else null
+        return if (t > seen && id.isNotBlank() && id != current && known(id)) id to t else null
     }
 }
