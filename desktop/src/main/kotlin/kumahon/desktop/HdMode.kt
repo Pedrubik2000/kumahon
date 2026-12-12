@@ -13,6 +13,9 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import java.io.File
 
 fun hdExtension(): File? =
@@ -40,6 +43,8 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
         private set
     var showing by mutableStateOf(false)
         private set
+    var bounds by mutableStateOf<java.awt.Rectangle?>(null)
+        private set
     @Volatile private var page: (() -> ByteArray?)? = null
     private var started = false
     private var shownKey: String? = null
@@ -49,6 +54,7 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
         pc.sceneAudio = { null }
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false }
+        pc.onPopupBounds = { bounds = it }
     }
 
     private fun work(block: () -> Unit) {
@@ -60,7 +66,7 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
     fun start() {
         if (ext == null) return
         work {
-            pc.start(File(data, "hachidori-pc"), ext, store(), File(PcStore.defaultDir().parentFile, "jcef"), app = "kumahon")
+            pc.start(File(data, "hachidori-pc"), ext, store(), File(PcStore.defaultDir().parentFile, "jcef"), osrPopup = false, app = "kumahon")
             started = true
         }
     }
@@ -70,14 +76,25 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
         work { pc.enabled = value }
     }
 
-    fun show(hit: OcrHit, x: Int, y: Int, bytes: (Int) -> ByteArray): Boolean {
+    fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {
         if (showing && hit.key == shownKey) return true
         shownKey = hit.key
         page = { bytes(hit.page) }
-        return pc.showPopup(hit.sentence, hit.offset, x, y, true)
+        return pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)
     }
 
     fun hide() = pc.hidePopup()
 
     fun dispose() { if (started) pc.dispose() }
+}
+
+@androidx.compose.runtime.Composable
+fun HdLayer(hd: HdMode, box: androidx.compose.ui.geometry.Size, density: Float, modifier: androidx.compose.ui.Modifier) {
+    val panel = androidx.compose.runtime.remember(hd) { hd.pc.popupComponent() } ?: return
+    androidx.compose.runtime.LaunchedEffect(box) { if (box.width > 0) hd.pc.setViewport((box.width / density).toInt(), (box.height / density).toInt()) }
+    val r = hd.bounds?.takeIf { hd.showing } ?: java.awt.Rectangle(0, 0, 1, 1)
+    androidx.compose.ui.awt.SwingPanel(
+        factory = { panel },
+        modifier = modifier.offset(r.x.dp, r.y.dp).size(r.width.dp, r.height.dp),
+    )
 }

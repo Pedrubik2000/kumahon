@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -191,8 +192,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         shownRtl.forEachIndexed { i, (id, _) -> rects[i]?.takeIf { at.x in it.left..it.right && at.y in it.top..it.bottom }?.let { r -> hitOcr(ocr.blocks[id].orEmpty(), r, at, id)?.let { return it } } }
         return null
     }
+    val density = LocalDensity.current.density
     fun look(h: OcrHit) {
-        if (hd?.on == true) hd.show(h, h.line.left.toInt(), h.line.bottom.toInt(), pages::bytes) else lookup?.show(h)
+        if (hd?.on == true) hd.show(h, h.span(1).let { (it.left / density).toInt() to (it.top / density).toInt() }, pages::bytes) else lookup?.show(h)
     }
     ProvideTextStyle(Look.base) {
         Column(
@@ -247,6 +249,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     }
                 }
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
+                if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
             }
             BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" })
         }
