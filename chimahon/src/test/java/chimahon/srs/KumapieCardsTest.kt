@@ -1,5 +1,6 @@
 package chimahon.srs
 
+import chimahon.mine.KumapieWire
 import kumahub.srs.CardWire
 import kumahub.srs.Srs
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,8 +32,8 @@ class KumapieCardsTest {
 
     @Test
     fun theWireOfAMinedWordHasItsKeyAndNamesItsImage() {
-        val plain = KumapieCards.wire("猫", "ねこ", "猫がいる", "cat", "Show", "1", null, 5)!!
-        val pic = KumapieCards.wire("猫", "ねこ", "猫がいる", "cat", "Show", "1", "kumahon_5_1.webp", 5)!!
+        val plain = KumapieWire.card("猫", "ねこ", "猫がいる", "cat", "Show", "1", null, 5)!!
+        val pic = KumapieWire.card("猫", "ねこ", "猫がいる", "cat", "Show", "1", "kumahon_5_1.webp", 5)!!
         assertEquals(plain.key, pic.key)
         assertEquals(plain, CardWire.read(CardWire.json(plain)))
         assertEquals(setOf("kumahon_5_1.webp"), CardWire.media(pic.fields))
@@ -41,7 +42,7 @@ class KumapieCardsTest {
 
     @Test
     fun undoTagsTheCardDeletedWithANewerModified() {
-        val w = KumapieCards.wire("猫", "ねこ", "", "", null, null, null, 100)!!
+        val w = KumapieWire.card("猫", "ねこ", "", "", null, null, null, 100)!!
         val gone = KumapieCards.deleted(w, 50)
         assertEquals("kumahon ${Srs.DELETED}", gone.tags)
         assertEquals(101L, gone.modified)

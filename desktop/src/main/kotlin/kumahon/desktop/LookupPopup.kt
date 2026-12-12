@@ -43,6 +43,7 @@ import chimahon.lookup.LookupEnv
 import chimahon.lookup.LookupSession
 import chimahon.lookup.LookupState
 import chimahon.lookup.LookupSource
+import chimahon.mine.KumapieWire
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
 import kotlinx.coroutines.CoroutineScope
@@ -51,8 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kumahub.glossary.GlossaryNodes
 import kumahub.srs.CardWire
-import kumahub.srs.Srs
-import kumahub.srs.WordKey
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -62,16 +61,10 @@ fun mineToKumapie(api: KumapieCards, card: MineCard, meaning: String, now: Long 
     val have = api.state(card.word, card.reading) ?: return offline
     val fresh = !have.optBoolean("exists")
     val key = if (!fresh) have.getString("key") else {
-        val fields = JSONObject().put("Reading", card.reading).toString()
-        val w = CardWire.of(Srs.Card(0, 0, 0, WordKey.furigana(card.word, card.reading), card.sentence, meaning, fields, "kumahon", card.show, card.episode, null, now, now, null, null, null, null))
-            ?: return MineResult.Failed(LookupHost.FAILED)
+        val w = KumapieWire.card(card, meaning, null, now) ?: return MineResult.Failed(LookupHost.FAILED)
         (api.mine(CardWire.json(w)) ?: return offline).getString("key")
     }
-    if (card.sentence.isNotBlank()) {
-        val context = JSONObject().put("time", now).put("title", card.show ?: JSONObject.NULL).put("volume", card.episode ?: JSONObject.NULL)
-            .put("page", JSONObject.NULL).put("sentence", card.sentence).put("image", JSONObject.NULL)
-        api.addContext(key, card.word, context) ?: return offline
-    }
+    if (card.sentence.isNotBlank()) api.addContext(key, card.word, KumapieWire.context(card, null, now)) ?: return offline
     return MineResult.Added(0, fresh, own = true)
 }
 
