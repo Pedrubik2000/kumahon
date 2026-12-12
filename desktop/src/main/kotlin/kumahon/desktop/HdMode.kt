@@ -33,7 +33,7 @@ fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
     }
 }.getOrNull()
 
-class HdMode(private val data: File, private val ext: File?, private val store: () -> PcBackend) {
+class HdMode(private val data: File, private val ext: File?, private val jcef: File = File(PcStore.defaultDir().parentFile, "jcef"), private val store: () -> PcBackend) {
     val pc = HachidoriPc().also { it.log = { m -> System.err.println("hachidori: $m") } }
     var on by mutableStateOf(false)
         private set
@@ -53,7 +53,7 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
         pc.scenePicture = { page?.invoke()?.let(::sceneJpeg) }
         pc.sceneAudio = { null }
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false }
+        pc.onPopupHidden = { showing = false; bounds = null }
         pc.onPopupBounds = { bounds = it }
     }
 
@@ -66,7 +66,7 @@ class HdMode(private val data: File, private val ext: File?, private val store: 
     fun start() {
         if (ext == null) return
         work {
-            pc.start(File(data, "hachidori-pc"), ext, store(), File(PcStore.defaultDir().parentFile, "jcef"), osrPopup = false, app = "kumahon")
+            pc.start(File(data, "hachidori-pc"), ext, store(), jcef, osrPopup = false, app = "kumahon")
             started = true
         }
     }
