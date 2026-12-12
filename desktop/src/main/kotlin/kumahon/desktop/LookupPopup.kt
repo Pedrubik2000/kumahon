@@ -29,6 +29,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -196,14 +199,14 @@ private fun Popup(host: LookupHost, st: LookupState) {
                     Text("No dictionary is on yet.", color = Look.quiet)
                     Box(Modifier.padding(top = 12.dp).height(40.dp).background(Look.softOnRaised).clickable { host.addDictionaries() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Dictionaries", fontWeight = FontWeight.Bold) }
                 }
-                else -> frame.results.forEach { r -> Entry(host, r) }
+                else -> frame.results.forEach { r -> Entry(host, r, frame.mediaDataUris) }
             }
         }
     }
 }
 
 @Composable
-private fun Entry(host: LookupHost, r: LookupResult) {
+private fun Entry(host: LookupHost, r: LookupResult, media: Map<String, String> = emptyMap()) {
     val mark = host.marks[host.keyOf(r)]
     Column(Modifier.padding(bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,6 +223,7 @@ private fun Entry(host: LookupHost, r: LookupResult) {
         for (g in r.term.glossaries) {
             Text(g.dictName.uppercase(), color = Look.quiet, fontSize = 11.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
             for (line in GlossaryNodes.meaningLines(GlossaryNodes.build(g.glossary))) Words(line) { host.word(it) }
+            for (b in remember(g, media) { glossaryImages(g.dictName, g.glossary, media) }) androidx.compose.foundation.Image(b, null, Modifier.padding(top = 6.dp).widthIn(max = 200.dp).heightIn(max = 200.dp))
         }
     }
 }
@@ -233,4 +237,13 @@ private fun Words(text: String, onWord: (String) -> Unit) {
             detectTapGestures { p -> layout?.let { onWord(text.substring(it.getOffsetForPosition(p).coerceIn(0, text.length))) } }
         },
     )
+}
+
+fun glossaryImages(dict: String, glossary: String, media: Map<String, String>, max: Int = 3): List<androidx.compose.ui.graphics.ImageBitmap> {
+    val prefix = dict + 0.toChar()
+    return media.entries.asSequence()
+        .filter { (k, _) -> k.startsWith(prefix) && glossary.contains(k.removePrefix(prefix)) }
+        .map { it.value }.distinct()
+        .mapNotNull { uri -> runCatching { org.jetbrains.skia.Image.makeFromEncoded(java.util.Base64.getDecoder().decode(uri.substringAfter("base64,"))).toComposeImageBitmap() }.getOrNull() }
+        .take(max).toList()
 }

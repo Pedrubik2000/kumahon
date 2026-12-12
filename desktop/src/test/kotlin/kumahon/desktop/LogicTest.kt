@@ -105,4 +105,14 @@ class LogicTest {
         assertEquals(1280 to 500, out.width to out.height)
         assertNull(sceneJpeg(byteArrayOf(1, 2, 3)))
     }
+
+    @Test fun glossaryImagesComeFromTheirOwnDictionaryAndPath() {
+        val png = org.jetbrains.skia.Surface.makeRasterN32Premul(4, 4).makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes
+        val uri = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png)
+        val nul = 0.toChar()
+        val media = mapOf("Dict${nul}img/a.png" to uri, "Other${nul}img/a.png" to uri, "Dict${nul}img/b.png" to uri)
+        val glossary = """[{"type":"structured-content","content":{"tag":"img","path":"img/a.png"}}]"""
+        assertEquals(1, glossaryImages("Dict", glossary, media).size)
+        assertEquals(0, glossaryImages("None", glossary, media).size)
+    }
 }
