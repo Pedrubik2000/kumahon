@@ -25,6 +25,8 @@ class KumapieCardsTest {
         assertEquals(first, KumapieCards.answerId(retry, 7, 9_000))
         assertTrue(retry.isEmpty())
         assertEquals(9_000L, KumapieCards.answerId(retry, 7, 9_000) / 1000)
+        retry[7] = first
+        assertEquals(700_000L, KumapieCards.answerId(retry, 7, 700_000) / 1000)
     }
 
     @Test

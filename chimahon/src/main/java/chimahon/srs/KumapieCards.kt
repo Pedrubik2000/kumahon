@@ -53,7 +53,10 @@ class KumapieCards(private val context: Context, private val authority: String) 
         fun deleted(w: CardWire.Wire, now: Long): CardWire.Wire =
             w.copy(tags = (w.tags.split(' ').filter { it.isNotBlank() && it != Srs.DELETED } + Srs.DELETED).joinToString(" "), modified = maxOf(now, w.modified + 1))
 
-        fun <K> answerId(retry: MutableMap<K, Long>, card: K, now: Long): Long = retry.remove(card) ?: Srs.newId(now)
+        const val RETRY_MS = 10 * 60_000L
+
+        fun <K> answerId(retry: MutableMap<K, Long>, card: K, now: Long): Long =
+            retry.remove(card)?.takeIf { now - it / 1000 < RETRY_MS } ?: Srs.newId(now)
 
         fun imageName(now: Long, rand: Int = Random.nextInt(1000)) = "kumahon_${now}_$rand.webp"
 
@@ -107,8 +110,12 @@ class KumapieCards(private val context: Context, private val authority: String) 
 
     fun rate(row: Row, rating: Int, retry: MutableMap<String, Long>): Int {
         val id = answerId(retry, row.key, System.currentTimeMillis())
-        return try { rate(row.key, row.card.word, rating, id) } catch (e: IllegalStateException) { 0 } catch (e: Exception) { retry[row.key] = id; throw e }
+        return try { rate(row.key, row.card.word, rating, id) } catch (e: Exception) { if (e is IllegalStateException && refused(row.key, row.card.word)) 0 else { retry[row.key] = id; throw e } }
     }
+
+    fun refused(key: String, word: String): Boolean = runCatching {
+        card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
+    }.getOrDefault(false)
 
     fun writeFile(name: String, bytes: ByteArray) {
         require(CardWire.safe(name)) { "bad media name $name" }

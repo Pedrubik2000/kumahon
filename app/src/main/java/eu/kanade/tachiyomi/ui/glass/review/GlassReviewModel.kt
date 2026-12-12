@@ -375,7 +375,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                             true
                         } catch (e: IllegalStateException) {
                             Log.w("kumahon", "review rate refused: $e")
-                            if (k == null) false else null
+                            if (k != null && key != null && k.refused(key, c.word)) null else false
                         } catch (e: Exception) {
                             Log.w("kumahon", "review rate failed, card put back: $e")
                             false
