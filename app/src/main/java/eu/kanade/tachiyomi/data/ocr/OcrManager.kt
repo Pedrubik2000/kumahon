@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.data.ocr
 import android.content.Context
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrLanguage
-import chimahon.ocr.toTextBlocks
+import chimahon.ocr.pageBlocks
 import chimahon.volume.VolumePages
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -13,7 +13,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,26 +48,6 @@ class OcrManager(
 
     private val downloadManager: DownloadManager by lazy { Injekt.get() }
 
-    private suspend fun <T> retryWithBackoff(
-        times: Int = 3,
-        initialDelayMs: Long = 1000,
-        maxDelayMs: Long = 10000,
-        factor: Double = 2.0,
-        block: suspend () -> T,
-    ): T {
-        var currentDelay = initialDelayMs
-        repeat(times - 1) {
-            try {
-                return block()
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                logcat(LogPriority.WARN) { "Retry failed, retrying in ${currentDelay}ms: ${e.message}" }
-            }
-            delay(currentDelay)
-            currentDelay = (currentDelay * factor).toLong().coerceAtMost(maxDelayMs)
-        }
-        return block()
-    }
     private val downloadProvider: DownloadProvider by lazy { Injekt.get() }
 
     private val _queueState = MutableStateFlow<List<OcrQueueItem>>(emptyList())
@@ -502,10 +481,7 @@ class OcrManager(
                     }
 
                     val blocks = try {
-                        val result = retryWithBackoff(times = 3) {
-                            recognizePage(bytes = bytes, language = ocrLang)
-                        }
-                        result.toTextBlocks()
+                        pageRecognizer().pageBlocks(bytes, ocrLang)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -632,24 +608,4 @@ enum class OcrQueueStatus {
     COMPLETED,
     ERROR,
     CANCELLED,
-}
-
-suspend fun <T> retryWithBackoff(
-    times: Int = 3,
-    initialDelayMs: Long = 1000,
-    maxDelayMs: Long = 10000,
-    factor: Double = 2.0,
-    block: suspend () -> T,
-): T {
-    var currentDelay = initialDelayMs
-    repeat(times - 1) {
-        try {
-            return block()
-        } catch (e: Exception) {
-            // Retry failed, will retry shortly
-        }
-        kotlinx.coroutines.delay(currentDelay)
-        currentDelay = (currentDelay * factor).toLong().coerceAtMost(maxDelayMs)
-    }
-    return block()
 }

@@ -14,11 +14,12 @@ import chimahon.ocr.OcrFileStorage
 import chimahon.ocr.OcrLanguage
 import chimahon.ocr.OcrPageData
 import chimahon.ocr.OcrTextBlock
+import chimahon.ocr.PageRecognizer
 import chimahon.ocr.ProcessedImage
 import chimahon.ocr.TALL_IMAGE_CHUNK_THRESHOLD
 import chimahon.ocr.WEBTOON_ASPECT_RATIO
 import chimahon.ocr.mergeRawChunks
-import chimahon.ocr.toTextBlocks
+import chimahon.ocr.pageBlocks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -74,8 +75,6 @@ class FileOcrStorage(private val file: File) : OcrFileStorage {
     }
 }
 
-private val japaneseChar = Regex("[぀-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ々〆]")
-
 fun ocrChunks(bytes: ByteArray): List<OcrChunk> {
     val img = Image.makeFromEncoded(bytes)
     val w = img.width
@@ -116,10 +115,13 @@ private fun encode(img: Image, y: Int, h: Int, boxW: Int, boxH: Int): ProcessedI
     }
 }
 
-suspend fun lensBlocks(http: LensHttp, bytes: ByteArray, language: OcrLanguage = OcrLanguage.JAPANESE): List<OcrTextBlock> = withContext(Dispatchers.IO) {
-    val raw = ocrChunks(bytes).map { http.rawChunk(it.image, it.width, it.height, it.globalY, it.fullWidth, it.fullHeight, language) }
-    mergeRawChunks(raw, language).mergedResults.filter { japaneseChar.containsMatchIn(it.text) }.toTextBlocks()
-}
+suspend fun lensBlocks(http: LensHttp, bytes: ByteArray, language: OcrLanguage = OcrLanguage.JAPANESE): List<OcrTextBlock> =
+    PageRecognizer { b, lang ->
+        withContext(Dispatchers.IO) {
+            val raw = ocrChunks(b).map { http.rawChunk(it.image, it.width, it.height, it.globalY, it.fullWidth, it.fullHeight, lang) }
+            mergeRawChunks(raw, lang).mergedResults
+        }
+    }.pageBlocks(bytes, language)
 
 class PageOcr(
     storage: OcrFileStorage?,
