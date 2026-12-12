@@ -104,8 +104,8 @@ class DictProfilesTest {
     @Test
     fun `profiles from two devices are joined through the sync and the active choice is not a key`() {
         fun p(id: String, name: String) = """[{"id":"main","name":"Main","order":[]},{"id":"$id","name":"$name","order":[]}]"""
-        val tab = SettingsSync(SettingsSync.ANDROID, File(dir, "tab.json"), { "tab" }, { 1 })
-        val phone = SettingsSync(SettingsSync.ANDROID, File(dir, "phone.json"), { "phone" }, { 1 })
+        val tab = KumahonSettings.sync(KumahonSettings.ANDROID, File(dir, "tab.json"), { "tab" }, { 1 })
+        val phone = KumahonSettings.sync(KumahonSettings.ANDROID, File(dir, "phone.json"), { "phone" }, { 1 })
         val tabText = p("aaaaaaaaaaaa", "Novels")
         val phoneText = p("bbbbbbbbbbbb", "Anime")
         val tabOut = tab.outgoing(mapOf(DictProfiles.KEY to tabText))

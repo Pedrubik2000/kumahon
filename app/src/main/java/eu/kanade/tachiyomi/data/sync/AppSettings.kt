@@ -6,7 +6,8 @@ import chimahon.chardict.CharacterDictionary
 import chimahon.settings.DictOrder
 import chimahon.settings.DictProfiles
 import chimahon.settings.DictTitles
-import chimahon.settings.SettingsSync
+import chimahon.settings.KumahonSettings
+import kumahub.settings.SettingsSync
 import chimahon.srs.Cards
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
@@ -115,7 +116,7 @@ object AppSettings {
 
     private fun <T> Preference<T>.ifSet(): T? = if (isSet()) get() else null
 
-    private fun sync(app: android.content.Context) = SettingsSync(SettingsSync.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() }, defaults = ankiOf(AnkiProfile("", "")) + (DictOrder.KEY to DictOrder.EMPTY))
+    private fun sync(app: android.content.Context) = KumahonSettings.sync(KumahonSettings.ANDROID, File(app.filesDir, "kumasync/settings.json"), { Cards.peer(app).deviceName() }, defaults = ankiOf(AnkiProfile("", "")) + (DictOrder.KEY to DictOrder.EMPTY))
 
     fun install(app: android.content.Context) {
         val dl by lazy { Injekt.get<DownloadPreferences>() }
@@ -145,7 +146,7 @@ object AppSettings {
                 }
                 val dicts = changes.filterKeys { it == DictOrder.KEY || it == DictProfiles.KEY }
                 if (dicts.isNotEmpty()) runCatching { takeDicts(profiles, disk(app), hidden(app), dicts, Injekt.get<DictionaryPreferences>()::deleteProfileWithOverrides) }.onFailure { failed += dicts.keys }
-                val anki = changes.filterKeys { it in SettingsSync.ANKI }
+                val anki = changes.filterKeys { it in KumahonSettings.ANKI }
                 failed += anki.filterValues { it == null }.keys
                 if (anki.any { it.value != null }) {
                     runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
