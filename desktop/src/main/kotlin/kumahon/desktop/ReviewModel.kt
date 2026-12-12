@@ -13,27 +13,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
-/** One place a card was met: "Title · vol. 3 · p. 42" and the sentence. */
 data class Face(val where: String, val sentence: String)
 
-/**
- * The Review screen's state, as the Android GlassReviewModel: same queue ([ReviewLogic.Session]), same store steps. Compose
- * state is written by the caller's (UI) coroutine; every store call runs on Dispatchers.IO, one at a time.
- */
-class ReviewModel(private val store: Srs, private val scope: CoroutineScope) {
-    /** Runs after each answer or undo (the sync timer). */
-    var onAnswer: () -> Unit = {}
+data class ReviewCard(val id: Long, val word: String, val sentence: String, val meaning: String)
 
+class ReviewModel(private val api: KumapieCards, private val scope: CoroutineScope) {
     var session by mutableStateOf(ReviewLogic.Session())
         private set
     var loading by mutableStateOf(true)
         private set
-    var storeEmpty by mutableStateOf(false)
+    var offline by mutableStateOf(false)
         private set
-    var nextDue by mutableStateOf<Long?>(null)
-        private set
-    var card by mutableStateOf<Srs.Card?>(null)
+    var card by mutableStateOf<ReviewCard?>(null)
         private set
     var shown by mutableStateOf(false)
         private set
@@ -42,114 +35,79 @@ class ReviewModel(private val store: Srs, private val scope: CoroutineScope) {
     var intervals by mutableStateOf<List<String>>(emptyList())
         private set
 
-    val canUndo: Boolean get() = session.prev != null
-
-    private val cards = HashMap<Long, Srs.Card>()
+    private val cards = HashMap<Long, JSONObject>()
     private val io = Mutex()
+    private val fsrs = Fsrs6()
     private var busy = false
-    private var shownAt = 0L
+    private var pending: Pair<Long, Long>? = null
 
-    /** Reads the queue when nothing was answered yet (also after a sync brought cards). */
     suspend fun load() {
-        var read: Long? = null
-        // the session swap happens inside the lock: a waiting answer() must see the new session when it resumes
         io.withLock {
-            val l = withContext(Dispatchers.IO) {
-                runCatching {
-                    val due = store.due(System.currentTimeMillis())
-                    val all = if (due.isEmpty()) store.cards() else emptyList()
-                    Triple(due, all.isEmpty(), all.mapNotNull { it.due }.minOrNull())
-                }.getOrNull()
-            }
+            val q = withContext(Dispatchers.IO) { runCatching { api.queue(System.currentTimeMillis()) } }
             loading = false
-            if (l == null) return
-            if (l.first.isNotEmpty()) {
-                if (session.canReload) {
-                    l.first.forEach { cards[it.id] = it }
-                    session = ReviewLogic.Session.start(l.first.map { it.id }, l.first.filter { it.due == null }.map { it.id }.toSet())
-                    read = setCurrent()
-                }
-            } else if (session.current == null) {
-                storeEmpty = l.second
-                nextDue = l.third
-            }
+            val list = q.getOrNull()
+            offline = list == null
+            if (list.isNullOrEmpty() || !session.canReload) return
+            list.forEach { cards[it.getLong("id")] = it }
+            session = ReviewLogic.Session.start(list.map { it.getLong("id") }, list.filter { it.isNull("due") }.map { it.getLong("id") }.toSet())
+            setCurrent()
         }
-        read?.let { readFace(it) }
     }
+
+    fun retry(): Job = scope.launch { load() }
 
     fun show() {
         if (card != null) shown = true
     }
 
-    /** Runs in the model's own scope, so leaving the screen cannot cancel it between the write and the queue. */
     fun answer(rating: Int): Job = scope.launch {
         val c = card ?: return@launch
         if (!shown || busy) return@launch
         busy = true
         try {
-            val ms = System.currentTimeMillis() - shownAt
-            val ok = io.withLock {
-                // a sync's reload may have swapped the session while we waited for the lock: never rate a card twice
-                if (session.current != c.id) false
-                else withContext(Dispatchers.IO) { runCatching { store.rate(c.id, rating, answerMs = ms) }.isSuccess }
+            val id = pending?.takeIf { it.first == c.id }?.second ?: Srs.newId().also { pending = c.id to it }
+            val key = cards[c.id]?.optString("key") ?: return@launch
+            val res = io.withLock {
+                if (session.current != c.id) return@launch
+                withContext(Dispatchers.IO) { runCatching { api.answer(key, c.word, rating, id) } }
             }
-            if (!ok || session.current != c.id) return@launch // a failed write leaves the card and Undo as they were
-            session = session.answer(rating)
-            onAnswer()
-            showCurrent()
+            if (session.current != c.id) return@launch
+            val code = (res.exceptionOrNull() as? KumapieCards.Refused)?.code
+            if (code == 404) { offline = true; return@launch }
+            val gone = code == 409
+            if (res.isFailure && !gone) return@launch
+            if (!gone && res.getOrNull() == null) { offline = true; return@launch }
+            pending = null
+            session = if (gone) session.copy(queue = session.queue.drop(1), prev = null) else session.answer(rating)
+            if (setCurrent() == null) load()
         } finally { busy = false }
     }
 
-    fun undo(): Job = scope.launch {
-        if (busy) return@launch
-        val id = session.prev?.current ?: return@launch
-        busy = true
-        try {
-            val before = session
-            session = session.undo()
-            // no card on screen while the write runs: a key press cannot rate the wrong one
-            card = null; shown = false; faces = emptyList(); intervals = emptyList()
-            val ok = io.withLock { withContext(Dispatchers.IO) { runCatching { store.undo(id) }.isSuccess } }
-            if (!ok) session = before // the rating is still in the store: no silent revert, or the card would be answered twice
-            onAnswer()
-            showCurrent()
-        } finally { busy = false }
-    }
-
-    /** The head of the queue becomes the current card, front side; its contexts and answer intervals are read. */
-    private suspend fun showCurrent() {
-        val id = setCurrent()
-        if (id == null) load() else readFace(id) // the queue ran out: a sync may have brought more
-    }
-
-    /** The state half of [showCurrent] (no store access, so [load] can run it inside the lock); answers the current id. */
     private fun setCurrent(): Long? {
-        val id = session.current
-        card = id?.let { cards[it] }
+        val o = session.current?.let { cards[it] }
+        val c = o?.let { ReviewCard(it.getLong("id"), it.optString("word"), it.optString("sentence"), it.optString("meaning")) }
+        card = c
         shown = false
-        faces = emptyList()
-        intervals = emptyList()
-        shownAt = System.currentTimeMillis()
-        return id
+        faces = if (o == null || c == null) emptyList() else faces(o, c)
+        intervals = o?.let(::labels).orEmpty()
+        return c?.id
     }
 
-    private suspend fun readFace(id: Long) {
-        val read = io.withLock {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val c = store.card(id) ?: return@runCatching null
-                    val now = System.currentTimeMillis()
-                    val before = c.stability?.let { Fsrs6.State(it, c.difficulty!!) }
-                    val days = c.lastReview?.let { Srs.elapsedDays(it, now) } ?: 0
-                    val fsrs = store.fsrs
-                    val labels = (1..4).map { ReviewLogic.intervalLabel(fsrs.interval(fsrs.next(before, days, it).stability)) }
-                    store.contexts(id).map { Face(ReviewLogic.whereLine(it.title, it.volume, it.page), it.sentence.orEmpty().ifBlank { ReviewLogic.cardSentence(c.sentence) }) } to labels
-                }.getOrNull()
-            }
+    private fun faces(o: JSONObject, c: ReviewCard): List<Face> {
+        val a = o.optJSONArray("contexts") ?: return emptyList()
+        return List(a.length()) { a.getJSONObject(it) }.map { x ->
+            val s = if (x.isNull("sentence")) "" else x.optString("sentence")
+            Face(
+                ReviewLogic.whereLine(x.optString("title").takeUnless { x.isNull("title") }, x.optString("volume").takeUnless { x.isNull("volume") }, if (x.isNull("page")) null else x.optInt("page")),
+                s.ifBlank { ReviewLogic.cardSentence(c.sentence) },
+            )
         }
-        if (read != null && card?.id == id) {
-            faces = read.first
-            intervals = read.second
-        }
+    }
+
+    private fun labels(o: JSONObject): List<String> {
+        if (listOf("stability", "difficulty", "lastReview").any(o::isNull)) return emptyList()
+        val before = Fsrs6.State(o.getDouble("stability"), o.getDouble("difficulty"))
+        val days = Srs.elapsedDays(o.getLong("lastReview"), System.currentTimeMillis())
+        return (1..4).map { ReviewLogic.intervalLabel(fsrs.interval(fsrs.next(before, days, it).stability)) }
     }
 }

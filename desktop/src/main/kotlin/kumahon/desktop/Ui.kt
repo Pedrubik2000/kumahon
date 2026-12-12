@@ -66,7 +66,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** The Android Glass palette, so the PC looks like the tablet. */
 private object K {
     val page = Color(0xFF07090D)
     val panel = Color(0xFF14171D)
@@ -78,7 +77,6 @@ private object K {
     val ice = Color(0xFF9CC9FF)
 }
 
-/** Windows' Yu Gothic for the Japanese glyphs; another machine falls back to the system font. */
 private val jp: FontFamily = run {
     val r = File("C:/Windows/Fonts/YuGothR.ttc")
     val b = File("C:/Windows/Fonts/YuGothB.ttc")
@@ -129,7 +127,6 @@ private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, pick: (Tab) -> Unit)
     }
 }
 
-// ---- Review ----
 
 private val answerKeys = listOf(Key.One, Key.Two, Key.Three, Key.Four)
 
@@ -141,7 +138,6 @@ fun ReviewScreen(m: ReviewModel) {
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
-                e.isCtrlPressed && e.key == Key.Z -> { m.undo(); true }
                 e.key == Key.Spacebar && !m.shown -> { m.show(); true }
                 m.shown && e.key in answerKeys -> { m.answer(answerKeys.indexOf(e.key) + 1); true }
                 else -> false
@@ -158,11 +154,9 @@ fun ReviewScreen(m: ReviewModel) {
                     Text("${s.dueCount} due", color = K.green, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Box(Modifier.weight(1f))
-            PillButton("Undo  Ctrl+Z", enabled = m.canUndo) { m.undo() }
         }
         val card = m.card
-        if (card == null) {
+        if (card == null || m.offline) {
             if (!m.loading) EmptyReview(m, Modifier.fillMaxWidth().weight(1f).padding(top = 24.dp)) else Box(Modifier.weight(1f))
         } else {
             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
@@ -249,14 +243,17 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("No cards due.", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Cards you mine on this PC appear here; reviews of the same word on the tablet count too.", color = K.secondary, fontSize = 17.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            m.nextDue?.let { Text(ReviewLogic.nextLabel(it, System.currentTimeMillis()), color = K.ice, fontSize = 16.sp) }
+            if (m.offline) {
+                Text(KumapieCards.OFFLINE, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                PillButton("Retry", primary = true) { m.retry() }
+            } else {
+                Text("No cards due.", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Cards you mine on this PC appear here; reviews of the same word on the tablet count too.", color = K.secondary, fontSize = 17.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }
 
-// ---- Settings ----
 
 @Composable
 fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>) {
@@ -267,7 +264,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
     var hits by remember { mutableStateOf(emptyList<String>()) }
     var pairNote by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    fun saveHub(v: String) { scope.launch(Dispatchers.IO) { sync.setHub(v) } } // file write: off the UI thread
+    fun saveHub(v: String) { scope.launch(Dispatchers.IO) { sync.setHub(v) } }
     fun work(block: suspend () -> Unit) {
         if (busy) return
         busy = true

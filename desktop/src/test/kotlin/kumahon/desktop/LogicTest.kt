@@ -10,13 +10,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class LogicTest {
-    @Volatile private var after = 0 // written by the sync coroutine, read by the test thread
+    @Volatile private var after = 0
 
     @Test fun dataDirChoice() {
         assertEquals(File("/u/AppData/Roaming", "kumahon"), dataDir("/u/AppData/Roaming", "/u"))
@@ -24,38 +25,65 @@ class LogicTest {
         assertEquals(File("/home/a", ".kumahon"), dataDir("  ", "/home/a"))
     }
 
-    @Test fun reviewSession(@TempDir dir: File) = runBlocking {
-        val srs = Srs(JdbcSqlDb(File(dir, "ja.db")), "TEST")
-        srs.addCard("約束[やくそく]", "", "promise", null, null, null, now = 1000)
-        srs.addCard("実行[じっこう]", "", "execution", null, null, null, now = 2000)
-        val m = ReviewModel(srs, CoroutineScope(Dispatchers.Unconfined))
-        var answers = 0
-        m.onAnswer = { answers++ }
-        m.load()
-        assertEquals(2, m.session.queue.size)
-        assertEquals(4, m.intervals.size)
-        m.answer(3).join() // not shown yet: ignored
-        assertEquals(0, m.session.done)
-        m.show(); m.answer(1).join() // Again: back to the end
-        assertEquals(2, m.session.queue.size)
-        m.show(); m.answer(3).join()
-        assertEquals(1, m.session.done)
-        assertEquals(2, answers)
-        m.undo().join()
-        assertEquals(0, m.session.done)
-        assertEquals(1, srs.cards().count { it.stability != null }) // the Again of the first card stays, the Good was undone
-        srs.db.close() // Windows keeps the file locked otherwise
-        Unit
+    @Test fun reviewSession(@TempDir dir: File): Unit = runBlocking {
+        val queue = """{"cards":[
+            {"id":1,"key":"k1","word":"約束[やくそく]","sentence":"","meaning":"promise","due":5,"stability":3.0,"difficulty":5.0,"lastReview":1000,"contexts":[{"time":1,"title":"Hanako","volume":"v1","page":3,"sentence":"約束を守る","image":null}]},
+            {"id":2,"key":"k2","word":"実行[じっこう]","sentence":"","meaning":"execution","due":null,"stability":null,"difficulty":null,"lastReview":null}]}"""
+        FakeKumapie(dir) { path, _ -> 200 to if (path == "/queue") queue else """{"ok":true}""" }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))
+            m.load()
+            assertEquals(2, m.session.queue.size)
+            assertEquals(1, m.session.newCount)
+            assertEquals(4, m.intervals.size)
+            assertEquals("約束を守る", m.faces.single().sentence)
+            m.answer(3).join()
+            assertEquals(0, m.session.done)
+            m.show(); m.answer(1).join()
+            assertEquals(2, m.session.queue.size)
+            assertEquals(2L, m.card!!.id)
+            assertTrue(m.intervals.isEmpty())
+            m.show(); m.answer(3).join()
+            assertEquals(1, m.session.done)
+            val answers = k.calls.filter { it.first == "/answer" }.map { it.second }
+            assertEquals(listOf("k1" to 1, "k2" to 3), answers.map { it.getString("key") to it.getInt("rating") })
+            assertTrue(answers[0].getLong("id") != answers[1].getLong("id"))
+            k.tokenFile.writeText("b".repeat(64))
+            m.show(); m.answer(4).join()
+            assertTrue(m.offline)
+            assertEquals(1, m.session.done)
+        }
+    }
+
+    @Test fun aDeletedCardIsDroppedAndAFailedQueueIsOffline(@TempDir dir: File): Unit = runBlocking {
+        val queue = """{"cards":[{"id":1,"key":"k1","word":"約束","due":5},{"id":2,"key":"k2","word":"実行","due":5}]}"""
+        var status = 409
+        var served = 0
+        FakeKumapie(dir) { path, _ -> if (path == "/queue") 200 to (if (served++ == 0) queue else """{"cards":[]}""") else status to """{"error":"gone"}""" }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))
+            m.load()
+            m.show(); m.answer(3).join()
+            assertEquals(2L, m.card!!.id)
+            assertEquals(listOf(2L), m.session.queue)
+            status = 404
+            m.show(); m.answer(3).join()
+            assertTrue(m.offline)
+            assertEquals(listOf(2L), m.session.queue)
+        }
+        FakeKumapie(dir) { _, _ -> 404 to "not kumapie" }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined))
+            m.load()
+            assertTrue(m.offline)
+        }
     }
 
     @Test fun debouncedSyncRunsOnce(@TempDir dir: File) = runBlocking {
         val srs = Srs(JdbcSqlDb(File(dir, "ja.db")), "TEST")
         val prefs = FilePeerPrefs(File(dir, "p.properties"))
         prefs.put(PeerSync.PAIRED, "true"); prefs.put(PeerSync.SECRET, "s")
-        prefs.put(PeerSync.HUB, "127.0.0.1:1") // nothing listens: sync() fails fast, but it runs and afterSync follows
+        prefs.put(PeerSync.HUB, "127.0.0.1:1")
         after = 0
         val control = SyncControl(CoroutineScope(Dispatchers.IO), PeerSync(prefs, { srs }, "TEST"), waitMs = 300) { after++ }
-        repeat(5) { control.later(); delay(50) } // a burst of answers: each restarts the wait
+        repeat(5) { control.later(); delay(50) }
         assertEquals(0, after)
         delay(1000)
         assertEquals(1, after)
