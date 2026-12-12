@@ -324,6 +324,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
                 }
                 PillButton(if (hd.on) "On" else "Off", primary = hd.on, enabled = !hd.busy) { scope.launch(Dispatchers.IO) { hd.set(!hd.on) } }
             }
+            if (hd.on && !hd.busy) PillButton("Open Hachidori settings") { hd.openSettings() }
             if (hd.busy) Text("Starting Hachidori… The first start downloads about 150 MB.", color = K.secondary, fontSize = 15.sp)
             hd.problem?.let { Text(it, color = K.ice, fontSize = 15.sp, lineHeight = 22.sp) }
         }

@@ -86,7 +86,30 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
 
     fun hide() = pc.hidePopup()
 
-    fun dispose() { if (started) pc.dispose() }
+    private var settings: javax.swing.JFrame? = null
+
+    fun openSettings() = javax.swing.SwingUtilities.invokeLater {
+        settings?.let { it.toFront(); return@invokeLater }
+        val c = pc.settingsComponent() ?: return@invokeLater
+        settings = javax.swing.JFrame("Hachidori settings").apply {
+            contentPane.add(c)
+            setSize(1000, 760)
+            setLocationRelativeTo(null)
+            defaultCloseOperation = javax.swing.WindowConstants.DISPOSE_ON_CLOSE
+            addWindowListener(object : java.awt.event.WindowAdapter() {
+                override fun windowClosed(e: java.awt.event.WindowEvent?) {
+                    settings = null
+                    pc.closeSettings()
+                }
+            })
+            isVisible = true
+        }
+    }
+
+    fun dispose() {
+        javax.swing.SwingUtilities.invokeLater { settings?.dispose() }
+        if (started) pc.dispose()
+    }
 }
 
 @androidx.compose.runtime.Composable
