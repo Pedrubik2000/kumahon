@@ -23,10 +23,19 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-val hdExt by tasks.registering(Sync::class) {
+val hdBuild = layout.buildDirectory.dir("hachidori-android")
+
+val hdAndroid by tasks.registering(Exec::class) {
     val hd = rootProject.file("hachidori")
-    from(File(hd, "extension"))
-    from(File(hd, "android")) { include("popup.html", "popup.js"); into("android") }
+    inputs.dir(File(hd, "extension"))
+    inputs.files(File(hd, "android/popup.html"), File(hd, "android/popup.js"))
+    outputs.dir(hdBuild)
+    commandLine(System.getenv("KUMAHON_PYTHON") ?: "python", File(hd, "scripts/build-android.py").path, "--output-dir", hdBuild.get().asFile.path)
+}
+
+val hdExt by tasks.registering(Sync::class) {
+    dependsOn(hdAndroid)
+    from(hdBuild) { exclude("android/lib/**", "android/pc/**") }
     into(layout.projectDirectory.dir("appResources/common/hachidori-ext"))
 }
 
