@@ -6,7 +6,7 @@ import kumahub.srs.PeerSync
 object FollowHub {
     const val FOLLOWED = "followed_hub"
 
-    class Main(val hub: String, val app: String?)
+    class Main(val hub: String, val app: String?, val name: String? = null)
 
     class Sibling(val device: String, val hubName: String?)
 
@@ -18,7 +18,7 @@ object FollowHub {
         val secret = PeerSync.newSecret()
         val s = sibling(secret) ?: return false
         prefs.put(PeerSync.DEVICE_NAME, s.device)
-        peer.adopt(hub, secret, s.hubName ?: "kumapie", main.app)
+        peer.adopt(hub, secret, s.hubName ?: main.name ?: "kumapie", main.app)
         prefs.put(FOLLOWED, hub)
         return true
     }
