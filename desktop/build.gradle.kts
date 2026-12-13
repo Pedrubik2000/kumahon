@@ -45,7 +45,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "kumahon"
-            modules("jdk.httpserver")
+            modules("java.instrument", "java.sql", "jdk.httpserver", "jdk.unsupported")
         }
     }
 }
