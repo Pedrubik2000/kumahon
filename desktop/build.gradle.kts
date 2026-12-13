@@ -23,6 +23,20 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+val joglOriginal by configurations.creating { isTransitive = false }
+
+dependencies { joglOriginal("me.friwi:jogl-all:v2.4.0-rc-20210111") }
+
+val joglNoTypecast by tasks.registering(Jar::class) {
+    archiveFileName.set("jogl-all-v2.4.0-rc-20210111-notypecast.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("jogl"))
+    from(zipTree(joglOriginal.singleFile)) { exclude("jogamp/graph/font/typecast/**") }
+}
+
+configurations.runtimeClasspath { exclude(group = "me.friwi", module = "jogl-all") }
+
+dependencies { runtimeOnly(files(joglNoTypecast)) }
+
 val hdBuild = layout.buildDirectory.dir("hachidori-android")
 
 val hdAndroid by tasks.registering(Exec::class) {

@@ -12,7 +12,7 @@ libraries below, each under its own licence. Full licence texts that are not GPL
 | JetBrains Runtime API (jbr-api), JetBrains annotations | runtime helpers | Apache 2.0 | https://github.com/JetBrains |
 | JSpecify annotations, Error Prone annotations | annotations | Apache 2.0 | https://jspecify.dev, https://errorprone.info |
 | JCEF via jcefmaven (me.friwi), Chromium Embedded Framework, Chromium | Hachidori popup (embedded browser) | BSD 3-clause (JCEF, CEF); Chromium: BSD and other open-source licences listed in its credits | https://github.com/jcefmaven/jcefmaven, https://bitbucket.org/chromiumembedded |
-| JOGL (jogl-all) | drawing for the browser's hidden background page | BSD 2-clause and BSD 3-clause; parts under SGI Free Software License B 2.0 and Apache 1.1 / 2.0 (Typecast font code) (licences\jogl-LICENSE.txt) | https://jogamp.org |
+| JOGL (jogl-all) | drawing for the browser's hidden background page | BSD 2-clause and BSD 3-clause; parts under SGI Free Software License B 2.0 and Apache 2.0. The Typecast font code (Apache 1.1) is removed from the jar in this app (licences\jogl-LICENSE.txt) | https://jogamp.org |
 | GlueGen runtime (gluegen-rt) | native glue for JOGL | BSD 2-clause and BSD 3-clause; the BSD 4-clause CGRAM parser is build-time only and not in this app (licences\gluegen-LICENSE.txt) | https://jogamp.org |
 | Hachidori (fork of Yomitan) | dictionary popup | GPL v3 | https://github.com/Pedrubik2000/hachidori |
 | hoshidicts | dictionary engine (hachidori_native.dll) | GPL v3 | https://github.com/Pedrubik2000/hoshidicts |
