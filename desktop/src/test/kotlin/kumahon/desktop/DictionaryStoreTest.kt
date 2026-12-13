@@ -313,6 +313,8 @@ class DictionaryStoreTest {
 
     @Test fun theStoreIsHostedInKumapiesFolder(): Unit {
         assertTrue(io.github.pedrubik2000.hachidori.PcStore.defaultDir().path.replace(File.separatorChar, '/').endsWith("kumapie/dictionaries"))
+        assertTrue(HachidoriHost.storeFor(io.github.pedrubik2000.hachidori.PcStore.defaultDir()).path.replace(File.separatorChar, '/').endsWith("kumapie/files/yomitan"))
+        assertEquals(dir, HachidoriHost.storeFor(dir))
     }
 
     @Test fun reorderAndSwitchesWriteOnlyOurProfilesAndNeverTheSharedList(): Unit {

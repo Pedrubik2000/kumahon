@@ -123,10 +123,10 @@ object HachidoriHost {
         return Engine(client, hosting = true)
     }
 
-    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir()): EngineHost {
+    fun start(data: File, port: Int = PcStore.PC_PORT, log: (String) -> Unit = { System.err.println(it) }, nativeDir: File = data, dicts: File = PcStore.defaultDir(), store: File = storeFor(dicts)): EngineHost {
         return EngineHost.start(log) {
             engineFor(port) {
-                val s = backend(data, port, dicts, nativeDir, log)
+                val s = backend(data, port, dicts, nativeDir, log, store)
                 if (s.local == null) runCatching { s.state(null) }.onFailure { log("store takeover: $it") }
                 if (s.local == null) throw IOException("port $port is hosted by the other app")
             }
@@ -135,10 +135,12 @@ object HachidoriHost {
 
     private val shared = HashMap<Pair<File, Int>, PcShared>()
 
-    @Synchronized fun backend(data: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir(), nativeDir: File = data, log: (String) -> Unit = { System.err.println(it) }): PcShared =
+    fun storeFor(dicts: File): File = if (dicts.absoluteFile == PcStore.defaultDir().absoluteFile) PcStore.dictionariesDir() else dicts
+
+    @Synchronized fun backend(data: File, port: Int = PcStore.PC_PORT, dicts: File = PcStore.defaultDir(), nativeDir: File = data, log: (String) -> Unit = { System.err.println(it) }, store: File = storeFor(dicts)): PcShared =
         shared.getOrPut(dicts.absoluteFile to port) {
-            if (!PcRemote(port).alive()) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), dicts) }.onFailure { log("dictionary move: $it") }
-            PcShared(dicts, port, { log("store: $it") }) { PcStore(dicts, dll(nativeDir), languages = languages(nativeDir)) }
+            if (!PcRemote(port).alive()) runCatching { DictMigration.migrate(File(data, "hachidori/dicts"), store) }.onFailure { log("dictionary move: $it") }
+            PcShared(dicts, port, { log("store: $it") }) { PcStore(store, dll(nativeDir), languages = languages(nativeDir)) }
         }
 
     @Synchronized fun close() { shared.values.forEach { it.close() }; shared.clear() }
