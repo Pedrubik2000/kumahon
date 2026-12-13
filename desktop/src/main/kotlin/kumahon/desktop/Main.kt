@@ -54,6 +54,10 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
 }
 
 fun main() {
+    Thread.setDefaultUncaughtExceptionHandler { t, e ->
+        System.err.println("uncaught in ${t.name}: ${e.javaClass.name} ${e.message} frames=${e.stackTrace.size} cause=${e.cause}")
+        e.printStackTrace()
+    }
     val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
     val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
     data.mkdirs()

@@ -105,6 +105,9 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
             })
             isVisible = true
         }
+        fun state(at: String) = System.err.println("hachidori: settings window $at: ${c.javaClass.name} displayable=${c.isDisplayable} showing=${c.isShowing} size=${c.width}x${c.height} frame=${settings?.isShowing}")
+        state("0 s")
+        for (ms in listOf(2_000, 15_000)) javax.swing.Timer(ms) { state("${ms / 1000} s") }.apply { isRepeats = false; start() }
     }
 
     fun dispose() {
