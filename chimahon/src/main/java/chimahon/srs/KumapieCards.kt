@@ -130,7 +130,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
         val had = card(plain.key, plain.word)?.card
         if (had != null && !gone(had)) {
             if (m.sentence.isNotBlank()) {
-                val picture = m.image?.let { bytes -> runCatching { imageName(now).also { writeFile(it, bytes) } }.getOrNull() }
+                val picture = m.image?.let { bytes -> runCatching { imageName(now).also { writeFile(it, bytes) } }.onFailure { android.util.Log.w("kumahon", "kumapie picture: $it") }.getOrNull() }
                 addContext(plain.key, plain.word, m, picture, now)
             }
             return MineResult.Added(had.id, fresh = false)
