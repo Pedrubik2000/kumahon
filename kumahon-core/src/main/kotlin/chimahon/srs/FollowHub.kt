@@ -16,17 +16,24 @@ object FollowHub {
 
     @Synchronized
     fun follow(peer: PeerSync, prefs: PeerPrefs, mainHub: () -> Main?, sibling: (String) -> Sibling?): Boolean {
-        val main = mainHub()?.takeIf { it.hub.isNotBlank() }
-            ?: return peer.paired() && prefs.get(FOLLOWED).let { it == null || it == peer.hub() }
+        val main = mainHub()?.takeIf { it.hub.isNotBlank() } ?: return peer.paired()
         val hub = main.hub.trim()
         if (peer.paired() && peer.hub() == hub && prefs.get(FOLLOWED) == hub) return true
         val secret = PeerSync.newSecret()
         val s = sibling(secret) ?: return false
-        for ((k, v) in listOf(
-            PeerSync.HUB to hub, PeerSync.HUB_APP to main.app, PeerSync.SECRET to secret, PeerSync.PENDING_HUB to null,
-            PeerSync.PENDING_SECRET to null, PeerSync.SINCE to null, PeerSync.DEVICE_NAME to s.device,
-            PeerSync.NAME to (s.hubName ?: main.name ?: "kumapie"), PeerSync.PAIRED to "true", FOLLOWED to hub,
-        )) prefs.put(k, v)
+        val hubName = s.hubName ?: main.name ?: "kumapie"
+        if (peer.hub() != hub) {
+            if (peer.paired()) peer.sync()
+            prefs.put(PeerSync.DEVICE_NAME, s.device)
+            peer.adopt(hub, secret, hubName, main.app)
+        } else {
+            for ((k, v) in listOf(
+                PeerSync.HUB_APP to main.app, PeerSync.SECRET to secret, PeerSync.PENDING_HUB to null, PeerSync.PENDING_SECRET to null,
+                PeerSync.DEVICE_NAME to s.device, PeerSync.NAME to hubName, PeerSync.PAIRED to "true",
+            )) prefs.put(k, v)
+        }
+        prefs.put(PeerSync.SINCE, null)
+        prefs.put(FOLLOWED, hub)
         return true
     }
 }
