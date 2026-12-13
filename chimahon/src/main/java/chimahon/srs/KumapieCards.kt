@@ -111,7 +111,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
         card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
     }.getOrDefault(false)
 
-    fun mainHub(): String? = call("hub")?.getString("hub")
+    fun mainHub(): FollowHub.Main? = call("hub")?.let { b -> b.getString("hub")?.let { FollowHub.Main(it, b.getString("hubApp")) } }
 
     fun sibling(secret: String): String? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })?.getString("name")
 

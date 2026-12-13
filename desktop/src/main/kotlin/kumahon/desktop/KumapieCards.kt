@@ -36,7 +36,8 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     fun version() = call("/version", null)
 
-    fun mainHub(): String? = runCatching { call("/hub", JSONObject()) }.getOrNull()?.optString("hub")?.ifEmpty { null }
+    fun mainHub(): chimahon.srs.FollowHub.Main? = runCatching { call("/hub", null) }.getOrNull()
+        ?.let { o -> o.optString("hub").ifEmpty { null }?.let { chimahon.srs.FollowHub.Main(it, o.optString("hubApp").ifEmpty { null }) } }
 
     fun sibling(secret: String): String? = runCatching { call("/sibling", JSONObject().put("secret", secret)) }
         .onFailure { System.err.println("kumapie sibling: $it") }.getOrNull()?.optString("name")?.ifEmpty { null }

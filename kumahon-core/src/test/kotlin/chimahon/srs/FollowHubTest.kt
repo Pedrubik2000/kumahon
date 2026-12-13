@@ -30,30 +30,31 @@ class FollowHubTest {
     fun followsKumapiesMainHubAndRegistersOnlyWhenItChanges() {
         val asked = mutableListOf<String>()
         var main: String? = null
+        val hub = { main?.let { FollowHub.Main(it, "kumapie") } }
         val sibling = { s: String -> asked += s; "Tab kumahon" }
 
-        assertFalse(FollowHub.follow(peer, prefs, { main }, sibling))
+        assertFalse(FollowHub.follow(peer, prefs, hub, sibling))
         assertTrue(asked.isEmpty())
 
         main = "192.168.0.10:47823"
-        assertTrue(FollowHub.follow(peer, prefs, { main }, sibling))
+        assertTrue(FollowHub.follow(peer, prefs, hub, sibling))
         assertEquals(1, asked.size)
         assertEquals(main, peer.hub())
         assertTrue(peer.paired())
         assertEquals(asked[0], prefs.get(PeerSync.SECRET))
 
-        assertTrue(FollowHub.follow(peer, prefs, { main }, sibling))
+        assertTrue(FollowHub.follow(peer, prefs, hub, sibling))
         assertEquals(1, asked.size)
 
         assertTrue(FollowHub.follow(peer, prefs, { null }, sibling))
         assertEquals(1, asked.size)
 
         main = "192.168.0.20:47823"
-        assertTrue(FollowHub.follow(peer, prefs, { main }, sibling))
+        assertTrue(FollowHub.follow(peer, prefs, hub, sibling))
         assertEquals(2, asked.size)
         assertEquals(main, peer.hub())
 
-        assertFalse(FollowHub.follow(peer, prefs, { "192.168.0.30:47823" }, { null }))
+        assertFalse(FollowHub.follow(peer, prefs, { FollowHub.Main("192.168.0.30:47823", null) }, { null }))
         assertEquals(main, peer.hub())
     }
 }
