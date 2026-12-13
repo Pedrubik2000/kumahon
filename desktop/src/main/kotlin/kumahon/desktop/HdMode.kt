@@ -26,6 +26,27 @@ fun hdExtension(): File? =
     )
         .map(::File).firstOrNull { File(it, "manifest.json").isFile }
 
+private interface Win32Messages : com.sun.jna.Library {
+    fun PeekMessageW(msg: com.sun.jna.Pointer, hwnd: com.sun.jna.Pointer?, min: Int, max: Int, remove: Int): Boolean
+    fun TranslateMessage(msg: com.sun.jna.Pointer): Boolean
+    fun DispatchMessageW(msg: com.sun.jna.Pointer): com.sun.jna.Pointer?
+}
+
+private const val PUMP_MS = 33
+private const val PUMP_MAX = 200
+
+fun startCefPump() {
+    val user = com.sun.jna.Native.load("user32", Win32Messages::class.java)
+    val msg = com.sun.jna.Memory(64)
+    javax.swing.Timer(PUMP_MS) {
+        repeat(PUMP_MAX) {
+            if (!user.PeekMessageW(msg, null, 0, 0, 1)) return@Timer
+            user.TranslateMessage(msg)
+            user.DispatchMessageW(msg)
+        }
+    }.start()
+}
+
 fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
     val img = Image.makeFromEncoded(bytes)
     val k = minOf(1f, max.toFloat() / maxOf(img.width, img.height))
@@ -73,6 +94,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         work {
             started = true
             pc.start(File(data, "hachidori-pc"), ext, store(), jcef, osrPopup = false, app = "kumahon")
+            startCefPump()
         }
     }
 
