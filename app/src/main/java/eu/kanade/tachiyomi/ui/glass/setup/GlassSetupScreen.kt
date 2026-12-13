@@ -137,6 +137,10 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
             if (step == 8) model.popupVisited = true
         }
 
+        if (!model.syncAsked) {
+            SyncPage(model)
+            return
+        }
         GlassPage {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // a phone: the same steps in one narrow column, bars without their names
@@ -375,6 +379,40 @@ class GlassSetupScreen(private val fromSettings: Boolean = false) : Screen() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncPage(model: GlassSetupModel) {
+    GlassPage {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val phone = maxWidth < 600.dp
+            val edge = if (phone) 20.dp else 80.dp
+            Column(
+                Modifier.imePadding()
+                    .padding(start = edge, end = edge, top = if (phone) 24.dp else 32.dp, bottom = if (phone) 96.dp else 116.dp)
+                    .then(if (phone) Modifier.fillMaxWidth() else Modifier.width(560.dp))
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Box(Modifier.size(if (phone) 44.dp else 56.dp).background(Glass.bear), contentAlignment = Alignment.Center) {
+                    Text("熊", color = Color.Black, fontSize = Glass.heading, fontWeight = FontWeight.Bold)
+                }
+                Text(stringResource(MR.strings.glass_sync_title), Modifier.padding(top = 40.dp), fontSize = Glass.hero, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(MR.strings.glass_sync_why), Modifier.padding(top = 10.dp), color = Glass.secondary, fontSize = Glass.label, lineHeight = 24.sp)
+                Box(Modifier.padding(top = 32.dp)) { SyncStep(model, phone) }
+            }
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(start = edge, end = edge, bottom = if (phone) 28.dp else 64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SetupButton(
+                    stringResource(if (model.pairBusy) MR.strings.glass_setup_working else MR.strings.glass_setup_continue),
+                    model::syncContinue,
+                    enabled = model.syncReady,
+                    trailing = "chevRight",
+                )
             }
         }
     }

@@ -295,6 +295,32 @@ private fun Radio(selected: Boolean) {
 }
 
 @Composable
+internal fun SyncStep(model: GlassSetupModel, phone: Boolean) {
+    val options = listOf(
+        Triple(GlassSetupModel.Sync.KUMAPIE, MR.strings.glass_sync_kumapie, if (model.kumapieHere) MR.strings.glass_sync_kumapie_sub else MR.strings.glass_sync_kumapie_missing),
+        Triple(GlassSetupModel.Sync.PAIR, MR.strings.glass_sync_pair, MR.strings.glass_sync_pair_sub),
+        Triple(GlassSetupModel.Sync.NONE, MR.strings.glass_sync_none, MR.strings.glass_sync_none_sub),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { (s, title, sub) ->
+            val enabled = s != GlassSetupModel.Sync.KUMAPIE || model.kumapieHere
+            RoleCard(
+                stringResource(title),
+                stringResource(sub),
+                selected = model.sync == s,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { model.sync = s },
+            )
+        }
+        if (model.sync == GlassSetupModel.Sync.PAIR) {
+            Box(Modifier.fillMaxWidth().glassCard()) { KumapieSource(model, phone) }
+        } else {
+            model.pairNote?.let { Text(it, color = Glass.ink, fontSize = Glass.body) }
+        }
+    }
+}
+
+@Composable
 private fun RoleCard(title: String, sub: String, selected: Boolean, enabled: Boolean, modifier: Modifier) {
     val shape = RoundedCornerShape(Glass.r16)
     Row(

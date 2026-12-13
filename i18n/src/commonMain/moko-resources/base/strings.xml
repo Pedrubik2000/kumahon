@@ -695,6 +695,16 @@
     <string name="glass_setup_pair_code">Pair code. kumapie shows the same code: tap Allow on kumapie, then tap here again.</string>
     <string name="glass_setup_pair_done">Paired with %1$s</string>
     <string name="glass_setup_working">Working…</string>
+    <string name="glass_sync_title">Sync this device</string>
+    <string name="glass_sync_why">Sync first: your AniList, Real-Debrid, settings and known words come over, and those steps are done for you.</string>
+    <string name="glass_sync_kumapie">Sync through kumapie</string>
+    <string name="glass_sync_kumapie_sub">kumapie is on this device: kumahon uses its sync.</string>
+    <string name="glass_sync_kumapie_missing">kumapie isn\'t on this device.</string>
+    <string name="glass_sync_pair">Pair with another device</string>
+    <string name="glass_sync_pair_sub">kumapie on another device on your Wi-Fi.</string>
+    <string name="glass_sync_none">Don\'t sync</string>
+    <string name="glass_sync_none_sub">Set up this device on its own. You can pair later in Settings.</string>
+    <string name="glass_sync_no_hub">kumapie has no main hub yet: pair kumapie first, then try again.</string>
     <string name="glass_setup_colouring_skip_row">Skipped · change in Settings</string>
     <string name="glass_setup_colouring_off_row">Off · plain pages</string>
     <string name="glass_setup_colouring_on_row">On</string>

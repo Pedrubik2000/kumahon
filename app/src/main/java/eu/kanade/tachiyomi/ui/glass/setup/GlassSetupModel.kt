@@ -41,10 +41,12 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.storage.service.StoragePreferences
+import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -303,6 +305,44 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
             pairBusy = false
         }
     }
+
+    enum class Sync { KUMAPIE, PAIR, NONE }
+
+    var kumapieHere by mutableStateOf(false)
+        private set
+
+    var syncAsked by mutableStateOf(false)
+        private set
+    var sync by mutableStateOf(Sync.PAIR)
+
+    init {
+        screenModelScope.launch {
+            kumapieHere = withContext(Dispatchers.IO) { chimahon.srs.KumapieCards.of(app) != null }
+            if (kumapieHere && sync == Sync.PAIR) sync = Sync.KUMAPIE
+        }
+    }
+
+    private fun afterSync() {
+        syncAsked = true
+        if (fromSettings) return
+        step = GlassSetupLogic.firstStep(
+            GlassSetupLogic.Facts(trackerManager.aniList.isLoggedIn, false, StorageManager.directoryAccessible(app, storagePreferences.baseStorageDirectory().get())),
+        )
+    }
+
+    fun syncContinue() {
+        if (sync != Sync.KUMAPIE) return afterSync()
+        if (pairBusy) return
+        pairBusy = true
+        pairNote = null
+        screenModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { Cards.sync(app) }
+            pairBusy = false
+            if (ok) afterSync() else pairNote = app.stringResource(MR.strings.glass_sync_no_hub)
+        }
+    }
+
+    val syncReady: Boolean get() = !pairBusy && (sync != Sync.PAIR || paired)
 
     fun downloadPicked() {
         DictionaryDownloads.start(RecommendedDictionaries.all.filter { it.id in picked })
