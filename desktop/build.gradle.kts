@@ -53,11 +53,14 @@ val hdExt by tasks.registering(Sync::class) {
     into(layout.projectDirectory.dir("appResources/common/hachidori-ext"))
 }
 
+val nativeDlls = listOf("archive.dll", "hachidori_native.dll").map { file("src/main/resources/native/$it") }
+
 tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") || it.name.startsWith("prepareAppResources") }.configureEach {
     dependsOn(hdExt)
+    val dlls = nativeDlls
     doFirst {
-        listOf("archive.dll", "hachidori_native.dll").forEach {
-            check(file("src/main/resources/native/$it").isFile) { "$it is missing: run libarchive.bat and copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win" }
+        dlls.forEach {
+            check(it.isFile) { "${it.name} is missing: run libarchive.bat and copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win" }
         }
     }
 }
