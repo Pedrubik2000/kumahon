@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import eu.kanade.tachiyomi.ui.glass.review.ReviewLogic
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +85,7 @@ private val jp: FontFamily = run {
 enum class Tab { Read, Review, Dictionaries, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, scan: () -> List<String> = { HubScan.find() }, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, library: File = File("library"), cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null) {
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var openSeries by remember { mutableStateOf<String?>(null) }
@@ -102,7 +101,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
                     Tab.Read -> LibraryScreen(library, openSeries, { openSeries = it }) { s, v -> reading = s to v }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
-                    Tab.Settings -> SettingsScreen(sync, syncNow, scan, kit?.hd, kit?.outline)
+                    Tab.Settings -> SettingsScreen(sync, syncNow, kit?.hd, kit?.outline)
                 }
             }
         }
@@ -257,63 +256,22 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
 
 
 @Composable
-fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> List<String>, hd: HdMode? = null, outline: FileFlag? = null) {
+fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? = null, outline: FileFlag? = null) {
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf(sync.status()) }
-    var hub by remember { mutableStateOf(sync.hub()) }
-    var found by remember { mutableStateOf<String?>(null) }
-    var hits by remember { mutableStateOf(emptyList<String>()) }
-    var pairNote by remember { mutableStateOf<String?>(null) }
+    fun line() = if (sync.paired()) sync.status().replace("Paired with", "Synced with") else "Not synced yet. Open kumapie on this PC, then press Sync now."
+    var status by remember { mutableStateOf(line()) }
     var busy by remember { mutableStateOf(false) }
-    fun saveHub(v: String) { scope.launch(Dispatchers.IO) { sync.setHub(v) } }
-    fun work(block: suspend () -> Unit) {
-        if (busy) return
-        busy = true
-        scope.launch { try { block() } finally { busy = false; status = sync.status() } }
-    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("kumapie", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(if (busy) "Working..." else status.replace("then tap here again", "then press Pair again"), color = K.secondary, fontSize = 16.sp, lineHeight = 24.sp)
-            Text("Hub address", color = K.secondary, fontSize = 14.sp)
-            val fieldShape = RoundedCornerShape(12.dp)
-            BasicTextField(
-                hub, { hub = it }, singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 18.sp, fontFamily = jp), cursorBrush = SolidColor(Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp).onFocusChanged { if (!it.isFocused) saveHub(hub) }
-                    .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Enter) { saveHub(hub); true } else false }.clip(fieldShape).background(K.page).border(1.dp, K.line, fieldShape),
-                decorationBox = { inner -> Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) { inner() } },
-            )
-            PillButton("Find kumapie on this network", enabled = !busy) {
-                work {
-                    found = "Looking on this network..."
-                    val r = withContext(Dispatchers.IO) { scan() }
-                    hits = r
-                    found = if (r.isEmpty()) "Nothing answered on port ${HubScan.PORT}. Open kumapie on the tablet or phone (same Wi-Fi) with \"answer other devices\" on."
-                    else "Found ${r.size}: ${r.joinToString()}"
-                    if (r.size == 1) { hub = r[0]; saveHub(r[0]) }
-                }
+            Text("Sync", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("kumapie on this PC picks the hub; kumahon follows it.", color = K.secondary, fontSize = 16.sp, lineHeight = 24.sp)
+            Text(if (busy) "Syncing..." else status, fontSize = 16.sp, lineHeight = 24.sp)
+            PillButton("Sync now", primary = true, enabled = !busy) {
+                busy = true
+                scope.launch { try { syncNow() } finally { busy = false; status = line() } }
             }
-            found?.let { Text(it, color = K.ice, fontSize = 15.sp, lineHeight = 22.sp) }
-            if (hits.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (h in hits) PillButton("Use $h") { hub = h; saveHub(h) }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(K.line))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton(if (sync.paired()) "Paired" else "Pair with kumapie", primary = !sync.paired(), enabled = !busy && !sync.paired()) {
-                    work {
-                        pairNote = when (val s = withContext(Dispatchers.IO) { sync.setHub(hub); sync.pair() }) {
-                            is PeerSync.PairState.Waiting -> "Code ${s.code}. On kumapie tap Allow ${sync.deviceName()}, then press Pair again."
-                            is PeerSync.PairState.Paired -> "Paired with ${s.name}."
-                            is PeerSync.PairState.Failed -> null
-                        }
-                    }
-                }
-                PillButton("Sync now", primary = sync.paired(), enabled = !busy) { work { syncNow() } }
-            }
-            pairNote?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp) }
         }
         if (outline != null) Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
