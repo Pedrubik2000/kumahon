@@ -45,7 +45,12 @@ object HubHost {
     /** Makes the server match the setting: call at app start and after a change. Never throws, never blocks the caller. */
     fun apply(context: Context) {
         val app = context.applicationContext
-        Cards.later { synchronized(this) { if (enabled(app) && KumapieCards.of(app) == null) start(app) else stop(app) } }
+        Cards.later {
+            synchronized(this) {
+                val kumapie = KumapieCards.of(app) != null
+                if (enabled(app) && !kumapie) start(app) else stop(app, restoreHub = !kumapie)
+            }
+        }
     }
 
     /** Writes the pairing file: call off the main thread. */
@@ -92,14 +97,14 @@ object HubHost {
         prefs.put(PeerSync.PAIRED, "true"); prefs.put(PeerSync.NAME, name)
     }
 
-    private fun stop(app: Context) {
+    private fun stop(app: Context, restoreHub: Boolean) {
         server?.stop(); server = null; problem = null; asking.value = emptyList()
         nsd?.let { r -> runCatching { app.getSystemService(NsdManager::class.java).unregisterService(r) } }
         nsd = null
-        // back to the hub kumahon had before (kumapie's address), if it had one
         val prefs = AndroidPeerPrefs(app)
         prefs.get(HUB_PREV)?.let {
-            Cards.peer(app).setHub(it); prefs.put(PeerSync.NAME, prefs.get(HUB_PREV_NAME)); prefs.put(HUB_PREV, null); prefs.put(HUB_PREV_NAME, null)
+            if (restoreHub) { Cards.peer(app).setHub(it); prefs.put(PeerSync.NAME, prefs.get(HUB_PREV_NAME)) }
+            prefs.put(HUB_PREV, null); prefs.put(HUB_PREV_NAME, null)
         }
     }
 

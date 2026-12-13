@@ -261,6 +261,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
     fun line() = if (sync.paired()) sync.status().replace("Paired with", "Synced with") else "Not synced yet. Open kumapie on this PC, then press Sync now."
     var status by remember { mutableStateOf(line()) }
     var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(sync) { while (true) { kotlinx.coroutines.delay(5_000); if (!busy) status = line() } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         val shape = RoundedCornerShape(16.dp)
