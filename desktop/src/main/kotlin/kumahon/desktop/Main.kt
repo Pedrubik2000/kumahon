@@ -40,7 +40,7 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val sync: PeerSync = PeerSync(peerPrefs, { syncStore }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
         .also { it.places = places::send }
 
-    fun follow(): Boolean = chimahon.srs.FollowHub.follow(sync, peerPrefs, cards::mainHub, cards::sibling)
+    fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")::searchTitles))
 
     fun importOld() {
@@ -76,13 +76,13 @@ fun main() {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
         val review = remember { ReviewModel(backend.cards, scope) }
-        val sync = remember { SyncControl(scope, backend.sync, follow = backend::follow, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
+        val sync = remember { SyncControl(scope, backend.sync, run = backend::syncNow, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
             launch(Dispatchers.IO) { hd.start() }
             launch(Dispatchers.IO) { active.follow() }
             withContext(Dispatchers.IO) { runCatching { backend.importOld() }.onFailure { System.err.println("import to kumapie: $it") } }
             review.load()
-            if (backend.sync.paired()) sync.now()
+            sync.now()
         }
         val win = rememberWindowState(size = DpSize(1280.dp, 800.dp))
         Window(
@@ -93,7 +93,7 @@ fun main() {
                     backend.places.flush()
                     runCatching { hd.dispose() }
                     runCatching { HachidoriHost.close() }
-                    Thread { if (backend.follow()) backend.sync.sync() }.apply { isDaemon = true; start() }.join(10_000)
+                    Thread { backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }
             },

@@ -45,7 +45,7 @@ object HubHost {
     /** Makes the server match the setting: call at app start and after a change. Never throws, never blocks the caller. */
     fun apply(context: Context) {
         val app = context.applicationContext
-        Cards.later { synchronized(this) { if (enabled(app) && KumapieCards.of(app) == null) start(app) else stop(app) } }
+        Cards.later { synchronized(this) { if (enabled(app)) start(app) else stop(app) } }
     }
 
     /** Writes the pairing file: call off the main thread. */

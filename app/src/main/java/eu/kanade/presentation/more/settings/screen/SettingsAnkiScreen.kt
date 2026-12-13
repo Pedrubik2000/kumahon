@@ -214,7 +214,7 @@ object SettingsAnkiScreen : SearchableSettings {
                         )
                     },
                 ),
-            ).let { items -> if (follows) items.removeAll { it.title == "This device is the main server" || it.title == "Hub address" } else items },
+            ).let { items -> if (follows) items.removeAll { it.title == "Hub address" } else items },
         )
     }
 }

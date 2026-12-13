@@ -51,12 +51,23 @@ class FollowHubTest {
         assertTrue(FollowHub.follow(peer, prefs, { null }, sibling))
         assertEquals(1, asked.size)
 
+        prefs.put(PeerSync.SINCE, "{}")
         main = "192.168.0.20:47823"
         assertTrue(FollowHub.follow(peer, prefs, hub, sibling))
         assertEquals(2, asked.size)
         assertEquals(main, peer.hub())
+        assertEquals(null, prefs.get(PeerSync.SINCE))
 
         assertFalse(FollowHub.follow(peer, prefs, { FollowHub.Main("192.168.0.30:47823", null) }, { null }))
         assertEquals(main, peer.hub())
+    }
+
+    @Test
+    fun withoutKumapieAHandMadePairingStillSyncs() {
+        prefs.put(PeerSync.PAIRED, "true")
+        prefs.put(PeerSync.HUB, "192.168.0.10:47823")
+        assertTrue(FollowHub.follow(peer, prefs, { null }) { null })
+        prefs.put(FollowHub.FOLLOWED, "192.168.0.99:47823")
+        assertFalse(FollowHub.follow(peer, prefs, { null }) { null })
     }
 }

@@ -20,14 +20,14 @@ class KumapieCards(private val context: Context, private val authority: String) 
         val AUTHORITIES = listOf("io.github.pedrubik2000.kumapie.cards", "io.github.pedrubik2000.kumapie.cards.debug")
 
         private val seen = ConcurrentHashMap<Long, Pair<String, String>>()
-        private var probed = false
+        private var probedAt = 0L
         private var found: String? = null
 
         fun authorityOf(resolves: (String) -> Boolean): String? = AUTHORITIES.firstOrNull(resolves)
 
         @Synchronized
         fun of(context: Context): KumapieCards? {
-            if (!probed) {
+            if (found == null && android.os.SystemClock.elapsedRealtime() - probedAt > 60_000 || probedAt == 0L) {
                 found = authorityOf { context.packageManager.resolveContentProvider(it, 0) != null }?.takeIf { a ->
                     try {
                         context.contentResolver.query(Uri.parse("content://$a/card?key=&word="), null, null, null, null)?.close()
@@ -39,7 +39,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
                         true
                     }
                 }
-                probed = true
+                probedAt = android.os.SystemClock.elapsedRealtime().coerceAtLeast(1)
             }
             return found?.let { KumapieCards(context.applicationContext, it) }
         }
