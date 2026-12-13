@@ -111,6 +111,14 @@ class KumapieCards(private val context: Context, private val authority: String) 
         card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
     }.getOrDefault(false)
 
+    fun mainHub(): String? = call("hub")?.getString("hub")
+
+    fun sibling(secret: String): String? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })?.getString("name")
+
+    private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
+        runCatching { context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras) }
+            .onFailure { android.util.Log.w("kumahon", "kumapie $method: $it") }.getOrNull()
+
     fun writeFile(name: String, bytes: ByteArray) {
         require(CardWire.safe(name)) { "bad media name $name" }
         (context.contentResolver.openOutputStream(uri("media/$name"), "w") ?: throw IllegalStateException("kumapie gave no file for $name")).use { it.write(bytes) }

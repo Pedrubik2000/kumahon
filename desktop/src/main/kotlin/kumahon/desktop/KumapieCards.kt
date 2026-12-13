@@ -36,6 +36,11 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     fun version() = call("/version", null)
 
+    fun mainHub(): String? = runCatching { call("/hub", JSONObject()) }.getOrNull()?.optString("hub")?.ifEmpty { null }
+
+    fun sibling(secret: String): String? = runCatching { call("/sibling", JSONObject().put("secret", secret)) }
+        .onFailure { System.err.println("kumapie sibling: $it") }.getOrNull()?.optString("name")?.ifEmpty { null }
+
     fun queue(now: Long): List<JSONObject>? = call("/queue", JSONObject().put("now", now))?.let { o ->
         val a = o.optJSONArray("cards") ?: JSONArray()
         List(a.length()) { a.getJSONObject(it) }
