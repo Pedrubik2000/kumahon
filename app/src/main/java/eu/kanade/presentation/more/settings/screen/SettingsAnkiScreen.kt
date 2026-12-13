@@ -72,6 +72,7 @@ object SettingsAnkiScreen : SearchableSettings {
         var faces by remember { mutableStateOf(CharacterDictionary.facesEnabled(context)) }
         var colouring by remember { mutableStateOf(KumapieColours.enabled(context)) }
         var colouringServer by remember { mutableStateOf(KumapieColours.server(context)) }
+        val follows by androidx.compose.runtime.produceState(false) { value = withContext(Dispatchers.IO) { chimahon.srs.KumapieCards.of(context) != null } }
         // Background syncs (Review, retries) change the line while this page is open: read it again every few seconds.
         LaunchedEffect(Unit) {
             while (true) {
@@ -172,12 +173,12 @@ object SettingsAnkiScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = "Sync reviews with kumapie",
-                    subtitle = status,
+                    subtitle = if (follows) "Follows kumapie's main hub. $status" else status,
                     onClick = {
                         status = "Working..."
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                if (!Cards.peer(context).paired()) Cards.peer(context).pair()
+                                if (!follows && !Cards.peer(context).paired()) Cards.peer(context).pair()
                                 Cards.sync(context)
                             }
                             status = Cards.peer(context).status()
@@ -213,7 +214,7 @@ object SettingsAnkiScreen : SearchableSettings {
                         )
                     },
                 ),
-            ),
+            ).let { items -> if (follows) items.removeAll { it.title == "This device is the main server" || it.title == "Hub address" } else items },
         )
     }
 }

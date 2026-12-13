@@ -82,7 +82,7 @@ object Cards {
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
     fun sync(context: Context): Boolean {
         val t0 = android.os.SystemClock.elapsedRealtime()
-        return peer(context).sync().also {
+        return (KumapieCards.of(context)?.let { k -> FollowHub.sync(peer(context), AndroidPeerPrefs(context.applicationContext), k::mainHub, k::sibling) } ?: peer(context).sync()).also {
             chimahon.ocr.KumapieColours.clear() // new known words, marks and reviews: page colours change
             Log.i("KumahonTiming", "sync with kumapie (ok=$it): ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         }

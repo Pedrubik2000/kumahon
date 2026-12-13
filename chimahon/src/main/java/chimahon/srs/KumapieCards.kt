@@ -20,14 +20,14 @@ class KumapieCards(private val context: Context, private val authority: String) 
         val AUTHORITIES = listOf("io.github.pedrubik2000.kumapie.cards", "io.github.pedrubik2000.kumapie.cards.debug")
 
         private val seen = ConcurrentHashMap<Long, Pair<String, String>>()
-        private var probed = false
+        private var probedAt = 0L
         private var found: String? = null
 
         fun authorityOf(resolves: (String) -> Boolean): String? = AUTHORITIES.firstOrNull(resolves)
 
         @Synchronized
         fun of(context: Context): KumapieCards? {
-            if (!probed) {
+            if (found == null && android.os.SystemClock.elapsedRealtime() - probedAt > 60_000 || probedAt == 0L) {
                 found = authorityOf { context.packageManager.resolveContentProvider(it, 0) != null }?.takeIf { a ->
                     try {
                         context.contentResolver.query(Uri.parse("content://$a/card?key=&word="), null, null, null, null)?.close()
@@ -39,7 +39,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
                         true
                     }
                 }
-                probed = true
+                probedAt = android.os.SystemClock.elapsedRealtime().coerceAtLeast(1)
             }
             return found?.let { KumapieCards(context.applicationContext, it) }
         }
@@ -110,6 +110,15 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun refused(key: String, word: String): Boolean = runCatching {
         card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
     }.getOrDefault(false)
+
+    fun mainHub(): FollowHub.Main? = call("hub")?.let { b -> b.getString("hub")?.let { FollowHub.Main(it, b.getString("hubApp"), b.getString("hubName")) } }
+
+    fun sibling(secret: String): FollowHub.Sibling? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })
+        ?.let { b -> b.getString("name")?.let { FollowHub.Sibling(it, b.getString("hubName")) } }
+
+    private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
+        runCatching { context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras) }
+            .onFailure { android.util.Log.w("kumahon", "kumapie $method: $it") }.getOrNull()
 
     fun writeFile(name: String, bytes: ByteArray) {
         require(CardWire.safe(name)) { "bad media name $name" }

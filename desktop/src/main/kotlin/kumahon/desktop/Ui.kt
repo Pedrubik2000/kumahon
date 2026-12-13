@@ -311,7 +311,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, scan: () -> L
                         }
                     }
                 }
-                PillButton("Sync now", primary = sync.paired(), enabled = !busy && sync.paired()) { work { withContext(Dispatchers.IO) { sync.setHub(hub) }; syncNow() } }
+                PillButton("Sync now", primary = sync.paired(), enabled = !busy) { work { syncNow() } }
             }
             pairNote?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp) }
         }

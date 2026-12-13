@@ -30,7 +30,7 @@ object SyncTrigger {
     }
 
     private fun requestNow(app: Context, why: String) {
-        if (!Cards.peer(app).paired()) return
+        if (!Cards.peer(app).paired() && KumapieCards.of(app) == null) return
         Log.i(TAG, "requested: $why")
         if (gate.request()) arm(app)
     }

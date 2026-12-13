@@ -287,6 +287,10 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         pairNote = null
         screenModelScope.launch {
             val state = withContext(Dispatchers.IO) {
+                if (chimahon.srs.KumapieCards.of(app) != null) {
+                    return@withContext if (Cards.sync(app)) PeerSync.PairState.Paired("kumapie's main hub")
+                    else PeerSync.PairState.Failed("kumapie has no main hub yet: pair kumapie first, then try again")
+                }
                 val s = peer.pair(hub)
                 if (s is PeerSync.PairState.Paired) Cards.sync(app)
                 s
