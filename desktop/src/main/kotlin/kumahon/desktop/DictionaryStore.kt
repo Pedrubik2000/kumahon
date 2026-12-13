@@ -180,7 +180,16 @@ class DictionaryStore(private val root: File, private val host: EngineHost, lega
         val part = File.createTempFile("profiles-", ".part", root)
         part.writeText(j.toString())
         try {
-            Files.move(part.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            var tries = 0
+            while (true) {
+                try {
+                    Files.move(part.toPath(), orderFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    break
+                } catch (e: java.nio.file.AccessDeniedException) {
+                    if (++tries >= 20) throw e
+                    Thread.sleep(25)
+                }
+            }
         } catch (e: Exception) {
             part.delete()
             throw e
