@@ -51,7 +51,15 @@ class HdClient(private val port: Int = PcStore.PC_PORT) {
         return if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
     }
 
-    fun alive(): Boolean = runCatching { post(JSONObject().put("m", "list"), 2000); true }.getOrDefault(false)
+    fun alive(): Boolean = runCatching {
+        val c = URL("http://127.0.0.1:$port/hd/call").openConnection() as HttpURLConnection
+        c.connectTimeout = 2000
+        c.readTimeout = 2000
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.outputStream.use { it.write("""{"m":"ping"}""".toByteArray()) }
+        c.responseCode > 0
+    }.getOrDefault(false)
 }
 
 class Engine(val client: HdClient, val hosting: Boolean)

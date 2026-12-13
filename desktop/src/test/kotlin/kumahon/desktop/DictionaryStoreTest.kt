@@ -177,6 +177,17 @@ class DictionaryStoreTest {
         }
     }
 
+    @Test fun anOlderStoreWithoutPingStillCountsAsUp(): Unit {
+        val old = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0)
+        old.createContext("/hd/call") { x -> x.sendResponseHeaders(400, -1); x.close() }
+        old.start()
+        try {
+            assertTrue(HdClient(old.address.port).alive())
+        } finally {
+            old.stop(0)
+        }
+    }
+
     @Test fun ifAnotherAppBindsThePortFirstWeBecomeItsClient(): Unit {
         HdTest.native()
         val native = File(System.getProperty("java.io.tmpdir"), "kumahon-native-test")
