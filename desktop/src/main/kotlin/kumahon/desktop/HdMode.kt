@@ -19,7 +19,11 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 fun hdExtension(): File? =
-    listOfNotNull(System.getProperty("kumahon.hdext"), System.getProperty("jpackage.app-path")?.let { File(File(it).parentFile, "hachidori-ext").path })
+    listOfNotNull(
+        System.getProperty("kumahon.hdext"),
+        System.getProperty("compose.application.resources.dir")?.let { File(it, "hachidori-ext").path },
+        System.getProperty("jpackage.app-path")?.let { File(File(it).parentFile, "hachidori-ext").path },
+    )
         .map(::File).firstOrNull { File(it, "manifest.json").isFile }
 
 fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {

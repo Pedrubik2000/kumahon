@@ -40,3 +40,4 @@ AGENTS.md
 /docs
 
 desktop/src/main/resources/native/*.dll
+desktop/appResources/common/hachidori-ext/

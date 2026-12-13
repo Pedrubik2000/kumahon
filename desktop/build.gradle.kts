@@ -23,7 +23,15 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") }.configureEach {
+val hdExt by tasks.registering(Sync::class) {
+    val hd = rootProject.file("hachidori")
+    from(File(hd, "extension"))
+    from(File(hd, "android")) { include("popup.html", "popup.js"); into("android") }
+    into(layout.projectDirectory.dir("appResources/common/hachidori-ext"))
+}
+
+tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") || it.name.startsWith("prepareAppResources") }.configureEach {
+    dependsOn(hdExt)
     doFirst {
         listOf("archive.dll", "hachidori_native.dll").forEach {
             check(file("src/main/resources/native/$it").isFile) { "$it is missing: run libarchive.bat and copy hachidori_native.dll from C:/dojo/work/hachidori-native/build-win" }
