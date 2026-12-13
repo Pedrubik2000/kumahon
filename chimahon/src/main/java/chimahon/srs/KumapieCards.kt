@@ -113,7 +113,8 @@ class KumapieCards(private val context: Context, private val authority: String) 
 
     fun mainHub(): FollowHub.Main? = call("hub")?.let { b -> b.getString("hub")?.let { FollowHub.Main(it, b.getString("hubApp")) } }
 
-    fun sibling(secret: String): String? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })?.getString("name")
+    fun sibling(secret: String): FollowHub.Sibling? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })
+        ?.let { b -> b.getString("name")?.let { FollowHub.Sibling(it, b.getString("hubName")) } }
 
     private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
         runCatching { context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras) }

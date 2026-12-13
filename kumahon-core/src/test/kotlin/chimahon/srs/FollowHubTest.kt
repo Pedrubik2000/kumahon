@@ -31,7 +31,7 @@ class FollowHubTest {
         val asked = mutableListOf<String>()
         var main: String? = null
         val hub = { main?.let { FollowHub.Main(it, "kumapie") } }
-        val sibling = { s: String -> asked += s; "Tab kumahon" }
+        val sibling = { s: String -> asked += s; FollowHub.Sibling("Tab kumahon", "PC") }
 
         assertFalse(FollowHub.follow(peer, prefs, hub, sibling))
         assertTrue(asked.isEmpty())
@@ -42,6 +42,8 @@ class FollowHubTest {
         assertEquals(main, peer.hub())
         assertTrue(peer.paired())
         assertEquals(asked[0], prefs.get(PeerSync.SECRET))
+        assertEquals("Tab kumahon", peer.deviceName())
+        assertEquals("kumapie", peer.hubApp())
 
         assertTrue(FollowHub.follow(peer, prefs, hub, sibling))
         assertEquals(1, asked.size)

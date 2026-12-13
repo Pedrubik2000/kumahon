@@ -8,14 +8,17 @@ object FollowHub {
 
     class Main(val hub: String, val app: String?)
 
+    class Sibling(val device: String, val hubName: String?)
+
     @Synchronized
-    fun follow(peer: PeerSync, prefs: PeerPrefs, mainHub: () -> Main?, sibling: (String) -> String?): Boolean {
+    fun follow(peer: PeerSync, prefs: PeerPrefs, mainHub: () -> Main?, sibling: (String) -> Sibling?): Boolean {
         val main = mainHub()?.takeIf { it.hub.isNotBlank() } ?: return peer.paired() && prefs.get(FOLLOWED) == peer.hub()
         val hub = main.hub.trim()
         if (peer.paired() && peer.hub() == hub && prefs.get(FOLLOWED) == hub) return true
         val secret = PeerSync.newSecret()
-        val name = sibling(secret) ?: return false
-        peer.adoptSibling(hub, name, secret, main.app)
+        val s = sibling(secret) ?: return false
+        prefs.put(PeerSync.DEVICE_NAME, s.device)
+        peer.adopt(hub, secret, s.hubName ?: "kumapie", main.app)
         prefs.put(FOLLOWED, hub)
         return true
     }
