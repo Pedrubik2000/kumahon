@@ -54,7 +54,7 @@ import java.awt.Frame
 import java.io.File
 import kotlin.math.roundToInt
 
-class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val switched: () -> Unit = {}, private val pick: () -> List<File> = ::chooseZips) {
+class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val switched: () -> Unit = {}, private val changed: () -> Unit = {}, private val pick: () -> List<File> = ::chooseZips) {
     var entries by mutableStateOf(emptyList<DictionaryStore.Entry>())
         private set
     var engine by mutableStateOf<String?>(DictionaryStore.STARTING)
@@ -106,7 +106,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         } catch (e: Exception) {
             error = e.message ?: "Something went wrong."
         }
-        withContext(Dispatchers.IO) { refresh() }
+        withContext(Dispatchers.IO) { refresh(); changed() }
     }
 
     fun add() {
@@ -135,6 +135,7 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
             refresh()
         }
         importing = null
+        withContext(Dispatchers.IO) { changed() }
         if (failed.isNotEmpty()) error = failed.joinToString("\n")
     }
 
