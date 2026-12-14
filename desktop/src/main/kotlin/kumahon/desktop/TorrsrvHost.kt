@@ -21,7 +21,11 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 fun torrsrvExe(data: File): File? =
-    listOfNotNull(System.getenv("KUMAHON_TORRSRV")?.takeIf { it.isNotBlank() }?.let(::File), File(data, "torrsrv.exe")).firstOrNull { it.isFile }
+    listOfNotNull(
+        System.getenv("KUMAHON_TORRSRV")?.takeIf { it.isNotBlank() }?.let(::File),
+        System.getProperty("compose.application.resources.dir")?.let { File(it, "torrsrv.exe") },
+        File(data, "torrsrv.exe"),
+    ).firstOrNull { it.isFile }
 
 fun isOurs(saved: String, command: String?, started: java.time.Instant?): Boolean {
     val lines = saved.lines()
@@ -57,7 +61,7 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             TorrSrv.start(bin, dir, magnet.hash, magnet.trackers, CAP, File(scratch, "torrsrv.log"))
         } catch (e: TorrSrvException) {
             dir.deleteRecursively()
-            throw TorrentUnavailable("kumapie's torrent engine did not start")
+            throw TorrentUnavailable("The torrent engine did not start")
         } catch (e: IOException) {
             dir.deleteRecursively()
             throw TorrentUnavailable(NoTorrents.UNAVAILABLE)
@@ -78,7 +82,7 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             var status: TorrentStatus
             while (true) {
                 check()
-                if (!srv.alive) error("kumapie's torrent engine stopped")
+                if (!srv.alive) error("The torrent engine stopped")
                 status = runCatching { TorrentStatus.parse(srv.status(true).toString()) }.getOrNull() ?: TorrentStatus(false, 0, emptyList())
                 if (status.ready && status.files.isNotEmpty()) break
                 if (System.currentTimeMillis() > deadline) error("Nobody is sharing this torrent right now")

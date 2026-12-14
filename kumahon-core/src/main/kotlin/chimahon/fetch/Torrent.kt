@@ -38,5 +38,5 @@ interface TorrentHost {
 
 object NoTorrents : TorrentHost {
     override suspend fun open(magnet: Magnet, check: () -> Unit): TorrentSession = throw TorrentUnavailable(UNAVAILABLE)
-    const val UNAVAILABLE = "Torrents need kumapie's torrent engine"
+    const val UNAVAILABLE = "The torrent engine (torrsrv.exe) is missing; reinstall kumahon"
 }

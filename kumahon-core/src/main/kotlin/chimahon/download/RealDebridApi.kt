@@ -78,6 +78,8 @@ class RealDebridApi(private val client: OkHttpClient, private val token: String,
         if (reuse == null) {
             hooks.torrentAdded(id)
             api("/torrents/selectFiles/$id", "files" to "all")
+        } else if (Json.parseToJsonElement(api("/torrents/info/$id")).jsonObject["status"]?.jsonPrimitive?.content == "waiting_files_selection") {
+            api("/torrents/selectFiles/$id", "files" to "all")
         }
         val stall = Stall(STALL_MINUTES * 60_000)
         while (true) {
