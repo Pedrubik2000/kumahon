@@ -6,6 +6,8 @@ import chimahon.download.DeadLinkException
 import chimahon.download.Fallback
 import chimahon.download.PackFiles
 import chimahon.download.PackLinks
+import chimahon.download.RealDebridApi
+import chimahon.download.RealDebridHooks
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -568,50 +570,19 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     private fun undo() {
         writer.undo(createdSeries)
         torrents.forEach { id ->
-            runCatching {
-                val req = Request.Builder().url("$API/torrents/delete/$id").header("Authorization", "Bearer $token").delete()
-                client.newCall(req.build()).execute().use { r -> check(r.isSuccessful) { "HTTP ${r.code}" } }
-            }.onFailure { logcat(LogPriority.WARN, it) { "Real-Debrid: torrent $id not deleted" } }
+            runCatching { rd.deleteTorrent(id) }.onFailure { logcat(LogPriority.WARN, it) { "Real-Debrid: torrent $id not deleted" } }
         }
     }
     // chimahon <--
 
-    /** Torrent name + (path inside the torrent, direct download url) per file, once Real-Debrid has it. */
-    private suspend fun torrentFiles(magnet: String): Pair<String, List<Pair<String, String>>> {
-        val id = JSONObject(api("/torrents/addMagnet", "magnet" to magnet)).getString("id")
-        torrents += id // chimahon: deleted on Real-Debrid when this run is cancelled
-        api("/torrents/selectFiles/$id", "files" to "all")
-        val stall = Stall(RD_STALL_MINUTES * 60_000)
-        while (true) {
-            val info = JSONObject(api("/torrents/info/$id"))
-            when (val s = info.getString("status")) {
-                "downloaded" -> {
-                    val selected = info.getJSONArray("files").objects().filter { it.getInt("selected") == 1 }
-                    val links = info.getJSONArray("links").let { a -> List(a.length()) { a.getString(it) } }
-                    // ponytail: assumes one link per selected file (RD's usual); a torrent RD packs into one RAR lands as one archive
-                    val paths = if (links.size == selected.size) selected.map { it.getString("path") } else links.map { "" }
-                    val files = links.zip(paths).map { (l, p) ->
-                        val u = unrestrict(l)
-                        p.ifEmpty { u.getString("filename") } to u.getString("download")
-                    }
-                    return info.getString("filename") to files
-                }
-                "magnet_error", "error", "virus", "dead" -> throw DeadLinkException("Real-Debrid: $s")
-                else -> {
-                    checkCancelled()
-                    // kumahon: a torrent nobody shares stood at "downloading 0%" all night and held the torrent queue (tablet, 2026-11-29)
-                    // dead for this run only (not "gone"): the next source is tried, the coverage keeps the link, and the
-                    // torrent stays on Real-Debrid. "queued" is Real-Debrid's own line (the account's slots are full): no limit
-                    if (s != "queued" && stall.stuck("$s ${info.optInt("progress")}", System.currentTimeMillis())) {
-                        throw DeadLinkException("Real-Debrid got nothing more of this torrent for $RD_STALL_MINUTES minutes (${info.optInt("progress")}%). Maybe nobody is sharing it: try another source, or again later.", stalled = true)
-                    }
-                    status("Real-Debrid: $s ${info.optInt("progress")}%")
-                    progress(STEP_WAITING, info.optLong("progress"), 100)
-                }
-            }
-            delay(5_000)
-        }
-    }
+    private val rd by lazy { RealDebridApi(client, token) }
+
+    private suspend fun torrentFiles(magnet: String) = rd.torrentFiles(magnet, object : RealDebridHooks {
+        override fun checkCancelled() = this@RealDebridImportJob.checkCancelled()
+        override fun torrentAdded(id: String) { torrents += id }
+        override suspend fun status(text: String) { this@RealDebridImportJob.status(text) }
+        override suspend fun waiting(percent: Long) { progress(STEP_WAITING, percent, 100) }
+    })
 
     // kumahon --> torrents on the device, with the torrent engine the anime side ships (TorrServer)
     /**
@@ -657,31 +628,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     }
     // kumahon <--
 
-    private fun linkFiles(link: String): Pair<String, List<Pair<String, String>>> {
-        if (".download.real-debrid.com/" in link) { // already a direct download link
-            val name = java.net.URLDecoder.decode(link.substringAfterLast('/'), "UTF-8")
-            return name to listOf(name to link)
-        }
-        val u = unrestrict(link)
-        val name = u.getString("filename")
-        return name to listOf(name to u.getString("download"))
-    }
-
-    private fun unrestrict(link: String) = JSONObject(api("/unrestrict/link", "link" to link))
-
-    private fun api(path: String, vararg form: Pair<String, String>): String {
-        val req = Request.Builder().url(API + path).header("Authorization", "Bearer $token")
-        if (form.isNotEmpty()) req.post(FormBody.Builder().apply { form.forEach { add(it.first, it.second) } }.build())
-        client.newCall(req.build()).execute().use { r ->
-            val body = r.body.string()
-            if (!r.isSuccessful) {
-                val message = "Real-Debrid $path: HTTP ${r.code} ${body.take(200)}"
-                if (isDeadLink(body)) throw DeadLinkException(message, gone = isGone(body))
-                error(message)
-            }
-            return body
-        }
-    }
+    private fun linkFiles(link: String) = rd.linkFiles(link)
 
     /** Names of what the local source reads as chapters in [dir]: folders and archives, no .part or cover. */
     private fun chapterNames(dir: UniFile): List<String> = dir.listFiles().orEmpty()
@@ -839,8 +786,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
-
     /** The job was cancelled from RealDebridQueue: it ends as success with the error "Cancelled". */
     private class CancelledException : Exception("Cancelled")
 
@@ -848,7 +793,7 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
     data class Account(val premium: Boolean, val daysLeft: Int, val tokenRejected: Boolean = false)
 
     companion object {
-        private const val API = "https://api.real-debrid.com/rest/1.0"
+        private const val API = RealDebridApi.API
         private const val KEY_LINK = "link"
         private const val KEY_NAME = "name"
         private const val KEY_MEDIA_ID = "media_id"
@@ -867,20 +812,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
 
         // ponytail: one fixed limit for every Real-Debrid state; a setting if slow-but-alive torrents get cut
         private const val RD_STALL_MINUTES = 20L
-
-        /** True once [stuck] has been given the same key for [limitMs] (a new key starts the wait again). */
-        internal class Stall(private val limitMs: Long) {
-            private var key: String? = null
-            private var since = 0L
-
-            fun stuck(key: String, now: Long): Boolean {
-                if (key != this.key) {
-                    this.key = key
-                    since = now
-                }
-                return now - since >= limitMs
-            }
-        }
 
 
         /** chimahon: each fallback link's volumes, "1,2,3" (parallel to [KEY_FALLBACKS]). */
@@ -928,49 +859,11 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         internal fun localName(display: String?, uri: String): String = display?.takeIf { it.isNotBlank() }
             ?: java.net.URLDecoder.decode(uri.replace("+", "%2B"), "UTF-8").substringAfterLast('/').substringAfterLast(':')
 
-        /**
-         * Local mode, one wanted volume ([wanted]) and one picked file: a [styled] name with no volume number is that
-         * volume ("Vol. 03" / "第03巻" in the folder's style); a name with a number, even another, stays.
-         */
         internal fun loneVolumeName(styled: String, seriesTitle: String, wanted: Int, japanese: Boolean): String =
-            if (MangaImportUtil.volumeNumber(seriesTitle, styled) != null) {
-                styled
-            } else {
-                MangaImportUtil.restyle("Vol. %02d".format(wanted), japanese)
-            }
+            PackNames.loneVolumeName(styled, seriesTitle, wanted, japanese)
 
-        private val volumeRange = Regex("""\d\s*[-~〜～]\s*\d""")
-
-        // a volume written out: "第03巻", "v03", "Vol. 3" (a bare last number does not count: "Kaiju No. 8" is a title)
-        private val volumeMark = Regex(
-            """第\s*\d+\s*巻|(?:^|[\s\-_])(?:v|vol\.?|volume)\s*\d+""",
-            RegexOption.IGNORE_CASE,
-        )
-
-        /**
-         * The folder name an image in a pack is stored under, and a prefix for its file name. [folders] = the pack's
-         * name, then the folders down to the image. A folder without any digit ("単ページ", "extras") right inside one
-         * volume (its name says so once: "Title 第03巻", not "v01-v10", not a title ending in a number) is part of
-         * that volume, not a chapter of its own: its pages go there as "<folder>_<page>",
-         * so they never replace a page of the volume (the tablet got a 4-page chapter "単ページ", 2026-11-28).
-         * They sort after the volume's pages; a cover folder ([coverFolders]) gets "000_" in front and sorts first.
-         */
-        // ponytail: a pack "Title 第03巻.zip" whose pages all sit in a folder "Title" gets every page prefixed
-        // "Title_": right volume, long names; strip the prefix when the folder is the pack's only one if it bothers
-        internal fun imageHome(folders: List<String>, seriesTitle: String): Pair<String, String> {
-            val own = folders.last()
-            val parent = folders.getOrNull(folders.size - 2)
-            if (parent == null || own.any { it.isDigit() } || volumeRange.containsMatchIn(parent)) return own to ""
-            val isVolume = volumeMark.findAll(parent).count() == 1 &&
-                MangaImportUtil.volumeNumber(seriesTitle, MangaImportUtil.volumeName(parent)) != null
-            // the prefix becomes part of a file name: the same cleaning as the folder names get
-            if (!isVolume) return own to ""
-            // ponytail: "000_" is first in the reader's natural order unless a page is itself named 0 ("000.jpg")
-            val first = if (own.trim().lowercase() in coverFolders) "000_" else ""
-            return parent to first + MangaImportUtil.getSafeFolderName(own) + "_"
-        }
-
-        private val coverFolders = setOf("表紙", "カバー", "cover", "covers")
+        internal fun imageHome(folders: List<String>, seriesTitle: String): Pair<String, String> =
+            PackNames.imageHome(folders, seriesTitle)
 
         internal suspend fun titleFolder(localDir: UniFile, mediaId: Long, names: List<String>): UniFile? {
             val folders = localDir.listFiles().orEmpty().filter { it.isDirectory }
@@ -989,53 +882,20 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         }
 
         // chimahon --> pure parts, for RealDebridImportJobTest
-        /** [promised] volumes neither [written] nor [skipped] by this job, nor in the folder now ([present]). */
         internal fun missingVolumes(promised: Set<Int>, written: Set<Int>, skipped: Set<Int>, present: Set<Int>): Set<Int> =
-            promised - written - skipped - present
+            PackNames.missingVolumes(promised, written, skipped, present)
 
         /** "1,2,3" -> {1, 2, 3}; null when it names none. */
         internal fun decodeVolumes(text: String): Set<Int>? =
             text.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet().ifEmpty { null }
 
-        /**
-         * "Vol. 1, 2 were not in the pack (X3DL); dead link: Rawxt"; no link served at all ([sources] empty, [dead]
-         * not): "Vol. 1, 2 were not found; dead link: X3DL, Rawxt".
-         */
         internal fun missingReason(
             missing: Set<Int>,
             sources: List<String>,
             dead: List<String> = emptyList(),
             local: Boolean = false,
-        ): String {
-            val verb = if (missing.size == 1) "was" else "were"
-            val what = when {
-                local -> if (missing.size == 1) "not in the file" else "not in the files" // picked by hand
-                sources.isEmpty() && dead.isNotEmpty() -> "not found"
-                else -> "not in the pack"
-            }
-            return "Vol. ${missing.sorted().joinToString()} $verb $what" +
-                (if (sources.isEmpty()) "" else " (${sources.joinToString()})") +
-                if (dead.isEmpty()) "" else "; dead link: ${dead.joinToString()}"
-        }
+        ): String = PackNames.missingReason(missing, sources, dead, local)
         // chimahon <--
-
-        /** RD error bodies that mean "this link, not the account": file gone, hoster unsupported / down / not free. */
-        private fun isDeadLink(body: String): Boolean {
-            val json = runCatching { JSONObject(body) }.getOrNull() ?: return false
-            val name = json.optString("error")
-            return name == "unavailable_file" || name == "file_unavailable" || name.startsWith("hoster_") ||
-                json.optInt("error_code") in DEAD_CODES
-        }
-
-        /** chimahon: of those, the definite "the file is gone" answer (not a hoster down or a limit). */
-        private fun isGone(body: String): Boolean {
-            val json = runCatching { JSONObject(body) }.getOrNull() ?: return false
-            val name = json.optString("error")
-            return name == "unavailable_file" || name == "file_unavailable" || json.optInt("error_code") == 24
-        }
-
-        // 16 unsupported hoster, 17 in maintenance, 18 limit reached, 19 temporarily unavailable, 20 not free, 24 file unavailable
-        private val DEAD_CODES = setOf(16, 17, 18, 19, 20, 24)
 
         /**
          * Premium flag and days left of [token]'s account (default: the stored token); null with no token. Throws on
@@ -1062,9 +922,9 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 daysLeft = ((user["premium"]?.jsonPrimitive?.longOrNull ?: 0L) / 86_400).toInt(),
             )
         }
-        internal val IMAGES = setOf("jpg", "jpeg", "png", "webp", "avif", "gif", "jxl", "heif")
-        internal val CHAPTERS = setOf("cbz", "cbr", "cb7", "epub", "pdf")
-        internal val BUNDLES = setOf("zip", "rar", "7z")
+        internal val IMAGES = PackNames.IMAGES
+        internal val CHAPTERS = PackNames.CHAPTERS
+        internal val BUNDLES = PackNames.BUNDLES
 
         private var hosts: Set<String>? = null
 

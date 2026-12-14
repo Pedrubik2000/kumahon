@@ -1,15 +1,13 @@
 package eu.kanade.tachiyomi.data.download
 
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.BUNDLES
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.CHAPTERS
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.IMAGES
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.imageHome
-import eu.kanade.tachiyomi.data.download.RealDebridImportJob.Companion.loneVolumeName
+import eu.kanade.tachiyomi.data.download.PackNames.BUNDLES
+import eu.kanade.tachiyomi.data.download.PackNames.CHAPTERS
+import eu.kanade.tachiyomi.data.download.PackNames.IMAGES
+import eu.kanade.tachiyomi.data.download.PackNames.imageHome
+import eu.kanade.tachiyomi.data.download.PackNames.loneVolumeName
 import eu.kanade.tachiyomi.ui.browse.source.MangaImportUtil
-import logcat.LogPriority
-import tachiyomi.core.common.util.system.logcat
 
-internal class Shelf(
+class Shelf(
     val seriesTitle: String = "",
     private val japanese: Boolean = true,
     private val present: Set<Int> = emptySet(),
@@ -69,7 +67,6 @@ internal class Shelf(
         held += n
         val skip = n in present || written[n].let { it != null && it != chapter }
         if (skip) {
-            logcat(LogPriority.INFO) { "Real-Debrid: vol. $n already in $seriesTitle, $chapter skipped" }
             skipped += n
         } else {
             written[n] = chapter

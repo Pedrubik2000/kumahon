@@ -84,7 +84,7 @@ class Excnn : HttpSource(), RealDebridSource {
 
     override suspend fun files(post: SManga) = client.newCall(chapterListRequest(post)).awaitSuccess().use { response ->
         ExcnnParser.parsePost(response.body.string()).volumes
-            .map { RealDebridSource.PostFile(it.label, listOf(it.link) + it.mirrors) }
+            .map { PostFile(it.label, listOf(it.link) + it.mirrors) }
             .reversed() // as chapterListParse
     }
 

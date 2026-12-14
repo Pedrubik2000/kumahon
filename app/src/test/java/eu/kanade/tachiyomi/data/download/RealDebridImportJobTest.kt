@@ -11,7 +11,7 @@ class RealDebridImportJobTest {
 
     @Test
     fun `a torrent whose state does not change for the limit is stuck`() {
-        val stall = RealDebridImportJob.Companion.Stall(limitMs = 20)
+        val stall = chimahon.download.Stall(limitMs = 20)
         stall.stuck("downloading 0", now = 100) shouldBe false
         stall.stuck("downloading 0", now = 119) shouldBe false
         stall.stuck("downloading 1", now = 121) shouldBe false // it moved: the wait starts again

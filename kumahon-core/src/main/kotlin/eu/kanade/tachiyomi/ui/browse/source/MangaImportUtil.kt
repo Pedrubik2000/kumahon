@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.source
 
-import tachiyomi.domain.chapter.service.ChapterRecognition
+import chimahon.volume.ChapterRecognition
 import kotlin.math.floor
 
 object MangaImportUtil {

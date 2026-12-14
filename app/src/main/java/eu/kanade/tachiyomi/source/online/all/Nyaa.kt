@@ -9,8 +9,6 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Response
-import org.jsoup.Jsoup
-import org.jsoup.parser.Parser
 import rx.Observable
 
 /**
@@ -68,10 +66,10 @@ class Nyaa : HttpSource(), RealDebridSource {
     )
 
     // the search result carries everything (see fetchChapterList): no network call
-    override suspend fun files(post: SManga): List<RealDebridSource.PostFile> {
+    override suspend fun files(post: SManga): List<PostFile> {
         val (size, seeders) = NyaaParser.sizeAndSeeders(post.description.orEmpty())
         return listOf(
-            RealDebridSource.PostFile(post.title, listOf("magnet:?xt=urn:btih:" + post.url.substringAfter('#')), seeders, size),
+            PostFile(post.title, listOf("magnet:?xt=urn:btih:" + post.url.substringAfter('#')), seeders, size),
         )
     }
 
@@ -85,29 +83,4 @@ class Nyaa : HttpSource(), RealDebridSource {
     companion object {
         private const val PAGE_SIZE = 75
     }
-}
-
-/** Pure, for tests (kept out of [Nyaa] so a test doesn't load HttpSource). */
-object NyaaParser {
-    data class Entry(val url: String, val title: String, val hash: String, val description: String)
-
-    private val seedersText = Regex("""(\d+) seeders""")
-
-    /** [Entry.description] ("1.2 GiB · 12 seeders") -> size and seeders, null for what it does not say. */
-    fun sizeAndSeeders(description: String): Pair<String?, Int?> =
-        description.substringBefore(" · ").trim().takeIf { it.isNotEmpty() && it != "null" } to
-            seedersText.find(description)?.groupValues?.get(1)?.toIntOrNull()
-
-    /** RSS items -> (view url, title, info hash, "size · N seeders"). */
-    fun parseRss(xml: String): List<Entry> =
-        Jsoup.parse(xml, "", Parser.xmlParser()).select("item").mapNotNull { item ->
-            val hash = item.selectFirst("nyaa|infoHash")?.text()?.lowercase() ?: return@mapNotNull null
-            Entry(
-                url = item.selectFirst("guid")?.text().orEmpty(),
-                title = item.selectFirst("title")?.text().orEmpty(),
-                hash = hash,
-                description = "${item.selectFirst("nyaa|size")?.text()} · " +
-                    "${item.selectFirst("nyaa|seeders")?.text()} seeders",
-            )
-        }
 }

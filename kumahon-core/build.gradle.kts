@@ -18,6 +18,7 @@ dependencies {
     implementation(kotlinx.coroutines.core)
     implementation(kotlinx.serialization.json)
     api(libs.okhttp.core)
+    implementation(libs.jsoup)
     testImplementation(kotlinx.coroutines.test)
     testImplementation(libs.org.json)
     testRuntimeOnly(libs.sqlite.jdbc)

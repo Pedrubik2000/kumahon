@@ -77,22 +77,18 @@ class WpRaw(
 
     override suspend fun files(post: SManga) = client.newCall(chapterListRequest(post)).awaitSuccess().use { response ->
         WpRawParser.parsePost(site, response.body.string()).volumes
-            .map { RealDebridSource.PostFile(it.label, listOf(it.link) + it.mirrors, size = it.size) }
+            .map { PostFile(it.label, listOf(it.link) + it.mirrors, size = it.size) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> =
         throw Exception("$name volumes are imported through Real-Debrid: tap the volume")
 
     companion object {
-        val MANGA_ZONE = WpRawParser.Site("https://www.manga-zone.org", oldestFirst = true)
-        val BSZIP = WpRawParser.Site(
-            "https://bszip.com",
-            titleLink = "h1 a[href$=.html]",
-            cover = "div.bs-thumbnail img[src]",
-        )
-        val RAWXT = WpRawParser.Site("http://rawxt-scan.com")
-        val A_ZMANGA = WpRawParser.Site("https://www.a-zmanga.net")
-        val MANGA_ZIP = WpRawParser.Site("https://manga-zip.is", titleLink = "h2 a[rel=bookmark]")
+        val MANGA_ZONE = WpRawSites.MANGA_ZONE
+        val BSZIP = WpRawSites.BSZIP
+        val RAWXT = WpRawSites.RAWXT
+        val A_ZMANGA = WpRawSites.A_ZMANGA
+        val MANGA_ZIP = WpRawSites.MANGA_ZIP
 
         fun all() = listOf(
             WpRaw("Manga Zone", MANGA_ZONE),

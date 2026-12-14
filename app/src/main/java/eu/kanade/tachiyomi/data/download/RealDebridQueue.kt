@@ -11,6 +11,7 @@ import androidx.work.WorkQuery
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
+import chimahon.fetch.FetchPlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -90,24 +91,19 @@ class RealDebridQueue(private val app: Application) {
      * Returns the volumes the queued link holds (a batch archive holds several), empty when no source has it.
      */
     fun enqueue(entry: AniListLibraryEntry, volume: Int, coverageInOrder: List<Coverage>, unmetered: Boolean = false): Set<Int> {
-        val links = CoverageMatch.links(volume, coverageInOrder)
-        val (sourceId, link) = links.firstOrNull() ?: return emptySet()
-        fun heldBy(source: Long, url: String) =
-            coverageInOrder.first { it.sourceId == source }.volumes.filterValues { it == url }.keys
-        val holds = heldBy(sourceId, link)
-        val fallbacks = links.drop(1)
+        val spec = FetchPlan.forVolume(volume, coverageInOrder) ?: return emptySet()
         RealDebridImportJob.start(
             app,
-            link,
+            spec.link,
             name = entry.native ?: entry.romaji,
             mediaId = entry.mediaId,
-            volumes = holds.sorted(),
-            sourceId = sourceId,
-            fallbacks = fallbacks,
-            fallbackVolumes = fallbacks.map { (s, url) -> heldBy(s, url) },
+            volumes = spec.volumes,
+            sourceId = spec.source,
+            fallbacks = spec.fallbacks.map { it.source to it.url },
+            fallbackVolumes = spec.fallbacks.map { it.volumes },
             unmetered = unmetered,
         )
-        return holds
+        return spec.volumes.toSet()
     }
 
     /** Queues [volumes] in order, one job per link (a batch archive once). Returns the volumes queued. */

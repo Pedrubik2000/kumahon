@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.coverage
 
 import eu.kanade.tachiyomi.source.online.all.ExcnnParser
 import eu.kanade.tachiyomi.source.online.all.NyaaParser
+import eu.kanade.tachiyomi.source.online.all.PostFile
 import eu.kanade.tachiyomi.source.online.all.RealDebridSource
 import eu.kanade.tachiyomi.source.online.all.X3dlParser
 import io.kotest.matchers.shouldBe
@@ -110,12 +111,12 @@ class SourceCoverageTest {
         val pack = listOf("https://rapidgator.net/file/p", "https://katfile.com/p")
         val files = CoverageMatch.files(
             listOf(
-                RealDebridSource.PostFile("03", listOf("https://uploady.io/c")),
-                RealDebridSource.PostFile("01-03", pack),
-                RealDebridSource.PostFile("extras", listOf("https://uploady.io/x")),
+                PostFile("03", listOf("https://uploady.io/c")),
+                PostFile("01-03", pack),
+                PostFile("extras", listOf("https://uploady.io/x")),
             ),
         )
-        CoverageMatch.files(listOf(RealDebridSource.PostFile("第01-02巻", listOf("magnet:?xt=urn:btih:aa"), 7, "120 MiB"))) shouldBe
+        CoverageMatch.files(listOf(PostFile("第01-02巻", listOf("magnet:?xt=urn:btih:aa"), 7, "120 MiB"))) shouldBe
             listOf(Coverage.File(listOf(1, 2), listOf("magnet:?xt=urn:btih:aa"), 7, "120 MiB"))
         NyaaParser.sizeAndSeeders("120.5 MiB · 7 seeders") shouldBe ("120.5 MiB" to 7)
         NyaaParser.sizeAndSeeders("null · null seeders") shouldBe (null to null)
