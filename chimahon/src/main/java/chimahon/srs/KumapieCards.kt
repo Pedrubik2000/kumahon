@@ -117,7 +117,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
         ?.let { b -> b.getString("name")?.let { FollowHub.Sibling(it, b.getString("hubName")) } }
 
     fun settingsPull(device: String, body: ByteArray, sig: String): SettingsPull.Reply? =
-        call("settings-pull", android.os.Bundle().apply { putString("device", device); putByteArray("body", body); putString("sig", sig) })
+        call("settings-pull", android.os.Bundle().apply { putString("sibling", device); putByteArray("body", body); putString("sig", sig) })
             ?.let { b -> SettingsPull.Reply(b.getInt("status"), b.getByteArray("body") ?: ByteArray(0), b.getString("sig")) }
 
     private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
