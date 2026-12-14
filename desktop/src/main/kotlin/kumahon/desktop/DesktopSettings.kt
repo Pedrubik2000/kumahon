@@ -26,8 +26,9 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     @Synchronized fun take(answer: JSONObject): Set<String> {
         val have = values() ?: return emptySet()
         return sync.incoming(answer.optJSONObject(SettingsSync.PART), have) { changes ->
-            write(have, changes)
-            emptySet()
+            val refused = changes.filter { (k, v) -> k == "rd_token" && (v as? String).isNullOrBlank() && !(have[k] as? String).isNullOrBlank() }.keys
+            write(have, changes - refused)
+            refused
         }
     }
 

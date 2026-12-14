@@ -80,7 +80,7 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         .stateIn(screenModelScope, SharingStarted.Eagerly, emptyList())
 
     // Real-Debrid
-    private val storedKey = downloadPreferences.realDebridToken().get().trim()
+    private var storedKey = downloadPreferences.realDebridToken().get().trim()
 
     /** The key in the field; never logged, shown masked. */
     var key by mutableStateOf(storedKey)
@@ -346,6 +346,9 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
                 }
             }
             pairBusy = false
+            val pulled = downloadPreferences.realDebridToken().get().trim()
+            if (key == storedKey && pulled.isNotEmpty()) key = pulled
+            storedKey = pulled
             if (ok) afterSync() else pairNote = app.stringResource(MR.strings.glass_sync_no_hub)
         }
     }

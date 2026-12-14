@@ -65,7 +65,11 @@ object AppSettings {
                 for ((k, v) in changes) {
                     runCatching {
                         when (k) {
-                            "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
+                            "rd_token" -> when {
+                                v is String && v.isNotBlank() -> dl.realDebridToken().set(v)
+                                dl.realDebridToken().get().isNotBlank() -> error("a blank key never replaces a set one")
+                                else -> dl.realDebridToken().delete()
+                            }
                             "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                             "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
                             "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }

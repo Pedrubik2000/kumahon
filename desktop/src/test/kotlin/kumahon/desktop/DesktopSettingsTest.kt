@@ -54,6 +54,16 @@ class DesktopSettingsTest {
         assertNull(s.anilistToken)
     }
 
+    @Test fun aBlankOrNullRealDebridKeyNeverErasesASetOne(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        s.take(answer("shared.rd_token" to entry("key", 5)))
+        assertEquals(emptySet<String>(), s.take(answer("shared.rd_token" to entry("", 9))))
+        assertEquals(emptySet<String>(), s.take(answer("shared.rd_token" to entry(null, 10))))
+        assertEquals("key", s.realDebridToken)
+        assertEquals(setOf("rd_token"), s.take(answer("shared.rd_token" to entry("key2", 11))))
+        assertEquals("key2", s.realDebridToken)
+    }
+
     @Test fun loggingOutOnlyHidesTheTokenHereAndDoesNotSyncADeletion(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         s.take(answer("shared.anilist_token" to entry("tok", 5)))
