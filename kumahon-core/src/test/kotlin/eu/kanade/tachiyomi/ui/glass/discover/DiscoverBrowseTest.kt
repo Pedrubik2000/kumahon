@@ -114,8 +114,8 @@ class DiscoverBrowseTest {
 
     @Test
     fun `the list status of one title is read from the answer, none when it is off the list`() {
-        assertEquals("CURRENT", DiscoverParse.parseListStatus("""{"data":{"Media":{"mediaListEntry":{"status":"CURRENT"}}}}"""))
-        assertNull(DiscoverParse.parseListStatus("""{"data":{"Media":{"mediaListEntry":null}}}"""))
+        assertEquals("CURRENT", DiscoverParse.parseListStatus("""{"data":{"Media":{"id":1,"mediaListEntry":{"status":"CURRENT"}}}}"""))
+        assertNull(DiscoverParse.parseListStatus("""{"data":{"Media":{"id":1,"mediaListEntry":null}}}"""))
     }
 
     @Test

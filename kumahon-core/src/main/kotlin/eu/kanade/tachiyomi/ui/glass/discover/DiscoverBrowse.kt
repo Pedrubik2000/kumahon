@@ -174,7 +174,7 @@ private class DOptions(val displayAdultContent: Boolean? = null)
 
 @Serializable
 private class DMedia(
-    val id: Long = 0,
+    val id: Long,
     val title: DTitle? = null,
     val coverImage: DCover? = null,
     val bannerImage: String? = null,
