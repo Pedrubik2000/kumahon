@@ -103,7 +103,7 @@ fun main() {
     val hd = HdMode(data, hdExtension(), cards = backend.cards) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
     val choice = SyncChoice(File(data, "sync-choice")).also { if (it.value == null && backend.sync.paired()) it.set(SyncChoice.KUMAPIE) }
-    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
+    val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")), File(data, "cache/mine"))
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }

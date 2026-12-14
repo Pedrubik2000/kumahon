@@ -56,15 +56,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-fun mineToKumapie(api: KumapieCards, card: MineCard, meaning: String, now: Long = System.currentTimeMillis()): MineResult {
+fun mineToKumapie(api: KumapieCards, card: MineCard, meaning: String, picture: java.io.File? = null, now: Long = System.currentTimeMillis()): MineResult {
     val offline = MineResult.Failed(KumapieCards.OFFLINE)
     val have = api.state(card.word, card.reading) ?: return offline
     val fresh = !have.optBoolean("exists")
     val key = if (!fresh) have.getString("key") else {
-        val w = KumapieWire.card(card, meaning, null, now) ?: return MineResult.Failed(LookupHost.FAILED)
-        (api.mine(CardWire.json(w)) ?: return offline).getString("key")
+        val w = KumapieWire.card(card, meaning, picture?.name, now) ?: return MineResult.Failed(LookupHost.FAILED)
+        (api.mine(CardWire.json(w), listOfNotNull(picture?.path)) ?: return offline).getString("key")
     }
-    if (card.sentence.isNotBlank()) api.addContext(key, card.word, KumapieWire.context(card, null, now)) ?: return offline
+    if (card.sentence.isNotBlank()) api.addContext(key, card.word, KumapieWire.context(card, picture?.path, now)) ?: return offline
     return MineResult.Added(0, fresh, own = true)
 }
 
@@ -79,6 +79,8 @@ class LookupHost(
     private val volume: String,
     private val hasDictionaries: () -> Boolean = { true },
     val addDictionaries: () -> Unit = {},
+    private val picture: (Int) -> ByteArray? = { null },
+    private val pictureDir: java.io.File? = null,
 ) {
     val session = LookupSession(scope, false, Dispatchers.Default)
     private val env = LookupEnv(store, false, { it }, null, {})
@@ -131,7 +133,7 @@ class LookupHost(
         marks[key] = ADDING
         scope.launch {
             val card = MineCard(r.term.expression, r.term.reading, hit.sentence, title, volume, null)
-            val res = withContext(Dispatchers.IO) { runCatching { mineToKumapie(cards, card, meaningOf(r)) }.onFailure { System.err.println("mine ${card.word}: $it") }.getOrNull() }
+            val res = withContext(Dispatchers.IO) { runCatching { mineToKumapie(cards, card, meaningOf(r), pagePicture(hit.page)) }.onFailure { System.err.println("mine ${card.word}: $it") }.getOrNull() }
             marks[key] = when (res) {
                 is MineResult.Added -> if (res.fresh) ADDED else IN_CARDS
                 is MineResult.Failed -> res.message
@@ -139,6 +141,12 @@ class LookupHost(
             }
         }
     }
+
+    private fun pagePicture(page: Int): java.io.File? = runCatching {
+        val dir = pictureDir ?: return null
+        val jpeg = picture(page)?.let(::sceneJpeg) ?: return null
+        java.io.File(dir.apply { mkdirs() }, "kumahon_${System.currentTimeMillis()}.jpg").apply { writeBytes(jpeg) }
+    }.onFailure { System.err.println("mine picture: $it") }.getOrNull()
 
     companion object {
         const val ADDED = "Added"

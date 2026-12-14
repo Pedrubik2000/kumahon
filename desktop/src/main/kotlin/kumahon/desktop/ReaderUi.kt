@@ -125,7 +125,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             onDispose { save(current); places?.flush = {} }
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
-        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
+        val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
         ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link) { current = it }
     } else {
@@ -359,7 +359,7 @@ private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?, pa
     }
 }
 
-class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null, val outline: FileFlag? = null)
+class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null, val outline: FileFlag? = null, val pictures: File? = null)
 
 class SyncChoice(private val file: File) {
     var value by mutableStateOf(runCatching { file.readText().trim() }.getOrNull()?.ifEmpty { null })

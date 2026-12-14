@@ -36,6 +36,22 @@ class FakeKumapie(dir: File, val token: String = "a".repeat(64), val answer: (St
 }
 
 class KumapieCardsTest {
+    @Test fun aNewCardCarriesThePagePictureAsMediaAndContext(@TempDir dir: File): Unit = FakeKumapie(dir) { path, _ ->
+        when (path) {
+            "/state" -> 200 to """{"exists":false}"""
+            "/mine" -> 200 to """{"key":"k9","word":"妖精さん"}"""
+            else -> 200 to "{}"
+        }
+    }.use { k ->
+        val pic = File(dir, "kumahon_5.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val res = mineToKumapie(k.cards, chimahon.mine.MineCard("妖精さん", "ようせいさん", "ようせいさん", "Hanako", "1", null), "fairy", pic, 7)
+        assertTrue(res is chimahon.mine.MineResult.Added)
+        val mine = k.calls.first { it.first == "/mine" }.second
+        assertEquals(pic.path, mine.getJSONArray("media").getString(0))
+        assertTrue(mine.getJSONObject("card").getString("fields").contains("kumahon_5.jpg"))
+        assertEquals(pic.path, k.calls.first { it.first == "/addContext" }.second.getJSONObject("context").getString("image"))
+    }
+
     @Test fun sendsTheTokenAndTheAnswerBody(@TempDir dir: File): Unit = FakeKumapie(dir) { _, _ -> 200 to """{"ok":true}""" }.use { k ->
         assertTrue(k.cards.answer("k1", "約束", 3, 1_700_000_000_000_123L)!!.getBoolean("ok"))
         val (path, body) = k.calls.single()
