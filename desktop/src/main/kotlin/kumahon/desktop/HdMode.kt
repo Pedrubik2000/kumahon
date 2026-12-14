@@ -96,6 +96,8 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
             val s = store()
             engine = s
             pc.start(File(data, "hachidori-pc"), ext, s, jcef, osrPopup = false, app = "kumahon", imagePopup = true)
+            val defaulted = File(data, "hachidori-pc/default-on")
+            if (!defaulted.exists()) { pc.enabled = true; defaulted.writeText("1") }
             if (keys == null) keys = java.awt.event.AWTEventListener { e ->
                 val k = e as? java.awt.event.KeyEvent ?: return@AWTEventListener
                 if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupForward(k, 0, 0)
