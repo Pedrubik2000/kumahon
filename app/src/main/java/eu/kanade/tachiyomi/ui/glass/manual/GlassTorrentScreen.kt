@@ -302,13 +302,13 @@ private fun PickTorrent(model: TorrentModel, options: List<TorrentDownload.Optio
                 if (lacks.isNotEmpty()) {
                     Dim(stringResource(MR.strings.glass_manual_lacks, CoverageMatch.ranges(lacks)))
                 }
-                when (o.seeders) {
+                when (val seeders = o.seeders) {
                     null -> Dim(stringResource(MR.strings.glass_torrent_seeders_unknown))
                     0 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlassIcon("alert", size = 18.dp)
                         Text(stringResource(MR.strings.glass_torrent_seeders_none), fontSize = Glass.body)
                     }
-                    else -> Dim(stringResource(MR.strings.glass_torrent_seeders, o.seeders))
+                    else -> Dim(stringResource(MR.strings.glass_torrent_seeders, seeders))
                 }
             }
         }
