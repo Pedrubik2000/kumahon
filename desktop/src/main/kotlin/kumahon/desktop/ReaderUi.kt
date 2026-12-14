@@ -83,6 +83,7 @@ const val PLACE_DEBOUNCE_MS = 2_000L
 
 object Look {
     val page = Color(0xFF080808)
+    val panel = Color(0xFF151515)
     val bar = Color(0xFF151515).copy(alpha = 0.95f)
     val soft = Color(0xFF2A2A2A)
     val raised = Color(0xFF1E1E1E)
@@ -96,29 +97,6 @@ object Look {
         Font("fonts/Inter.ttf", FontWeight.Bold, variationSettings = FontVariation.Settings(FontWeight.Bold, FontStyle.Normal)),
     )
     val base = TextStyle(fontFamily = inter, color = text, fontSize = 14.sp, fontFeatureSettings = "tnum")
-}
-
-@Composable
-fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open: (Series, File) -> Unit) {
-    val all = remember(root) { listLibrary(root) }
-    val s = all.find { it.name == selected }
-    ProvideTextStyle(Look.base) {
-        Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp)) {
-            Text("LIBRARY", color = Look.quiet, fontSize = 12.sp, letterSpacing = 0.12.em, modifier = Modifier.padding(bottom = 18.dp))
-            if (all.isEmpty()) {
-                Text("No volumes yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Folders, .cbz, .zip and .rar volumes in ${root.path}\\<series>\\ show here.", color = Look.quiet, modifier = Modifier.padding(top = 8.dp))
-            } else if (s == null) {
-                for (x in all) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { select(x.name) }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(x.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("${x.volumes.size}", color = Look.accent)
-                }
-            } else {
-                Text(s.name, color = Look.quiet, modifier = Modifier.heightIn(min = 48.dp).clickable { select(null) }.padding(bottom = 8.dp))
-                for (v in s.volumes) Text(volumeLabel(v), fontSize = 16.sp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(s, v) })
-            }
-        }
-    }
 }
 
 @Composable

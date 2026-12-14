@@ -1,0 +1,105 @@
+package kumahon.desktop
+
+import chimahon.anilist.AniListLibraryEntry
+import chimahon.anilist.Length
+import chimahon.anilist.LocalVolumes
+import java.io.File
+
+enum class Shelf(val label: String, val statuses: Set<String>) {
+    ALL("All", emptySet()),
+    READING("Reading", setOf("CURRENT", "REPEATING")),
+    PLANNING("Plan to read", setOf("PLANNING")),
+    COMPLETED("Completed", setOf("COMPLETED")),
+    PAUSED("Paused", setOf("PAUSED")),
+    DROPPED("Dropped", setOf("DROPPED")),
+}
+
+enum class Sort(val label: String) {
+    RECENT("Most recent"), CATCH_UP("Fewest to catch up"), ADDED("Recently added"), SHORTEST("Shortest first"), RATED("Best rated");
+
+    companion object {
+        val READING = listOf(RECENT, CATCH_UP)
+        val PLANNING = listOf(ADDED, SHORTEST, RATED)
+    }
+}
+
+enum class Tile { READ, HERE, MISSING }
+
+class Cell(val number: Int, val state: Tile, val file: File?)
+
+class PcTitle(val entry: AniListLibraryEntry?, val series: Series?, val place: Place?) {
+    val name: String = entry?.let { it.native ?: it.romaji ?: it.english }.orEmpty().ifEmpty { series?.name.orEmpty() }
+    val key: String = entry?.let { "al:${it.mediaId}" } ?: "dir:${series?.name}"
+    val numbers: List<Double> = series?.let { s -> s.volumes.map { volumeOf(s.name, volumeLabel(it)) } }.orEmpty()
+    val total: Int? get() = entry?.volumes?.takeIf { it > 0 }
+    val here: Int get() = if (series == null) 0 else LocalVolumes.here(numbers, total)
+    val read: Int get() = entry?.progressVolumes ?: 0
+    val left: Int? get() = total?.let { (it - read).coerceAtLeast(0) }
+    val lastTouched: Long get() = place?.at ?: ((entry?.updatedAt ?: 0) * 1000)
+
+    fun cells(): List<Cell> {
+        val files = HashMap<Int, File>()
+        series?.volumes?.forEachIndexed { i, f -> numbers[i].takeIf { it >= 1 && it % 1.0 == 0.0 }?.let { files.putIfAbsent(it.toInt(), f) } }
+        val count = maxOf(total ?: 0, files.keys.maxOrNull() ?: 0)
+        return (1..count).map { n ->
+            val f = files[n]
+            Cell(n, if (n <= read) Tile.READ else if (f != null) Tile.HERE else Tile.MISSING, f)
+        }
+    }
+}
+
+class Filters(
+    val status: Shelf = Shelf.ALL,
+    val pc: Boolean = false,
+    val genres: Set<String> = emptySet(),
+    val length: Length? = null,
+    val query: String = "",
+)
+
+object Titles {
+    fun build(entries: List<AniListLibraryEntry>, series: List<Series>, links: Map<String, Long>, last: (String) -> Place?): List<PcTitle> {
+        val inList = entries.mapTo(HashSet()) { it.mediaId }
+        val (linked, free) = series.partition { links[it.name] in inList }
+        val byId = linked.groupBy { links.getValue(it.name) }.mapValues { (_, l) -> l.maxBy { it.volumes.size } }
+        return entries.map { e -> byId[e.mediaId].let { PcTitle(e, it, it?.let { s -> last(s.name) }) } } +
+            free.map { PcTitle(null, it, last(it.name)) }
+    }
+
+    fun matches(t: PcTitle, f: Filters): Boolean {
+        val e = t.entry
+        if (f.query.isNotBlank() && (e?.titles ?: listOf(t.name)).none { it.contains(f.query.trim(), ignoreCase = true) }) return false
+        if (f.pc && t.series == null) return false
+        if (e == null) return f.pc && f.status == Shelf.ALL && f.genres.isEmpty() && f.length == null
+        return (f.status == Shelf.ALL || e.status in f.status.statuses) && e.genres.containsAll(f.genres) && (f.length == null || f.length.contains(t.total))
+    }
+
+    fun library(all: List<PcTitle>, f: Filters): List<PcTitle> =
+        all.filter { matches(it, f) }.sortedByDescending { it.lastTouched }
+
+    fun reading(all: List<PcTitle>, sort: Sort): List<PcTitle> {
+        val list = all.filter { it.entry?.status in Shelf.READING.statuses }
+        return if (sort == Sort.CATCH_UP) list.sortedWith(compareBy<PcTitle> { it.left ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched })
+        else list.sortedByDescending { it.lastTouched }
+    }
+
+    fun planning(all: List<PcTitle>, sort: Sort): List<PcTitle> {
+        val list = all.filter { it.entry?.status in Shelf.PLANNING.statuses }
+        return when (sort) {
+            Sort.SHORTEST -> list.sortedWith(compareBy<PcTitle> { it.total ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched })
+            Sort.RATED -> list.sortedWith(compareByDescending<PcTitle> { it.entry?.averageScore ?: -1 }.thenByDescending { it.lastTouched })
+            else -> list.sortedByDescending { it.lastTouched }
+        }
+    }
+
+    fun hero(all: List<PcTitle>): PcTitle? = all.filter { it.series != null && it.place != null }.maxByOrNull { it.place!!.at }
+
+    fun genres(all: List<PcTitle>): List<String> = all.flatMap { it.entry?.genres.orEmpty() }.groupingBy { it }.eachCount()
+        .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
+}
+
+fun PcTitle.next(): Cell? {
+    val all = cells()
+    return place?.let { p -> all.firstOrNull { it.file != null && it.number.toDouble() == p.volume } }
+        ?: all.firstOrNull { it.state == Tile.HERE }
+        ?: all.firstOrNull { it.file != null }
+}

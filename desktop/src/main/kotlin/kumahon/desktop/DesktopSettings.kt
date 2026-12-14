@@ -24,14 +24,33 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     @Synchronized fun take(answer: JSONObject): Set<String> {
         val have = values() ?: return emptySet()
         return sync.incoming(answer.optJSONObject(SettingsSync.PART), have) { changes ->
-            val o = JSONObject(have)
-            for ((k, v) in changes) { if (v == null) o.remove(k) else o.put(k, v) }
-            val part = File(file.path + ".part")
-            part.writeText(o.toString())
-            Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            write(have, changes)
             emptySet()
         }
     }
+
+    @Synchronized fun setAnilistToken(token: String?) {
+        write(values() ?: return, mapOf("anilist_token" to token))
+    }
+
+    private fun write(have: Map<String, Any?>, changes: Map<String, Any?>) {
+        val o = JSONObject(have)
+        for ((k, v) in changes) { if (v == null) o.remove(k) else o.put(k, v) }
+        val part = File(file.path + ".part")
+        part.writeText(o.toString())
+        Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+fun saveLinks(links: File, have: JSONObject) {
+    val part = File(links.path + ".part")
+    part.writeText(have.toString())
+    Files.move(part.toPath(), links.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+}
+
+fun linkSeries(links: File, series: String, mediaId: Long) {
+    val have = runCatching { JSONObject(links.readText()) }.getOrDefault(JSONObject())
+    saveLinks(links, have.put(series, mediaId))
 }
 
 class LinkFiller(private val links: File, private val linker: SeriesLinker) {
@@ -48,11 +67,7 @@ class LinkFiller(private val links: File, private val linker: SeriesLinker) {
                 tried += s
                 if (id != null) { have.put(s, id); added++ }
             }
-            if (added > 0) {
-                val part = File(links.path + ".part")
-                part.writeText(have.toString())
-                Files.move(part.toPath(), links.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            }
+            if (added > 0) saveLinks(links, have)
             return added
         } finally {
             busy.set(false)

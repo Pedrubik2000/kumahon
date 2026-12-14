@@ -10,6 +10,8 @@ import java.nio.file.StandardCopyOption
 
 fun volumeOf(series: String, volume: String): Double = ChapterRecognition.parseChapterNumber(series, volume).toFloat().toDouble()
 
+class Place(val volume: Double, val page: Int, val at: Long)
+
 class PlaceStore(private val file: File, private val links: File, private val now: () -> Long = System::currentTimeMillis) {
     private val mine = HashMap<String, JSONObject>()
     @Volatile var flush: () -> Unit = {}
@@ -23,6 +25,10 @@ class PlaceStore(private val file: File, private val links: File, private val no
         runCatching { JSONObject(links.readText()).optLong(series) }.getOrDefault(0L).takeIf { it > 0 }
 
     fun key(series: String): String? = SyncProtocol.itemKey(mediaId(series), series)
+
+    fun last(series: String): Place? = key(series)?.let { k -> synchronized(this) { mine[k] } }?.let {
+        Place(it.optDouble("vol", -1.0), it.optInt("page", 0), SyncProtocol.toMs(it.optLong("at")))
+    }?.takeIf { it.volume >= 0 }
 
     @Synchronized fun record(series: String, volume: String, page: Int, pages: Int, damaged: String?): Boolean {
         val vol = volumeOf(series, volume)

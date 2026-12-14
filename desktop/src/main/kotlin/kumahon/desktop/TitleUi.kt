@@ -1,0 +1,200 @@
+package kumahon.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import chimahon.anilist.AniListLibraryEntry
+import chimahon.anilist.Cadence
+import chimahon.anilist.PaceLogic
+import chimahon.anilist.PaceState
+import chimahon.anilist.Speed
+import kotlinx.coroutines.delay
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+fun pretty(s: String?): String? = s?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, read: (Series, File) -> Unit) {
+    val next = t.next()
+    val cells = t.cells()
+    var cadence by remember { mutableStateOf(false) }
+    lib.message?.let { m -> LaunchedEffect(m) { delay(3000); if (lib.message == m) lib.message = null } }
+    ProvideTextStyle(Look.base) {
+        Box(Modifier.fillMaxSize().background(Look.page)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Row(Modifier.clickable(onClick = back).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Ic("chevLeft", Look.quiet, 18)
+                    Text("Back", color = Look.quiet)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Cover(covers, t.entry?.cover, Modifier.size(200.dp, 290.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(t.name, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(pretty(t.entry?.format), pretty(t.entry?.mediaStatus), t.total?.let { "$it volumes" }).joinToString(" · "), color = Look.quiet)
+                        if (next?.file != null && t.series != null) {
+                            val p = t.place?.takeIf { it.volume == next.number.toDouble() }
+                            Row(Modifier.padding(top = 8.dp)) {
+                                Btn(if (p != null) "Resume · Vol. ${next.number} · p. ${p.page + 1}" else "Read Vol. ${next.number}", primary = true) { read(t.series, next.file) }
+                            }
+                        }
+                        val e = t.entry
+                        if (e == null) Text("This folder isn't linked to an AniList title yet. Link it in Library, under On this PC.", color = Look.quiet)
+                        else if (lib.token != null) AniListPanel(t, e, lib, pace) { cadence = true }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("${cells.size} volumes", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${t.here} on this PC", color = Look.quiet)
+                    Legend()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cells.forEach { c -> VolumeTile(c) { if (t.series != null && c.file != null) read(t.series, c.file) } }
+                    }
+                }
+            }
+            lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
+            if (cadence && t.entry != null && pace != null) {
+                val c = pace.engine.of(t.entry.mediaId).cadence
+                CadenceDialog(c, { pace.engine.setCadence(t.entry.mediaId, it) }) { cadence = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Legend() = Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    for ((tile, label) in listOf(Tile.READ to "Read", Tile.HERE to "On this PC", Tile.MISSING to "Not on this PC")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(14.dp).background(tileColor(tile)))
+            Text(label, color = Look.quiet, fontSize = 13.sp)
+        }
+    }
+}
+
+private fun tileColor(t: Tile) = when (t) {
+    Tile.READ -> Look.accent
+    Tile.HERE -> Look.soft
+    Tile.MISSING -> Look.raised
+}
+
+@Composable
+private fun VolumeTile(c: Cell, open: () -> Unit) {
+    val ink = if (c.state == Tile.READ) Look.page else if (c.state == Tile.HERE) Look.text else Look.quiet
+    Box(
+        Modifier.size(72.dp).alpha(if (c.state == Tile.MISSING) 0.6f else 1f).background(tileColor(c.state)).clickable(enabled = c.file != null, onClick = open),
+        contentAlignment = Alignment.Center,
+    ) { Text("${c.number}", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, pace: PcPace?, changeCadence: () -> Unit) {
+    var draft by remember(e.mediaId, e.progressVolumes) { mutableStateOf(e.progressVolumes) }
+    val max = t.total ?: maxOf(t.cells().size, e.progressVolumes + 1, 1)
+    fun save(v: Int) { if (v != e.progressVolumes) lib.setVolumes(e, v) }
+    Column(Modifier.fillMaxWidth().background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Caps("AniList")
+        FlowRow { Shelf.entries.drop(1).forEach { s -> Opt(s.label, e.status in s.statuses) { if (e.status !in s.statuses) lib.setStatus(e, s.statuses.first()) } } }
+        Text("Vol. $draft on AniList" + (t.total?.let { " of $it" } ?: ""), fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Btn("−", Modifier.size(48.dp)) { draft = (draft - 1).coerceAtLeast(0); save(draft) }
+            VolSlider(draft, max, { draft = it }, { save(draft) }, Modifier.weight(1f))
+            Btn("+", Modifier.size(48.dp)) { draft = (draft + 1).let { v -> t.total?.let { v.coerceAtMost(it) } ?: v }; save(draft) }
+        }
+        Text("Saves when you let go", color = Look.quiet, fontSize = 12.sp)
+        if (pace != null) PaceSection(e, pace, changeCadence)
+    }
+}
+
+@Composable
+private fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit) {
+    val all by pace.engine.all.collectAsState()
+    val now by pace.engine.now.collectAsState()
+    val s = all[e.mediaId] ?: PaceState()
+    val c = s.cadence
+    val locked = s.locked(now)
+    val usable = c?.ready == true && !locked
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Caps("Pace")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Magazine pace", fontWeight = FontWeight.Bold)
+                if (c == null) Text("Not set · Set it", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp)
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(listOfNotNull(c.speed.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
+                    if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Toggle(s.on, Modifier.alpha(if (usable) 1f else 0.4f)) { if (usable) pace.engine.toggle(e.mediaId, it) }
+        }
+        val status = when {
+            s.complete -> "Complete: pace off"
+            c != null && !c.ready -> "Set next release"
+            locked -> "Paused until ${PaceLogic.until(java.time.Instant.ofEpochMilli(s.lockUntil).atZone(java.time.ZoneId.systemDefault()))}"
+            s.on -> "Open · next chapter after you press +1"
+            else -> null
+        }
+        status?.let { Text(it) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CadenceDialog(old: Cadence?, apply: (Cadence) -> Unit, close: () -> Unit) {
+    var speed by remember { mutableStateOf(old?.speed ?: Speed.WEEKLY) }
+    var day by remember { mutableStateOf(old?.day ?: 1) }
+    var second by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
+    Overlay(close) {
+        Column(Modifier.widthIn(max = 460.dp).background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            FlowRow { Speed.entries.forEach { sp -> Opt(sp.label, sp == speed) { speed = sp; day = day.coerceIn(1, if (sp == Speed.MONTHLY) 31 else 7) } } }
+            if (speed == Speed.MONTHLY) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("−", Modifier.size(48.dp)) { day = (day - 1).coerceAtLeast(1) }
+                Text("Day $day", fontWeight = FontWeight.Bold)
+                Btn("+", Modifier.size(48.dp)) { day = (day + 1).coerceAtMost(31) }
+            } else FlowRow { (1..7).forEach { d -> Opt(DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, Locale.ENGLISH), d == day) { day = d } } }
+            if (speed == Speed.BIWEEKLY) {
+                Text("Next release on", color = Look.quiet, fontSize = 13.sp)
+                FlowRow { listOf(first, first.plusDays(7)).forEachIndexed { i, d -> Opt(d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)), second == (i == 1)) { second = i == 1 } } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("Save", Modifier.weight(1f), primary = true) { apply(PaceLogic.cadenceFor(old, speed, day, second, today)); close() }
+                Btn("Cancel", Modifier.weight(1f), onClick = close)
+            }
+        }
+    }
+}
