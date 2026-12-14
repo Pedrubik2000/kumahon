@@ -42,10 +42,10 @@ class PcTitle(val entry: AniListLibraryEntry?, val series: Series?, val place: P
         return series?.volumes?.filter { it !in tiled }.orEmpty()
     }
 
-    fun cells(): List<Cell> {
+    fun cells(onSources: Int = 0): List<Cell> {
         val files = HashMap<Int, File>()
         series?.volumes?.forEachIndexed { i, f -> numbers[i].takeIf { it >= 1 && it % 1.0 == 0.0 }?.let { files.putIfAbsent(it.toInt(), f) } }
-        val count = maxOf(total ?: 0, files.keys.maxOrNull() ?: 0)
+        val count = maxOf(total ?: onSources, files.keys.maxOrNull() ?: 0)
         return (1..count).map { n ->
             val f = files[n]
             Cell(n, if (n <= read) Tile.READ else if (f != null) Tile.HERE else Tile.MISSING, f)

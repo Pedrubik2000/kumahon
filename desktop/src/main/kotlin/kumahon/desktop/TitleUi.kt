@@ -38,6 +38,7 @@ import chimahon.anilist.PaceLogic
 import chimahon.anilist.PaceState
 import chimahon.anilist.Speed
 import kotlinx.coroutines.delay
+import eu.kanade.tachiyomi.data.coverage.Coverage
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -51,7 +52,9 @@ fun pretty(s: String?): String? = s?.lowercase()?.replace('_', ' ')?.replaceFirs
 @Composable
 fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, fetch: TitleFetch? = null, read: (Series, File) -> Unit) {
     val next = t.next()
-    val cells = t.cells()
+    val onSources = t.entry?.let { e -> fetch?.sources?.of(e.mediaId) }.orEmpty()
+        .filter { it.state == Coverage.State.FOUND }.maxOfOrNull { it.volumes.keys.maxOrNull() ?: 0 } ?: 0
+    val cells = t.cells(onSources)
     var cadence by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     var picked by remember(t.key) { mutableStateOf(emptySet<Int>()) }

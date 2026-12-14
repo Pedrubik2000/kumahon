@@ -53,6 +53,11 @@ class TitlesTest {
         assertEquals(3, PcTitle(null, series("A", 1, 3), null).cells().size)
     }
 
+    @Test fun cellsFollowSourcesOnlyWithoutAniListCount() {
+        assertEquals(21, PcTitle(entry(1, volumes = 0), series("A", 1), null).cells(21).size)
+        assertEquals(5, PcTitle(entry(1, volumes = 5), series("A", 1), null).cells(21).size)
+    }
+
     @Test fun volumesHereIgnoresNumbersPastTheTotal() {
         assertEquals(2, PcTitle(entry(1, volumes = 3), series("A", 1, 2, 153), null).here)
     }
