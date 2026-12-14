@@ -31,9 +31,10 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
         }
     }
 
-    @Synchronized fun setAnilistToken(token: String) {
-        write(values() ?: return, mapOf("anilist_token" to token))
+    @Synchronized fun setAnilistToken(token: String): Boolean {
+        write(values() ?: return false, mapOf("anilist_token" to token))
         loggedOut.delete()
+        return true
     }
 
     fun logOutHere() { loggedOut.writeText("1") }

@@ -110,7 +110,7 @@ class LibraryModel(
         } catch (e: Exception) {
             return "AniList did not accept that code. Copy it again, whole."
         }
-        settings.setAnilistToken(t)
+        if (!settings.setAnilistToken(t)) return "Could not save the login: this PC's kumahon settings file is unreadable."
         token = t
         user = name
         refresh()
@@ -144,11 +144,12 @@ class LibraryModel(
 
     private suspend fun resync(id: Long) {
         val v = try { client.volumeEntry(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return
+        if (synchronized(want) { id in want }) return
         change(id) { it.copy(status = v.status.ifEmpty { it.status }, progressVolumes = v.volumes) }
     }
 
     fun reload(id: Long) {
-        scope.launch(Dispatchers.IO) { if (synchronized(want) { id !in want }) io.withLock { resync(id) } }
+        scope.launch(Dispatchers.IO) { io.withLock { resync(id) } }
     }
 
     fun setVolumes(id: Long, volumes: Int) {
@@ -156,23 +157,25 @@ class LibraryModel(
         val start = synchronized(want) { (id !in want).also { want[id] = volumes } }
         if (!start) return
         scope.launch(Dispatchers.IO) {
-            try {
-                while (true) {
-                    delay(debounceMs)
-                    val v = synchronized(want) { want[id] } ?: break
-                    try {
-                        io.withLock { client.saveVolumes(id, v, null, null) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
+            while (true) {
+                delay(debounceMs)
+                val v = synchronized(want) { want[id] } ?: break
+                val ok = try {
+                    io.withLock { client.saveVolumes(id, v, null, null) }
+                    true
+                } catch (e: CancellationException) {
+                    synchronized(want) { want.remove(id) }
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                if (synchronized(want) { (want[id] == v).also { if (it) want.remove(id) } }) {
+                    if (!ok) {
                         message = "Could not save to AniList"
                         io.withLock { resync(id) }
-                        break
                     }
-                    if (synchronized(want) { (want[id] == v).also { if (it) want.remove(id) } }) break
+                    break
                 }
-            } finally {
-                synchronized(want) { want.remove(id) }
             }
         }
     }
