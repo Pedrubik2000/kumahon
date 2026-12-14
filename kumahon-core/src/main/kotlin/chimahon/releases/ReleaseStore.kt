@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
@@ -157,6 +158,7 @@ class ReleaseStore(private val file: File, private val log: (String) -> Unit = {
         }
     }
 
+    @Volatile private var blocked = false
     private var state = load()
 
     /** The file's state, or empty (a file that does not parse is moved aside). */
@@ -168,6 +170,7 @@ class ReleaseStore(private val file: File, private val log: (String) -> Unit = {
             val bad = File(file.absoluteFile.parentFile, file.name + ".bad-" + System.currentTimeMillis())
             val moved = runCatching { file.renameTo(bad) }.getOrDefault(false)
             log("releases: ${file.name} unreadable ($e); ${if (moved) "kept as ${bad.name}" else "COULD NOT be moved aside"}, starting empty")
+            if (!moved) blocked = true
             return ReleaseState()
         }
     }
@@ -181,6 +184,7 @@ class ReleaseStore(private val file: File, private val log: (String) -> Unit = {
      */
     fun update(change: (ReleaseState) -> ReleaseState): ReleaseState = synchronized(LOCK) {
         val next = change(load())
+        if (blocked) throw IOException("${file.name} is unreadable and could not be set aside: not written over")
         file.absoluteFile.parentFile?.mkdirs()
         val tmp = File(file.absoluteFile.parentFile, file.name + ".tmp")
         FileOutputStream(tmp).use { it.write(toJson(next).toString().toByteArray(Charsets.UTF_8)); it.fd.sync() }

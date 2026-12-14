@@ -40,6 +40,14 @@ object AutoFetchPlan {
         }
     }
 
+    fun autoOn(s: WatchedSeries?, rows: List<VolumeRow> = emptyList()): Boolean {
+        if (s == null || s.status == WatchStatus.PLAN) return false
+        s.autoFetch?.let { return it }
+        if (s.lastKnownVol <= 0) return false
+        val newest = rows.filter { it.anilistId == s.anilistId }.maxOfOrNull { it.vol } ?: return true
+        return eu.kanade.tachiyomi.data.releases.WatchList.behind(s.lastKnownVol, newest) == 0
+    }
+
     fun fetchedToday(s: ReleaseState, today: LocalDate): Int = if (s.fetchDay == today) s.fetchCount else 0
 
     /** The candidates to queue now, in order, within the day's cap; none off Wi-Fi or without room. [freeBytes] < 0 = unknown = none. */

@@ -18,19 +18,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import chimahon.releases.BooksOrJp
+import chimahon.releases.ReleaseRun
 import chimahon.releases.HttpStatusException
 import chimahon.releases.KodanshaCalendar
 import chimahon.releases.Listing
 import chimahon.releases.NdlBackoff
-import chimahon.releases.NdlSearch
-import chimahon.releases.ReleaseEngine
-import chimahon.releases.ReleaseEvent
 import chimahon.releases.ReleaseHttp
 import chimahon.releases.ReleaseStore
-import chimahon.releases.VolumeMatcher
 import chimahon.releases.VolumeRow
-import chimahon.releases.WatchStatus
 import chimahon.releases.WatchedSeries
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.coverage.Coverage
@@ -153,17 +148,8 @@ class ReleasesWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val listings = collect(chunk.filter { it.anilistId in listIds }, today, http, kodansha, ndlBackoff)
             val coverage = coverage(chunk.filter { it.anilistId in covIds }, rowsBefore, today)
             val ids = chunk.mapTo(mutableSetOf()) { it.anilistId }
-            store.update { cur ->
-                // rebuilt from the file's own series: an override edited meanwhile is kept
-                val watch = WatchList.build(entries, localMax, cur.series)
-                val r = ReleaseEngine().run(now, cur.copy(series = watch.filter { it.anilistId in ids && it.watching != false }), listings, coverage, local, read)
-                events += r.events.size
-                r.events.forEach {
-                    Log.i(TAG, "event ${it.kind} id=${it.anilistId} vol=${it.vol} source=${it.source} old=${it.oldDate} new=${it.newDate}")
-                }
-                // rows of titles no longer watched (Plan to read before phase 5, finished, dropped) go with them
-                val watchedIds = watch.mapTo(hashSetOf()) { it.anilistId }
-                r.state.copy(series = watch, rows = r.state.rows.filter { it.anilistId in watchedIds }, pendingEvents = (cur.pendingEvents + r.events).takeLast(MAX_PENDING))
+            events += ReleaseRun.applyChunk(store, now, entries, localMax, ids, listings, coverage, local, read) {
+                Log.i(TAG, "event ${it.kind} id=${it.anilistId} vol=${it.vol} source=${it.source} old=${it.oldDate} new=${it.newDate}")
             }
             listed += listings.size
             covered += coverage.size
@@ -174,48 +160,8 @@ class ReleasesWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return null
     }
 
-    /** books.or.jp per series (NDL when it failed or matched nothing), Kodansha's calendar (one fetch per month per chunk of the run). Soft failures. */
-    private suspend fun collect(series: List<WatchedSeries>, today: LocalDate, http: ReleaseHttp, kodansha: KodanshaCalendar, ndlBackoff: NdlBackoff): Map<Long, List<Listing>> {
-        if (series.isEmpty()) return emptyMap()
-        val books = BooksOrJp(http)
-        val ndl = NdlSearch(http)
-        val out = LinkedHashMap<Long, List<Listing>>()
-        for (s in series) {
-            val all = mutableListOf<Listing>()
-            var booksOk = false
-            try {
-                all += books.listings(s.jpTitle, today, s.lastKnownVol)
-                booksOk = VolumeMatcher.match(s.jpTitle, s.lastKnownVol, all, s.publisher).isNotEmpty()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "books.or.jp failed for ${s.anilistId}: $e")
-            }
-            delay(PAUSE_MS)
-            try {
-                all += kodansha.listings(s.jpTitle, today, s.lastKnownVol)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "kodansha failed: $e")
-            }
-            if (!booksOk && !ndlBackoff.tripped) {
-                try {
-                    all += ndl.listings(s.jpTitle, today, s.lastKnownVol)
-                    ndlBackoff.succeeded()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "ndl failed for ${s.anilistId}: $e")
-                    ndlBackoff.failed(e)
-                    if (ndlBackoff.tripped) Log.w(TAG, "ndl throttled twice in a row: not asked again this run")
-                }
-                delay(PAUSE_MS)
-            }
-            out[s.anilistId] = all
-        }
-        return out
-    }
+    private suspend fun collect(series: List<WatchedSeries>, today: LocalDate, http: ReleaseHttp, kodansha: KodanshaCalendar, ndlBackoff: NdlBackoff): Map<Long, List<Listing>> =
+        ReleaseRun.collect(series, today, http, kodansha, ndlBackoff, { delay(PAUSE_MS) }) { Log.w(TAG, it) }
 
     /** Sequential, each title's own cache (24 h) first: a passed date forces a fresh read, the "No date" lane does not. */
     private suspend fun coverage(series: List<WatchedSeries>, rows: List<VolumeRow>, today: LocalDate): Map<Long, Map<Int, String>> {
@@ -290,7 +236,6 @@ class ReleasesWorker(context: Context, params: WorkerParameters) : CoroutineWork
         private const val PAUSE_MS = 1_000L // between two series (requests to the sources)
         private const val CHUNK = 8 // series per save of a run
         private const val ID_PROGRESS = -1901 // the foreground notification of weekly / Check now runs
-        private const val MAX_PENDING = 200
 
         private val JST = ZoneId.of("Asia/Tokyo")
         private val lock = Mutex() // one run at a time (a Check now during the daily run waits)

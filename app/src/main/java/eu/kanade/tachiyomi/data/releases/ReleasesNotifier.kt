@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import chimahon.releases.AutoFetchPlan
 import chimahon.releases.EventKind
 import chimahon.releases.ReleaseEvent
 import chimahon.releases.VolState
@@ -78,13 +79,7 @@ object ReleasesPlan {
      * choice; none (null): on only while he is on the latest volume, i.e. [WatchList.behind] is 0 for the title's one row (its newest
      * volume): he has everything up to newest-1. No known place ([WatchedSeries.lastKnownVol] 0): off. No row yet: on (nothing to fetch).
      */
-    fun autoFetchOn(s: WatchedSeries?, rows: List<VolumeRow> = emptyList()): Boolean {
-        if (s == null || s.status == WatchStatus.PLAN) return false
-        s.autoFetch?.let { return it }
-        if (s.lastKnownVol <= 0) return false
-        val newest = rows.filter { it.anilistId == s.anilistId }.maxOfOrNull { it.vol } ?: return true
-        return WatchList.behind(s.lastKnownVol, newest) == 0
-    }
+    fun autoFetchOn(s: WatchedSeries?, rows: List<VolumeRow> = emptyList()): Boolean = AutoFetchPlan.autoOn(s, rows)
 
     /** Stable per volume and kind: a re-post replaces. */
     fun notificationId(e: ReleaseEvent): Int = ("${e.anilistId}:${e.vol}:${e.kind}").hashCode()
