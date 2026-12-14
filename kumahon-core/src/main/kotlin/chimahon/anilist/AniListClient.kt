@@ -275,6 +275,22 @@ class AniListClient(
         buildJsonObject { putJsonArray("ids") { add(mediaId) } },
     )
 
+    suspend fun listStatusOf(mediaId: Long): String = rawQuery(
+        $$"""
+        |query ($id: Int) { Media(id: $id, type: MANGA) { id mediaListEntry { status } } }
+        |
+        """.trimMargin(),
+        buildJsonObject { put("id", mediaId) },
+    )
+
+    suspend fun mangaDetails(mediaId: Long): String = rawQuery(
+        $$"""
+        |query ($id: Int) { Media(id: $id, type: MANGA) { $$DISCOVER_MEDIA description(asHtml: false) countryOfOrigin } }
+        |
+        """.trimMargin(),
+        buildJsonObject { put("id", mediaId) },
+    )
+
     suspend fun savePlanning(mediaId: Long) {
         rawQuery(
             $$"""

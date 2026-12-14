@@ -76,7 +76,36 @@ class BrowsePage(val entries: List<AniListLibraryEntry>, val hasNext: Boolean, v
 
 class RecPair(val from: Long, val rating: Int, val entry: AniListLibraryEntry, val country: String?, val adult: Boolean?)
 
+object PlanningRule {
+    fun mayWrite(currentStatus: String?): Boolean = currentStatus.isNullOrEmpty()
+}
+
+class SyncLru<K, V>(private val max: Int) {
+    private val map = object : LinkedHashMap<K, V>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
+    }
+
+    fun get(key: K): V? = synchronized(map) { map[key] }
+
+    fun put(key: K, value: V) { synchronized(map) { map[key] = value } }
+
+    fun clear() { synchronized(map) { map.clear() } }
+
+    val size: Int get() = synchronized(map) { map.size }
+}
+
+class MangaDetails(val entry: AniListLibraryEntry, val description: String?)
+
 object DiscoverParse {
+    fun parseListStatus(body: String): String? =
+        json.decodeFromString<DResponse>(body).data.media?.mediaListEntry?.status
+
+    fun parseDetails(body: String): MangaDetails? =
+        json.decodeFromString<DResponse>(body).data.media?.let { MangaDetails(it.toEntry(), plain(it.description)) }
+
+    fun plain(html: String?): String? = html?.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        ?.replace(Regex("<[^>]+>"), "")?.replace("&amp;", "&")?.replace("&quot;", "\"")?.replace("&#039;", "'")?.trim()?.ifEmpty { null }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun parseBrowse(body: String): BrowsePage {
@@ -128,6 +157,7 @@ private class DResponse(val data: DData)
 private class DData(
     @SerialName("Page") val page: DPage? = null,
     @SerialName("Viewer") val viewer: DViewer? = null,
+    @SerialName("Media") val media: DMedia? = null,
 )
 
 @Serializable
@@ -144,7 +174,7 @@ private class DOptions(val displayAdultContent: Boolean? = null)
 
 @Serializable
 private class DMedia(
-    val id: Long,
+    val id: Long = 0,
     val title: DTitle? = null,
     val coverImage: DCover? = null,
     val bannerImage: String? = null,
@@ -158,6 +188,7 @@ private class DMedia(
     val popularity: Int? = null,
     val startDate: DDate? = null,
     val isAdult: Boolean? = null,
+    val description: String? = null,
     val countryOfOrigin: String? = null,
     val mediaListEntry: DListEntry? = null,
     val recommendations: DRecs? = null,

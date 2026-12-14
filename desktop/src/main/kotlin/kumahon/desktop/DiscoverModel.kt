@@ -8,6 +8,9 @@ import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseFilters
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseState
 import eu.kanade.tachiyomi.ui.glass.discover.DiscoverParse
+import eu.kanade.tachiyomi.ui.glass.discover.MangaDetails
+import eu.kanade.tachiyomi.ui.glass.discover.PlanningRule
+import eu.kanade.tachiyomi.ui.glass.discover.SyncLru
 import eu.kanade.tachiyomi.ui.glass.discover.Duel
 import eu.kanade.tachiyomi.ui.glass.discover.MyList
 import eu.kanade.tachiyomi.ui.glass.discover.NextVolumeRanking
@@ -20,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
@@ -31,9 +35,12 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
     private var recsAsked = false
     private var adultAllowed: Boolean? = null
     private var browseJob: Job? = null
-    private val cache = HashMap<BrowseFilters, BrowseState>()
+    private val cache = SyncLru<BrowseFilters, BrowseState>(CACHED_FILTERS)
+    private var pageJob: Job? = null
 
     var error by mutableStateOf<String?>(null)
+        private set
+    var note by mutableStateOf<String?>(null)
         private set
     var pickId by mutableStateOf<Long?>(null)
         private set
@@ -115,9 +122,10 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
     fun changeFilters(f: BrowseFilters) {
         filters = f
         browseJob?.cancel()
+        pageJob?.cancel()
         browseJob = scope.launch(Dispatchers.IO) {
             delay(debounceMs)
-            cache[f]?.let { browse = it; return@launch }
+            cache.get(f)?.let { browse = it; return@launch }
             browse = BrowseState(f, loading = true)
             loadPage(f, 1)
         }
@@ -131,7 +139,7 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
         val b = browse
         if (b.loading || !b.hasNext || b.page == 0 || b.page >= MAX_PAGES) return
         browse = b.copy(loading = true)
-        browseJob = scope.launch(Dispatchers.IO) { loadPage(b.filters, b.page + 1) }
+        pageJob = scope.launch(Dispatchers.IO) { loadPage(b.filters, b.page + 1) }
     }
 
     private suspend fun loadPage(f: BrowseFilters, page: Int) {
@@ -147,7 +155,7 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
         result.onSuccess { p ->
             adultAllowed = p.adultAllowed ?: adultAllowed
             val mine = lib.entries.associate { it.mediaId to it.status }
-            val now = p.entries.map { it.copy(status = mine[it.mediaId] ?: "") }
+            val now = p.entries.map { it.copy(status = mine[it.mediaId] ?: it.status) }
             val got = when (f.myList) {
                 MyList.ONLY_PLANNING -> now.filter { it.status == "PLANNING" }
                 MyList.HIDE -> now.filter { it.status.isEmpty() }
@@ -155,7 +163,7 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
             }
             val s = cur.copy(entries = (cur.entries + got).distinctBy { it.mediaId }, page = page, hasNext = p.hasNext, loading = false)
             browse = s
-            cache[f] = s
+            cache.put(f, s)
             error = null
         }.onFailure {
             browse = cur.copy(page = maxOf(cur.page, 1), hasNext = false, loading = false)
@@ -166,11 +174,21 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
     fun addPlanning(entry: AniListLibraryEntry) {
         val id = entry.mediaId
         if (id in adding) return
+        note = null
         adding = adding + id
         scope.launch(Dispatchers.IO) {
             try {
+                val current = gate.withLock { DiscoverParse.parseListStatus(client.listStatusOf(id)) }
+                if (!PlanningRule.mayWrite(current)) {
+                    note = "Already on your list"
+                    browse = browse.copy(entries = browse.entries.map { if (it.mediaId == id) it.copy(status = current.orEmpty()) else it })
+                    cache.clear()
+                    lib.refresh()
+                    return@launch
+                }
                 gate.withLock { client.savePlanning(id) }
                 error = null
+                note = null
                 cache.clear()
                 browse = browse.copy(entries = browse.entries.map { if (it.mediaId == id) it.copy(status = "PLANNING") else it })
                 lib.refresh()
@@ -184,9 +202,19 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
         }
     }
 
+    suspend fun details(id: Long): MangaDetails? = try {
+        withContext(Dispatchers.IO) { DiscoverParse.parseDetails(gate.withLock { client.mangaDetails(id) }) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        error = e.message ?: e.javaClass.simpleName
+        null
+    }
+
     fun statusOf(id: Long): String = lib.entries.firstOrNull { it.mediaId == id }?.status.orEmpty()
 
     companion object {
         const val MAX_PAGES = 20
+        const val CACHED_FILTERS = 20
     }
 }

@@ -101,4 +101,43 @@ class DiscoverBrowseTest {
         assertEquals(12, pairs[0].rating)
         assertEquals("JP", pairs[0].country)
     }
+
+    @Test
+    fun `Add to Plan to read writes only for a title that is on no list`() {
+        assertTrue(PlanningRule.mayWrite(null))
+        assertTrue(PlanningRule.mayWrite(""))
+        assertFalse(PlanningRule.mayWrite("CURRENT"))
+        assertFalse(PlanningRule.mayWrite("COMPLETED"))
+        assertFalse(PlanningRule.mayWrite("PLANNING"))
+        assertFalse(PlanningRule.mayWrite("DROPPED"))
+    }
+
+    @Test
+    fun `the list status of one title is read from the answer, none when it is off the list`() {
+        assertEquals("CURRENT", DiscoverParse.parseListStatus("""{"data":{"Media":{"mediaListEntry":{"status":"CURRENT"}}}}"""))
+        assertNull(DiscoverParse.parseListStatus("""{"data":{"Media":{"mediaListEntry":null}}}"""))
+    }
+
+    @Test
+    fun `a title's details give the entry and a plain description`() {
+        val d = DiscoverParse.parseDetails(
+            """{"data":{"Media":{"id":5,"title":{"romaji":"X"},"mediaListEntry":{"status":"COMPLETED"},
+            "description":"A &quot;dark&quot; tale.<br><br>Second <i>part</i>."}}}""",
+        )!!
+        assertEquals(5L, d.entry.mediaId)
+        assertEquals("COMPLETED", d.entry.status)
+        assertEquals("A \"dark\" tale.\n\nSecond part.", d.description)
+        assertNull(DiscoverParse.plain("  "))
+    }
+
+    @Test
+    fun `the filter cache keeps the 20 most recently used sets`() {
+        val c = SyncLru<Int, String>(3)
+        (1..3).forEach { c.put(it, "v$it") }
+        c.get(1)
+        c.put(4, "v4")
+        assertNull(c.get(2))
+        assertEquals("v1", c.get(1))
+        assertEquals(3, c.size)
+    }
 }

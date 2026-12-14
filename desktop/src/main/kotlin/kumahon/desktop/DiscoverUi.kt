@@ -42,6 +42,7 @@ import chimahon.anilist.AniListLibraryEntry
 import chimahon.anilist.Length
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseFilters
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseState
+import eu.kanade.tachiyomi.ui.glass.discover.MangaDetails
 import eu.kanade.tachiyomi.ui.glass.discover.MyList
 import eu.kanade.tachiyomi.ui.glass.discover.NextVolumeRanking
 import eu.kanade.tachiyomi.ui.glass.discover.Pick
@@ -81,6 +82,7 @@ fun DiscoverScreen(m: DiscoverModel, lib: LibraryModel, covers: CoverCache?, ope
                 Text("Discover", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 24.dp))
                 DiscoverTab.entries.forEach { t -> Opt(t.label, tab == t) { tab = t; if (t == DiscoverTab.DUEL && m.duel == null) m.startDuel() } }
             }
+            m.note?.let { Text(it, Modifier.padding(horizontal = 32.dp, vertical = 4.dp), color = Look.accent, fontSize = 13.sp) }
             m.error?.let { Text("AniList: $it", Modifier.padding(horizontal = 32.dp, vertical = 4.dp), color = Look.accent, fontSize = 13.sp) }
             if (!m.loggedIn) Text("Log in to AniList to get picks from your list and browse AniList.", Modifier.padding(32.dp), color = Look.quiet)
             else when (tab) {
@@ -231,7 +233,11 @@ private fun NearEnd(state: LazyGridState, count: Int, more: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OutsideTitleScreen(e: AniListLibraryEntry, m: DiscoverModel, covers: CoverCache?, back: () -> Unit) {
+fun OutsideTitleScreen(first: AniListLibraryEntry, m: DiscoverModel, covers: CoverCache?, back: () -> Unit) {
+    var details by remember(first.mediaId) { mutableStateOf<MangaDetails?>(null) }
+    LaunchedEffect(first.mediaId) { details = m.details(first.mediaId) }
+    val e = details?.entry ?: first
+    val description = details?.description
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(Modifier.clickable(onClick = back).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,6 +253,8 @@ fun OutsideTitleScreen(e: AniListLibraryEntry, m: DiscoverModel, covers: CoverCa
                     val tags = e.tags.filter { !it.spoiler && it.rank >= 60 }.map { it.name }.take(12)
                     if (tags.isNotEmpty()) Text(tags.joinToString(", "), color = Look.quiet, fontSize = 13.sp)
                     Row(Modifier.padding(top = 8.dp)) { AddButton(m, e) }
+                    m.note?.let { Text(it, color = Look.accent, fontSize = 13.sp) }
+                    description?.let { Text(it, fontSize = 15.sp, lineHeight = 22.sp) }
                 }
             }
         }
