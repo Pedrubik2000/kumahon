@@ -45,8 +45,8 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
     private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))
-    val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO))
-    val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) })
+    val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO), { t -> AniListClient(OkHttpClient(), { t }, "kumahon-desktop").getCurrentUser().third })
     val covers = CoverCache.http(File(dir, "covers"))
 
     fun importOld() {

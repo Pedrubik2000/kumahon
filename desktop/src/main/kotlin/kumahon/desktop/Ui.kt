@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private object K {
+internal object K {
     val page = Color(0xFF07090D)
     val panel = Color(0xFF14171D)
     val line = Color.White.copy(alpha = 0.18f)
@@ -98,7 +98,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
         Row(Modifier.fillMaxSize().background(K.page)) {
             Rail(tab, review.session.queue.size, dicts != null) { tab = it; titleKey = null }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                val shown = titleKey?.let { k -> lib?.titles()?.find { it.key == k } }
+                val shown = titleKey?.let { k -> lib?.titles()?.let { all -> all.find { it.key == k } ?: all.find { k.startsWith("dir:") && it.series?.name == k.removePrefix("dir:") } } }
                 if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library)) TitleScreen(shown, lib, covers, pace, { titleKey = null }) { s, v -> reading = s to v }
                 else when (tab) {
                     Tab.Home -> lib?.let { HomeScreen(it, covers, { tab = Tab.Settings }, { t -> titleKey = t.key }) { s, v -> reading = s to v } }
@@ -278,7 +278,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
                 scope.launch { try { syncNow() } finally { busy = false; status = line() } }
             }
         }
-        if (lib != null) AniListSettings(lib)
+        if (lib != null) AniListSettings(lib, Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp))
         if (outline != null) Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Outline boxes by word colour", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -303,7 +303,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
 }
 
 @Composable
-private fun PillButton(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun PillButton(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     Box(
         Modifier.height(44.dp).alpha(if (enabled) 1f else 0.4f).clip(shape)

@@ -52,6 +52,8 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
     val next = t.next()
     val cells = t.cells()
     var cadence by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    LaunchedEffect(t.entry?.mediaId, lib.token) { t.entry?.let { if (lib.token != null) lib.reload(it.mediaId) } }
     lib.message?.let { m -> LaunchedEffect(m) { delay(3000); if (lib.message == m) lib.message = null } }
     ProvideTextStyle(Look.base) {
         Box(Modifier.fillMaxSize().background(Look.page)) {
@@ -64,7 +66,7 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                     Cover(covers, t.entry?.cover, Modifier.size(200.dp, 290.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(t.name, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(pretty(t.entry?.format), pretty(t.entry?.mediaStatus), t.total?.let { "$it volumes" }).joinToString(" · "), color = Look.quiet)
+                        Text(listOfNotNull(pretty(t.entry?.format), pretty(t.entry?.mediaStatus), t.total?.let { plural(it, "volume") }).joinToString(" · "), color = Look.quiet)
                         if (next?.file != null && t.series != null) {
                             val p = t.place?.takeIf { it.volume == next.number.toDouble() }
                             Row(Modifier.padding(top = 8.dp)) {
@@ -72,20 +74,28 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                             }
                         }
                         val e = t.entry
-                        if (e == null) Text("This folder isn't linked to an AniList title yet. Link it in Library, under On this PC.", color = Look.quiet)
-                        else if (lib.token != null) AniListPanel(t, e, lib, pace) { cadence = true }
+                        if (e == null) {
+                            Text("This folder isn't linked to an AniList title yet.", color = Look.quiet)
+                            if (t.series != null) Row { Btn("Link to AniList") { linking = true } }
+                        } else if (lib.token != null) AniListPanel(t, e, lib, pace) { cadence = true }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${cells.size} volumes", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(plural(cells.size, "volume"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${t.here} on this PC", color = Look.quiet)
                     Legend()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cells.forEach { c -> VolumeTile(c) { if (t.series != null && c.file != null) read(t.series, c.file) } }
                     }
+                    val others = t.others()
+                    if (others.isNotEmpty() && t.series != null) {
+                        Text("Other files", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                        others.forEach { f -> Text(volumeLabel(f), Modifier.fillMaxWidth().clickable { read(t.series, f) }.padding(vertical = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                 }
             }
             lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
+            if (linking && t.series != null) LinkDialog(lib, t.series) { linking = false }
             if (cadence && t.entry != null && pace != null) {
                 val c = pace.engine.of(t.entry.mediaId).cadence
                 CadenceDialog(c, { pace.engine.setCadence(t.entry.mediaId, it) }) { cadence = false }
@@ -107,14 +117,14 @@ private fun Legend() = Row(horizontalArrangement = Arrangement.spacedBy(20.dp), 
 private fun tileColor(t: Tile) = when (t) {
     Tile.READ -> Look.accent
     Tile.HERE -> Look.soft
-    Tile.MISSING -> Look.raised
+    Tile.MISSING -> Look.panel
 }
 
 @Composable
 private fun VolumeTile(c: Cell, open: () -> Unit) {
-    val ink = if (c.state == Tile.READ) Look.page else if (c.state == Tile.HERE) Look.text else Look.quiet
+    val ink = if (c.state == Tile.READ) Look.page else if (c.state == Tile.HERE) Look.text else Look.quiet.copy(alpha = 0.5f)
     Box(
-        Modifier.size(72.dp).alpha(if (c.state == Tile.MISSING) 0.6f else 1f).background(tileColor(c.state)).clickable(enabled = c.file != null, onClick = open),
+        Modifier.size(72.dp).background(tileColor(c.state)).clickable(enabled = c.file != null, onClick = open),
         contentAlignment = Alignment.Center,
     ) { Text("${c.number}", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
 }
@@ -124,10 +134,10 @@ private fun VolumeTile(c: Cell, open: () -> Unit) {
 private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, pace: PcPace?, changeCadence: () -> Unit) {
     var draft by remember(e.mediaId, e.progressVolumes) { mutableStateOf(e.progressVolumes) }
     val max = t.total ?: maxOf(t.cells().size, e.progressVolumes + 1, 1)
-    fun save(v: Int) { if (v != e.progressVolumes) lib.setVolumes(e, v) }
+    fun save(v: Int) { if (v != e.progressVolumes) lib.setVolumes(e.mediaId, v) }
     Column(Modifier.fillMaxWidth().background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Caps("AniList")
-        FlowRow { Shelf.entries.drop(1).forEach { s -> Opt(s.label, e.status in s.statuses) { if (e.status !in s.statuses) lib.setStatus(e, s.statuses.first()) } } }
+        FlowRow { Shelf.entries.drop(1).forEach { s -> Opt(s.label, e.status in s.statuses) { if (e.status !in s.statuses) lib.setStatus(e.mediaId, s.statuses.first()) } } }
         Text("Vol. $draft on AniList" + (t.total?.let { " of $it" } ?: ""), fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn("−", Modifier.size(48.dp)) { draft = (draft - 1).coerceAtLeast(0); save(draft) }

@@ -132,7 +132,7 @@ class VolumeOutbox(file: File, private val send: suspend (Long, Int) -> Unit) {
 
 class PaceLink(val pace: PcPace, val mediaId: Long, val volume: Int?)
 
-class PcPace(dir: File, private val client: AniListClient, private val token: () -> String?, private val mediaOf: (String) -> Long?, private val scope: CoroutineScope) {
+class PcPace(dir: File, private val client: AniListClient, private val token: () -> String?, private val mediaOf: (String) -> Long?, private val scope: CoroutineScope, private val sent: (Long, Int) -> Unit = { _, _ -> }) {
     val progress = mutableStateMapOf<Long, Int>()
 
     private val remote = object : PaceRemote {
@@ -151,7 +151,7 @@ class PcPace(dir: File, private val client: AniListClient, private val token: ()
 
     val engine = PaceEngine(scope, PaceFile(File(dir, "pace.json")), remote)
 
-    val outbox = VolumeOutbox(File(dir, "volumes-pending.json")) { id, v -> VolumeProgress.send(client, id, v) }
+    val outbox = VolumeOutbox(File(dir, "volumes-pending.json")) { id, v -> VolumeProgress.send(client, id, v); sent(id, v) }
 
     fun link(series: String, volume: String): PaceLink? {
         val id = mediaOf(series)?.takeIf { token() != null } ?: return null

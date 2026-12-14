@@ -54,6 +54,18 @@ class DesktopSettingsTest {
         assertNull(s.anilistToken)
     }
 
+    @Test fun loggingOutOnlyHidesTheTokenHereAndDoesNotSyncADeletion(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        s.take(answer("shared.anilist_token" to entry("tok", 5)))
+        s.logOutHere()
+        assertNull(s.anilistToken)
+        val req = JSONObject()
+        s.put(req)
+        assertEquals("tok", s.values()!!["anilist_token"])
+        s.setAnilistToken("fresh")
+        assertEquals("fresh", s.anilistToken)
+    }
+
     @Test fun whatWasReceivedGoesBackOutUnchanged(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         s.take(answer("shared.rd_token" to entry("rd", 5)))
@@ -79,6 +91,18 @@ class DesktopSettingsTest {
         assertEquals(listOf("Hanako", "Unknown"), asked)
         assertEquals(0, filler.fill(listOf("Mine", "Hanako", "Unknown")))
         assertEquals(2, asked.size)
+    }
+
+    @Test fun aHandLinkMadeWhileSearchingIsKept(): Unit = runBlocking {
+        val links = File(dir, "links.json")
+        val filler = LinkFiller(links, SeriesLinker { q ->
+            linkSeries(links, "A", 77)
+            listOf(SeriesLinker.Found(5, listOf(q)))
+        })
+        filler.fill(listOf("A", "B"))
+        val o = JSONObject(links.readText())
+        assertEquals(77L, o.getLong("A"))
+        assertEquals(5L, o.getLong("B"))
     }
 
     @Test fun aFailedSearchStopsAndIsTriedAgainNextTime(): Unit = runBlocking {

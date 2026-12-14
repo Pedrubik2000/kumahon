@@ -9,14 +9,16 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
-class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis) {
+class DesktopSettings(private val dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis) {
     private val file = File(dir, "settings.json")
     private val sync = KumahonSettings.sync(KumahonSettings.DESKTOP, File(dir, "settings-sync.json"), device, now)
 
     @Synchronized fun values(): Map<String, Any?>? = if (!file.exists()) emptyMap() else
         runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrNull()
 
-    val anilistToken: String? get() = values()?.get("anilist_token") as? String
+    private val loggedOut get() = File(dir, "anilist-logged-out")
+
+    val anilistToken: String? get() = if (loggedOut.exists()) null else values()?.get("anilist_token") as? String
     val realDebridToken: String? get() = values()?.get("rd_token") as? String
 
     @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it)) } }
@@ -29,9 +31,12 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
         }
     }
 
-    @Synchronized fun setAnilistToken(token: String?) {
+    @Synchronized fun setAnilistToken(token: String) {
         write(values() ?: return, mapOf("anilist_token" to token))
+        loggedOut.delete()
     }
+
+    fun logOutHere() { loggedOut.writeText("1") }
 
     private fun write(have: Map<String, Any?>, changes: Map<String, Any?>) {
         val o = JSONObject(have)
@@ -42,13 +47,15 @@ class DesktopSettings(dir: File, device: () -> String, now: () -> Long = System:
     }
 }
 
+private val linksLock = Any()
+
 fun saveLinks(links: File, have: JSONObject) {
     val part = File(links.path + ".part")
     part.writeText(have.toString())
     Files.move(part.toPath(), links.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
 }
 
-fun linkSeries(links: File, series: String, mediaId: Long) {
+fun linkSeries(links: File, series: String, mediaId: Long) = synchronized(linksLock) {
     val have = runCatching { JSONObject(links.readText()) }.getOrDefault(JSONObject())
     saveLinks(links, have.put(series, mediaId))
 }
@@ -60,15 +67,20 @@ class LinkFiller(private val links: File, private val linker: SeriesLinker) {
     suspend fun fill(series: List<String>): Int {
         if (!busy.compareAndSet(false, true)) return 0
         try {
-            val have = runCatching { JSONObject(links.readText()) }.getOrDefault(JSONObject())
-            var added = 0
-            for (s in series.filter { have.optLong(it) <= 0 && it !in tried }) {
+            val before = runCatching { JSONObject(links.readText()) }.getOrDefault(JSONObject())
+            val found = LinkedHashMap<String, Long>()
+            for (s in series.filter { before.optLong(it) <= 0 && it !in tried }) {
                 val id = try { linker.idFor(s) } catch (e: Exception) { break }
                 tried += s
-                if (id != null) { have.put(s, id); added++ }
+                if (id != null) found[s] = id
             }
-            if (added > 0) saveLinks(links, have)
-            return added
+            return synchronized(linksLock) {
+                val have = runCatching { JSONObject(links.readText()) }.getOrDefault(JSONObject())
+                val fresh = found.filterKeys { have.optLong(it) <= 0 }
+                fresh.forEach { (k, v) -> have.put(k, v) }
+                if (fresh.isNotEmpty()) saveLinks(links, have)
+                fresh.size
+            }
         } finally {
             busy.set(false)
         }

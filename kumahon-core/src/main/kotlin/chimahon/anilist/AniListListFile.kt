@@ -11,7 +11,7 @@ data class SavedList(val refreshedAt: Long = 0, val entries: List<AniListLibrary
 class AniListListFile(private val file: File) {
     fun load(): SavedList = runCatching { json.decodeFromString<SavedList>(file.readText()) }.getOrDefault(SavedList())
 
-    fun save(refreshedAt: Long, list: List<AniListLibraryEntry>) {
+    fun save(refreshedAt: Long, list: List<AniListLibraryEntry>) = synchronized(lock) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(json.encodeToString(SavedList(refreshedAt, list)))
@@ -20,5 +20,6 @@ class AniListListFile(private val file: File) {
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+        val lock = Any()
     }
 }

@@ -35,7 +35,7 @@ fun heroLine(t: PcTitle, next: Cell?): String {
     val place = t.place?.takeIf { p -> next != null && p.volume == next.number.toDouble() }
     return listOfNotNull(
         next?.let { if (place != null) "Vol. ${it.number} · page ${place.page + 1}" else "Vol. ${it.number}" },
-        t.total?.let { "${t.read.coerceAtMost(it)} of $it volumes read" },
+        t.total?.let { "${t.read.coerceAtMost(it)} of ${plural(it, "volume")} read" },
     ).joinToString(" · ")
 }
 

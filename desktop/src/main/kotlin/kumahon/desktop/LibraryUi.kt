@@ -73,14 +73,14 @@ fun LibraryScreen(lib: LibraryModel, covers: CoverCache?, openTitle: (PcTitle) -
             Column(Modifier.weight(1f).fillMaxHeight().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Text("Library", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                    Field(f.query, "Search my ${all.size} titles", Modifier.weight(1f)) { f = Filters(f.status, f.pc, f.genres, f.length, it) }
-                    Text("${shown.size} titles", color = Look.quiet)
+                    Field(f.query, "Search my ${plural(all.size, "title")}", Modifier.weight(1f)) { f = Filters(f.status, f.pc, f.genres, f.length, it) }
+                    Text(plural(shown.size, "title"), color = Look.quiet)
                 }
                 if (all.isEmpty()) Text(if (lib.refreshing) "Refreshing…" else "Your AniList list isn't here yet: log in to AniList, then refresh. Folders in the library folder show here once they are on this PC.", color = Look.quiet)
                 LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     items(shown, key = { it.key }) { t ->
                         TitleCard(t, covers, below = {
-                            if (t.entry == null && lib.token != null && t.series != null) Text("Link to AniList", color = Look.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { linking = t.series })
+                            if (t.entry == null && t.series != null) Text("Link to AniList", color = Look.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { linking = t.series })
                         }) { openTitle(t) }
                     }
                 }
@@ -102,11 +102,12 @@ fun Field(value: String, placeholder: String, modifier: Modifier = Modifier, onC
     }
 
 @Composable
-private fun LinkDialog(lib: LibraryModel, series: Series, close: () -> Unit) {
+fun LinkDialog(lib: LibraryModel, series: Series, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(series.name) }
     var found by remember { mutableStateOf<List<SeriesLinker.Found>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
     fun search() = scope.launch {
         failed = false
         found = try { lib.search(text.trim()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed = true; null }
@@ -126,10 +127,11 @@ private fun LinkDialog(lib: LibraryModel, series: Series, close: () -> Unit) {
                 found!!.isEmpty() -> Text("Nothing found.", color = Look.quiet)
                 else -> Column(Modifier.verticalScroll(rememberScrollState()).widthIn(max = 520.dp)) {
                     found!!.forEach { r ->
-                        Text(r.titles.distinct().joinToString(" · "), Modifier.fillMaxWidth().clickable { lib.link(series.name, r.id); close() }.padding(vertical = 12.dp), maxLines = 2)
+                        Text(r.titles.distinct().joinToString(" · "), Modifier.fillMaxWidth().clickable { if (lib.entries.any { it.mediaId == r.id }) { lib.link(series.name, r.id); close() } else note = "That title isn't on your AniList list. Add it on AniList, refresh, then link it." }.padding(vertical = 12.dp), maxLines = 2)
                     }
                 }
             }
+            note?.let { Text(it, color = Look.accent) }
             Btn("Cancel", onClick = close)
         }
     }

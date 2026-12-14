@@ -26,7 +26,10 @@ class PlaceStore(private val file: File, private val links: File, private val no
 
     fun key(series: String): String? = SyncProtocol.itemKey(mediaId(series), series)
 
-    fun last(series: String): Place? = key(series)?.let { k -> synchronized(this) { mine[k] } }?.let {
+    @Volatile var version = 0
+        private set
+
+    fun last(series: String, links: Map<String, Long>): Place? = SyncProtocol.itemKey(links[series]?.takeIf { it > 0 }, series)?.let { k -> synchronized(this) { mine[k] } }?.let {
         Place(it.optDouble("vol", -1.0), it.optInt("page", 0), SyncProtocol.toMs(it.optLong("at")))
     }?.takeIf { it.volume >= 0 }
 
@@ -35,6 +38,7 @@ class PlaceStore(private val file: File, private val links: File, private val no
         val k = key(series)
         if (damaged != null || k == null || vol < 0 || page !in 0 until pages) return false
         mine[k] = SyncProtocol.readPlace(vol, page, pages, now())
+        version++
         val part = File(file.path + ".part")
         part.writeText(JSONObject(mine as Map<*, *>).toString())
         Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

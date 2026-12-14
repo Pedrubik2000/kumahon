@@ -314,7 +314,7 @@ class AniListClient(
         )
     }
 
-    suspend fun saveVolumes(mediaId: Long, volumes: Int, status: String?, startedAt: Long?) {
+    suspend fun saveVolumes(mediaId: Long, volumes: Int?, status: String?, startedAt: Long?) {
         rawQuery(
             $$"""
             |mutation ($id: Int, $volumes: Int, $status: MediaListStatus, $started: FuzzyDateInput) {
@@ -324,7 +324,7 @@ class AniListClient(
             """.trimMargin(),
             buildJsonObject {
                 put("id", mediaId)
-                put("volumes", volumes)
+                volumes?.let { put("volumes", it) }
                 status?.let { put("status", it) }
                 startedAt?.let { put("started", createDate(it)) }
             },

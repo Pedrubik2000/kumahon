@@ -22,6 +22,26 @@ class TitlesTest {
         assertNull(titles[1].series)
     }
 
+    @Test fun foldersLinkedToTheSameTitleMergeAndKeepEveryFile() {
+        val titles = Titles.build(listOf(entry(1, volumes = 3)), listOf(series("A", 1, 2), series("A extra", 2, 3)), mapOf("A" to 1L, "A extra" to 1L)) { null }
+        assertEquals(1, titles.size)
+        assertEquals(4, titles[0].series!!.volumes.size)
+        assertEquals(listOf(true, true, true), titles[0].cells().map { it.file != null })
+        assertEquals(listOf("A extra/Vol. 02.cbz"), titles[0].others().map { it.invariantSeparatorsPath })
+    }
+
+    @Test fun otherFilesAreWhatNoTileOpens() {
+        val s = Series("A", listOf(File("A/Vol. 01.cbz"), File("A/Vol. 01 b.cbz"), File("A/Special.cbz")))
+        val t = PcTitle(entry(1, volumes = 2), s, null)
+        assertEquals(listOf("Vol. 01 b", "Special"), t.others().map { volumeLabel(it) })
+    }
+
+    @Test fun pluralsSayOneTitleOneVolume() {
+        assertEquals("1 title", plural(1, "title"))
+        assertEquals("0 volumes", plural(0, "volume"))
+        assertEquals("2 titles", plural(2, "title"))
+    }
+
     @Test fun cellsAreReadHereOrMissing() {
         val t = PcTitle(entry(1, read = 2, volumes = 5), series("A", 1, 3, 4), null)
         assertEquals(listOf(Tile.READ, Tile.READ, Tile.HERE, Tile.HERE, Tile.MISSING), t.cells().map { it.state })
@@ -42,7 +62,7 @@ class TitlesTest {
         val b = PcTitle(entry(2, "PLANNING", genres = listOf("Action", "Drama"), volumes = 20, native = "Other"), null, null)
         val c = PcTitle(null, series("Lone", 1), null)
         fun ids(f: Filters) = listOf(a, b, c).filter { Titles.matches(it, f) }.map { it.key }
-        assertEquals(listOf("al:1", "al:2"), ids(Filters()))
+        assertEquals(listOf("al:1", "al:2", "dir:Lone"), ids(Filters()))
         assertEquals(listOf("al:1"), ids(Filters(status = Shelf.READING)))
         assertEquals(listOf("al:1", "dir:Lone"), ids(Filters(pc = true)))
         assertEquals(listOf("al:2"), ids(Filters(genres = setOf("Action", "Drama"))))
@@ -85,10 +105,10 @@ class TitlesTest {
 
     @Test fun placeStoreRemembersLastReadHere(@TempDir dir: File) {
         val store = PlaceStore(File(dir, "places.json"), File(dir, "links.json")) { 5_000_000_000_000L }
-        assertNull(store.last("Frieren"))
+        assertNull(store.last("Frieren", emptyMap()))
         store.record("Frieren", "Vol. 03", 4, 100, null)
-        assertEquals(3.0, store.last("Frieren")!!.volume, 0.0)
-        assertEquals(4, store.last("Frieren")!!.page)
+        assertEquals(3.0, store.last("Frieren", emptyMap())!!.volume, 0.0)
+        assertEquals(4, store.last("Frieren", emptyMap())!!.page)
     }
 
     @Test fun coversAreFetchedOnceAndKeptOnDisk(@TempDir dir: File) {

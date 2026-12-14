@@ -9,7 +9,10 @@ import chimahon.anilist.AniListListFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -24,11 +27,16 @@ class LibraryModel(
     private val settings: DesktopSettings,
     private val places: PlaceStore,
     private val scope: CoroutineScope,
+    private val check: suspend (String) -> String,
     private val now: () -> Long = System::currentTimeMillis,
+    private val debounceMs: Long = 600,
 ) {
     private val file = AniListListFile(File(dir, "anilist/list.json"))
     private val linksFile = File(dir, "links.json")
     private val saved = file.load()
+    private val saveLock = Any()
+    private val io = Mutex()
+    private val want = HashMap<Long, Int>()
 
     var entries by mutableStateOf(saved.entries.filterNot { it.format == AniListLibraryEntry.NOVEL })
     var refreshedAt by mutableStateOf(saved.refreshedAt)
@@ -40,7 +48,17 @@ class LibraryModel(
     var user by mutableStateOf<String?>(null)
     var message by mutableStateOf<String?>(null)
 
-    fun titles(): List<PcTitle> = Titles.build(entries, series, links, places::last)
+    private var memo: List<PcTitle> = emptyList()
+    private var memoKey: Array<Any?> = arrayOfNulls(4)
+
+    fun titles(): List<PcTitle> {
+        val key = arrayOf<Any?>(entries, series, links, places.version)
+        if (memoKey[0] === key[0] && memoKey[1] === key[1] && memoKey[2] === key[2] && memoKey[3] == key[3]) return memo
+        val l = links
+        memo = Titles.build(entries, series, l) { places.last(it, l) }
+        memoKey = key
+        return memo
+    }
 
     fun scan() {
         series = listLibrary(root)
@@ -57,11 +75,11 @@ class LibraryModel(
                 if (token == null) return@launch
                 val (id, _, name) = client.getCurrentUser()
                 val list = AniListLibraryEntry.parseList(client.getMangaListCollection(id))
-                file.save(now(), list)
                 entries = list
                 refreshedAt = now()
                 user = name
                 offline = false
+                persist()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -73,18 +91,26 @@ class LibraryModel(
         }
     }
 
+    private fun persist() {
+        scope.launch(Dispatchers.IO) {
+            try {
+                synchronized(saveLock) { file.save(refreshedAt, entries) }
+            } catch (e: Exception) {
+                System.err.println("anilist list save: $e")
+            }
+        }
+    }
+
     suspend fun login(pasted: String): String? {
         val t = kumahub.anilist.AniListLogin.token(pasted) ?: return "That does not look like the code AniList shows."
-        val old = settings.anilistToken
-        settings.setAnilistToken(t)
         val name = try {
-            withContext(Dispatchers.IO) { client.getCurrentUser().third }
+            withContext(Dispatchers.IO) { check(t) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            settings.setAnilistToken(old)
             return "AniList did not accept that code. Copy it again, whole."
         }
+        settings.setAnilistToken(t)
         token = t
         user = name
         refresh()
@@ -92,7 +118,7 @@ class LibraryModel(
     }
 
     fun logout() {
-        settings.setAnilistToken(null)
+        settings.logOutHere()
         token = null
         user = null
     }
@@ -109,29 +135,58 @@ class LibraryModel(
 
     suspend fun search(text: String) = client.searchTitles(text)
 
-    private fun replace(entry: AniListLibraryEntry) {
-        entries = entries.map { if (it.mediaId == entry.mediaId) entry else it }
-        scope.launch(Dispatchers.IO) { runCatching { file.save(refreshedAt, entries) } }
+    private fun change(id: Long, f: (AniListLibraryEntry) -> AniListLibraryEntry) {
+        entries = entries.map { if (it.mediaId == id) f(it) else it }
+        persist()
     }
 
-    fun setVolumes(entry: AniListLibraryEntry, volumes: Int) = save(entry, entry.copy(progressVolumes = volumes)) {
-        client.saveVolumes(entry.mediaId, volumes, null, null)
+    fun raised(id: Long, volume: Int) = change(id) { it.copy(progressVolumes = maxOf(it.progressVolumes, volume)) }
+
+    private suspend fun resync(id: Long) {
+        val v = try { client.volumeEntry(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return
+        change(id) { it.copy(status = v.status.ifEmpty { it.status }, progressVolumes = v.volumes) }
     }
 
-    fun setStatus(entry: AniListLibraryEntry, status: String) = save(entry, entry.copy(status = status)) {
-        client.saveVolumes(entry.mediaId, entry.progressVolumes, status, null)
+    fun reload(id: Long) {
+        scope.launch(Dispatchers.IO) { if (synchronized(want) { id !in want }) io.withLock { resync(id) } }
     }
 
-    private fun save(old: AniListLibraryEntry, new: AniListLibraryEntry, send: suspend () -> Unit) {
-        replace(new)
+    fun setVolumes(id: Long, volumes: Int) {
+        change(id) { it.copy(progressVolumes = volumes) }
+        val start = synchronized(want) { (id !in want).also { want[id] = volumes } }
+        if (!start) return
         scope.launch(Dispatchers.IO) {
             try {
-                send()
+                while (true) {
+                    delay(debounceMs)
+                    val v = synchronized(want) { want[id] } ?: break
+                    try {
+                        io.withLock { client.saveVolumes(id, v, null, null) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = "Could not save to AniList"
+                        io.withLock { resync(id) }
+                        break
+                    }
+                    if (synchronized(want) { (want[id] == v).also { if (it) want.remove(id) } }) break
+                }
+            } finally {
+                synchronized(want) { want.remove(id) }
+            }
+        }
+    }
+
+    fun setStatus(id: Long, status: String) {
+        change(id) { it.copy(status = status) }
+        scope.launch(Dispatchers.IO) {
+            try {
+                io.withLock { client.saveVolumes(id, null, status, null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                replace(old)
                 message = "Could not save to AniList"
+                io.withLock { resync(id) }
             }
         }
     }
