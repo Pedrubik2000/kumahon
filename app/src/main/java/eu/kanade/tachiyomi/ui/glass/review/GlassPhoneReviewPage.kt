@@ -19,12 +19,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassPhoneBarRoom
+import eu.kanade.presentation.glass.GlassRoundButton
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
 
 @Composable
 fun GlassPhoneReviewPage(model: GlassReviewModel) {
     ReviewPageVisible(model)
+    DeleteCardConfirm(model)
     LaunchedEffect(Unit) { model.start() }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         when {
@@ -51,6 +53,7 @@ fun GlassPhoneReviewPage(model: GlassReviewModel) {
                     }
                     ReviewSoundIcon(model)
                     if (model.canUndo) Pill("Undo", onClick = model::undo, icon = "undo", small = true)
+                    GlassRoundButton("trash", onClick = { model.confirmDelete = true }, description = "Delete card")
                 }
                 ReviewCard(model, Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp))
                 Spacer(Modifier.height(GlassPhoneBarRoom))

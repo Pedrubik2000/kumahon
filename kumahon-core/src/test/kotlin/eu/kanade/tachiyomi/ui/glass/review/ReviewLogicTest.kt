@@ -133,4 +133,17 @@ class ReviewLogicTest {
         ReviewLogic.audioReading("""{"Reading":"なすりつける"}""", ReviewLogic.Word("擦り付ける", "x")) shouldBe "なすりつける"
         ReviewLogic.audioReading("not json", ReviewLogic.Word("魔法", "まほう")) shouldBe "まほう"
     }
+
+    @Test
+    fun `a deleted card leaves the sitting and can come back on failure`() {
+        val s = ReviewLogic.Session.start(listOf(1, 2, 3), newIds = emptySet()).answer(1)
+        val d = s.drop(2)
+        d.queue shouldBe listOf(3L, 1L)
+        d.total shouldBe 2
+        d.prev shouldBe null
+        d.drop(9) shouldBe d
+        d.putBack(2).queue shouldBe listOf(2L, 3L, 1L)
+        d.putBack(2).total shouldBe 3
+        d.putBack(3) shouldBe d
+    }
 }

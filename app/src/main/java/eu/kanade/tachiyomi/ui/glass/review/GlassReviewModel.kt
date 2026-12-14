@@ -19,6 +19,7 @@ import chimahon.anki.SentenceTts
 import chimahon.audio.WordAudioService
 import chimahon.srs.Cards
 import chimahon.srs.KumapieCards
+import kumahub.srs.CardDelete
 import kumahub.srs.Fsrs6
 import kumahub.srs.Srs
 import eu.kanade.presentation.glass.glassReviewDue
@@ -442,6 +443,42 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
             }
         }
         showCurrent()
+    }
+
+    var confirmDelete by mutableStateOf(false)
+
+    fun delete() {
+        confirmDelete = false
+        val c = card ?: return
+        val k = kumapie
+        val key = keys[c.id]
+        lastWrite = null
+        session = session.drop(c.id)
+        glassReviewDue.intValue = session.queue.size
+        showCurrent()
+        screenModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val ok = io.withLock {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            if (k != null) key != null && k.delete(key, c.word) else CardDelete.delete(Cards.store(app), c.id) != null
+                        } catch (e: Exception) {
+                            Log.w("kumahon", "review delete failed: $e")
+                            false
+                        }
+                    }
+                }
+                if (ok) {
+                    if (k == null) syncLater()
+                    Toast.makeText(app, "Card deleted.", Toast.LENGTH_SHORT).show()
+                } else {
+                    session = session.putBack(c.id)
+                    glassReviewDue.intValue = session.queue.size
+                    showCurrent()
+                    Toast.makeText(app, "The card was not deleted.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun load() {

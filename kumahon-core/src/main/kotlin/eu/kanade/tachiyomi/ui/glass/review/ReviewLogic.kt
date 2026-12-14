@@ -154,6 +154,10 @@ object ReviewLogic {
         /** Back to before the last answer (that card is current again); the same session when there is none. */
         fun undo(): Session = prev ?: this
 
+        fun drop(id: Long): Session = if (id !in queue) this else copy(queue = queue - id, total = total - 1, again = again - id, prev = null)
+
+        fun putBack(id: Long): Session = if (id in queue) this else copy(queue = listOf(id) + queue, total = total + 1)
+
         companion object {
             fun start(ids: List<Long>, newIds: Set<Long>) = Session(queue = ids, total = ids.size, newIds = newIds)
         }

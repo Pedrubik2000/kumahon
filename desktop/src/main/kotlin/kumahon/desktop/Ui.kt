@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -146,10 +147,13 @@ private val answerKeys = listOf(Key.One, Key.Two, Key.Three, Key.Four)
 fun ReviewScreen(m: ReviewModel) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
+                m.confirmDelete -> { if (e.key == Key.Escape) m.confirmDelete = false; true }
+                e.key == Key.Delete && m.card != null && !m.offline -> { m.confirmDelete = true; true }
                 e.key == Key.Spacebar && !m.shown -> { m.show(); true }
                 m.shown && e.key in answerKeys -> { m.answer(answerKeys.indexOf(e.key) + 1); true }
                 else -> false
@@ -166,6 +170,9 @@ fun ReviewScreen(m: ReviewModel) {
                     Text("${s.dueCount} due", color = K.green, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Spacer(Modifier.weight(1f))
+            m.note?.let { Text(it, color = K.secondary) }
+            if (m.card != null && !m.offline) Btn("Delete   Del") { m.confirmDelete = true }
         }
         val card = m.card
         if (card == null || m.offline) {
@@ -186,6 +193,20 @@ fun ReviewScreen(m: ReviewModel) {
                     for (r in 1..4) AnswerButton(m, r)
                 }
             }
+        }
+    }
+    m.card?.takeIf { m.confirmDelete }?.let { DeleteConfirm(m, it.word) }
+    }
+}
+
+@Composable
+private fun DeleteConfirm(m: ReviewModel, word: String) = Overlay({ m.confirmDelete = false }) {
+    Column(Modifier.width(460.dp).background(K.panel).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Delete this card?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("${ReviewLogic.parseWord(word).spelling} leaves Review on all your devices. Its review history stays.", color = K.secondary)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Btn("Keep it") { m.confirmDelete = false }
+            Btn("Delete card", primary = true) { m.delete() }
         }
     }
 }

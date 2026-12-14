@@ -108,6 +108,9 @@ class KumapieCards(private val context: Context, private val authority: String) 
         return try { rate(row.key, row.card.word, rating, id) } catch (e: Exception) { if (e is IllegalStateException && refused(row.key, row.card.word)) 0 else { retry[row.key] = id; throw e } }
     }
 
+    fun delete(key: String, word: String): Boolean =
+        call(LocalCards.Provider.DELETE, android.os.Bundle().apply { putString("key", key); putString("word", word) }) != null
+
     fun refused(key: String, word: String): Boolean = runCatching {
         card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
     }.getOrDefault(false)

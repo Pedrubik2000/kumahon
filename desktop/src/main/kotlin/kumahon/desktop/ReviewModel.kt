@@ -35,6 +35,9 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
         private set
     var intervals by mutableStateOf<List<String>>(emptyList())
         private set
+    var confirmDelete by mutableStateOf(false)
+    var note by mutableStateOf<String?>(null)
+        private set
 
     private val cards = HashMap<Long, JSONObject>()
     private val io = Mutex()
@@ -65,6 +68,7 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
         val c = card ?: return@launch
         if (!shown || busy) return@launch
         busy = true
+        note = null
         try {
             val id = pending?.takeIf { it.first == c.id }?.second ?: Srs.newId().also { pending = c.id to it }
             val key = cards[c.id]?.optString("key") ?: return@launch
@@ -81,6 +85,23 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
             pending = null
             session = if (gone) session.copy(queue = session.queue.drop(1), prev = null) else session.answer(rating)
             if (setCurrent() == null) load()
+        } finally { busy = false }
+    }
+
+    fun delete(): Job = scope.launch {
+        confirmDelete = false
+        val c = card ?: return@launch
+        if (busy) return@launch
+        busy = true
+        try {
+            val key = cards[c.id]?.optString("key") ?: return@launch
+            val ok = io.withLock { withContext(Dispatchers.IO) { runCatching { api.delete(key, c.word) }.getOrDefault(false) } }
+            note = if (ok) "Card deleted." else "The card was not deleted."
+            if (ok && session.current == c.id) {
+                pending = null
+                session = session.drop(c.id)
+                if (setCurrent() == null) load()
+            }
         } finally { busy = false }
     }
 

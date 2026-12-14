@@ -49,6 +49,8 @@ class KumapieCards(private val token: File, private val base: String = "http://1
     fun answer(key: String, word: String, rating: Int, id: Long) =
         call(LocalCards.ANSWER, LocalCards.answer(key, word, rating, id))
 
+    fun delete(key: String, word: String): Boolean = try { call(LocalCards.DELETE, LocalCards.delete(key, word)) != null } catch (e: Refused) { if (e.code == 404) true else throw e }
+
     fun anki(req: JSONObject): JSONObject {
         fun error(why: String?) = JSONObject().put("result", JSONObject.NULL).put("error", why ?: OFFLINE)
         return try { call(LocalCards.ANKI, req) ?: error(OFFLINE) }

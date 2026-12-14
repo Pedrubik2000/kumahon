@@ -63,8 +63,26 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.GlassRailItems
 import eu.kanade.presentation.glass.Meter
 import eu.kanade.presentation.glass.Pill
+import eu.kanade.presentation.reader.glass.GlassReaderTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import eu.kanade.presentation.glass.glassDark
 import eu.kanade.tachiyomi.ui.glass.popup.PitchMorae
+
+@Composable
+internal fun DeleteCardConfirm(model: GlassReviewModel) {
+    val word = model.card?.word?.let { ReviewLogic.parseWord(it).spelling } ?: return
+    if (!model.confirmDelete) return
+    GlassReaderTheme {
+        AlertDialog(
+            onDismissRequest = { model.confirmDelete = false },
+            title = { Text("Delete this card?") },
+            text = { Text("$word leaves Review on all your devices. Its review history stays.") },
+            confirmButton = { TextButton(onClick = model::delete) { Text("Delete card") } },
+            dismissButton = { TextButton(onClick = { model.confirmDelete = false }) { Text("Keep it") } },
+        )
+    }
+}
 
 @Composable
 internal fun ReviewPageVisible(model: GlassReviewModel) {
@@ -82,6 +100,7 @@ internal fun ReviewPageVisible(model: GlassReviewModel) {
 @Composable
 fun GlassReviewPage(model: GlassReviewModel) {
     ReviewPageVisible(model)
+    DeleteCardConfirm(model)
     LaunchedEffect(Unit) { model.start() }
     Box(Modifier.fillMaxSize()) {
         when {
@@ -105,6 +124,7 @@ fun GlassReviewPage(model: GlassReviewModel) {
                     ReviewCounts(model.session, Glass.body)
                     Pill("Sound: ${model.sound}", onClick = model::cycleSound, icon = "speaker", small = true)
                     if (model.canUndo) Pill("Undo", onClick = model::undo, icon = "undo", small = true)
+                    Pill("Delete", onClick = { model.confirmDelete = true }, icon = "trash", small = true)
                 }
                 ReviewCard(model, Modifier.fillMaxSize().padding(start = 108.dp, end = 24.dp, top = 88.dp, bottom = 24.dp))
             }
