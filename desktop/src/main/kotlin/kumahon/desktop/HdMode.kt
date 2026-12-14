@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
 import io.github.pedrubik2000.hachidori.PcBackend
+import io.github.pedrubik2000.hachidori.PcHost
+import io.github.pedrubik2000.hachidori.PcSettingsWindow
 import io.github.pedrubik2000.hachidori.PcStore
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMipmap
@@ -25,13 +27,11 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.IntOffset
 import java.io.File
 
-fun hdExtension(): File? =
-    listOfNotNull(
-        System.getProperty("kumahon.hdext"),
-        System.getProperty("compose.application.resources.dir")?.let { File(it, "hachidori-ext").path },
-        System.getProperty("jpackage.app-path")?.let { File(File(it).parentFile, "hachidori-ext").path },
-    )
-        .map(::File).firstOrNull { File(it, "manifest.json").isFile }
+fun hdExtension(): File? = PcHost.extension(
+    System.getProperty("kumahon.hdext"),
+    System.getProperty("compose.application.resources.dir")?.let { File(it, "hachidori-ext").path },
+    System.getProperty("jpackage.app-path")?.let { File(File(it).parentFile, "hachidori-ext").path },
+)
 
 fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
     val img = Image.makeFromEncoded(bytes)
@@ -132,38 +132,16 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         return true
     }
 
-    private fun matchLength(hit: OcrHit): Int? {
-        val text = hit.sentence.drop(hit.offset).ifEmpty { return null }
-        val s = engine?.takeIf { on } ?: return null
-        val reply = runCatching { org.json.JSONObject(s.call("hdw_lookup", org.json.JSONArray(listOf(text, "16", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
-        return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
-    }
+    private fun matchLength(hit: OcrHit): Int? = engine?.takeIf { on }?.let { PcHost.matchLength(it, hit.sentence.drop(hit.offset)) }
 
     fun hide() = pc.hidePopup()
 
-    private var settings: javax.swing.JFrame? = null
+    private val settings = PcSettingsWindow(pc) { "Hachidori settings" }
 
-    fun openSettings() = javax.swing.SwingUtilities.invokeLater {
-        settings?.let { it.toFront(); return@invokeLater }
-        val c = pc.settingsComponent() ?: return@invokeLater
-        settings = javax.swing.JFrame("Hachidori settings").apply {
-            contentPane.add(c)
-            setSize(1000, 759)
-            setLocationRelativeTo(null)
-            defaultCloseOperation = javax.swing.WindowConstants.DISPOSE_ON_CLOSE
-            addWindowListener(object : java.awt.event.WindowAdapter() {
-                override fun windowClosed(e: java.awt.event.WindowEvent?) {
-                    settings = null
-                    pc.closeSettings()
-                }
-            })
-            isVisible = true
-        }
-        javax.swing.Timer(1_000) { settings?.takeIf { it.width == 1000 && it.height == 759 }?.setSize(1000, 760) }.apply { isRepeats = false; start() }
-    }
+    fun openSettings() = settings.open()
 
     fun dispose() {
-        javax.swing.SwingUtilities.invokeLater { settings?.dispose() }
+        settings.close()
         keys?.let { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(it) }
         lookups.shutdownNow()
         if (started) pc.dispose()

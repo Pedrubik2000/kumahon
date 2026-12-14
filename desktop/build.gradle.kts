@@ -37,26 +37,14 @@ configurations.runtimeClasspath { exclude(group = "me.friwi", module = "jogl-all
 
 dependencies { runtimeOnly(files(joglNoTypecast)) }
 
-val hdBuild = layout.buildDirectory.dir("hachidori-android")
-
-val hdAndroid by tasks.registering(Exec::class) {
-    val hd = rootProject.file("hachidori")
-    inputs.dir(File(hd, "extension"))
-    inputs.files(File(hd, "android/popup.html"), File(hd, "android/popup.js"))
-    outputs.dir(hdBuild)
-    commandLine(System.getenv("KUMAHON_PYTHON") ?: "python", File(hd, "scripts/build-android.py").path, "--output-dir", hdBuild.get().asFile.path)
-}
-
-val hdExt by tasks.registering(Sync::class) {
-    dependsOn(hdAndroid)
-    from(hdBuild) { exclude("android/lib/**", "android/pc/**") }
-    into(layout.projectDirectory.dir("appResources/common/hachidori-ext"))
-}
+extra["hdExtInto"] = layout.projectDirectory.dir("appResources/common/hachidori-ext").asFile.path
+extra["hdPython"] = System.getenv("KUMAHON_PYTHON") ?: "python"
+apply(from = rootProject.file("hachidori/android/pc/hachidori-ext.gradle.kts"))
 
 val nativeDlls = listOf("archive.dll", "hachidori_native.dll").map { file("src/main/resources/native/$it") }
 
 tasks.matching { it.name.contains("Distributable") || it.name.startsWith("package") || it.name.startsWith("prepareAppResources") }.configureEach {
-    dependsOn(hdExt)
+    dependsOn("hdExt")
     val dlls = nativeDlls
     doFirst {
         dlls.forEach {
