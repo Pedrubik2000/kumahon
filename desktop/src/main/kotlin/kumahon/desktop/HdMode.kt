@@ -112,13 +112,14 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
 
     fun presetAnki() {
         val c = cards ?: return
-        Thread {
+        Thread { synchronized(this) {
             val p = c.ankiPreset() ?: return@Thread
+            pc.appAnki = if (p.optBoolean("anki")) null else c::anki
             val mark = File(data, "hachidori-pc/anki-preset")
             if (!pc.enabled || runCatching { mark.readText() }.getOrNull() == p.toString()) return@Thread
             val f = p.optJSONObject("fields") ?: return@Thread
             if (pc.presetAnki(p.getString("deck"), p.getString("model"), f.keys().asSequence().associateWith { f.getString(it) })) mark.writeText(p.toString())
-        }.apply { isDaemon = true }.start()
+        } }.apply { isDaemon = true }.start()
     }
 
     fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {

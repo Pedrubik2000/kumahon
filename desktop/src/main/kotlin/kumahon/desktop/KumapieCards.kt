@@ -53,8 +53,12 @@ class KumapieCards(private val token: File, private val base: String = "http://1
     fun answer(key: String, word: String, rating: Int, id: Long) =
         call("/answer", JSONObject().put("key", key).put("word", word).put("rating", rating).put("timeMs", id / 1000).put("id", id))
 
-    fun anki(req: JSONObject): JSONObject = runCatching { call("/anki", req) }.getOrNull()
-        ?: JSONObject().put("result", JSONObject.NULL).put("error", OFFLINE)
+    fun anki(req: JSONObject): JSONObject {
+        fun error(why: String?) = JSONObject().put("result", JSONObject.NULL).put("error", why ?: OFFLINE)
+        return try { call("/anki", req) ?: error(OFFLINE) }
+        catch (e: java.io.InterruptedIOException) { error("kumapie did not answer in time. Check Review before you add the card again.") }
+        catch (e: IOException) { error(e.message) }
+    }
 
     fun ankiPreset(): JSONObject? = runCatching { call("/anki-preset", null) }.getOrNull()
 

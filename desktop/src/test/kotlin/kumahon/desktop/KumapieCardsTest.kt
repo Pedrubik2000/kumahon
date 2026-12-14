@@ -70,6 +70,9 @@ class KumapieCardsTest {
             assertEquals(42, k.cards.anki(req).getInt("result"))
             assertEquals("/anki" to "addNote", k.calls.single().let { it.first to it.second.getString("action") })
         }
+        FakeKumapie(dir) { _, _ -> 404 to """{"error":"no route"}""" }.use { k ->
+            assertTrue(k.cards.anki(req).getString("error").contains("/anki 404"))
+        }
         val port = ServerSocket(0, 0, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
         File(dir, "t").writeText("a".repeat(64))
         val off = KumapieCards(File(dir, "t"), "http://127.0.0.1:$port").anki(req)
