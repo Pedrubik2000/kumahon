@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import tachiyomi.domain.immersion.model.AnkiInventoryFailure
 import tachiyomi.domain.immersion.model.CapabilityState
 import tachiyomi.domain.immersion.service.AnkiInventoryConfiguration
@@ -210,7 +208,7 @@ class AnkiDroidInventoryProvider(
                         DeckModel(
                             it.getLong(it.getColumnIndexOrThrow(MODEL_ID)),
                             it.getString(it.getColumnIndexOrThrow(MODEL_NAME)).orEmpty(),
-                            parseFieldNames(it.getString(it.getColumnIndexOrThrow(MODEL_FIELD_NAMES)).orEmpty()),
+                            AnkiFields.names(it.getString(it.getColumnIndexOrThrow(MODEL_FIELD_NAMES)).orEmpty()),
                             if (sortIndex >= 0 && !it.isNull(sortIndex)) it.getInt(sortIndex) else null,
                         ),
                     )
@@ -235,7 +233,7 @@ class AnkiDroidInventoryProvider(
                 if (it.getString(nameIndex) == name) {
                     return Model(
                         id = it.getLong(idIndex),
-                        fieldNames = parseFieldNames(it.getString(fieldsIndex).orEmpty()),
+                        fieldNames = AnkiFields.names(it.getString(fieldsIndex).orEmpty()),
                     )
                 }
             }
@@ -303,9 +301,9 @@ class AnkiDroidInventoryProvider(
     ): List<AnkiProviderCard> {
         val browserQuery = buildString {
             append("deck:\"")
-            append(deckName.escapeBrowserQuery())
+            append(AnkiFields.browserQuoted(deckName))
             if (noteTypeName != null) append("\" note:\"")
-            if (noteTypeName != null) append(noteTypeName.escapeBrowserQuery())
+            if (noteTypeName != null) append(AnkiFields.browserQuoted(noteTypeName))
             append('"')
         }
         // kuma3's provider has the FSRS stability column; stock AnkiDroid throws on an unknown column: then the same query without it.
@@ -415,27 +413,9 @@ class AnkiDroidInventoryProvider(
     }
 }
 
-private fun parseFieldNames(rawData: String): List<String> {
-    val trimmed = rawData.trim()
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-        runCatching {
-            val json = JSONArray(trimmed)
-            return (0 until json.length()).map { index ->
-                when (val item = json.get(index)) {
-                    is JSONObject -> item.optString("name")
-                    else -> item.toString()
-                }
-            }
-        }
-    }
-    return rawData.split("\u001f")
-}
-
 private fun Cursor.getLongOrNull(index: Int): Long? =
     if (isNull(index)) null else getLong(index)
 
 private fun Cursor.getIntOrNull(index: Int): Int? =
     if (isNull(index)) null else getInt(index)
 
-private fun String.escapeBrowserQuery(): String =
-    replace("\\", "\\\\").replace("\"", "\\\"")

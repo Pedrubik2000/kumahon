@@ -11,9 +11,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.math.BigInteger
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 
 class AnkiDroidBridge(private val context: Context) {
 
@@ -159,7 +157,7 @@ class AnkiDroidBridge(private val context: Context) {
                     if (dbModelName != modelName) continue
 
                     val rawData = c.getString(1) ?: continue
-                    val parsed = parseFieldNames(rawData)
+                    val parsed = AnkiFields.names(rawData)
                     if (parsed.size > result.size) {
                         result.clear()
                         result.addAll(parsed)
@@ -326,7 +324,7 @@ class AnkiDroidBridge(private val context: Context) {
             when (source) {
                 is AnkiMediaSource.Bytes -> {
                     val extension = AnkiMediaNaming.safeExtension(source.extension, "bin")
-                    val baseName = sanitizePreferredBaseName(source.preferredBaseName)
+                    val baseName = AnkiFields.mediaBaseName(source.preferredBaseName)
                     saveMediaBytes("$baseName.$extension", source.data)
                 }
                 is AnkiMediaSource.FileSource -> {
@@ -438,7 +436,7 @@ class AnkiDroidBridge(private val context: Context) {
                 while (c.moveToNext()) {
                     if (c.getLong(0) == modelId) {
                         val rawData = c.getString(1) ?: continue
-                        return parseFieldNames(rawData)
+                        return AnkiFields.names(rawData)
                     }
                 }
             }
@@ -463,7 +461,7 @@ class AnkiDroidBridge(private val context: Context) {
                 if (nameIdx == -1 || fieldsIdx == -1) return@use
                 while (c.moveToNext()) {
                     val name = c.getString(nameIdx) ?: continue
-                    val fields = parseFieldNames(c.getString(fieldsIdx) ?: "")
+                    val fields = AnkiFields.names(c.getString(fieldsIdx) ?: "")
                     models += ModelInfo(name, fields)
                 }
             }
@@ -509,22 +507,6 @@ class AnkiDroidBridge(private val context: Context) {
         context.assets.open("lapis/$filename").use { input ->
             input.bufferedReader(StandardCharsets.UTF_8).readText()
         }
-
-    private fun parseFieldNames(rawData: String): List<String> {
-        val trimmed = rawData.trim()
-        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-            try {
-                val json = org.json.JSONArray(trimmed)
-                return (0 until json.length()).map { i ->
-                    val item = json.get(i)
-                    if (item is org.json.JSONObject) item.optString("name") else item.toString()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Field parse error", e)
-            }
-        }
-        return splitFields(rawData)
-    }
 
     private fun moveCardsToDeck(noteId: Long, targetDeckId: Long) {
         val cardsUri = Uri.withAppendedPath(NOTES_URI, "$noteId/cards")
@@ -578,7 +560,7 @@ class AnkiDroidBridge(private val context: Context) {
         require(file.isFile && file.canRead() && file.length() > 0L) {
             "Media file is not readable"
         }
-        val safeBaseName = sanitizePreferredBaseName(preferredBaseName)
+        val safeBaseName = AnkiFields.mediaBaseName(preferredBaseName)
         val expectedExtension = AnkiMediaNaming.safeExtension(extension, "bin")
         require(file.extension.equals(expectedExtension, ignoreCase = true)) {
             "Media file extension does not match its declared type"
@@ -629,13 +611,6 @@ class AnkiDroidBridge(private val context: Context) {
             }
         }
     }
-
-    private fun sanitizePreferredBaseName(value: String): String =
-        value
-            .replace(Regex("[^A-Za-z0-9_-]"), "_")
-            .trim('_')
-            .take(96)
-            .ifBlank { "chimahon_media" }
 
     private fun isNoteInDeck(noteId: Long, deckId: Long): Boolean {
         val noteUri = Uri.withAppendedPath(NOTES_URI, noteId.toString())
@@ -694,25 +669,7 @@ class AnkiDroidBridge(private val context: Context) {
         return stripHTML(replacedImg)
     }
 
-    private fun fieldChecksum(data: String): Long {
-        val sha1Zeroes = "0000000000000000000000000000000000000000"
-        val strippedData = stripHTMLMedia(data)
-
-        return try {
-            val md = MessageDigest.getInstance("SHA-1")
-            val digest = md.digest(strippedData.toByteArray(StandardCharsets.UTF_8))
-            val bigInteger = BigInteger(1, digest)
-            var result = bigInteger.toString(16)
-
-            if (result.length < 40) {
-                result = sha1Zeroes.substring(0, sha1Zeroes.length - result.length) + result
-            }
-            result.substring(0, 8).toLong(16)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error making field checksum", e)
-            0L
-        }
-    }
+    private fun fieldChecksum(data: String): Long = AnkiFields.checksum(stripHTMLMedia(data))
 
     private fun splitFields(str: String): List<String> =
         str.split(FIELD_SEPARATOR)
