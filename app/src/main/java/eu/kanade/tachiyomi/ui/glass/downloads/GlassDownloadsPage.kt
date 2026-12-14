@@ -194,9 +194,7 @@ fun GlassDownloadsPage(model: GlassTitlesModel, navigator: Navigator) {
                 val queued = withContext(Dispatchers.IO) {
                     val cached = cachedCoverage(context, title.mediaId)
                     // all or nothing: a partial re-queue would leave duplicate jobs next to the kept one
-                    val allLinked = r.volumes.isNotEmpty() &&
-                        r.volumes.all { eu.kanade.tachiyomi.data.coverage.CoverageMatch.links(it, cached).isNotEmpty() }
-                    if (!allLinked) emptySet() else queue.enqueueAll(title.entry, r.volumes, cached)
+                    if (!GlassDownloads.canRequeue(r.volumes, cached)) emptySet() else queue.enqueueAll(title.entry, r.volumes, cached)
                 }
                 if (queued.containsAll(r.volumes)) queue.cancel(r.workId)
             } finally {

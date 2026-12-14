@@ -232,4 +232,7 @@ object GlassDownloads {
 
     /** [off] with [id] switched on or off. */
     fun toggle(off: List<Long>, id: Long, on: Boolean): List<Long> = if (on) off - id else (off + id).distinct()
+
+    fun canRequeue(volumes: List<Int>, cached: List<eu.kanade.tachiyomi.data.coverage.Coverage>): Boolean =
+        volumes.isNotEmpty() && volumes.all { eu.kanade.tachiyomi.data.coverage.CoverageMatch.links(it, cached).isNotEmpty() }
 }

@@ -234,4 +234,13 @@ class GlassDownloadsTest {
         GlassDownloads.moveGroup(q, { it.first }, 3, 0).filter { it.first == 3L } shouldBe listOf(3L to 1, 3L to 2)
         GlassDownloads.moveGroup(q, { it.first }, 9, 0) shouldBe q
     }
+
+    @Test
+    fun `a running job is re-queued only when every volume has a cached link`() {
+        val found = eu.kanade.tachiyomi.data.coverage.Coverage(1, "X3DL", eu.kanade.tachiyomi.data.coverage.Coverage.State.FOUND, volumes = mapOf(1 to "l1", 2 to "l2"))
+        val gone = eu.kanade.tachiyomi.data.coverage.Coverage(2, "Excnn", eu.kanade.tachiyomi.data.coverage.Coverage.State.NOT_FOUND, volumes = mapOf(3 to "l3"))
+        GlassDownloads.canRequeue(listOf(1, 2), listOf(found)) shouldBe true
+        GlassDownloads.canRequeue(listOf(1, 3), listOf(found, gone)) shouldBe false
+        GlassDownloads.canRequeue(emptyList(), listOf(found)) shouldBe false
+    }
 }
