@@ -224,7 +224,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .onPointerEvent(PointerEventType.Move) { e ->
                         val p = e.changes.first().position
-                        if (lookup != null && e.keyboardModifiers.isShiftPressed && lookup.bounds?.contains(p) != true) hitAt(p)?.let(::look)
+                        if (lookup != null && e.keyboardModifiers.isShiftPressed && hd?.over != true && lookup.bounds?.contains(p) != true) hitAt(p)?.let(::look)
                     }
                     .onPointerEvent(PointerEventType.Scroll) { e ->
                         val c = e.changes.first()
@@ -266,6 +266,14 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                             if (!WordOutline.skipped(b.lines.joinToString(""), minOf(w, h) / minOf(r.width, r.height)))
                                 drawRect(Color(WordOutline.COLOURS.getValue(s)), Offset(r.left + b.xmin * r.width, r.top + b.ymin * r.height), Size(w, h), style = Stroke(3.dp.toPx()))
                         }
+                    }
+                }
+                hd?.match?.takeIf { hd.showing }?.let { (h, n) ->
+                    Canvas(Modifier.fillMaxSize()) {
+                        val r = h.span(n)
+                        val w = 3.dp.toPx()
+                        if (h.vertical) drawLine(Look.accent, Offset(r.right + w, r.top), Offset(r.right + w, r.bottom), w)
+                        else drawLine(Look.accent, Offset(r.left, r.bottom + w), Offset(r.right, r.bottom + w), w)
                     }
                 }
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))

@@ -16,6 +16,13 @@ import org.jetbrains.skia.Surface
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.awt.awtEventOrNull
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.unit.IntOffset
 import java.io.File
 
 fun hdExtension(): File? =
@@ -49,6 +56,14 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         private set
     var bounds by mutableStateOf<java.awt.Rectangle?>(null)
         private set
+    var match by mutableStateOf<Pair<OcrHit, Int>?>(null)
+        private set
+    @Volatile private var engine: PcBackend? = null
+    var frame by mutableStateOf<Pair<androidx.compose.ui.graphics.ImageBitmap, java.awt.Rectangle>?>(null)
+        private set
+    var over by mutableStateOf(false)
+    var hand by mutableStateOf(false)
+        private set
     @Volatile private var page: (() -> ByteArray?)? = null
     @Volatile private var started = false
     private var shownKey: String? = null
@@ -58,21 +73,33 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         pc.sceneAudio = { null }
         pc.wordAudio = chimahon.audio.KumapieAudio.URL
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false; bounds = null }
+        pc.onPopupHidden = { showing = false; bounds = null; match = null; javax.swing.SwingUtilities.invokeLater { frame = null; over = false } }
         pc.onPopupBounds = { bounds = it }
+        pc.onPopupFrame = { bgra, at ->
+            val info = org.jetbrains.skia.ImageInfo(at.width, at.height, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.PREMUL)
+            val image = Image.makeRaster(info, bgra, at.width * 4).toComposeImageBitmap()
+            javax.swing.SwingUtilities.invokeLater { if (showing) frame = image to at }
+        }
+        pc.onPopupCursor = { hand = it == CURSOR_HAND }
     }
 
     private fun work(block: () -> Unit) {
         busy = true
         problem = null
-        try { block() } catch (e: Exception) { System.err.println("hachidori: $e"); problem = "Could not start Hachidori: ${e.message ?: e}" } finally { on = started && pc.enabled && pc.popupComponent() != null; busy = false }
+        try { block() } catch (e: Exception) { System.err.println("hachidori: $e"); problem = "Could not start Hachidori: ${e.message ?: e}" } finally { on = started && pc.enabled && (pc.popupComponent() ?: pc.popupEventSource()) != null; busy = false }
     }
 
     fun start() {
         if (ext == null) return
         work {
             started = true
-            pc.start(File(data, "hachidori-pc"), ext, store(), jcef, osrPopup = false, app = "kumahon")
+            val s = store()
+            engine = s
+            pc.start(File(data, "hachidori-pc"), ext, s, jcef, osrPopup = false, app = "kumahon", imagePopup = true)
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
+                val k = e as? java.awt.event.KeyEvent ?: return@addAWTEventListener
+                if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupKey(k)
+            }, java.awt.AWTEvent.KEY_EVENT_MASK)
         }
     }
 
@@ -86,7 +113,17 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         shownKey = hit.key
         if (!showing) bounds = null
         page = { bytes(hit.page) }
-        return pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)
+        match = null
+        if (!pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)) return false
+        Thread { matchLength(hit)?.let { n -> javax.swing.SwingUtilities.invokeLater { if (shownKey == hit.key) match = hit to n } } }.start()
+        return true
+    }
+
+    private fun matchLength(hit: OcrHit): Int? {
+        val text = hit.sentence.drop(hit.offset).ifEmpty { return null }
+        val s = engine ?: return null
+        val reply = runCatching { org.json.JSONObject(s.call("hdw_lookup", org.json.JSONArray(listOf(text, "16", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
+        return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
     }
 
     fun hide() = pc.hidePopup()
@@ -118,14 +155,26 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     }
 }
 
+private const val CURSOR_HAND = 2
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @androidx.compose.runtime.Composable
 fun HdLayer(hd: HdMode, box: androidx.compose.ui.geometry.Size, density: Float, modifier: androidx.compose.ui.Modifier) {
-    val panel = androidx.compose.runtime.remember(hd) { hd.pc.popupComponent() } ?: return
-    androidx.compose.runtime.LaunchedEffect(box) { if (box.width > 0) hd.pc.setViewport((box.width / density).toInt(), (box.height / density).toInt()) }
-    val r = hd.bounds?.takeIf { hd.showing } ?: java.awt.Rectangle(0, 0, 1, 1)
-    val s = (panel.graphicsConfiguration ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration).defaultTransform.scaleX.toFloat()
-    androidx.compose.ui.awt.SwingPanel(
-        factory = { panel },
-        modifier = modifier.offset((r.x / s).dp, (r.y / s).dp).size((r.width / s).dp, (r.height / s).dp),
-    )
+    androidx.compose.runtime.LaunchedEffect(box) { if (box.width > 0) { hd.hide(); hd.pc.setViewport((box.width / density).toInt(), (box.height / density).toInt()) } }
+    val (image, at) = hd.frame?.takeIf { hd.showing } ?: return
+    fun send(e: androidx.compose.ui.input.pointer.PointerEvent) {
+        val awt = e.awtEventOrNull ?: return
+        val p = e.changes.first().position
+        hd.pc.popupForward(awt, ((at.x + p.x) / density).toInt(), ((at.y + p.y) / density).toInt())
+        e.changes.forEach { it.consume() }
+    }
+    androidx.compose.foundation.Image(image, null, modifier.offset { IntOffset(at.x, at.y) }
+        .size((at.width / density).dp, (at.height / density).dp)
+        .pointerHoverIcon(if (hd.hand) PointerIcon.Hand else PointerIcon.Default)
+        .onPointerEvent(PointerEventType.Enter) { hd.over = true; send(it) }
+        .onPointerEvent(PointerEventType.Exit) { hd.over = false; send(it) }
+        .onPointerEvent(PointerEventType.Move) { send(it) }
+        .onPointerEvent(PointerEventType.Press) { send(it) }
+        .onPointerEvent(PointerEventType.Release) { send(it) }
+        .onPointerEvent(PointerEventType.Scroll) { send(it) })
 }
