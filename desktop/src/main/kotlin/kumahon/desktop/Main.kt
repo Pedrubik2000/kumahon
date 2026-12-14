@@ -89,7 +89,7 @@ fun main() {
         System.err.println("uncaught in ${t.name}: ${e.javaClass.name} ${e.message} frames=${e.stackTrace.size} cause=${e.cause}")
         e.printStackTrace()
     }
-    val model = System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
+    val model = System.getenv("KUMAHON_DEVICE")?.ifBlank { null } ?: System.getenv("COMPUTERNAME")?.ifBlank { null } ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC")
     val data = dataDir(System.getenv("APPDATA"), System.getProperty("user.home"))
     data.mkdirs()
     val lock = java.nio.channels.FileChannel.open(File(data, "kumahon.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE).tryLock() ?: return
