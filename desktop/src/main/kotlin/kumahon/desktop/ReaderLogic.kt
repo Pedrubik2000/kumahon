@@ -47,3 +47,5 @@ fun move(key: ReaderKey, p: Int, count: Int, view: Int): Int = when (key) {
     ReaderKey.Last -> spreadStart(maxOf(count - 1, 0), view)
     else -> p
 }
+
+fun finished(page: Int, view: Int, count: Int) = page + (if (view == 2 && page > 0) 1 else 0) >= count - 1

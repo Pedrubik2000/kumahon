@@ -21,6 +21,8 @@ import kumahub.srs.Fsrs6
 import kumahub.srs.JdbcSqlDb
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,7 +43,9 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
         .also { it.places = places::send }
 
     fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
-    private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")::searchTitles))
+    private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
+    private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))
+    val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     fun importOld() {
         val old = File(dir, "srs/ja.db")
@@ -108,6 +112,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit) }
+            App(review, backend.sync, { sync.now() }, library = libraryDir(data), cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace) }
     }
 }

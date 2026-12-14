@@ -122,7 +122,7 @@ fun LibraryScreen(root: File, selected: String?, select: (String?) -> Unit, open
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, onDictionaries: () -> Unit = {}) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, onDictionaries: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
@@ -148,7 +148,8 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         }
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries) } }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }) { current = it }
+        val link = remember(pages) { pace?.link(series, label) }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -164,11 +165,20 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
     val count = pages.count
+    val paceUi = remember { PaceUi() }
+    LaunchedEffect(pace) { pace?.let { it.pace.open(it.mediaId) } }
+    var sent by remember { mutableStateOf(false) }
+    LaunchedEffect(page, view) {
+        if (pace != null && !sent && finished(page, view, count)) {
+            sent = true
+            pace.volume?.let { pace.pace.finish(pace.mediaId, it) }
+        }
+    }
     LaunchedEffect(page, view) {
         lookup?.close()
         hd?.hide()
@@ -188,7 +198,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     }
     val focus = remember { FocusRequester() }
     val wheel = remember { WheelGate() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(paceUi.typing) { if (!paceUi.typing) focus.requestFocus() }
     var boxSize by remember { mutableStateOf(Size.Zero) }
     val shownRtl = shown.reversed()
     val rects = pageRects(boxSize, shownRtl.map { (_, b) -> b?.let { Size(it.width.toFloat(), it.height.toFloat()) } })
@@ -213,6 +223,10 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     ProvideTextStyle(Look.base) {
         Column(
             Modifier.fillMaxSize().background(Look.page).focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+                if (paceUi.typing) {
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) paceUi.close()
+                    return@onPreviewKeyEvent e.key == Key.Escape
+                }
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && hd?.showing == true) {
                     hd.hide()
                     return@onPreviewKeyEvent true
@@ -277,14 +291,18 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 }
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
+                if (pace != null) {
+                    PaceBlock(pace, paceUi, page + 1, { page = it.coerceIn(0, count - 1) }, onBack)
+                    PaceSheets(pace, paceUi, title)
+                }
             }
-            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" })
+            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, page + 1, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
         }
     }
 }
 
 @Composable
-private fun Ic(name: String, tint: Color = Look.quiet, size: Int = 20) = Icon(Phosphor[name], null, Modifier.size(size.dp), tint = tint)
+fun Ic(name: String, tint: Color = Look.quiet, size: Int = 20) = Icon(Phosphor[name], null, Modifier.size(size.dp), tint = tint)
 
 @Composable
 private fun IconBtn(name: String, enabled: Boolean = true, onClick: () -> Unit = {}) =
@@ -337,17 +355,13 @@ private fun Hint(keys: @Composable () -> Unit, label: String, enabled: Boolean =
 private fun KbdText(t: String) = Kbd { Text(t, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?) {
+private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?, paceBar: (@Composable () -> Unit)?) {
     Column(Modifier.fillMaxWidth().background(Look.bar)) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(Look.track)) {
             Box(Modifier.fillMaxWidth(((page + 1f) / count).coerceIn(0f, 1f)).fillMaxHeight().background(Look.accent))
         }
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.height(48.dp).alpha(0.4f).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Ch", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Ic("chevDown", Look.text, 16)
-            }
-            Box(Modifier.padding(start = 4.dp).alpha(0.4f).height(40.dp).background(Look.soft).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("+1", fontWeight = FontWeight.Bold) }
+            paceBar?.invoke()
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
             Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
             Hint({ KbdText("Shift") }, "Look up", enabled = look)

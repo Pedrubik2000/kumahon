@@ -19,8 +19,10 @@ class PlaceStore(private val file: File, private val links: File, private val no
         runCatching { JSONObject(file.readText()).let { o -> for (k in o.keys()) mine[k] = o.getJSONObject(k) } }
     }
 
-    fun key(series: String): String? =
-        SyncProtocol.itemKey(runCatching { JSONObject(links.readText()).optLong(series) }.getOrDefault(0L), series)
+    fun mediaId(series: String): Long? =
+        runCatching { JSONObject(links.readText()).optLong(series) }.getOrDefault(0L).takeIf { it > 0 }
+
+    fun key(series: String): String? = SyncProtocol.itemKey(mediaId(series), series)
 
     @Synchronized fun record(series: String, volume: String, page: Int, pages: Int, damaged: String?): Boolean {
         val vol = volumeOf(series, volume)
