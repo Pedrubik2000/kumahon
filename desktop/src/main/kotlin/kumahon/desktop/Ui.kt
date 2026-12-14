@@ -85,7 +85,11 @@ private val jp: FontFamily = run {
 enum class Tab { Home, Library, Discover, Releases, Downloads, Review, Dictionaries, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null, fetch: FetchService? = null, titleFetch: TitleFetch? = null, releases: ReleasesModel? = null, discover: DiscoverModel? = null, libraryDir: File = File("library")) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null, fetch: FetchService? = null, titleFetch: TitleFetch? = null, releases: ReleasesModel? = null, discover: DiscoverModel? = null, libraryDir: File = File("library"), choice: SyncChoice? = null, kumapieHere: () -> Boolean = { false }, firstSync: () -> Boolean = { false }) {
+    if (choice != null && choice.value == null) {
+        ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) { SyncPage(choice, kumapieHere, firstSync) }
+        return
+    }
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var titleKey by remember { mutableStateOf<String?>(null) }
@@ -113,7 +117,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
                     Tab.Downloads -> if (lib != null && fetch != null) DownloadsScreen(fetch, lib, libraryDir) { t -> titleKey = t.key }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
-                    Tab.Settings -> SettingsScreen(sync, syncNow, kit?.hd, kit?.outline, lib)
+                    Tab.Settings -> SettingsScreen(sync, syncNow, kit?.hd, kit?.outline, lib, choice)
                 }
             }
         }
@@ -269,9 +273,13 @@ private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
 
 
 @Composable
-fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? = null, outline: FileFlag? = null, lib: LibraryModel? = null) {
+fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? = null, outline: FileFlag? = null, lib: LibraryModel? = null, choice: SyncChoice? = null) {
     val scope = rememberCoroutineScope()
-    fun line() = if (sync.paired()) sync.status().replace("Paired with", "Synced with") else "Not synced yet. Open kumapie on this PC, then press Sync now."
+    fun line() = when {
+        choice?.value == SyncChoice.NONE -> "Sync is off. Press Sync now to turn it on."
+        sync.paired() -> sync.status().replace("Paired with", "Synced with")
+        else -> "Not synced yet. Open kumapie on this PC, then press Sync now."
+    }
     var status by remember { mutableStateOf(line()) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(sync) { while (true) { kotlinx.coroutines.delay(5_000); if (!busy) status = line() } }
@@ -284,6 +292,7 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
             Text(if (busy) "Syncing..." else status, fontSize = 16.sp, lineHeight = 24.sp)
             PillButton("Sync now", primary = true, enabled = !busy) {
                 busy = true
+                choice?.set(SyncChoice.KUMAPIE)
                 scope.launch { try { syncNow() } finally { busy = false; status = line() } }
             }
         }
@@ -307,6 +316,59 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
             if (hd.on && !hd.busy) PillButton("Open Hachidori settings") { hd.openSettings() }
             if (hd.busy) Text("Starting Hachidori… The first start downloads about 150 MB.", color = K.secondary, fontSize = 15.sp)
             hd.problem?.let { Text(it, color = K.ice, fontSize = 15.sp, lineHeight = 22.sp) }
+        }
+    }
+}
+
+@Composable
+private fun SyncPage(choice: SyncChoice, kumapieHere: () -> Boolean, firstSync: () -> Boolean) {
+    val scope = rememberCoroutineScope()
+    var here by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf(SyncChoice.NONE) }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        here = withContext(Dispatchers.IO) { kumapieHere() }
+        if (here && !touched) pick = SyncChoice.KUMAPIE
+    }
+    Column(Modifier.fillMaxSize().background(K.page).verticalScroll(rememberScrollState()).padding(48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Sync this device", fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
+        Text("Sync first: your AniList, Real-Debrid, settings and known words come over from your other devices.", color = K.secondary, fontSize = 17.sp, lineHeight = 26.sp, modifier = Modifier.widthIn(max = 620.dp))
+        Column(Modifier.widthIn(max = 620.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SyncOption("Sync through kumapie", if (here) "kumapie is on this PC: kumahon uses its sync." else "Open kumapie desktop on this PC, then choose this.", pick == SyncChoice.KUMAPIE, true) { pick = SyncChoice.KUMAPIE; touched = true; note = null }
+            SyncOption("Pair with another device", if (here) "Pair in kumapie desktop: kumahon follows it." else "Install kumapie desktop on this PC first.", false, false) {}
+            SyncOption("Don't sync", "Keep everything on this PC. You can turn sync on later in Settings.", pick == SyncChoice.NONE, true) { pick = SyncChoice.NONE; touched = true; note = null }
+        }
+        note?.let { Text(it, color = K.ice, fontSize = 15.sp, lineHeight = 22.sp) }
+        PillButton(if (busy) "Syncing..." else "Continue", primary = true, enabled = !busy) {
+            if (pick == SyncChoice.NONE) return@PillButton choice.set(SyncChoice.NONE)
+            busy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { firstSync() }.getOrDefault(false) }
+                busy = false
+                if (ok) choice.set(SyncChoice.KUMAPIE) else note = "kumapie didn't answer. Open kumapie desktop on this PC and try again."
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncOption(title: String, sub: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).clip(shape)
+            .background(if (selected) Color.White.copy(alpha = 0.08f) else K.panel)
+            .border(1.dp, if (selected) Color.White else K.line, shape)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.padding(top = 2.dp).height(20.dp).width(20.dp).clip(RoundedCornerShape(999.dp)).border(2.dp, if (selected) Color.White else K.secondary, RoundedCornerShape(999.dp)), contentAlignment = Alignment.Center) {
+            if (selected) Box(Modifier.height(10.dp).width(10.dp).clip(RoundedCornerShape(999.dp)).background(Color.White))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = K.secondary, fontSize = 15.sp, lineHeight = 22.sp)
         }
     }
 }

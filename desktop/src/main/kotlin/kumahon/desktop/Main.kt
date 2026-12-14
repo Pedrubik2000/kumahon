@@ -96,12 +96,13 @@ fun main() {
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.stopTorrents() } })
     val hd = HdMode(data, hdExtension(), cards = backend.cards) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
+    val choice = SyncChoice(File(data, "sync-choice")).also { if (it.value == null && backend.sync.paired()) it.set(SyncChoice.KUMAPIE) }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
         val review = remember { ReviewModel(backend.cards, scope) }
-        val sync = remember { SyncControl(scope, backend.sync, run = backend::syncNow, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
+        val sync = remember { SyncControl(scope, backend.sync, run = { choice.syncs && backend.syncNow() }, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
             launch(Dispatchers.IO) { hd.start() }
             launch(Dispatchers.IO) { active.follow() }
@@ -120,7 +121,7 @@ fun main() {
                     runCatching { backend.stopTorrents() }
                     runCatching { hd.dispose() }
                     runCatching { HachidoriHost.close() }
-                    Thread { backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)
+                    Thread { if (choice.syncs) backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)
                     exitApplication()
                 }
             },
@@ -135,6 +136,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data), choice = choice, kumapieHere = { backend.cards.mainHub() != null }, firstSync = backend::syncNow) }
     }
 }

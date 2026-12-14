@@ -361,6 +361,22 @@ private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?, pa
 
 class OcrKit(val http: LensHttp, val dict: DictionaryStore, val cards: KumapieCards, val hd: HdMode? = null, val active: ActiveSync? = null, val outline: FileFlag? = null)
 
+class SyncChoice(private val file: File) {
+    var value by mutableStateOf(runCatching { file.readText().trim() }.getOrNull()?.ifEmpty { null })
+        private set
+    val syncs: Boolean get() = value == KUMAPIE
+
+    fun set(v: String) {
+        runCatching { file.writeText(v) }.onFailure { System.err.println("sync choice: $it") }
+        value = v
+    }
+
+    companion object {
+        const val KUMAPIE = "kumapie"
+        const val NONE = "none"
+    }
+}
+
 class FileFlag(private val file: File) {
     var on by mutableStateOf(file.exists())
         private set
