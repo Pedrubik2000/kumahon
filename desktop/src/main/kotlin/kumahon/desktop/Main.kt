@@ -48,6 +48,12 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     }
 
     fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
+
+    fun firstSync(): Boolean = syncNow().also { ok ->
+        if (!ok) return@also
+        val got = chimahon.srs.SettingsPull.pull(peerPrefs, cards::settingsPull)
+        if (got is chimahon.srs.SettingsPull.Result.Got) runCatching { settings.take(got.answer) }.onFailure { System.err.println("settings pull in: $it") }
+    }
     private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))
     val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) })
@@ -136,6 +142,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data), choice = choice, kumapieHere = { backend.cards.mainHub() != null }, firstSync = backend::syncNow) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data), choice = choice, kumapieHere = { backend.cards.mainHub() != null }, firstSync = backend::firstSync) }
     }
 }

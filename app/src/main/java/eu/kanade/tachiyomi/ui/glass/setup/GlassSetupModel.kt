@@ -336,7 +336,15 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
         pairBusy = true
         pairNote = null
         screenModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { Cards.sync(app) }
+            val ok = withContext(Dispatchers.IO) {
+                Cards.sync(app).also { synced ->
+                    val k = chimahon.srs.KumapieCards.of(app)
+                    if (synced && k != null) {
+                        val got = chimahon.srs.SettingsPull.pull(chimahon.srs.AndroidPeerPrefs(app), k::settingsPull)
+                        if (got is chimahon.srs.SettingsPull.Result.Got) runCatching { Cards.settingsIn?.invoke(got.answer) }.onFailure { android.util.Log.w("kumahon", "settings pull in: $it") }
+                    }
+                }
+            }
             pairBusy = false
             if (ok) afterSync() else pairNote = app.stringResource(MR.strings.glass_sync_no_hub)
         }
