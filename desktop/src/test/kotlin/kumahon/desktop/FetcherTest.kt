@@ -69,6 +69,16 @@ class FetcherTest {
     }
 
     @Test
+    fun `only a process with the saved path and start time is ours`() {
+        val at = java.time.Instant.ofEpochMilli(1234)
+        assertEquals(true, isOurs("C:/k/torrsrv.exe\n1234", "C:/k/torrsrv.exe", at))
+        assertEquals(false, isOurs("C:/k/torrsrv.exe\n1234", "C:/other/torrsrv.exe", at))
+        assertEquals(false, isOurs("C:/k/torrsrv.exe\n1234", "C:/k/torrsrv.exe", java.time.Instant.ofEpochMilli(99)))
+        assertEquals(false, isOurs("C:/k/torrsrv.exe\n", "C:/k/torrsrv.exe", at))
+        assertEquals(false, isOurs("", null, null))
+    }
+
+    @Test
     fun `a stale pid file of another program is left alone`(@TempDir dir: File) {
         File(dir, "${ProcessHandle.current().pid()}.pid").writeText("x")
         killStale(dir)

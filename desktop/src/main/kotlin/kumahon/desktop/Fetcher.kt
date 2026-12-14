@@ -151,13 +151,11 @@ class FetchService(
 
     fun cancel(id: String) {
         scope.launch(Dispatchers.IO) {
-            val job = queue.jobs().firstOrNull { it.id == id } ?: return@launch
-            if (job.state == FetchJob.State.RUNNING) {
+            if (queue.removeIfNotRunning(id)) {
+                File(data, "fetch-tmp/$id").deleteRecursively()
+            } else if (queue.jobs().any { it.id == id }) {
                 cancelled += id
                 active?.takeIf { it.job.id == id }?.interrupt()
-            } else {
-                queue.remove(id)
-                File(data, "fetch-tmp/$id").deleteRecursively()
             }
             bump()
         }
@@ -220,6 +218,7 @@ class FetchService(
         private val tmp = File(data, "fetch-tmp/${job.id}")
         private val parts = mutableListOf<File>()
         private var unpacked = 0
+        private var placedCount = 0
         private val chapters = sortedMapOf<String, MutableList<Pair<String, File>>>()
         private val dead = mutableListOf<String>()
         private var session: TorrentSession? = null
@@ -281,16 +280,18 @@ class FetchService(
             if (key.isEmpty()) throw Stop(NO_TOKEN)
             rdKey = key
             val rd = RealDebridApi(client, key)
-            job.rdTorrent?.let { old ->
-                runCatching { rd.deleteTorrent(old) }
-                queue.update(job.id) { it.rdTorrent = null }
-            }
             if (!url.startsWith("magnet:")) return rd.linkFiles(url)
+            val saved = job.rdTorrent
+            val reuse = saved?.takeIf { job.rdLink == url && rd.torrentAlive(it) }
+            if (saved != null && reuse == null) {
+                runCatching { rd.deleteTorrent(saved) }
+                queue.update(job.id) { it.rdTorrent = null; it.rdLink = null }
+            }
             return rd.torrentFiles(url, object : RealDebridHooks {
                 override fun checkCancelled() = check()
-                override fun torrentAdded(id: String) { queue.update(job.id) { it.rdTorrent = id } }
+                override fun torrentAdded(id: String) { queue.update(job.id) { it.rdTorrent = id; it.rdLink = url } }
                 override suspend fun status(text: String) { job.step = text; bump() }
-            })
+            }, reuse)
         }
 
         private suspend fun torrentFiles(url: String): PackFiles {
@@ -313,7 +314,7 @@ class FetchService(
                         val bundle = spot.name.substringAfterLast('.').lowercase() in PackNames.BUNDLES
                         val target = File(if (bundle) tmp else dir, spot.name)
                         if (!target.exists()) download(url, target)
-                        if (bundle) unpack(target)
+                        if (bundle) unpack(target) else placedCount++
                     }
                     is Shelf.Spot.InChapter -> {
                         val target = File(tmp, "chapters/${folderFor(spot.chapter)}/${spot.name}")
@@ -350,6 +351,7 @@ class FetchService(
                         if (!target.exists()) {
                             val numbered = shelf.hasNumber(spot.name)
                             moveInto(file, target)
+                            placedCount++
                             if (!numbered) unnumbered += target
                         }
                     }
@@ -364,7 +366,7 @@ class FetchService(
         private fun finishChapters() {
             chapters.forEach { (chapter, pages) ->
                 val target = File(dir, "$chapter.cbz")
-                if (!target.exists()) zipPages(pages, target)
+                if (!target.exists()) { zipPages(pages, target); placedCount++ }
             }
             chapters.clear()
         }
@@ -407,7 +409,7 @@ class FetchService(
             return Opened(r.body.byteStream(), r.body.contentLength()) { r.close() }
         }
 
-        fun placed() = this::shelf.isInitialized && shelf.written.isNotEmpty()
+        fun placed() = placedCount > 0
 
         fun interrupt() {
             runCatching { live?.close() }

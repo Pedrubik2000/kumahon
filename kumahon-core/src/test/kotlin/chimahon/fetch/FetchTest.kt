@@ -91,6 +91,17 @@ class FetchTest {
     }
 
     @Test
+    fun `cancel removes a waiting job at once but never a running one`(@TempDir dir: File) {
+        val q = FetchQueue(File(dir, "fetch.json"))
+        q.add(job("a")); q.add(job("b"))
+        q.next()
+        q.removeIfNotRunning("a") shouldBe false
+        q.removeIfNotRunning("b") shouldBe true
+        q.removeIfNotRunning("zzz") shouldBe false
+        q.jobs().map { it.id } shouldBe listOf("a")
+    }
+
+    @Test
     fun `a stalled job goes back to queued and waits`(@TempDir dir: File) {
         var t = 0L
         val q = FetchQueue(File(dir, "fetch.json")) { t }

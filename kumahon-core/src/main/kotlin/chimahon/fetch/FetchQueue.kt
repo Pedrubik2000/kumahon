@@ -32,6 +32,7 @@ class FetchJob(
     val queuedAt: Long = 0,
     var finishedAt: Long = 0,
     var rdTorrent: String? = null,
+    var rdLink: String? = null,
 ) {
     enum class State { QUEUED, RUNNING, FAILED, DONE }
 
@@ -104,6 +105,14 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
     }
 
     @Synchronized fun remove(id: String) { if (all.removeAll { it.id == id }) save() }
+
+    @Synchronized fun removeIfNotRunning(id: String): Boolean {
+        val job = all.firstOrNull { it.id == id } ?: return false
+        if (job.state == FetchJob.State.RUNNING) return false
+        all.remove(job)
+        save()
+        return true
+    }
 
     @Synchronized fun stall(id: String) {
         all.firstOrNull { it.id == id }?.let {

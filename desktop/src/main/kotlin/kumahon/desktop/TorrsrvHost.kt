@@ -22,10 +22,23 @@ import java.util.concurrent.TimeUnit
 fun torrsrvExe(data: File): File? =
     listOfNotNull(System.getenv("KUMAHON_TORRSRV")?.takeIf { it.isNotBlank() }?.let(::File), File(data, "torrsrv.exe")).firstOrNull { it.isFile }
 
+fun isOurs(saved: String, command: String?, started: java.time.Instant?): Boolean {
+    val lines = saved.lines()
+    val bin = lines.getOrNull(0).orEmpty()
+    val at = lines.getOrNull(1)?.toLongOrNull() ?: return false
+    return bin.isNotEmpty() && command == bin && started?.toEpochMilli() == at
+}
+
 fun killStale(scratch: File) {
     scratch.listFiles { f -> f.extension == "pid" }.orEmpty().forEach { f ->
         f.nameWithoutExtension.toLongOrNull()?.let { pid ->
-            ProcessHandle.of(pid).ifPresent { h -> if (h.info().command().orElse("").endsWith("torrsrv.exe", ignoreCase = true)) h.destroyForcibly() }
+            ProcessHandle.of(pid).ifPresent { h ->
+                val info = h.info()
+                if (isOurs(runCatching { f.readText() }.getOrDefault(""), info.command().orElse(null), info.startInstant().orElse(null))) {
+                    h.destroyForcibly()
+                    runCatching { h.onExit().get(2, TimeUnit.SECONDS) }
+                }
+            }
         }
     }
 }
@@ -52,12 +65,13 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             override fun invoke() {
                 live.remove(this)
                 process.destroyForcibly()
+                runCatching { process.onExit().get(2, TimeUnit.SECONDS) }
                 dir.deleteRecursively()
                 File(scratch, "${process.pid()}.pid").delete()
             }
         }
         live += stopper
-        File(scratch, "${process.pid()}.pid").writeText(bin.path)
+        File(scratch, "${process.pid()}.pid").writeText(bin.path + "\n" + (process.info().startInstant().orElse(null)?.toEpochMilli() ?: ""))
         fun stop() = stopper()
         try {
             val first = CompletableFuture<String?>()

@@ -65,10 +65,20 @@ class RealDebridApi(private val client: OkHttpClient, private val token: String,
         return name to listOf(name to u.getValue("download").jsonPrimitive.content)
     }
 
-    suspend fun torrentFiles(magnet: String, hooks: RealDebridHooks = object : RealDebridHooks {}): PackFiles {
-        val id = Json.parseToJsonElement(api("/torrents/addMagnet", "magnet" to magnet)).jsonObject.getValue("id").jsonPrimitive.content
-        hooks.torrentAdded(id)
-        api("/torrents/selectFiles/$id", "files" to "all")
+    fun torrentAlive(id: String): Boolean = try {
+        Json.parseToJsonElement(api("/torrents/info/$id")).jsonObject.getValue("status").jsonPrimitive.content !in DEAD_STATES
+    } catch (e: DeadLinkException) {
+        false
+    } catch (e: IllegalStateException) {
+        if ("HTTP 404" in e.message.orEmpty()) false else throw e
+    }
+
+    suspend fun torrentFiles(magnet: String, hooks: RealDebridHooks = object : RealDebridHooks {}, reuse: String? = null): PackFiles {
+        val id = reuse ?: Json.parseToJsonElement(api("/torrents/addMagnet", "magnet" to magnet)).jsonObject.getValue("id").jsonPrimitive.content
+        if (reuse == null) {
+            hooks.torrentAdded(id)
+            api("/torrents/selectFiles/$id", "files" to "all")
+        }
         val stall = Stall(STALL_MINUTES * 60_000)
         while (true) {
             val info = Json.parseToJsonElement(api("/torrents/info/$id")).jsonObject
@@ -102,6 +112,7 @@ class RealDebridApi(private val client: OkHttpClient, private val token: String,
     companion object {
         const val API = "https://api.real-debrid.com/rest/1.0"
         const val STALL_MINUTES = 20L
+        private val DEAD_STATES = setOf("magnet_error", "error", "virus", "dead")
         private val DEAD_CODES = setOf(16, 17, 18, 19, 20, 24)
 
         private fun errorOf(body: String): Pair<String, Int>? {
