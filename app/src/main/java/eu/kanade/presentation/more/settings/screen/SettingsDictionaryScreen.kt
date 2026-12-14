@@ -983,7 +983,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                 val newProfile = activeProfile.copy(
                                     id = java.util.UUID.randomUUID().toString(),
                                     name = newName.trim(),
-                                    syncId = chimahon.settings.DictProfiles.newId(),
+                                    syncId = kumahub.settings.DictProfiles.newId(),
                                 )
                                 profileStore.addProfile(newProfile)
                                 eu.kanade.tachiyomi.data.dictionary.ActiveProfileSync.pushed(context, profileStore)

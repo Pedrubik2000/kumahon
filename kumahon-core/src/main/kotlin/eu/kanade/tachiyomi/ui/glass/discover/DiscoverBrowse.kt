@@ -52,13 +52,6 @@ data class BrowseFilters(
             null -> Unit
         }
     }
-
-    companion object {
-        val GENRES = listOf(
-            "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror", "Mahou Shoujo", "Mecha", "Music",
-            "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller",
-        )
-    }
 }
 
 data class BrowseState(

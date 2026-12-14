@@ -1,11 +1,11 @@
 package chimahon.nearby
 
 import kumahub.srs.PeerSync
+import kumahub.srs.SignedDownload
 import kumahub.srs.hub.HubStore
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 
 class NearbyClient(private val me: HubStore, private val log: (String) -> Unit = {}, private val refused: (device: String) -> Unit = {}) {
     class Have(val size: Long, val name: String, val tag: String, val ocr: Boolean, val chardict: Boolean, val work: String)
@@ -36,43 +36,18 @@ class NearbyClient(private val me: HubStore, private val log: (String) -> Unit =
 
     fun fetch(address: String, device: String, path: String, part: File, onBytes: (bytes: Long, total: Long) -> Unit = { _, _ -> }): Boolean {
         val s = secret(device) ?: return false
-        repeat(ATTEMPTS) {
-            val from = part.length()
-            try {
-                val c = PeerSync.open(address, path, me.hubName, s, from = from)
-                val total = when (c.responseCode) {
-                    200 -> c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1
-                    206 -> c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: -1
-                    416 -> {
-                        val all = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull()
-                        if (all == from) return true
-                        part.delete()
-                        return@repeat
-                    }
-                    403 -> { denied(device, 403); return false }
-                    503 -> { log("Nearby: $device is busy"); return false }
-                    else -> { log("Nearby: $device answered ${c.responseCode} for $path"); return false }
+        return when (val r = SignedDownload.fetch(part, ATTEMPTS, onBytes, { log("Nearby: $path $it") }) { from -> PeerSync.open(address, path, me.hubName, s, from = from) }) {
+            SignedDownload.Result.Done -> true
+            SignedDownload.Result.Failed -> false
+            is SignedDownload.Result.Refused -> {
+                when (r.code) {
+                    403 -> denied(device, 403)
+                    503 -> log("Nearby: $device is busy")
+                    else -> log("Nearby: $device answered ${r.code} for $path")
                 }
-                val append = c.responseCode == 206
-                if (!append) part.delete()
-                if (append) log("Nearby: resuming $path at $from of $total")
-                RandomAccessFile(part, "rw").use { raf ->
-                    raf.seek(if (append) from else 0)
-                    val buf = ByteArray(64 * 1024)
-                    c.inputStream.use { i ->
-                        while (true) {
-                            val n = i.read(buf)
-                            if (n < 0) break
-                            raf.write(buf, 0, n)
-                            onBytes(raf.filePointer, total)
-                        }
-                    }
-                }
-                if (total >= 0 && part.length() == total) return true
-                if (total < 0) return true
-            } catch (e: IOException) { log("Nearby: $path interrupted at ${part.length()}: $e") }
+                false
+            }
         }
-        return false
     }
 
     fun text(address: String, device: String, path: String): String? {

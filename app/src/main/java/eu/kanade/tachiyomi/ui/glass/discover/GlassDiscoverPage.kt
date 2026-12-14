@@ -68,6 +68,7 @@ import eu.kanade.tachiyomi.ui.glass.TagChip
 import eu.kanade.tachiyomi.ui.glass.TagState
 import eu.kanade.tachiyomi.ui.glass.lengthLabel
 import eu.kanade.tachiyomi.ui.glass.openTitle
+import kumahub.anilist.AniListGenres
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -597,7 +598,7 @@ internal fun BrowseChips(model: GlassDiscoverModel, hints: List<Pair<String, Int
     val f = model.filters
     val set: (BrowseFilters) -> Unit = { model.filters = it }
     when (facet) {
-        BrowseFacet.GENRES -> BrowseFilters.GENRES.forEach { g ->
+        BrowseFacet.GENRES -> AniListGenres.ALL.forEach { g ->
             GlassChip(g, selected = g in f.genres, onClick = {
                 set(f.copy(genres = if (g in f.genres) f.genres - g else f.genres + g))
             })

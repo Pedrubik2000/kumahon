@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import kumahub.torrent.Magnet
 import okhttp3.Response
 import rx.Observable
 
@@ -58,7 +59,7 @@ class Nyaa : HttpSource(), RealDebridSource {
     override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.just(
         listOf(
             SChapter.create().apply {
-                url = "magnet:?xt=urn:btih:" + manga.url.substringAfter('#')
+                url = Magnet(manga.url.substringAfter('#'), emptyList()).uri()
                 name = manga.title
                 chapter_number = 1f
             },
@@ -69,7 +70,7 @@ class Nyaa : HttpSource(), RealDebridSource {
     override suspend fun files(post: SManga): List<PostFile> {
         val (size, seeders) = NyaaParser.sizeAndSeeders(post.description.orEmpty())
         return listOf(
-            PostFile(post.title, listOf("magnet:?xt=urn:btih:" + post.url.substringAfter('#')), seeders, size),
+            PostFile(post.title, listOf(Magnet(post.url.substringAfter('#'), emptyList()).uri()), seeders, size),
         )
     }
 

@@ -1,29 +1,8 @@
 package chimahon.fetch
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import java.io.InputStream
 import kumahub.torrent.Magnet
-
-class TorrentFile(val idx: Int, val name: String, val size: Long)
-
-class TorrentStatus(val ready: Boolean, val peers: Int, val files: List<TorrentFile>) {
-    companion object {
-        fun parse(text: String): TorrentStatus {
-            val o: JsonObject = Json.parseToJsonElement(text).jsonObject
-            val files = o["files"]?.jsonArray.orEmpty().map { f ->
-                val x = f.jsonObject
-                TorrentFile(x.getValue("idx").jsonPrimitive.long.toInt(), x.getValue("name").jsonPrimitive.content, x["size"]?.jsonPrimitive?.long ?: 0)
-            }
-            return TorrentStatus(o["hasInfo"]?.jsonPrimitive?.boolean ?: false, o["peers"]?.jsonPrimitive?.long?.toInt() ?: 0, files)
-        }
-    }
-}
+import kumahub.torrent.TorrentFile
 
 class TorrentUnavailable(message: String) : Exception(message)
 

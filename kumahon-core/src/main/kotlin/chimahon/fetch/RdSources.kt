@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.source.online.all.PostFile
 import eu.kanade.tachiyomi.source.online.all.WpRawParser
 import eu.kanade.tachiyomi.source.online.all.WpRawSites
 import eu.kanade.tachiyomi.source.online.all.X3dlParser
+import kumahub.torrent.Magnet
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -67,7 +68,7 @@ object RdSources {
         },
         { _, h ->
             val (size, seeders) = NyaaParser.sizeAndSeeders(h.extra)
-            listOf(PostFile(h.title, listOf("magnet:?xt=urn:btih:" + h.url.substringAfter('#')), seeders, size))
+            listOf(PostFile(h.title, listOf(Magnet(h.url.substringAfter('#'), emptyList()).uri()), seeders, size))
         },
     )
 

@@ -4,6 +4,7 @@ import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.ui.glass.discover.BrowseFilters
 import eu.kanade.tachiyomi.ui.glass.discover.Length
+import kumahub.anilist.AniListGenres
 
 /** The next volume to read of a title on the tablet (a local-source chapter). */
 data class NextVolume(val chapterId: Long, val name: String, val number: Double, val lastPageRead: Long)
@@ -174,7 +175,7 @@ object GlassTitles {
         fun without(x: Facet) = searched.filter { matches(it, f, skip = x) }
         val genreCounts = without(Facet.GENRES).flatMap { it.entry.genres }.groupingBy { it }.eachCount()
         val genres = (all.flatMapTo(HashSet()) { it.entry.genres } + f.genres).sortedWith(
-            compareBy<String> { BrowseFilters.GENRES.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it },
+            compareBy<String> { AniListGenres.ALL.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it },
         )
         val tagCounts = without(Facet.TAGS).flatMap { tagNames(it) }.groupingBy { it }.eachCount()
         val chosen = f.tagsIn + f.tagsOut

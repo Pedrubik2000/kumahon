@@ -1,5 +1,6 @@
 package chimahon.settings
 
+import kumahub.settings.DictProfiles
 import org.json.JSONArray
 import org.json.JSONObject
 

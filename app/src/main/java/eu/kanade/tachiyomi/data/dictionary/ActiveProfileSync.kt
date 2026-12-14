@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import chimahon.anki.AnkiProfileStore
 import chimahon.settings.ActiveProfile
-import chimahon.settings.DictProfiles
 import eu.kanade.tachiyomi.data.sync.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kumahub.settings.DictProfiles
 
 object ActiveProfileSync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

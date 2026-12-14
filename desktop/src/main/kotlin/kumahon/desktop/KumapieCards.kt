@@ -108,11 +108,11 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         return whole
     }
 
-    fun settingsPull(device: String, body: ByteArray, sig: String): chimahon.srs.SettingsPull.Reply? {
+    fun settingsPull(device: String, body: ByteArray, sig: String): kumahub.srs.hub.HubServer.Reply? {
         val t = localToken() ?: return null
         val req = Request.Builder().url("$base/settings-pull").header("X-Kumapie-Token", t).header("X-Device", device).header("X-Sig", sig)
             .post(body.toRequestBody(JSON_MIME)).build()
-        return runCatching { http.newCall(req).execute().use { chimahon.srs.SettingsPull.Reply(it.code, it.body.bytes(), it.header("X-Sig")) } }.getOrNull()
+        return runCatching { http.newCall(req).execute().use { kumahub.srs.hub.HubServer.Reply(it.code, it.body.bytes(), it.header("X-Sig")) } }.getOrNull()
     }
 
     private fun localToken() = token.takeIf { it.isFile }?.readText()?.trim()?.removePrefix("﻿")?.trim()?.ifEmpty { null }

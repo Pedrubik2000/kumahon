@@ -51,8 +51,8 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
 
     fun firstSync(): Boolean = syncNow().also { ok ->
         if (!ok) return@also
-        val got = chimahon.srs.SettingsPull.pull(peerPrefs, cards::settingsPull)
-        if (got is chimahon.srs.SettingsPull.Result.Got) runCatching { settings.take(got.answer) }.onFailure { System.err.println("settings pull in: $it") }
+        val got = kumahub.setup.SettingsPull.pull(peerPrefs, cards::settingsPull)
+        if (got is kumahub.setup.SettingsPull.Result.Got) runCatching { settings.take(got.answer) }.onFailure { System.err.println("settings pull in: $it") }
     }
     private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))

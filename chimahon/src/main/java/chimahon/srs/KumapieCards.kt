@@ -116,9 +116,9 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun sibling(secret: String): FollowHub.Sibling? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })
         ?.let { b -> b.getString("name")?.let { FollowHub.Sibling(it, b.getString("hubName")) } }
 
-    fun settingsPull(device: String, body: ByteArray, sig: String): SettingsPull.Reply? =
+    fun settingsPull(device: String, body: ByteArray, sig: String): kumahub.srs.hub.HubServer.Reply? =
         call("settings-pull", android.os.Bundle().apply { putString("device", device); putByteArray("body", body); putString("sig", sig) })
-            ?.let { b -> SettingsPull.Reply(b.getInt("status"), b.getByteArray("body") ?: ByteArray(0), b.getString("sig")) }
+            ?.let { b -> kumahub.srs.hub.HubServer.Reply(b.getInt("status"), b.getByteArray("body") ?: ByteArray(0), b.getString("sig")) }
 
     private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
         runCatching { context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras) }

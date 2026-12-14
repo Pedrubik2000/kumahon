@@ -340,8 +340,8 @@ class GlassSetupModel(private val fromSettings: Boolean) : ScreenModel {
                 Cards.sync(app).also { synced ->
                     val k = chimahon.srs.KumapieCards.of(app)
                     if (synced && k != null) {
-                        val got = chimahon.srs.SettingsPull.pull(chimahon.srs.AndroidPeerPrefs(app), k::settingsPull)
-                        if (got is chimahon.srs.SettingsPull.Result.Got) runCatching { Cards.settingsIn?.invoke(got.answer) }.onFailure { android.util.Log.w("kumahon", "settings pull in: $it") }
+                        val got = kumahub.setup.SettingsPull.pull(chimahon.srs.AndroidPeerPrefs(app), k::settingsPull)
+                        if (got is kumahub.setup.SettingsPull.Result.Got) runCatching { Cards.settingsIn?.invoke(got.answer) }.onFailure { android.util.Log.w("kumahon", "settings pull in: $it") }
                     }
                 }
             }

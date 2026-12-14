@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.data.sync
 
 import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiProfileStore
-import chimahon.settings.DictProfiles
 import chimahon.settings.KumahonSettings
+import kumahub.settings.DictProfiles
 import kumahub.settings.SettingsSync
 import chimahon.srs.Cards
 import eu.kanade.tachiyomi.data.track.TrackerManager

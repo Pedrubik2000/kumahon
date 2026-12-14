@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.data.sync
 
 import chimahon.anki.AnkiProfile
-import chimahon.settings.DictProfiles
 import eu.kanade.tachiyomi.data.track.anilist.dto.AL_YEAR_MS
 import eu.kanade.tachiyomi.data.track.anilist.dto.aloAuthOf
+import kumahub.settings.DictProfiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test

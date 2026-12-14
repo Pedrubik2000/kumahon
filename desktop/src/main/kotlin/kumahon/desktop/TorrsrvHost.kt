@@ -1,10 +1,10 @@
 package kumahon.desktop
 
 import chimahon.fetch.NoTorrents
-import chimahon.fetch.TorrentFile
+import kumahub.torrent.TorrentFile
 import chimahon.fetch.TorrentHost
 import chimahon.fetch.TorrentSession
-import chimahon.fetch.TorrentStatus
+import kumahub.torrent.TorrentStatus
 import chimahon.fetch.TorrentUnavailable
 import kotlinx.coroutines.Dispatchers
 import kumahub.torrent.Magnet
@@ -83,7 +83,7 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             while (true) {
                 check()
                 if (!srv.alive) error("The torrent engine stopped")
-                status = runCatching { TorrentStatus.parse(srv.status(true).toString()) }.getOrNull() ?: TorrentStatus(false, 0, emptyList())
+                status = runCatching { TorrentStatus.parse(srv.status(true)) }.getOrNull() ?: TorrentStatus(false, 0, emptyList())
                 if (status.ready && status.files.isNotEmpty()) break
                 if (System.currentTimeMillis() > deadline) error("Nobody is sharing this torrent right now")
                 delay(1_000)

@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.ui.glass.discover.MyList
 import eu.kanade.tachiyomi.ui.glass.discover.NextVolumeRanking
 import eu.kanade.tachiyomi.ui.glass.discover.Pick
 import eu.kanade.tachiyomi.ui.glass.discover.Reason
+import kumahub.anilist.AniListGenres
 
 enum class DiscoverTab(val label: String) { PICK("Pick for me"), DUEL("This or that"), BROWSE("Browse") }
 
@@ -181,7 +182,7 @@ private fun BrowseTab(m: DiscoverModel, covers: CoverCache?, open: (AniListLibra
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(260.dp).fillMaxHeight().background(Look.panel).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Group("Genres") {
-                FlowRow { BrowseFilters.GENRES.forEach { g -> Opt(g, g in f.genres) { m.changeFilters(f.copy(genres = if (g in f.genres) f.genres - g else f.genres + g)) } } }
+                FlowRow { AniListGenres.ALL.forEach { g -> Opt(g, g in f.genres) { m.changeFilters(f.copy(genres = if (g in f.genres) f.genres - g else f.genres + g)) } } }
             }
             Group("Status") {
                 Opt("Finished", f.status == "FINISHED") { m.changeFilters(f.copy(status = if (f.status == "FINISHED") null else "FINISHED")) }
