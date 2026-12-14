@@ -1,11 +1,7 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -13,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,68 +18,6 @@ import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.StatusColours
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import kotlin.math.ceil
-
-/** A box narrower than this cannot show its number: the bar wraps into more rows, and below it the number is hidden. */
-private val MIN_BOX = 18.dp
-
-/** A gap box is as wide as this many volume boxes (it carries a label). */
-private fun gapWeight(from: Int, to: Int) = (to - from + 1).coerceIn(2, 4).toFloat()
-
-private fun weight(b: SourceBox) = if (b is SourceBox.Gap) gapWeight(b.from, b.to) else 1f
-
-/** [items] cut into [rows] runs of about equal weight, in order. */
-internal fun splitRows(items: List<SourceBox>, rows: Int): List<List<SourceBox>> {
-    if (rows <= 1) return listOf(items)
-    val cap = items.sumOf { weight(it).toDouble() } / rows
-    val out = mutableListOf<MutableList<SourceBox>>(mutableListOf())
-    var acc = 0.0
-    items.forEach { b ->
-        if (acc >= cap * out.size - 1e-6 && out.size < rows && out.last().isNotEmpty()) out.add(mutableListOf())
-        out.last().add(b)
-        acc += weight(b)
-    }
-    return out
-}
-
-/**
- * The rows and whether the numbers show, for a bar [widthDp] wide: rows = ceil(total * (box + gap) / (width + gap)), the
- * 2 dp gaps included; numbers off when a unit box in the fullest row is still under [MIN_BOX].
- */
-internal fun boxLayout(items: List<SourceBox>, widthDp: Float): Pair<List<List<SourceBox>>, Boolean> {
-    val total = items.sumOf { weight(it).toDouble() }.toFloat()
-    val rowCount = ceil(total * (MIN_BOX.value + 2f) / (widthDp + 2f)).toInt().coerceIn(1, items.size.coerceAtLeast(1))
-    val rows = splitRows(items, rowCount)
-    val widest = rows.maxOf { r -> r.sumOf { weight(it).toDouble() } }.toFloat()
-    return rows to ((widthDp - 2f * (rows.maxOf { it.size } - 1)) / widest >= MIN_BOX.value)
-}
-
-/** A source card's bar: [GlassTitleState.sourceBoxes], numbered, in as many rows as keep each box at [MIN_BOX]. */
-@Composable
-internal fun SourceBoxes(boxes: List<BoxState>, colours: StatusColours) {
-    val items = GlassTitleState.sourceBoxes(boxes)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val (rows, numbers) = boxLayout(items, maxWidth.value)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            rows.forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    row.forEach { b ->
-                        when (b) {
-                            is SourceBox.Vol -> SourceBoxCell(b.number.takeIf { numbers }, b.state, colours, Modifier.weight(1f))
-                            is SourceBox.Gap -> SourceBoxCell(
-                                null,
-                                BoxState.NONE,
-                                colours,
-                                Modifier.weight(gapWeight(b.from, b.to)),
-                                gapRange = if (b.from == b.to) "${b.from}" else "${b.from}–${b.to}",
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * One box: [number] inside (null on a volume box = too narrow for it), or for a merged run its [gapRange]

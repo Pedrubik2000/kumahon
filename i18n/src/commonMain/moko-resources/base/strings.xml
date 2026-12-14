@@ -709,12 +709,6 @@
     <string name="glass_setup_colouring_off_row">Off · plain pages</string>
     <string name="glass_setup_colouring_on_row">On</string>
     <string name="glass_setup_colouring_on_paired_row">On · kumapie paired</string>
-    <string name="glass_setup_server_title">On each kumapie device</string>
-    <string name="glass_setup_server_address">Address</string>
-    <string name="glass_setup_server_code">Code to allow a device</string>
-    <string name="glass_setup_server_1">Settings › Sync</string>
-    <string name="glass_setup_server_2">Type this address, or tap Find devices</string>
-    <string name="glass_setup_server_3">Check the code, then tap Allow here</string>
     <string name="glass_setup_anilist_why">Home, Library and Discover come from your AniList manga list.</string>
     <string name="glass_setup_rd_why">Volumes are downloaded through your Real-Debrid account. Without one you can still download by hand or as a torrent.</string>
     <string name="glass_setup_rd_skipped">Skipped. Volumes can still be downloaded by hand or as a torrent. You can add a key later in Settings.</string>

@@ -77,9 +77,6 @@ private val Blue = Color(0xFF1565C0)
 private val Green = Color(0xFF2E7D32)
 private val Hatching = Color(0xFFD9D6CF)
 
-/** "This device is the main server" is not built yet: its radio is disabled and C's instructions panel stays hidden. */
-private const val MAIN_SERVER_BUILT = false
-
 /** Step 6: the on/off switch, this device's role, and (when the right side has no room) the preview page below. */
 @Composable
 internal fun ColouringStep(model: GlassSetupModel, phone: Boolean, wide: Boolean) {
@@ -109,8 +106,6 @@ internal fun ColouringStep(model: GlassSetupModel, phone: Boolean, wide: Boolean
                 roles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
             }
         }
-        // C's panel: built, shown only once the radio above can be chosen
-        if (MAIN_SERVER_BUILT) MainServerPanel(model.hub, model.pairCode ?: "----")
         Text(stringResource(MR.strings.glass_setup_next_known), color = Glass.secondary, fontSize = Glass.body)
 
         if (!wide) MangaPreview(model.colouringOn, known = false, Modifier.fillMaxWidth().widthIn(max = 600.dp))
@@ -473,26 +468,3 @@ private fun KumapieSource(model: GlassSetupModel, phone: Boolean) {
     }
 }
 
-/** Mockup C's instructions for the other devices, shown when "This device is the main server" can be chosen (it cannot yet). */
-@Composable
-internal fun MainServerPanel(address: String, code: String) {
-    Column(Modifier.fillMaxWidth().glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoBox(stringResource(MR.strings.glass_setup_server_address), address, Modifier.weight(1f))
-            InfoBox(stringResource(MR.strings.glass_setup_server_code), code, Modifier.weight(1f))
-        }
-        Caption(stringResource(MR.strings.glass_setup_server_title))
-        Text("1  " + stringResource(MR.strings.glass_setup_server_1), fontSize = Glass.body)
-        Text("2  " + stringResource(MR.strings.glass_setup_server_2), fontSize = Glass.body)
-        Text("3  " + stringResource(MR.strings.glass_setup_server_3), fontSize = Glass.body)
-    }
-}
-
-@Composable
-private fun InfoBox(label: String, value: String, modifier: Modifier) {
-    val shape = RoundedCornerShape(Glass.r12)
-    Column(modifier.clip(shape).background(Glass.page).border(1.dp, Glass.line, shape).padding(14.dp)) {
-        Text(label, color = Glass.secondary, fontSize = Glass.body)
-        Text(value, fontSize = Glass.heading, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}

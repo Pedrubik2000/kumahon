@@ -318,23 +318,6 @@ class GlassTitleStateTest {
     }
 
     @Test
-    fun `source bar rows count the gaps, 15 volumes at 280 dp take two rows with numbers`() {
-        val items = GlassTitleState.sourceBoxes(List(15) { BoxState.HAVE })
-        val (rows, numbers) = boxLayout(items, 280f)
-        rows.size shouldBe 2
-        numbers shouldBe true
-        boxLayout(items, 400f).first.size shouldBe 1 // 15 * 18 + 14 * 2 = 298 fits in 400
-        boxLayout(items, 400f).second shouldBe true
-    }
-
-    @Test
-    fun `source rows split by weight`() {
-        val items = GlassTitleState.sourceBoxes(List(30) { BoxState.HAVE })
-        splitRows(items, 1).size shouldBe 1
-        splitRows(items, 3).map { it.size } shouldBe listOf(10, 10, 10)
-    }
-
-    @Test
     fun `read only on the tablet is not picked by select read and warns when picked by hand`() {
         // AniList read 3; vol 4 read here only; vol 6 half-read but not the Resume volume; vol 7 is
         val cells = GlassTitleState.cells(
@@ -371,14 +354,9 @@ class GlassTitleStateTest {
     }
 
     @Test
-    fun `missing runs merge into one gap, a single missing volume keeps its box`() {
+    fun `missing line names the missing volumes`() {
         // Nyaa: 26 volumes, 17 and 20-24 missing
         val has = (1..26).filter { it != 17 && it !in 20..24 }.toSet()
-        val boxes = GlassTitleState.boxes(Coverage(1, "Nyaa", Coverage.State.FOUND, volumes = has.associateWith { "v$it" }), 26, emptySet(), emptyMap())
-        val merged = GlassTitleState.sourceBoxes(boxes)
-        merged.filterIsInstance<SourceBox.Gap>() shouldBe listOf(SourceBox.Gap(20, 24))
-        merged.filterIsInstance<SourceBox.Vol>().filter { it.state == BoxState.NONE } shouldBe listOf(SourceBox.Vol(17, BoxState.NONE))
-        merged.size shouldBe 26 - 6 + 1 + 1 // 20 volumes, the lone 17, the one gap
         GlassTitleState.missingLine(has, 26) shouldBe "20 of 26 · vol. 17, 20–24 missing"
         GlassTitleState.missingLine((1..26).toSet(), 26) shouldBe null
     }

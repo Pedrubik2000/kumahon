@@ -58,7 +58,6 @@ object Cards {
 
     // The last good places: the hub replaces this device's whole progress part, so a failed read must resend these, not nothing.
     @Volatile private var lastRead: Map<String, JSONObject> = emptyMap()
-    @Volatile private var lastBooks: Map<String, JSONObject> = emptyMap()
 
     /** (manga `read`, novel `books`) places for one sync; a side that fails resends its last good places; a book whose bookmark
      * could not be read this time (half-written) keeps its last place. ponytail: in memory only, an app restart forgets them. */
@@ -71,13 +70,8 @@ object Cards {
             }
         }.onFailure { Log.w("kumahon", "read places: $it") }.getOrNull()
             ?.also { lastRead = it } ?: lastRead
-        val books = runCatching { lastBooks + Places.books(bookRows(context)) }.onFailure { Log.w("kumahon", "book places: $it") }.getOrNull()
-            ?.also { lastBooks = it } ?: lastBooks
-        return read to books
+        return read to emptyMap()
     }
-
-    /** Novels are gone (Trim 3): no book places. */
-    private fun bookRows(@Suppress("UNUSED_PARAMETER") context: Context): List<Places.BookRow> = emptyList()
 
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
     fun sync(context: Context): Boolean {
