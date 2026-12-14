@@ -45,13 +45,13 @@ class DesktopSettingsTest {
         assertEquals(0, req.getJSONObject("settings").length())
     }
 
-    @Test fun anOlderValueDoesNotOverwriteAndANullRemoves(): Unit {
+    @Test fun anOlderValueDoesNotOverwriteAndANullKeepsTheToken(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         s.take(answer("shared.anilist_token" to entry("new", 9)))
         assertEquals(emptySet<String>(), s.take(answer("shared.anilist_token" to entry("old", 3))))
         assertEquals("new", s.anilistToken)
         s.take(answer("shared.anilist_token" to entry(null, 10)))
-        assertNull(s.anilistToken)
+        assertEquals("new", s.anilistToken)
     }
 
     @Test fun aBlankOrNullRealDebridKeyNeverErasesASetOne(): Unit {
