@@ -4,17 +4,13 @@ import chimahon.anilist.AniListLibraryEntry
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** A candidate with Next Volume's numbers: [rank] = 0.6·z(fit) + 0.4·z(averageScore), [match] = rank percentile. */
 data class Pick(val entry: AniListLibraryEntry, val fit: Double, val rank: Double, val match: Int) {
     val mediaId: Long get() = entry.mediaId
 }
 
-/** One "Why this one" line, from data that exists (never invented, never known %). */
 sealed interface Reason {
-    /** AniList readers of [by] (a title Pedro completed) recommend it. */
     data class Recommended(val by: String) : Reason
 
-    /** [features] Pedro tends to like, with completed [titles] that carry them. */
     data class Taste(val features: List<String>, val titles: List<String>) : Reason
 
     data class Finished(val volumes: Int) : Reason
@@ -22,24 +18,14 @@ sealed interface Reason {
     data class Score(val averageScore: Int) : Reason
 }
 
-/**
- * Port of `tools/mangapick/index.html` (`build`, `pick`, `duel`, `whyOf`), same numbers, on the AniList list cache.
- * [extra] = titles not on the list (AniList recommendations) that join the candidates when the list has few.
- * Differences from the page: no filters (all candidates count), a tag is a spoiler when AniList marks it a media or a
- * general spoiler (the page only looks at media spoilers), the shuffle in [duel] is a fair one.
- */
 class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibraryEntry> = emptyList()) {
-
     private val rated = all.filter { it.status in RATED }
 
-    /** Completed or rereading titles the taste is learned from. */
     val completed: Int = rated.count { it.status != "DROPPED" }
     val dropped: Int = rated.size - completed
 
-    /** Taste weight per genre/tag. */
     val weights: Map<String, Double>
 
-    /** Every candidate, best rank first. */
     val ranked: List<Pick>
 
     init {
@@ -55,7 +41,7 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
                 n[f] = (n[f] ?: 0) + 1
             }
         }
-        // shrink toward 0 so a tag seen once can't dominate
+
         weights = w.mapValues { (f, s) -> s / (n.getValue(f) + 2) }
 
         val onList = all.filter { it.status in CANDIDATE && it.mediaStatus != "CANCELLED" }
@@ -75,7 +61,6 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
         ranked = cands.indices.map { Pick(cands[it], fits[it], ranks[it], match[it]) }.sortedByDescending { it.rank }
     }
 
-    /** Weighted toward the top 25 (weights 1/(i+3)), never [last]. */
     fun pick(hidden: Set<Long>, last: Long?, random: Random): Pick? {
         val list = ranked.filter { it.mediaId !in hidden && it.mediaId != last }.take(25)
         if (list.isEmpty()) return null
@@ -90,11 +75,9 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
         return list[i]
     }
 
-    /** Knockout of 8 taken at random from the top 16. */
     fun duel(hidden: Set<Long>, random: Random): Duel =
         Duel.start(ranked.filter { it.mediaId !in hidden }.take(16).shuffled(random).take(8))
 
-    /** Up to 4 reasons; [recommendedBy] = recommended mediaId → the completed title it was recommended from. */
     fun why(p: Pick, recommendedBy: Map<Long, String>): List<Reason> {
         val e = p.entry
         val out = mutableListOf<Reason>()
@@ -119,7 +102,6 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
         private val RATED = setOf("COMPLETED", "REPEATING", "DROPPED")
         private val CANDIDATE = setOf("PLANNING", "CURRENT", "PAUSED")
 
-        /** Genres + up to 6 non-spoiler tags of rank 60+ (the page's `feat`). */
         fun features(e: AniListLibraryEntry): List<String> =
             e.genres + e.tags.filter { it.rank >= 60 && !it.spoiler }.map { it.name }.take(6)
 
@@ -127,7 +109,6 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
 
         private fun Double.orOne() = if (this == 0.0 || isNaN()) 1.0 else this
 
-        /** The page's z(): nulls count as 0 in mean and sd, and score as the mean. */
         private fun z(values: List<Double?>): (Double?) -> Double {
             val v = values.map { it ?: 0.0 }
             val n = v.size.takeIf { it > 0 } ?: 1
@@ -138,7 +119,6 @@ class NextVolumeRanking(all: List<AniListLibraryEntry>, extra: List<AniListLibra
     }
 }
 
-/** The page's knockout: winners of a round meet in order; an odd one out waits for the next round. */
 data class Duel(
     val all: List<Pick>,
     val pool: List<Pick>,

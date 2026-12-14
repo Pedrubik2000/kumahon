@@ -91,7 +91,7 @@ fun LibraryScreen(lib: LibraryModel, covers: CoverCache?, openTitle: (PcTitle) -
 }
 
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) =
+internal fun Group(title: String, content: @Composable () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Caps(title); content() }
 
 @Composable

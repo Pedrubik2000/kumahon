@@ -53,6 +53,7 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) })
     val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO), { t -> AniListClient(OkHttpClient(), { t }, "kumahon-desktop").getCurrentUser().third })
     val covers = CoverCache.http(File(dir, "covers"))
+    val discover = DiscoverModel(lib, anilist, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     private val http = OkHttpClient()
     val torrents = TorrsrvHost({ torrsrvExe(dir) }, File(dir, "torrents"), http)
     val fetch = FetchService(dir, libraryDir(dir), http, { settings.realDebridToken }, torrents, CoroutineScope(SupervisorJob() + Dispatchers.IO)) { folder, id ->
@@ -134,6 +135,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
     }
 }
