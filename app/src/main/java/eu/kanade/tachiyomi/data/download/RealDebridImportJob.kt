@@ -48,7 +48,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import logcat.LogPriority
 import mihon.core.archive.ArchiveInputStream
 import mihon.core.archive.archiveReader
-import okhttp3.FormBody
 import nl.adaptivity.xmlutil.serialization.XML
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -809,9 +808,6 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
         private const val KEY_ON_DEVICE = "on_device"
         private const val PEER_WAIT_MS = 120_000L
         private const val STALL_MINUTES = 3L
-
-        // ponytail: one fixed limit for every Real-Debrid state; a setting if slow-but-alive torrents get cut
-        private const val RD_STALL_MINUTES = 20L
 
 
         /** chimahon: each fallback link's volumes, "1,2,3" (parallel to [KEY_FALLBACKS]). */

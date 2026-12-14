@@ -96,7 +96,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit, pace) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
-            Rail(tab, review.session.queue.size, dicts != null, fetch?.queue?.jobs()?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null }
+            Rail(tab, review.session.queue.size, dicts != null, fetch?.let { it.tick; it.queue.jobs() }?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val shown = titleKey?.let { k -> lib?.titles()?.let { all -> all.find { it.key == k } ?: all.find { k.startsWith("dir:") && it.series?.name == k.removePrefix("dir:") } } }
                 if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library || tab == Tab.Downloads)) TitleScreen(shown, lib, covers, pace, { titleKey = null }, titleFetch) { s, v -> reading = s to v }

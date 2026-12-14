@@ -9,6 +9,7 @@ import chimahon.download.Fallback
 import chimahon.download.PackFiles
 import chimahon.download.PackLinks
 import chimahon.download.RealDebridApi
+import chimahon.download.RealDebridHooks
 import chimahon.fetch.FetchFb
 import chimahon.fetch.FetchJob
 import chimahon.fetch.FetchQueue
@@ -26,6 +27,7 @@ import eu.kanade.tachiyomi.ui.browse.source.MangaImportUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,8 +59,22 @@ private class UserCancel : Exception("Cancelled")
 
 fun folderFor(title: String) = MangaImportUtil.getSafeFolderName(title).trimEnd('.', ' ').ifBlank { "Untitled" }
 
+const val OUR_PART = ".kumahon.part"
+
+fun freeFolder(base: String, mediaId: Long, links: Map<String, Long>) =
+    if (links[base]?.let { it != mediaId } == true) "$base ($mediaId)" else base
+
+fun zipPages(pages: List<Pair<String, File>>, target: File) {
+    val part = File(target.path + OUR_PART)
+    ZipOutputStream(part.outputStream().buffered()).use { z ->
+        z.setLevel(0)
+        pages.sortedBy { it.first }.forEach { (name, f) -> z.putNextEntry(ZipEntry(name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+    }
+    Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+}
+
 fun moveInto(from: File, to: File) {
-    val part = File(to.path + ".part")
+    val part = File(to.path + OUR_PART)
     part.delete()
     Files.move(from.toPath(), part.toPath(), StandardCopyOption.REPLACE_EXISTING)
     Files.move(part.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
@@ -84,16 +100,25 @@ class FetchService(
 
     fun start() {
         scope.launch(Dispatchers.IO) {
+            File(data, "torrents").deleteRecursively()
+            File(data, "fetch-tmp").deleteRecursively()
             while (true) {
-                val job = queue.next()
-                if (job == null) {
-                    val due = queue.due()
-                    if (due == null) wake.receive() else withTimeoutOrNull((due - System.currentTimeMillis()).coerceAtLeast(500)) { wake.receive() }
-                    continue
+                try {
+                    val job = queue.next()
+                    if (job == null) {
+                        val due = queue.due()
+                        if (due == null) wake.receive() else withTimeoutOrNull((due - System.currentTimeMillis()).coerceAtLeast(500)) { wake.receive() }
+                        continue
+                    }
+                    bump()
+                    run(job)
+                    bump()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    System.err.println("fetch: $e")
+                    delay(5_000)
                 }
-                bump()
-                try { run(job) } catch (e: CancellationException) { throw e } catch (e: Exception) { queue.fail(job.id, e.message ?: e.javaClass.simpleName) }
-                bump()
             }
         }
     }
@@ -115,38 +140,62 @@ class FetchService(
 
     fun cancel(id: String) {
         val job = queue.jobs().firstOrNull { it.id == id } ?: return
-        if (job.state == FetchJob.State.RUNNING) cancelled += id else queue.remove(id)
+        if (job.state == FetchJob.State.RUNNING) {
+            cancelled += id
+            active?.takeIf { it.job.id == id }?.interrupt()
+        } else {
+            queue.remove(id)
+            File(data, "fetch-tmp/$id").deleteRecursively()
+        }
         bump()
+    }
+
+    @Volatile private var active: Run? = null
+
+    private fun safely(what: String, block: () -> Unit) {
+        try { block() } catch (e: Exception) { System.err.println("fetch: $what: $e") }
     }
 
     private suspend fun run(job: FetchJob) {
         val dir = File(library, job.folder)
         val existed = dir.isDirectory
         val run = Run(job, dir)
+        active = run
+        var ok = false
         try {
             val (delivered, missing, served) = run.go()
-            if (missing.isEmpty()) queue.done(job.id, delivered, served) else queue.fail(job.id, run.reason(missing), delivered, missing)
+            if (missing.isEmpty()) {
+                run.finished = true
+                queue.done(job.id, delivered, served)
+                ok = true
+            } else {
+                queue.fail(job.id, run.reason(missing), delivered, missing)
+            }
         } catch (e: UserCancel) {
             queue.remove(job.id)
         } catch (e: Stop) {
-            queue.fail(job.id, e.message.orEmpty(), final = true)
+            safely("fail") { queue.fail(job.id, e.message.orEmpty(), final = true) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: TorrentUnavailable) {
-            queue.fail(job.id, e.message.orEmpty(), final = true)
+            safely("fail") { queue.fail(job.id, e.message.orEmpty(), final = true) }
         } catch (e: DeadLinkException) {
-            queue.fail(job.id, if (e.stalled) e.message.orEmpty() else "Dead link: ${e.message}")
+            safely("fail") { queue.fail(job.id, if (e.stalled) e.message.orEmpty() else "Dead link: ${e.message}") }
         } catch (e: Exception) {
-            queue.fail(job.id, e.message ?: e.javaClass.simpleName)
+            safely("fail") { if (job.id in cancelled) queue.remove(job.id) else queue.fail(job.id, e.message ?: e.javaClass.simpleName) }
         } finally {
+            active = null
             run.clean()
             cancelled -= job.id
             if (!existed && dir.list().isNullOrEmpty()) dir.delete()
         }
-        if (File(library, job.folder).isDirectory) landed(job.folder, job.mediaId)
+        if (ok) safely("landed") { landed(job.folder, job.mediaId) }
     }
 
     private inner class Run(val job: FetchJob, val dir: File) {
+        @Volatile var finished = false
+        @Volatile private var live: AutoCloseable? = null
+        private var rdKey: String? = null
         private val tmp = File(data, "fetch-tmp/${job.id}")
         private val parts = mutableListOf<File>()
         private val chapters = sortedMapOf<String, MutableList<Pair<String, File>>>()
@@ -170,7 +219,7 @@ class FetchService(
 
         suspend fun go(): Triple<List<Int>, List<Int>, Long?> {
             dir.mkdirs()
-            dir.listFiles { f -> f.name.endsWith(".part") }.orEmpty().forEach { it.delete() }
+            dir.listFiles { f -> f.name.endsWith(OUR_PART) }.orEmpty().forEach { it.delete() }
             if (wanted.isNotEmpty() && here().containsAll(wanted)) return Triple(wanted.sorted(), emptyList(), null)
             val candidates = listOf(Candidate(job.source, job.link, wanted)) + job.fallbacks.map { Candidate(it.source, it.url, it.volumes.toSet()) }
             val fallback = Fallback(candidates, wanted, links())
@@ -208,13 +257,19 @@ class FetchService(
             if (job.onDevice) return torrentFiles(url)
             val key = token()?.trim().orEmpty()
             if (key.isEmpty()) throw Stop(NO_TOKEN)
+            rdKey = key
             val rd = RealDebridApi(client, key)
-            return if (url.startsWith("magnet:")) rd.torrentFiles(url) else rd.linkFiles(url)
+            if (!url.startsWith("magnet:")) return rd.linkFiles(url)
+            return rd.torrentFiles(url, object : RealDebridHooks {
+                override fun checkCancelled() = check()
+                override fun torrentAdded(id: String) { queue.update(job.id) { it.rdTorrent = id } }
+                override suspend fun status(text: String) { job.step = text; bump() }
+            })
         }
 
         private suspend fun torrentFiles(url: String): PackFiles {
             val magnet = Magnet.parse(url) ?: throw Stop("That is not a torrent link")
-            val s = torrents.open(magnet)
+            val s = torrents.open(magnet, ::check)
             session = s
             val paths = s.files.map { it.name }
             if (wanted.isNotEmpty() && VolumeLabels.areChapters(paths)) throw Stop(chaptersText)
@@ -235,7 +290,7 @@ class FetchService(
                         if (bundle) unpack(target)
                     }
                     is Shelf.Spot.InChapter -> {
-                        val target = File(tmp, "chapters/${chapters.size}/${spot.name}")
+                        val target = File(tmp, "chapters/${folderFor(spot.chapter)}/${spot.name}")
                         download(url, target)
                         chapters.getOrPut(spot.chapter) { mutableListOf() } += spot.name to target
                     }
@@ -255,6 +310,7 @@ class FetchService(
                 throw Stop("The archive reader (archive.dll) is missing")
             }
             if (ex.tooBig) throw Stop("${bundle.name} is too big to unpack here")
+            if (ex.cut || ex.failed.isNotEmpty()) throw IllegalStateException("${bundle.name}: the archive is damaged")
             val names = ex.files.map { it.first }
             if (wanted.isNotEmpty() && VolumeLabels.areChapters(names)) throw Stop(chaptersText)
             val seen = shelf.numberedSeen
@@ -277,27 +333,22 @@ class FetchService(
             val numbered = shelf.numberedSeen > seen
             unnumbered.forEach { if (MangaImportUtil.isJunk(false, numbered, it.length())) it.delete() }
             bundle.delete()
-            out.deleteRecursively()
         }
 
         private fun finishChapters() {
             chapters.forEach { (chapter, pages) ->
                 val target = File(dir, "$chapter.cbz")
-                if (target.exists()) return@forEach
-                val part = File(target.path + ".part").also { parts += it }
-                ZipOutputStream(part.outputStream().buffered()).use { z ->
-                    z.setLevel(0)
-                    pages.sortedBy { it.first }.forEach { (name, f) -> z.putNextEntry(ZipEntry(name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
-                }
-                Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                if (!target.exists()) zipPages(pages, target)
             }
             chapters.clear()
         }
 
         private fun download(url: String, target: File) {
             target.parentFile.mkdirs()
-            val part = File(target.path + ".part").also { parts += it; it.delete() }
-            open(url).use { (input, size) ->
+            val part = File(target.path + OUR_PART).also { parts += it; it.delete() }
+            open(url).use { opened ->
+                live = opened
+                val (input, size) = opened
                 part.outputStream().buffered().use { out ->
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
@@ -330,10 +381,22 @@ class FetchService(
             return Opened(r.body.byteStream(), r.body.contentLength()) { r.close() }
         }
 
+        fun interrupt() {
+            runCatching { live?.close() }
+            runCatching { session?.close() }
+        }
+
         fun clean() {
+            live = null
             parts.forEach { runCatching { it.delete() } }
             runCatching { tmp.deleteRecursively() }
             runCatching { session?.close() }
+            val id = job.rdTorrent
+            val key = rdKey
+            if (id != null && key != null && !finished) {
+                runCatching { RealDebridApi(client, key).deleteTorrent(id) }
+                runCatching { queue.update(job.id) { it.rdTorrent = null } }
+            }
         }
     }
 }

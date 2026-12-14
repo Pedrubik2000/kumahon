@@ -23,9 +23,10 @@ fun torrsrvExe(data: File): File? =
     listOfNotNull(System.getenv("KUMAHON_TORRSRV")?.takeIf { it.isNotBlank() }?.let(::File), File(data, "torrsrv.exe")).firstOrNull { it.isFile }
 
 class TorrsrvHost(private val exe: () -> File?, private val scratch: File, client: OkHttpClient) : TorrentHost {
+    private val live = java.util.concurrent.ConcurrentHashMap.newKeySet<() -> Unit>()
     private val http = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(3, TimeUnit.MINUTES).build()
 
-    override suspend fun open(magnet: Magnet): TorrentSession = withContext(Dispatchers.IO) {
+    override suspend fun open(magnet: Magnet, check: () -> Unit): TorrentSession = withContext(Dispatchers.IO) {
         val bin = exe() ?: throw TorrentUnavailable(NoTorrents.UNAVAILABLE)
         scratch.mkdirs()
         val dir = Files.createTempDirectory(scratch.toPath(), "t").toFile()
@@ -39,7 +40,15 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             dir.deleteRecursively()
             throw TorrentUnavailable(NoTorrents.UNAVAILABLE)
         }
-        fun stop() { process.destroyForcibly(); dir.deleteRecursively() }
+        val stopper = object : () -> Unit {
+            override fun invoke() {
+                live.remove(this)
+                process.destroyForcibly()
+                dir.deleteRecursively()
+            }
+        }
+        live += stopper
+        fun stop() = stopper()
         try {
             val first = CompletableFuture<String?>()
             Thread {
@@ -53,6 +62,7 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             val deadline = System.currentTimeMillis() + WAIT_MS
             var status: TorrentStatus
             while (true) {
+                check()
                 status = runCatching {
                     http.newCall(Request.Builder().url("$base/status?t=$token&files=1").build()).execute().use { TorrentStatus.parse(it.body.string()) }
                 }.getOrNull() ?: TorrentStatus(false, 0, emptyList())
@@ -74,6 +84,8 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
             throw e
         }
     }
+
+    fun stopAll() { live.toList().forEach { it() } }
 
     companion object {
         const val CAP = 200L * 1024 * 1024

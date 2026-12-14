@@ -46,16 +46,19 @@ class SourcesModel(private val dir: File, private val client: OkHttpClient, priv
     fun of(id: Long): List<Coverage> = CoverageMatch.ordered(covered[id].orEmpty(), RdSources.all.map { it.id })
 
     fun load(e: AniListLibraryEntry, force: Boolean = false) {
-        if (!force && !asked.add(e.mediaId)) return
-        val cached = if (force) emptyList() else read(e.mediaId).filter { now() - it.fetchedAt < TTL }
-        covered = covered + (e.mediaId to cached)
-        val missing = RdSources.all.filter { s -> cached.none { it.sourceId == s.id } }
-        if (missing.isEmpty()) return
-        loading = loading + e.mediaId
+        synchronized(this) {
+            if (!force && !asked.add(e.mediaId)) return
+            loading = loading + e.mediaId
+        }
         scope.launch(Dispatchers.IO) {
-            val jobs = missing.map { s -> launch { val c = gate.withPermit { ask(e, s) }; add(e.mediaId, c) } }
-            jobs.forEach { it.join() }
-            loading = loading - e.mediaId
+            try {
+                val cached = if (force) emptyList() else read(e.mediaId).filter { now() - it.fetchedAt < TTL }
+                synchronized(this@SourcesModel) { covered = covered + (e.mediaId to cached) }
+                val missing = RdSources.all.filter { s -> cached.none { it.sourceId == s.id } }
+                missing.map { s -> launch { val c = gate.withPermit { ask(e, s) }; add(e.mediaId, c) } }.forEach { it.join() }
+            } finally {
+                synchronized(this@SourcesModel) { loading = loading - e.mediaId }
+            }
         }
     }
 

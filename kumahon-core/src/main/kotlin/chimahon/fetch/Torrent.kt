@@ -50,10 +50,10 @@ interface TorrentSession : AutoCloseable {
 }
 
 interface TorrentHost {
-    suspend fun open(magnet: Magnet): TorrentSession
+    suspend fun open(magnet: Magnet, check: () -> Unit = {}): TorrentSession
 }
 
 object NoTorrents : TorrentHost {
-    override suspend fun open(magnet: Magnet): TorrentSession = throw TorrentUnavailable(UNAVAILABLE)
+    override suspend fun open(magnet: Magnet, check: () -> Unit): TorrentSession = throw TorrentUnavailable(UNAVAILABLE)
     const val UNAVAILABLE = "Torrents need kumapie's torrent engine"
 }

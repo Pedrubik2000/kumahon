@@ -49,11 +49,12 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO), { t -> AniListClient(OkHttpClient(), { t }, "kumahon-desktop").getCurrentUser().third })
     val covers = CoverCache.http(File(dir, "covers"))
     private val http = OkHttpClient()
-    val fetch = FetchService(dir, libraryDir(dir), http, { settings.realDebridToken }, TorrsrvHost({ torrsrvExe(dir) }, File(dir, "torrents"), http), CoroutineScope(SupervisorJob() + Dispatchers.IO)) { folder, id ->
-        if (lib.links[folder] != id) lib.link(folder, id)
+    val torrents = TorrsrvHost({ torrsrvExe(dir) }, File(dir, "torrents"), http)
+    val fetch = FetchService(dir, libraryDir(dir), http, { settings.realDebridToken }, torrents, CoroutineScope(SupervisorJob() + Dispatchers.IO)) { folder, id ->
+        if (lib.links[folder] == null) lib.link(folder, id)
         lib.scan()
     }
-    val titleFetch = TitleFetch(SourcesModel(dir, http, CoroutineScope(SupervisorJob() + Dispatchers.IO)), fetch, { !settings.realDebridToken.isNullOrBlank() }, { torrsrvExe(dir) != null })
+    val titleFetch = TitleFetch(SourcesModel(dir, http, CoroutineScope(SupervisorJob() + Dispatchers.IO)), fetch, { !settings.realDebridToken.isNullOrBlank() }, { torrsrvExe(dir) != null }, { lib.links })
 
     fun importOld() {
         val old = File(dir, "srs/ja.db")
@@ -83,6 +84,7 @@ fun main() {
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     backend.fetch.start()
+    Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.torrents.stopAll() } })
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
@@ -106,6 +108,7 @@ fun main() {
                 scope.launch(Dispatchers.IO) {
                     backend.places.flush()
                     awaitWrites()
+                    runCatching { backend.torrents.stopAll() }
                     runCatching { hd.dispose() }
                     runCatching { HachidoriHost.close() }
                     Thread { backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)

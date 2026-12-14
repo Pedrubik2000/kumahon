@@ -1,5 +1,6 @@
 package chimahon.fetch
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -28,6 +29,8 @@ class FetchJob(
     var servedBy: Long? = null,
     var retryAt: Long = 0,
     val queuedAt: Long = 0,
+    var finishedAt: Long = 0,
+    var rdTorrent: String? = null,
 ) {
     enum class State { QUEUED, RUNNING, FAILED, DONE }
 
@@ -46,10 +49,19 @@ class FetchJob(
 
 class FetchQueue(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val all: MutableList<FetchJob> =
-        runCatching { json.decodeFromString<List<FetchJob>>(file.readText()) }.getOrDefault(emptyList()).toMutableList()
-            .onEach { if (it.state == FetchJob.State.RUNNING) it.state = FetchJob.State.QUEUED }
-            .filterNot { it.state == FetchJob.State.DONE && now() - it.queuedAt > DAY_MS }.toMutableList()
+    private fun load(): List<FetchJob> {
+        if (!file.exists()) return emptyList()
+        return try {
+            json.decodeFromString<List<FetchJob>>(file.readText())
+        } catch (e: SerializationException) {
+            file.renameTo(File(file.path + ".bad-" + now()))
+            emptyList()
+        }
+    }
+
+    private val all: MutableList<FetchJob> = load().toMutableList()
+        .onEach { if (it.state == FetchJob.State.RUNNING) it.state = FetchJob.State.QUEUED }
+        .filterNot { it.state == FetchJob.State.DONE && now() - maxOf(it.finishedAt, it.queuedAt) > DAY_MS }.toMutableList()
 
     @Synchronized fun jobs(): List<FetchJob> = all.toList()
 
@@ -61,7 +73,7 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
     @Synchronized fun due(): Long? = all.filter { it.state == FetchJob.State.QUEUED }.minOfOrNull { it.retryAt }
 
     @Synchronized fun done(id: String, delivered: List<Int>, servedBy: Long?) = edit(id) {
-        it.state = FetchJob.State.DONE; it.error = null; it.delivered = delivered; it.missing = emptyList(); it.servedBy = servedBy
+        it.state = FetchJob.State.DONE; it.finishedAt = now(); it.error = null; it.delivered = delivered; it.missing = emptyList(); it.servedBy = servedBy
     }
 
     @Synchronized fun fail(id: String, message: String, delivered: List<Int> = emptyList(), missing: List<Int> = emptyList(), final: Boolean = false) = edit(id) {
@@ -83,6 +95,8 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
     }
 
     @Synchronized fun remove(id: String) { if (all.removeAll { it.id == id }) save() }
+
+    @Synchronized fun update(id: String, change: (FetchJob) -> Unit) = edit(id, change)
 
     private fun edit(id: String, change: (FetchJob) -> Unit) {
         all.firstOrNull { it.id == id }?.let { change(it); save() }

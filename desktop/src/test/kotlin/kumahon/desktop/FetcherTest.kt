@@ -30,4 +30,20 @@ class FetcherTest {
         File(dir, "s/b").writeText("45")
         assertEquals(5L, folderBytes(dir))
     }
+
+    @Test
+    fun `loose pages become one cbz, in page order, with no part file left`(@TempDir dir: File) {
+        val pages = listOf("002.jpg", "001.jpg", "010.jpg").map { it to File(dir, "src_$it").apply { writeText(it) } }
+        val cbz = File(dir, "Vol. 03.cbz")
+        zipPages(pages, cbz)
+        java.util.zip.ZipFile(cbz).use { z -> assertEquals(listOf("001.jpg", "002.jpg", "010.jpg"), z.entries().toList().map { it.name }) }
+        assertFalse(File(dir, "Vol. 03.cbz.kumahon.part").exists())
+    }
+
+    @Test
+    fun `a name taken by another linked title gets the media id`() {
+        assertEquals("Berserk", freeFolder("Berserk", 5, mapOf("Berserk" to 5L)))
+        assertEquals("Berserk", freeFolder("Berserk", 5, emptyMap()))
+        assertEquals("Berserk (5)", freeFolder("Berserk", 5, mapOf("Berserk" to 9L)))
+    }
 }

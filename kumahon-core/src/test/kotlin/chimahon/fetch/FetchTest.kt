@@ -70,4 +70,25 @@ class FetchTest {
         specs.map { it.link to it.volumes } shouldBe listOf("p" to listOf(1, 2), "s3" to listOf(3))
         specs[0].fallbacks.map { it.source to it.url } shouldBe listOf(2L to "q")
     }
+
+    @Test
+    fun `a corrupt queue file is kept aside, not wiped`(@TempDir dir: File) {
+        val f = File(dir, "fetch.json")
+        f.writeText("{not json")
+        FetchQueue(f) { 7 }.jobs() shouldBe emptyList()
+        File(dir, "fetch.json.bad-7").readText() shouldBe "{not json"
+    }
+
+    @Test
+    fun `a done job lasts a day after it finished, not after it was queued`(@TempDir dir: File) {
+        var t = 1_000L
+        val f = File(dir, "fetch.json")
+        val q = FetchQueue(f) { t }
+        q.add(FetchJob("a", 1, "T", "T", listOf(1), 1, "x", queuedAt = 0))
+        q.next()
+        t = FetchQueue.DAY_MS + 500
+        q.done("a", listOf(1), 1)
+        FetchQueue(f) { t + 1000 }.jobs().size shouldBe 1
+        FetchQueue(f) { t + FetchQueue.DAY_MS + 1 }.jobs().size shouldBe 0
+    }
 }
