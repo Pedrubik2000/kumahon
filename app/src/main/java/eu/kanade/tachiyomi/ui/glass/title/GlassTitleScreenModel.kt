@@ -536,13 +536,8 @@ class GlassTitleScreenModel(
     /** [stars] 1..5; the current star again clears the score. */
     fun setStars(stars: Int) {
         val e = entry.value ?: return
-        val raw = when {
-            stars == GlassTitleState.stars(e.score) -> 0
-            // the tracker's own 5-star mapping when that is the user's format; else plain 20 per star
-            trackPreferences.anilistScoreType().get() == Anilist.POINT_5 -> trackerManager.aniList.indexToScore(stars).toInt()
-            else -> stars * 20
-        }
-        edit(status = null, score = raw)
+        val fiveStar = if (trackPreferences.anilistScoreType().get() == Anilist.POINT_5) { s: Int -> trackerManager.aniList.indexToScore(s).toInt() } else null
+        edit(status = null, score = GlassTitleState.starScore(stars, e.score, fiveStar))
     }
 
     /** Where the "volumes read" write stands; [Failed.back] is the number that is still on AniList. */

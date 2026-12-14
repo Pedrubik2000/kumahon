@@ -280,6 +280,12 @@ object GlassTitleState {
     /** AniList raw score (0-100) → 0..5 stars, as the tracker's 5-star display rounds it. */
     fun stars(raw: Int): Int = if (raw <= 0) 0 else ((raw + 10) / 20).coerceIn(1, 5)
 
+    fun starScore(stars: Int, current: Int, fiveStar: ((Int) -> Int)?): Int = when {
+        stars == stars(current) -> 0
+        fiveStar != null -> fiveStar(stars)
+        else -> stars * 20
+    }
+
     /** AniList list status ↔ the tracker's status ids ([eu.kanade.tachiyomi.data.track.anilist.Anilist]). */
     val statuses = listOf("CURRENT", "PLANNING", "COMPLETED", "PAUSED", "DROPPED", "REPEATING")
 

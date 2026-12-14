@@ -376,4 +376,20 @@ class GlassTitleStateTest {
         GlassTitleState.legendStates(listOf(VolumeCell(1, VolState.READ, null, null), VolumeCell(2, VolState.NONE, null, null))) shouldBe
             setOf(VolState.READ, VolState.NONE)
     }
+
+    @Test
+    fun `stars round a 100-point score and a star press sets or clears it`() {
+        GlassTitleState.stars(0) shouldBe 0
+        GlassTitleState.stars(9) shouldBe 1
+        GlassTitleState.stars(50) shouldBe 3
+        GlassTitleState.stars(100) shouldBe 5
+        GlassTitleState.starScore(4, 0, null) shouldBe 80
+        GlassTitleState.starScore(4, 80, null) shouldBe 0
+        GlassTitleState.starScore(2, 80, { it * 10 + 1 }) shouldBe 21
+    }
+
+    @Test
+    fun `list status and tracker status map both ways`() {
+        GlassTitleState.statuses.forEach { GlassTitleState.listStatus(GlassTitleState.trackerStatus(it)) shouldBe it }
+    }
 }
