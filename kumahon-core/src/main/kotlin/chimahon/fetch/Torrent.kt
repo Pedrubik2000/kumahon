@@ -8,24 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.io.InputStream
-import java.net.URLDecoder
-
-class Magnet(val hash: String, val trackers: List<String>) {
-    companion object {
-        private val hex = Regex("^[0-9a-fA-F]{40}$")
-
-        fun parse(magnet: String): Magnet? {
-            if (!magnet.startsWith("magnet:?")) return null
-            val pairs = magnet.substringAfter('?').split('&').mapNotNull {
-                val k = it.substringBefore('=', "")
-                if (k.isEmpty() || '=' !in it) null else k to URLDecoder.decode(it.substringAfter('='), "UTF-8")
-            }
-            val hash = pairs.firstOrNull { it.first == "xt" && it.second.startsWith("urn:btih:") }?.second?.removePrefix("urn:btih:") ?: return null
-            if (!hex.matches(hash)) return null
-            return Magnet(hash.lowercase(), pairs.filter { it.first == "tr" }.map { it.second })
-        }
-    }
-}
+import kumahub.torrent.Magnet
 
 class TorrentFile(val idx: Int, val name: String, val size: Long)
 

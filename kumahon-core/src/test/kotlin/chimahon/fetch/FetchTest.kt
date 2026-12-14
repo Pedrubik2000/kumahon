@@ -9,16 +9,6 @@ class FetchTest {
     private val h = "c9e15763f722f23e98a29decdfae341b98d53056"
 
     @Test
-    fun `magnet gives the hash and every tracker`() {
-        val m = Magnet.parse("magnet:?xt=urn:btih:${h.uppercase()}&dn=x%20y&tr=udp%3A%2F%2Fa.example%3A80%2Fannounce&tr=http%3A%2F%2Fb.example%2Fa")!!
-        m.hash shouldBe h
-        m.trackers shouldBe listOf("udp://a.example:80/announce", "http://b.example/a")
-        Magnet.parse("magnet:?dn=x") shouldBe null
-        Magnet.parse("magnet:?xt=urn:btih:short") shouldBe null
-        Magnet.parse("https://x") shouldBe null
-    }
-
-    @Test
     fun `status json waits for info then lists the files`() {
         TorrentStatus.parse("""{"peers":0,"seeds":0,"rate":0,"hasInfo":false,"cacheSize":0}""").ready shouldBe false
         val s = TorrentStatus.parse("""{"peers":4,"hasInfo":true,"files":[{"idx":0,"name":"a/Vol 01.cbz","size":10},{"idx":1,"name":"b.rar","size":20}]}""")

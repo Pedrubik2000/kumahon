@@ -14,7 +14,6 @@ import chimahon.fetch.FetchFb
 import chimahon.fetch.FetchJob
 import chimahon.fetch.FetchQueue
 import chimahon.fetch.FetchSpec
-import chimahon.fetch.Magnet
 import chimahon.fetch.RdSources
 import chimahon.fetch.TorrentHost
 import chimahon.fetch.TorrentSession
@@ -31,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kumahub.torrent.Magnet
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
