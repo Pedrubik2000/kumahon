@@ -18,28 +18,37 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
-class CoverCache(private val dir: File, private val fetch: (String) -> ByteArray?, private val maxCovers: Int = 160) {
+class CoverCache(private val dir: File, private val fetch: (String) -> ByteArray?, private val maxCovers: Int = 60) {
     private val memory = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>) = this.size > maxCovers
     }
 
     fun peek(url: String?): ImageBitmap? = url?.let { synchronized(memory) { memory[it] } }
 
-    fun bytes(url: String): ByteArray? {
-        val f = File(dir, MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) })
-        if (f.isFile) return f.readBytes()
-        val got = runCatching { fetch(url) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
-        dir.mkdirs()
-        val part = File(f.path + ".part")
-        part.writeBytes(got)
-        part.renameTo(f)
-        return got
+    private fun fileOf(url: String) = File(dir, MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) })
+
+    fun bytes(url: String): ByteArray? = try {
+        val f = fileOf(url)
+        if (f.isFile) f.readBytes() else {
+            val got = fetch(url)?.takeIf { it.isNotEmpty() }
+            if (got != null) {
+                dir.mkdirs()
+                val part = File(f.path + ".part")
+                part.writeBytes(got)
+                part.renameTo(f)
+            }
+            got
+        }
+    } catch (e: java.io.IOException) {
+        null
+    } catch (e: RuntimeException) {
+        null
     }
 
     suspend fun load(url: String): ImageBitmap? {
         peek(url)?.let { return it }
         val raw = withContext(Dispatchers.IO) { bytes(url) } ?: return null
-        val img = withContext(Dispatchers.Default) { runCatching { org.jetbrains.skia.Image.makeFromEncoded(raw).toComposeImageBitmap() }.getOrNull() } ?: return null
+        val img = withContext(Dispatchers.Default) { runCatching { org.jetbrains.skia.Image.makeFromEncoded(raw).toComposeImageBitmap() }.getOrNull() } ?: run { fileOf(url).delete(); return null }
         synchronized(memory) { memory[url] = img }
         return img
     }
