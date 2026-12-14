@@ -101,7 +101,7 @@ object Look {
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, onDictionaries: () -> Unit = {}) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, readerPrefs: ReaderPrefs? = null, onDictionaries: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
@@ -128,7 +128,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards) { current = it }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -144,7 +144,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
@@ -190,6 +190,11 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     }
     val outlines = remember { mutableStateMapOf<Int, Pair<List<OcrTextBlock>, List<String?>>>() }
     var bubble by remember { mutableStateOf<String?>(null) }
+    var panel by remember { mutableStateOf(false) }
+    val shownPages = shown.map { it.first + 1 }
+    val marks = prefs?.bookmarks(title, volume).orEmpty()
+    fun bookmark() { if (prefs != null && shownPages.isNotEmpty()) prefs.toggle(title, volume, shownPages) }
+    val filter = prefs?.let { lightFilter(it.brightness, it.grey, it.invert) }
     val outlineKeys = shownRtl.map { (id, _) -> ocr?.blocks?.get(id) }
     LaunchedEffect(outlineKeys, lookup?.open == null, cards) {
         if (cards == null || ocr == null) return@LaunchedEffect
@@ -210,6 +215,14 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) paceUi.close()
                     return@onPreviewKeyEvent e.key == Key.Escape
                 }
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && panel) {
+                    panel = false
+                    return@onPreviewKeyEvent true
+                }
+                if (e.type == KeyEventType.KeyDown && e.key == Key.B && prefs != null) {
+                    bookmark()
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && bubble != null) {
                     bubble = null
                     return@onPreviewKeyEvent true
@@ -227,7 +240,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 k != null
             },
         ) {
-            TopBar(title, volume, pages.damaged, view, onBack) { view = it; page = spreadStart(page, it) }
+            TopBar(title, volume, pages.damaged, view, onBack, prefs?.let { shownPages.any { it in marks } }, ::bookmark, prefs?.let { { panel = !panel } }) { view = it; page = spreadStart(page, it) }
             Box(
                 Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .onPointerEvent(PointerEventType.Move) { e ->
@@ -258,11 +271,11 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 val bitmaps = shownRtl.map { it.second }
                 if (bitmaps.size == 1) {
                     val b = bitmaps[0]
-                    if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) else Text("Cannot show this page.", color = Look.quiet)
+                    if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = filter) else Text("Cannot show this page.", color = Look.quiet)
                 } else if (bitmaps.size == 2) {
                     Row(Modifier.fillMaxSize()) {
                         bitmaps.forEachIndexed { i, b ->
-                            if (b != null) Image(b, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Fit, alignment = if (i == 0) Alignment.CenterEnd else Alignment.CenterStart)
+                            if (b != null) Image(b, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Fit, alignment = if (i == 0) Alignment.CenterEnd else Alignment.CenterStart, colorFilter = filter)
                             else Box(Modifier.weight(1f))
                         }
                     }
@@ -291,12 +304,13 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 bubble?.let { BubblePanel(it, colours, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
+                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd))
                 if (pace != null) {
                     PaceBlock(pace, paceUi, page + 1, { page = spreadStart(it.coerceIn(0, count - 1), view) }, onBack)
                     PaceSheets(pace, paceUi, title)
                 }
             }
-            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
+            BottomBar(page, count, prefs?.let { marks }, { page = spreadStart(it - 1, view) }, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
         }
     }
 }
@@ -309,7 +323,7 @@ private fun IconBtn(name: String, enabled: Boolean = true, onClick: () -> Unit =
     Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) { Ic(name, size = 24) }
 
 @Composable
-private fun TopBar(title: String, volume: String, damaged: String?, view: Int, onBack: () -> Unit, setView: (Int) -> Unit) {
+private fun TopBar(title: String, volume: String, damaged: String?, view: Int, onBack: () -> Unit, bookmarked: Boolean?, onBookmark: () -> Unit, onGear: (() -> Unit)?, setView: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().height(56.dp).background(Look.bar).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn("chevLeft", onClick = onBack)
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, end = 10.dp).widthIn(max = 420.dp))
@@ -319,12 +333,12 @@ private fun TopBar(title: String, volume: String, damaged: String?, view: Int, o
         ViewChip("page1", "1", view == 1) { setView(1) }
         ViewChip("page2", "2", view == 2) { setView(2) }
         ViewChip("list", "Scroll", false, enabled = false) {}
-        IconBtn("gear", enabled = false)
+        IconBtn("gear", enabled = onGear != null) { onGear?.invoke() }
         Row(Modifier.padding(horizontal = 6.dp).height(40.dp).alpha(0.4f).background(Look.soft).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ic("crop", Look.text)
             Text("OCR", fontWeight = FontWeight.Bold)
         }
-        IconBtn("bookmark", enabled = false)
+        IconBtn(if (bookmarked == true) "bookmarkFill" else "bookmark", enabled = bookmarked != null, onClick = onBookmark)
     }
 }
 
@@ -355,18 +369,22 @@ private fun Hint(keys: @Composable () -> Unit, label: String, enabled: Boolean =
 private fun KbdText(t: String) = Kbd { Text(t, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun BottomBar(page: Int, count: Int, look: Boolean, ocrNote: String?, paceBar: (@Composable () -> Unit)?) {
-    Column(Modifier.fillMaxWidth().background(Look.bar)) {
-        Box(Modifier.fillMaxWidth().height(3.dp).background(Look.track)) {
-            Box(Modifier.fillMaxWidth(((page + 1f) / count).coerceIn(0f, 1f)).fillMaxHeight().background(Look.accent))
+private fun BottomBar(page: Int, count: Int, marks: Set<Int>?, onMark: (Int) -> Unit, look: Boolean, ocrNote: String?, paceBar: (@Composable () -> Unit)?) {
+    Box(Modifier.fillMaxWidth().background(Look.bar)) {
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Look.track)) {
+                Box(Modifier.fillMaxWidth(((page + 1f) / count).coerceIn(0f, 1f)).fillMaxHeight().background(Look.accent))
+            }
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                paceBar?.invoke()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
+                Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
+                Hint({ KbdText("Shift") }, "Look up", enabled = look)
+                Hint({ KbdText("O") }, ocrNote ?: "OCR", enabled = ocrNote != null)
+                Hint({ KbdText("B") }, "Bookmark", enabled = marks != null)
+            }
         }
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            paceBar?.invoke()
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("${page + 1} / $count", fontWeight = FontWeight.Bold) }
-            Hint({ Kbd { Ic("chevLeft", Look.text, 14) }; Spacer(Modifier.width(2.dp)); Kbd { Ic("chevRight", Look.text, 14) } }, "Page")
-            Hint({ KbdText("Shift") }, "Look up", enabled = look)
-            Hint({ KbdText("O") }, ocrNote ?: "OCR", enabled = ocrNote != null)
-        }
+        if (!marks.isNullOrEmpty()) BookmarkMarks(marks, count, onMark, Modifier.padding(top = 3.dp))
     }
 }
 

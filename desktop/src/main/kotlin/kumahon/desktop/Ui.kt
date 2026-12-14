@@ -80,7 +80,7 @@ private val jp: FontFamily = run {
 enum class Tab { Home, Library, Discover, Releases, Downloads, Review, Dictionaries, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null, fetch: FetchService? = null, titleFetch: TitleFetch? = null, releases: ReleasesModel? = null, discover: DiscoverModel? = null, libraryDir: File = File("library"), choice: SyncChoice? = null, kumapieHere: () -> Boolean = { false }, firstSync: () -> Boolean = { false }) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null, fetch: FetchService? = null, titleFetch: TitleFetch? = null, releases: ReleasesModel? = null, discover: DiscoverModel? = null, libraryDir: File = File("library"), choice: SyncChoice? = null, kumapieHere: () -> Boolean = { false }, firstSync: () -> Boolean = { false }, readerPrefs: ReaderPrefs? = null) {
     if (choice != null && choice.value == null) {
         ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) { SyncPage(choice, kumapieHere, firstSync) }
         return
@@ -93,7 +93,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     val appScope = rememberCoroutineScope()
     val dicts = remember(kit) { kit?.let { DictionariesModel(it.dict, appScope, switched = { it.active?.pushed() }, changed = { it.hd?.pc?.dictionariesChanged() }) } }
     LaunchedEffect(dicts) { kit?.active?.onFollowed = { dicts?.refreshLater() } }
-    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit, pace) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
+    reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit, pace, readerPrefs = readerPrefs) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
             Rail(tab, review.session.queue.size, dicts != null, releases?.badge() ?: -1, discover != null, fetch?.let { it.tick; it.queue.jobs() }?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null; outside = null }

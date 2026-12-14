@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import chimahon.reader.PageBookmarkLogic
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
