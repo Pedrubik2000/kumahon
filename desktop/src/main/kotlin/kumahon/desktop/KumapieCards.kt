@@ -65,6 +65,9 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         return WordOutline.perText(texts, LocalCards.colourRows(o))
     }
 
+    fun colourRows(text: String): List<Triple<Int, Int, String>>? =
+        (try { call(LocalCards.COLOURS, LocalCards.colours(listOf(text))) } catch (e: Refused) { null })?.let(LocalCards::colourRows)
+
     fun state(word: String, reading: String) = call(LocalCards.STATE, LocalCards.state(word, reading))
 
     fun addContext(key: String, word: String, context: LocalCards.Context) = call(LocalCards.ADD_CONTEXT, LocalCards.addContext(key, word, context))

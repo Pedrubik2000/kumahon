@@ -57,6 +57,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -127,7 +128,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link) { current = it }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -143,7 +144,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(1) }
@@ -188,6 +189,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         return null
     }
     val outlines = remember { mutableStateMapOf<Int, Pair<List<OcrTextBlock>, List<String?>>>() }
+    var bubble by remember { mutableStateOf<String?>(null) }
     val outlineKeys = shownRtl.map { (id, _) -> ocr?.blocks?.get(id) }
     LaunchedEffect(outlineKeys, lookup?.open == null, cards) {
         if (cards == null || ocr == null) return@LaunchedEffect
@@ -207,6 +209,10 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (paceUi.typing) {
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) paceUi.close()
                     return@onPreviewKeyEvent e.key == Key.Escape
+                }
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && bubble != null) {
+                    bubble = null
+                    return@onPreviewKeyEvent true
                 }
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && hd?.showing == true) {
                     hd.hide()
@@ -228,6 +234,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         val p = e.changes.first().position
                         if (lookup != null && e.keyboardModifiers.isShiftPressed && hd?.over != true && lookup.bounds?.contains(p) != true) hitAt(p)?.let(::look)
                     }
+                    .onPointerEvent(PointerEventType.Press) { e ->
+                        if (e.buttons.isSecondaryPressed) bubble = hitAt(e.changes.first().position)?.block?.lines?.joinToString("")
+                    }
                     .onPointerEvent(PointerEventType.Scroll) { e ->
                         val c = e.changes.first()
                         if (!c.isConsumed && lookup?.bounds?.contains(c.position) != true) apply(wheel.feed(c.scrollDelta.y, System.currentTimeMillis()))
@@ -236,6 +245,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                         detectTapGestures { p ->
                             val h = if (lookup != null) hitAt(p) else null
                             when {
+                                bubble != null -> bubble = null
                                 h != null -> look(h)
                                 hd?.showing == true -> hd.hide()
                                 lookup?.open != null -> lookup.close()
@@ -279,6 +289,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     }
                 }
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
+                bubble?.let { BubblePanel(it, colours, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
                 if (pace != null) {
                     PaceBlock(pace, paceUi, page + 1, { page = spreadStart(it.coerceIn(0, count - 1), view) }, onBack)
