@@ -82,10 +82,10 @@ private val jp: FontFamily = run {
     if (r.isFile && b.isFile) FontFamily(Font(r, FontWeight.Normal), Font(b, FontWeight.Bold), Font(b, FontWeight.SemiBold)) else FontFamily.Default
 }
 
-enum class Tab { Home, Library, Review, Dictionaries, Settings }
+enum class Tab { Home, Library, Downloads, Review, Dictionaries, Settings }
 
 @Composable
-fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null) {
+fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, initialTab: Tab = Tab.Review, cache: File = File("cache"), onFullscreen: () -> Unit = {}, isFullscreen: () -> Boolean = { false }, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, lib: LibraryModel? = null, covers: CoverCache? = null, fetch: FetchService? = null, titleFetch: TitleFetch? = null, libraryDir: File = File("library")) {
     var tab by remember { mutableStateOf(initialTab) }
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var titleKey by remember { mutableStateOf<String?>(null) }
@@ -96,13 +96,14 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit, pace) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
-            Rail(tab, review.session.queue.size, dicts != null) { tab = it; titleKey = null }
+            Rail(tab, review.session.queue.size, dicts != null, fetch?.queue?.jobs()?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val shown = titleKey?.let { k -> lib?.titles()?.let { all -> all.find { it.key == k } ?: all.find { k.startsWith("dir:") && it.series?.name == k.removePrefix("dir:") } } }
-                if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library)) TitleScreen(shown, lib, covers, pace, { titleKey = null }) { s, v -> reading = s to v }
+                if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library || tab == Tab.Downloads)) TitleScreen(shown, lib, covers, pace, { titleKey = null }, titleFetch) { s, v -> reading = s to v }
                 else when (tab) {
                     Tab.Home -> lib?.let { HomeScreen(it, covers, { tab = Tab.Settings }, { t -> titleKey = t.key }) { s, v -> reading = s to v } }
                     Tab.Library -> lib?.let { LibraryScreen(it, covers) { t -> titleKey = t.key } }
+                    Tab.Downloads -> if (lib != null && fetch != null) DownloadsScreen(fetch, lib, libraryDir) { t -> titleKey = t.key }
                     Tab.Review -> ReviewScreen(review)
                     Tab.Dictionaries -> dicts?.let { DictionariesScreen(it) }
                     Tab.Settings -> SettingsScreen(sync, syncNow, kit?.hd, kit?.outline, lib)
@@ -113,10 +114,10 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
 }
 
 @Composable
-private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, pick: (Tab) -> Unit) {
+private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, downloads: Int, pick: (Tab) -> Unit) {
     Column(Modifier.width(200.dp).fillMaxHeight().background(Color(0xFF0B0D12)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("kumahon", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 20.dp))
-        for ((t, label) in listOf(Tab.Home to "Home", Tab.Library to "Library", Tab.Review to "Review", Tab.Dictionaries to "Dictionaries", Tab.Settings to "Settings").filter { dictionaries || it.first != Tab.Dictionaries }) {
+        for ((t, label) in listOf(Tab.Home to "Home", Tab.Library to "Library", Tab.Downloads to "Downloads", Tab.Review to "Review", Tab.Dictionaries to "Dictionaries", Tab.Settings to "Settings").filter { (dictionaries || it.first != Tab.Dictionaries) && (downloads >= 0 || it.first != Tab.Downloads) }) {
             val on = t == tab
             Row(
                 Modifier.fillMaxWidth().height(48.dp)
@@ -125,7 +126,8 @@ private fun Rail(tab: Tab, due: Int, dictionaries: Boolean, pick: (Tab) -> Unit)
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, color = if (on) Color.Black else Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (t == Tab.Review && due > 0) Text("$due", color = if (on) Color.Black.copy(alpha = 0.6f) else K.secondary, fontSize = 14.sp)
+                val n = if (t == Tab.Review) due else if (t == Tab.Downloads) downloads else 0
+                if (n > 0) Text("$n", color = if (on) Color.Black.copy(alpha = 0.6f) else K.secondary, fontSize = 14.sp)
             }
         }
     }

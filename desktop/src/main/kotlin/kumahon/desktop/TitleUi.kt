@@ -1,6 +1,7 @@
 package kumahon.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,11 +49,12 @@ fun pretty(s: String?): String? = s?.lowercase()?.replace('_', ' ')?.replaceFirs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, read: (Series, File) -> Unit) {
+fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, fetch: TitleFetch? = null, read: (Series, File) -> Unit) {
     val next = t.next()
     val cells = t.cells()
     var cadence by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
+    var picked by remember(t.key) { mutableStateOf(emptySet<Int>()) }
     LaunchedEffect(t.entry?.mediaId, lib.token) { t.entry?.let { if (lib.token != null) lib.reload(it.mediaId) } }
     lib.message?.let { m -> LaunchedEffect(m) { delay(3000); if (lib.message == m) lib.message = null } }
     ProvideTextStyle(Look.base) {
@@ -85,7 +87,17 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                     Text("${t.here} on this PC", color = Look.quiet)
                     Legend()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cells.forEach { c -> VolumeTile(c) { if (t.series != null && c.file != null) read(t.series, c.file) } }
+                        cells.forEach { c ->
+                            val fetchable = fetch != null && t.entry != null && c.file == null
+                            VolumeTile(c, c.number in picked, c.file != null || fetchable) {
+                                if (t.series != null && c.file != null) read(t.series, c.file)
+                                else if (fetchable) picked = if (c.number in picked) picked - c.number else picked + c.number
+                            }
+                        }
+                    }
+                    if (fetch != null && t.entry != null) {
+                        FetchBar(t, picked, { picked = emptySet() }, fetch) { lib.message = it }
+                        SourceBars(t, cells.size, fetch)
                     }
                     val others = t.others()
                     if (others.isNotEmpty() && t.series != null) {
@@ -121,12 +133,12 @@ private fun tileColor(t: Tile) = when (t) {
 }
 
 @Composable
-private fun VolumeTile(c: Cell, open: () -> Unit) {
+private fun VolumeTile(c: Cell, selected: Boolean, enabled: Boolean, open: () -> Unit) {
     val ink = if (c.state == Tile.READ) Look.page else if (c.state == Tile.HERE) Look.text else Look.quiet.copy(alpha = 0.5f)
     Box(
-        Modifier.size(72.dp).background(tileColor(c.state)).clickable(enabled = c.file != null, onClick = open),
+        Modifier.size(72.dp).background(tileColor(c.state)).then(if (selected) Modifier.border(2.dp, Look.accent) else Modifier).clickable(enabled = enabled, onClick = open),
         contentAlignment = Alignment.Center,
-    ) { Text("${c.number}", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+    ) { Text("${c.number}", color = if (selected) Look.accent else ink, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

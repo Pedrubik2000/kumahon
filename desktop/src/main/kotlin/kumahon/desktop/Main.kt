@@ -48,6 +48,12 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) })
     val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO), { t -> AniListClient(OkHttpClient(), { t }, "kumahon-desktop").getCurrentUser().third })
     val covers = CoverCache.http(File(dir, "covers"))
+    private val http = OkHttpClient()
+    val fetch = FetchService(dir, libraryDir(dir), http, { settings.realDebridToken }, TorrsrvHost({ torrsrvExe(dir) }, File(dir, "torrents"), http), CoroutineScope(SupervisorJob() + Dispatchers.IO)) { folder, id ->
+        if (lib.links[folder] != id) lib.link(folder, id)
+        lib.scan()
+    }
+    val titleFetch = TitleFetch(SourcesModel(dir, http, CoroutineScope(SupervisorJob() + Dispatchers.IO)), fetch, { !settings.realDebridToken.isNullOrBlank() }, { torrsrvExe(dir) != null })
 
     fun importOld() {
         val old = File(dir, "srs/ja.db")
@@ -76,6 +82,7 @@ fun main() {
     LibArchive.home = data
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
+    backend.fetch.start()
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
@@ -116,6 +123,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
     }
 }
