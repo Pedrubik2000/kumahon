@@ -291,9 +291,11 @@ private fun FlowPills(current: StatsRangePreset, onSelect: (StatsRangePreset) ->
 @Composable
 private fun periodLine(state: StatsScreenState.Success): String? {
     val range = state.sections.overview.value?.value?.period?.range ?: return null
-    val f = java.time.format.DateTimeFormatter.ofPattern("MMM d")
-    val a = range.start.toLocalDate()
-    val b = range.endInclusive.toLocalDate()
+    return periodText(range.start.toLocalDate(), range.endInclusive.toLocalDate())
+}
+
+internal fun periodText(a: java.time.LocalDate, b: java.time.LocalDate, locale: java.util.Locale = java.util.Locale.getDefault()): String {
+    val f = java.time.format.DateTimeFormatter.ofPattern("MMM d", locale)
     return if (a == b) a.format(f) else "${a.format(f)} – ${b.format(f)}"
 }
 
@@ -372,9 +374,8 @@ internal fun GlassStatsOverview(
 /** [selected] = the soft block and ice number (Activity: the tile the chart shows); [onClick] makes the tile a button. */
 internal class Tile(val value: String, val label: String, val note: String?, val selected: Boolean = false, val onClick: (() -> Unit)? = null)
 
-@Composable
-internal fun delta(ratio: Double?): String? = ratio?.let {
-    val pct = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 0 }.format(abs(it))
+internal fun delta(ratio: Double?, locale: java.util.Locale = java.util.Locale.getDefault()): String? = ratio?.let {
+    val pct = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }.format(abs(it))
     (if (it >= 0) "+" else "-") + pct
 }
 

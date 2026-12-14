@@ -185,4 +185,20 @@ class GlassStatsHelpersTest {
         (goal(StatsGoalKind.DATE_BOUND_TOTAL)?.endDate != null) shouldBe true
         goal(StatsGoalKind.DATE_BOUND_TOTAL, end = "soon")?.endDate shouldBe null
     }
+
+    @Test
+    fun `period text names one day or a range`() {
+        val us = java.util.Locale.US
+        periodText(java.time.LocalDate.of(2026, 11, 27), java.time.LocalDate.of(2026, 11, 27), us) shouldBe "Nov 27"
+        periodText(java.time.LocalDate.of(2026, 11, 21), java.time.LocalDate.of(2026, 11, 27), us) shouldBe "Nov 21 – Nov 27"
+    }
+
+    @Test
+    fun `delta is signed whole percent`() {
+        val us = java.util.Locale.US
+        delta(null, us) shouldBe null
+        delta(0.123, us) shouldBe "+12%"
+        delta(-0.5, us) shouldBe "-50%"
+        delta(0.0, us) shouldBe "+0%"
+    }
 }
