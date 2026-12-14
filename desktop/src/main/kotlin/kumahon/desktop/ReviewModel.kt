@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kumahub.srs.Fsrs6
+import kumahub.srs.LocalCards
 import kumahub.srs.Srs
 import eu.kanade.tachiyomi.ui.glass.review.ReviewLogic
 import kotlinx.coroutines.CoroutineScope
@@ -95,12 +96,8 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
 
     private fun faces(o: JSONObject, c: ReviewCard): List<Face> {
         val a = o.optJSONArray("contexts") ?: return emptyList()
-        return List(a.length()) { a.getJSONObject(it) }.map { x ->
-            val s = if (x.isNull("sentence")) "" else x.optString("sentence")
-            Face(
-                ReviewLogic.whereLine(x.optString("title").takeUnless { x.isNull("title") }, x.optString("volume").takeUnless { x.isNull("volume") }, if (x.isNull("page")) null else x.optInt("page")),
-                s.ifBlank { ReviewLogic.cardSentence(c.sentence) },
-            )
+        return List(a.length()) { LocalCards.Context.parse(a.getJSONObject(it)) }.map { x ->
+            Face(ReviewLogic.whereLine(x.title, x.volume, x.page), x.sentence.ifBlank { ReviewLogic.cardSentence(c.sentence) })
         }
     }
 

@@ -8,6 +8,7 @@ import chimahon.mine.KumapieWire
 import chimahon.mine.MineCard
 import chimahon.mine.MineResult
 import kumahub.srs.CardWire
+import kumahub.srs.LocalCards
 import kumahub.srs.Srs
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -83,9 +84,9 @@ class KumapieCards(private val context: Context, private val authority: String) 
         }
     }?.onEach { seen[it.card.id] = it.key to it.card.word } ?: throw IllegalStateException("kumapie cards provider answered nothing")
 
-    fun due(): List<Row> = rows(context.contentResolver.query(uri("due"), null, null, null, null))
+    fun due(): List<Row> = rows(context.contentResolver.query(uri(LocalCards.Provider.DUE), null, null, null, null))
 
-    fun card(key: String, word: String): Row? = rows(context.contentResolver.query(uri("card", key, word), null, null, null, null)).firstOrNull()
+    fun card(key: String, word: String): Row? = rows(context.contentResolver.query(uri(LocalCards.Provider.CARD, key, word), null, null, null, null)).firstOrNull()
 
     fun card(word: String, reading: String, now: Long = System.currentTimeMillis()): Row? =
         KumapieWire.card(word, reading, "", "", null, null, null, now)?.let { card(it.key, it.word) }
@@ -95,12 +96,12 @@ class KumapieCards(private val context: Context, private val authority: String) 
     fun known(): Map<Long, Pair<String, String>> = HashMap(seen)
 
     fun insert(w: CardWire.Wire) {
-        context.contentResolver.insert(uri("card"), ContentValues().apply { put("card", CardWire.json(w).toString()) })
+        context.contentResolver.insert(uri(LocalCards.Provider.CARD), ContentValues().apply { put("card", CardWire.json(w).toString()) })
             ?: throw IllegalStateException("kumapie refused card ${w.key}")
     }
 
     fun rate(key: String, word: String, rating: Int, id: Long): Int =
-        context.contentResolver.update(uri("rate", key, word), ContentValues().apply { put("rating", rating); put("id", id) }, null, null)
+        context.contentResolver.update(uri(LocalCards.Provider.RATE, key, word), ContentValues().apply { put("rating", rating); put("id", id) }, null, null)
 
     fun rate(row: Row, rating: Int, retry: MutableMap<String, Long>): Int {
         val id = answerId(retry, row.key, System.currentTimeMillis())
@@ -111,13 +112,13 @@ class KumapieCards(private val context: Context, private val authority: String) 
         card(key, word)?.card?.tags?.split(' ')?.let { Srs.DELETED in it || "suspended" in it } ?: true
     }.getOrDefault(false)
 
-    fun mainHub(): FollowHub.Main? = call("hub")?.let { b -> b.getString("hub")?.let { FollowHub.Main(it, b.getString("hubApp"), b.getString("hubName")) } }
+    fun mainHub(): FollowHub.Main? = call(LocalCards.Provider.HUB)?.let { b -> LocalCards.Hub.of(b::getString) }?.let { FollowHub.Main(it.hub, it.hubApp, it.hubName) }
 
-    fun sibling(secret: String): FollowHub.Sibling? = call("sibling", android.os.Bundle().apply { putString("secret", secret) })
-        ?.let { b -> b.getString("name")?.let { FollowHub.Sibling(it, b.getString("hubName")) } }
+    fun sibling(secret: String): FollowHub.Sibling? = call(LocalCards.Provider.SIBLING, android.os.Bundle().apply { putString("secret", secret) })
+        ?.let { b -> LocalCards.Sibling.of(b::getString) }?.let { FollowHub.Sibling(it.name, it.hubName) }
 
     fun settingsPull(device: String, body: ByteArray, sig: String): kumahub.srs.hub.HubServer.Reply? =
-        call("settings-pull", android.os.Bundle().apply { putString("device", device); putByteArray("body", body); putString("sig", sig) })
+        call(LocalCards.Provider.SETTINGS_PULL, android.os.Bundle().apply { putString("device", device); putByteArray("body", body); putString("sig", sig) })
             ?.let { b -> kumahub.srs.hub.HubServer.Reply(b.getInt("status"), b.getByteArray("body") ?: ByteArray(0), b.getString("sig")) }
 
     private fun call(method: String, extras: android.os.Bundle? = null): android.os.Bundle? =
@@ -163,7 +164,7 @@ class KumapieCards(private val context: Context, private val authority: String) 
         if (m.sentence.isBlank()) return false
         val c = KumapieWire.context(m, image, time)
         return runCatching {
-            context.contentResolver.insert(uri("context"), ContentValues().apply { put("key", key); put("word", word); put("context", c.toString()) }) != null
+            context.contentResolver.insert(uri(LocalCards.Provider.CONTEXT), ContentValues().apply { put("key", key); put("word", word); put("context", c.json().toString()) }) != null
         }.onFailure { android.util.Log.w("kumahon", "kumapie context: $it") }.getOrDefault(false)
     }
 

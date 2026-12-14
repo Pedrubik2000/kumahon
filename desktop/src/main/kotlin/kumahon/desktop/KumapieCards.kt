@@ -2,6 +2,7 @@ package kumahon.desktop
 
 import chimahon.lang.WordOutline
 import kumahub.srs.CardWire
+import kumahub.srs.LocalCards
 import kumahub.srs.Srs
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -14,7 +15,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.time.Duration
 
-class KumapieCards(private val token: File, private val base: String = "http://127.0.0.1:8773", private val http: OkHttpClient = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(20)).callTimeout(Duration.ofSeconds(25)).build()) {
+class KumapieCards(private val token: File, private val base: String = "http://127.0.0.1:${LocalCards.PORT}", private val http: OkHttpClient = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(20)).callTimeout(Duration.ofSeconds(25)).build()) {
     class Refused(val code: Int, message: String) : IOException(message)
 
     companion object {
@@ -34,48 +35,42 @@ class KumapieCards(private val token: File, private val base: String = "http://1
         }
     }
 
-    fun version() = call("/version", null)
+    fun version() = call(LocalCards.VERSION, null)
 
-    private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k).ifEmpty { null }
+    fun mainHub(): chimahon.srs.FollowHub.Main? = runCatching { call(LocalCards.HUB, null) }.getOrNull()
+        ?.let { o -> LocalCards.Hub.of(LocalCards.text(o)) }?.let { chimahon.srs.FollowHub.Main(it.hub, it.hubApp, it.hubName) }
 
-    fun mainHub(): chimahon.srs.FollowHub.Main? = runCatching { call("/hub", null) }.getOrNull()
-        ?.let { o -> o.str("hub")?.let { chimahon.srs.FollowHub.Main(it, o.str("hubApp"), o.str("hubName")) } }
-
-    fun sibling(secret: String): chimahon.srs.FollowHub.Sibling? = runCatching { call("/sibling", JSONObject().put("secret", secret)) }
+    fun sibling(secret: String): chimahon.srs.FollowHub.Sibling? = runCatching { call(LocalCards.SIBLING, LocalCards.sibling(secret)) }
         .onFailure { System.err.println("kumapie sibling: $it") }.getOrNull()
-        ?.let { o -> o.str("name")?.let { chimahon.srs.FollowHub.Sibling(it, o.str("hubName")) } }
+        ?.let { o -> LocalCards.Sibling.of(LocalCards.text(o)) }?.let { chimahon.srs.FollowHub.Sibling(it.name, it.hubName) }
 
-    fun queue(now: Long): List<JSONObject>? = call("/queue", JSONObject().put("now", now))?.let { o ->
-        val a = o.optJSONArray("cards") ?: JSONArray()
-        List(a.length()) { a.getJSONObject(it) }
-    }
+    fun queue(now: Long): List<JSONObject>? = call(LocalCards.QUEUE, LocalCards.queue(now))?.let(LocalCards::cards)
 
     fun answer(key: String, word: String, rating: Int, id: Long) =
-        call("/answer", JSONObject().put("key", key).put("word", word).put("rating", rating).put("timeMs", id / 1000).put("id", id))
+        call(LocalCards.ANSWER, LocalCards.answer(key, word, rating, id))
 
     fun anki(req: JSONObject): JSONObject {
         fun error(why: String?) = JSONObject().put("result", JSONObject.NULL).put("error", why ?: OFFLINE)
-        return try { call("/anki", req) ?: error(OFFLINE) }
+        return try { call(LocalCards.ANKI, req) ?: error(OFFLINE) }
         catch (e: java.io.InterruptedIOException) { error("kumapie did not answer in time. Check Review before you add the card again.") }
         catch (e: IOException) { error(e.message) }
     }
 
-    fun ankiPreset(): JSONObject? = runCatching { call("/anki-preset", null) }.getOrNull()
+    fun ankiPreset(): JSONObject? = runCatching { call(LocalCards.ANKI_PRESET, null) }.getOrNull()
 
-    fun mine(card: JSONObject, media: List<String> = emptyList()) = call("/mine", JSONObject().put("card", card).put("media", JSONArray(media)))
+    fun mine(card: JSONObject, media: List<String> = emptyList()) = call(LocalCards.MINE, LocalCards.mine(card, media))
 
     fun outlines(texts: List<String>): List<String?>? {
-        val o = try { call("/colours", JSONObject().put("text", texts.joinToString("\n"))) } catch (e: Refused) { null } ?: return null
-        val a = o.getJSONArray("rows")
-        return WordOutline.perText(texts, List(a.length()) { a.getJSONArray(it).let { r -> Triple(r.getInt(0), r.getInt(1), r.getString(2)) } })
+        val o = try { call(LocalCards.COLOURS, LocalCards.colours(texts)) } catch (e: Refused) { null } ?: return null
+        return WordOutline.perText(texts, LocalCards.colourRows(o))
     }
 
-    fun state(word: String, reading: String) = call("/state", JSONObject().put("word", word).put("reading", reading))
+    fun state(word: String, reading: String) = call(LocalCards.STATE, LocalCards.state(word, reading))
 
-    fun addContext(key: String, word: String, context: JSONObject) = call("/addContext", JSONObject().put("key", key).put("word", word).put("context", context))
+    fun addContext(key: String, word: String, context: LocalCards.Context) = call(LocalCards.ADD_CONTEXT, LocalCards.addContext(key, word, context))
 
     fun import(cards: List<JSONObject>, reviews: List<JSONObject>, media: List<String> = emptyList()) =
-        call("/import", JSONObject().put("cards", JSONArray(cards)).put("reviews", JSONArray(reviews)).put("media", JSONArray(media)))
+        call(LocalCards.IMPORT, LocalCards.import(cards, reviews, media))
 
     fun importOld(old: Srs, marker: File, mediaDir: File? = null, limit: Int = 1_000_000): Boolean {
         if (marker.exists() || version() == null) return false
@@ -110,7 +105,7 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     fun settingsPull(device: String, body: ByteArray, sig: String): kumahub.srs.hub.HubServer.Reply? {
         val t = localToken() ?: return null
-        val req = Request.Builder().url("$base/settings-pull").header("X-Kumapie-Token", t).header("X-Device", device).header("X-Sig", sig)
+        val req = Request.Builder().url(base + LocalCards.SETTINGS_PULL).header(LocalCards.TOKEN, t).header("X-Device", device).header("X-Sig", sig)
             .post(body.toRequestBody(JSON_MIME)).build()
         return runCatching { http.newCall(req).execute().use { kumahub.srs.hub.HubServer.Reply(it.code, it.body.bytes(), it.header("X-Sig")) } }.getOrNull()
     }
@@ -119,7 +114,7 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     private fun call(path: String, body: JSONObject?): JSONObject? {
         val t = localToken() ?: return null
-        val req = Request.Builder().url(base + path).header("X-Kumapie-Token", t)
+        val req = Request.Builder().url(base + path).header(LocalCards.TOKEN, t)
             .apply { if (body != null) post(body.toString().toRequestBody(JSON_MIME)) }.build()
         val res = try { http.newCall(req).execute() } catch (e: ConnectException) { return null }
         res.use {

@@ -21,11 +21,11 @@ class KumapieWireTest {
 
     @Test
     fun `the context names the place and the picture or null`(): Unit {
-        val c = KumapieWire.context(m, null, 7)
+        val c = KumapieWire.context(m, null, 7).json()
         assertEquals(listOf(7L, "Show", "1", "猫がいる"), listOf(c.getLong("time"), c.getString("title"), c.getString("volume"), c.getString("sentence")))
         assertEquals(true, c.isNull("page"))
         assertEquals(true, c.isNull("image"))
-        val bare = KumapieWire.context(MineCard("猫", "ねこ", "s", null, null, null), "p.webp", 7)
+        val bare = KumapieWire.context(MineCard("猫", "ねこ", "s", null, null, null), "p.webp", 7).json()
         assertEquals(true, bare.isNull("title"))
         assertEquals("p.webp", bare.getString("image"))
     }
