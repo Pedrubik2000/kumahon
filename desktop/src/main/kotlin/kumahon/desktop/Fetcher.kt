@@ -156,8 +156,10 @@ class FetchService(
 
     fun cancel(id: String) {
         scope.launch(Dispatchers.IO) {
+            val before = queue.jobs().firstOrNull { it.id == id }
             if (queue.removeIfNotRunning(id)) {
                 File(data, "fetch-tmp/$id").deleteRecursively()
+                before?.let { j -> safely("ended") { onEnded(j, emptyList(), true) } }
             } else if (queue.jobs().any { it.id == id }) {
                 cancelled += id
                 active?.takeIf { it.job.id == id }?.interrupt()

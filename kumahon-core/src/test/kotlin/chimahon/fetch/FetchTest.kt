@@ -116,4 +116,16 @@ class FetchTest {
         FetchQueue(f) { t + 1000 }.jobs().size shouldBe 1
         FetchQueue(f) { t + FetchQueue.DAY_MS + 1 }.jobs().size shouldBe 0
     }
+
+    @Test
+    fun `auto-fetch takes a link that holds only the wanted volume`() {
+        val a = eu.kanade.tachiyomi.data.coverage.Coverage(1, "A", eu.kanade.tachiyomi.data.coverage.Coverage.State.FOUND, volumes = mapOf(5 to "pack", 6 to "pack"))
+        val b = eu.kanade.tachiyomi.data.coverage.Coverage(2, "B", eu.kanade.tachiyomi.data.coverage.Coverage.State.FOUND, volumes = mapOf(5 to "one"))
+        FetchPlan.single(5, listOf(a)) shouldBe null
+        val spec = FetchPlan.single(5, listOf(a, b))!!
+        spec.link shouldBe "one"
+        spec.volumes shouldBe listOf(5)
+        spec.fallbacks.size shouldBe 0
+        FetchPlan.forVolume(5, listOf(a))!!.volumes shouldBe listOf(5, 6)
+    }
 }

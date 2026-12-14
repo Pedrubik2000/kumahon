@@ -77,6 +77,7 @@ data class ReleaseState(
 class ReleaseStore(private val file: File, private val log: (String) -> Unit = {}) {
     companion object {
         const val FORMAT = "kumahon-releases-1"
+        const val RETRY_MS = 500L
         private val LOCK = Any()
 
         fun toJson(s: ReleaseState): JSONObject = JSONObject()
@@ -163,14 +164,31 @@ class ReleaseStore(private val file: File, private val log: (String) -> Unit = {
 
     /** The file's state, or empty (a file that does not parse is moved aside). */
     private fun load(): ReleaseState {
-        if (!file.isFile) return ReleaseState()
+        if (!file.isFile) {
+            blocked = false
+            return ReleaseState()
+        }
+        val text = try {
+            file.readText(Charsets.UTF_8)
+        } catch (e: IOException) {
+            try {
+                Thread.sleep(RETRY_MS)
+                file.readText(Charsets.UTF_8)
+            } catch (again: IOException) {
+                log("releases: ${file.name} could not be read ($again): not written over")
+                blocked = true
+                return ReleaseState()
+            }
+        }
         try {
-            return fromJson(JSONObject(file.readText(Charsets.UTF_8)))
+            val read = fromJson(JSONObject(text))
+            blocked = false
+            return read
         } catch (e: Exception) {
             val bad = File(file.absoluteFile.parentFile, file.name + ".bad-" + System.currentTimeMillis())
             val moved = runCatching { file.renameTo(bad) }.getOrDefault(false)
             log("releases: ${file.name} unreadable ($e); ${if (moved) "kept as ${bad.name}" else "COULD NOT be moved aside"}, starting empty")
-            if (!moved) blocked = true
+            blocked = !moved
             return ReleaseState()
         }
     }
@@ -183,8 +201,9 @@ class ReleaseStore(private val file: File, private val log: (String) -> Unit = {
      * file, so none loses the other's write; a second process would need a file lock. get() of an older instance can be stale.
      */
     fun update(change: (ReleaseState) -> ReleaseState): ReleaseState = synchronized(LOCK) {
-        val next = change(load())
+        val current = load()
         if (blocked) throw IOException("${file.name} is unreadable and could not be set aside: not written over")
+        val next = change(current)
         file.absoluteFile.parentFile?.mkdirs()
         val tmp = File(file.absoluteFile.parentFile, file.name + ".tmp")
         FileOutputStream(tmp).use { it.write(toJson(next).toString().toByteArray(Charsets.UTF_8)); it.fd.sync() }

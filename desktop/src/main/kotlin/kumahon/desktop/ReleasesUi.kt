@@ -84,7 +84,9 @@ fun ReleasesScreen(m: ReleasesModel, lib: LibraryModel, covers: CoverCache?, ope
     var showUnwatched by remember { mutableStateOf(false) }
     val timeline = GlassReleases.build(m.state, today, filter, showUnwatched)
     fun name(id: Long) = lib.entries.firstOrNull { it.mediaId == id }?.let { it.native ?: it.romaji ?: it.english } ?: m.state.series.firstOrNull { it.anilistId == id }?.jpTitle.orEmpty()
+    lib.message?.let { msg -> LaunchedEffect(msg) { kotlinx.coroutines.delay(3000); if (lib.message == msg) lib.message = null } }
     ProvideTextStyle(Look.base) {
+      Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,6 +145,8 @@ fun ReleasesScreen(m: ReleasesModel, lib: LibraryModel, covers: CoverCache?, ope
                 timeline.noDate.forEach { ReleaseRow(it, false, today, lib, covers, m, open) }
             }
         }
+        lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
+      }
     }
 }
 

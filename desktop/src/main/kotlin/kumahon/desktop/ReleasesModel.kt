@@ -26,8 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -47,7 +45,7 @@ class ReleasesModel(
 ) {
     private val store = ReleaseStore(File(dir, "releases/releases.json")) { System.err.println(it) }
     private val runs = RunLogStore(File(dir, "releases/runs.json"))
-    private val gate = Mutex()
+    private val gate = chimahon.releases.OneAtATime()
     private val order = RdSources.all.map { it.id }
 
     var state by mutableStateOf(store.get())
@@ -73,21 +71,36 @@ class ReleasesModel(
 
     fun checkNow() { scope.launch(Dispatchers.IO) { check("now") } }
 
+
     fun badge(): Int = GlassReleases.newCount(state, today(), seen)
 
-    fun markSeen() { runs.update { it.copy(seen = today().toString()) }; seen = today() }
+    private fun saving(what: String, block: () -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lib.message = "Could not save $what: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
 
-    fun autoOn(id: Long): Boolean = AutoFetchPlan.autoOn(state.series.firstOrNull { it.anilistId == id }, state.rows)
+    fun markSeen() = saving("Releases") { runs.update { it.copy(seen = today().toString()) }; seen = today() }
 
-    fun watched(id: Long): Boolean = state.series.any { it.anilistId == id && it.status == chimahon.releases.WatchStatus.READING }
+    private fun hasFileHere(id: Long) = lib.titles().firstOrNull { it.entry?.mediaId == id }?.cells()?.any { it.file != null } == true
 
-    fun setAuto(id: Long, on: Boolean) {
-        runCatching { store.update { s -> s.copy(series = s.series.map { if (it.anilistId == id) it.copy(autoFetch = on) else it }) } }
+    fun autoOn(id: Long): Boolean = AutoFetchPlan.pcOn(state.series.firstOrNull { it.anilistId == id }, state.rows, hasFileHere(id))
+
+    fun watched(id: Long): Boolean = state.series.any { it.anilistId == id && it.status == chimahon.releases.WatchStatus.READING && it.watching != false }
+
+    fun setAuto(id: Long, on: Boolean) = saving("the auto-fetch switch") {
+        store.update { s -> s.copy(series = s.series.map { if (it.anilistId == id) it.copy(autoFetch = on) else it }) }
         state = store.get()
     }
 
-    fun clearEvents() {
-        runCatching { store.update { it.copy(pendingEvents = emptyList()) } }
+    fun clearEvents() = saving("Releases") {
+        store.update { it.copy(pendingEvents = emptyList()) }
         state = store.get()
     }
 
@@ -108,7 +121,8 @@ class ReleasesModel(
     private fun inOrder(list: List<Coverage>) = CoverageMatch.ordered(list, order)
 
     private suspend fun check(mode: String) {
-        gate.withLock {
+        if (lib.entries.isEmpty()) return
+        gate.tryRun {
             checking = true
             var note: String? = null
             try {
@@ -121,7 +135,15 @@ class ReleasesModel(
             } finally {
                 runCatching { store.update { it.copy(lastRunAt = System.currentTimeMillis(), lastRunKind = mode, lastError = note) } }
                 val now = System.currentTimeMillis()
-                runCatching { runs.update { if (note != null) it else if (mode == "daily") it.copy(dailyAt = now) else it.copy(fullAt = now, dailyAt = now) } }
+                runCatching {
+                    runs.update {
+                        when {
+                            note != null -> it.copy(failedAt = now, failures = it.failures + 1)
+                            mode == "daily" -> it.copy(dailyAt = now, failedAt = null, failures = 0)
+                            else -> it.copy(fullAt = now, dailyAt = now, failedAt = null, failures = 0)
+                        }
+                    }
+                }.onFailure { System.err.println("releases run log: $it") }
                 state = store.get()
                 error = note
                 checking = false
@@ -183,7 +205,8 @@ class ReleasesModel(
             .flatMap { j -> j.volumes.map { j.mediaId to it } }.toSet()
         store.update { it.copy(attempts = AutoFetchPlan.prune(AutoFetchPlan.expire(it.attempts, day, active), it.rows)) }
         val s = store.get()
-        val wanted = AutoFetchPlan.candidates(s.series, s.rows) { AutoFetchPlan.autoOn(it, s.rows) }.filterNot { it in active }
+        val here = lib.titles().filter { t -> t.entry != null && t.cells().any { it.file != null } }.mapTo(HashSet()) { it.entry!!.mediaId }
+        val wanted = AutoFetchPlan.candidates(s.series, s.rows) { AutoFetchPlan.pcOn(it, s.rows, it.anilistId in here) }.filterNot { it in active }
         if (wanted.isEmpty()) return
         val doneToday = AutoFetchPlan.fetchedToday(s, day)
         val picked = AutoFetchPlan.pick(wanted, s.attempts, day, unmetered = true, freeBytes = free(), fetchedToday = doneToday)
@@ -195,7 +218,10 @@ class ReleasesModel(
             val tried = s.attempts.firstOrNull { it.anilistId == id && it.vol == vol }?.tried.orEmpty().toSet()
             var spec: chimahon.fetch.FetchSpec? = null
             try {
-                spec = FetchPlan.forVolume(vol, inOrder(sources.fresh(entry)).filterNot { it.sourceId in tried })
+                val order = inOrder(sources.fresh(entry)).filterNot { it.sourceId in tried }
+                spec = FetchPlan.single(vol, order)
+                if (spec == null && FetchPlan.forVolume(vol, order) != null) continue
+                if (spec != null && (spec.volumes.any { (id to it) in active } || doneToday + queued + spec.volumes.size > AutoFetchPlan.MAX_PER_DAY)) continue
                 if (spec != null) fetch.enqueue(id, entry.native ?: entry.romaji ?: title.name, targetFolder(title, lib.links), listOf(spec))
             } catch (e: CancellationException) {
                 throw e

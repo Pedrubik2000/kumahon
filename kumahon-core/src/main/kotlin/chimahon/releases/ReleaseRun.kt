@@ -74,6 +74,7 @@ object ReleaseRun {
         var events = 0
         store.update { cur ->
             val watch = WatchList.build(entries, localMax, cur.series)
+            check(watch.isNotEmpty() || cur.series.isEmpty()) { "The AniList list has no watched title: the stored watch list is kept" }
             val r = ReleaseEngine().run(now, cur.copy(series = watch.filter { it.anilistId in ids && it.watching != false }), listings, coverage, local, read)
             events += r.events.size
             r.events.forEach(log)

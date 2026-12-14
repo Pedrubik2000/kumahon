@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 @Serializable
-data class RunLog(val fullAt: Long? = null, val dailyAt: Long? = null, val seen: String? = null) {
+data class RunLog(val fullAt: Long? = null, val dailyAt: Long? = null, val seen: String? = null, val failedAt: Long? = null, val failures: Int = 0) {
     val seenDay: LocalDate? get() = seen?.let { LocalDate.parse(it) }
 }
 
@@ -22,8 +22,16 @@ object ReleaseSchedule {
     const val DAILY_HOUR = 9
     const val WEEKLY_DAYS = 7L
 
+    val BACKOFF_HOURS = listOf(1L, 2L, 4L)
+
     fun due(log: RunLog, now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): String? {
         val at = now.atZone(zone).toInstant()
+        val failed = log.failedAt?.takeIf { log.failures > 0 }?.let { Instant.ofEpochMilli(it) }
+        if (failed != null) {
+            val until = BACKOFF_HOURS.getOrNull(log.failures - 1)?.let { failed.plus(Duration.ofHours(it)) }
+                ?: failed.atZone(zone).toLocalDate().let { d -> (if (failed.atZone(zone).hour >= DAILY_HOUR) d.plusDays(1) else d).atTime(DAILY_HOUR, 0).atZone(zone).toInstant() }
+            if (at.isBefore(until)) return null
+        }
         val full = log.fullAt?.let { Instant.ofEpochMilli(it) }
         if (full == null || Duration.between(full, at).toDays() >= WEEKLY_DAYS) return "weekly"
         val daily = log.dailyAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }

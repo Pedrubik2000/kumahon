@@ -48,6 +48,9 @@ object AutoFetchPlan {
         return eu.kanade.tachiyomi.data.releases.WatchList.behind(s.lastKnownVol, newest) == 0
     }
 
+    fun pcOn(s: WatchedSeries?, rows: List<VolumeRow>, hasFileHere: Boolean): Boolean =
+        s != null && s.status != WatchStatus.PLAN && (s.autoFetch ?: (autoOn(s, rows) && hasFileHere))
+
     fun fetchedToday(s: ReleaseState, today: LocalDate): Int = if (s.fetchDay == today) s.fetchCount else 0
 
     /** The candidates to queue now, in order, within the day's cap; none off Wi-Fi or without room. [freeBytes] < 0 = unknown = none. */

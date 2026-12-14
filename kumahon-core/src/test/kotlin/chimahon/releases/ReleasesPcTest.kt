@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import kotlinx.coroutines.async
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -68,5 +69,59 @@ class ReleasesPcTest {
         assertEquals(ReleaseState(), s.get())
         assertTrue(dir.walkTopDown().any { it.name.startsWith("releases.json.bad-") && it.readText() == "not json" })
         assertEquals(1, logs.size)
+    }
+
+    @Test
+    fun `a failed run waits one, two, four hours, then the next nine o'clock`() {
+        val base = ms("2026-12-14T10:00:00")
+        fun log(n: Int) = RunLog(fullAt = ms("2026-12-13T10:00:00"), dailyAt = ms("2026-12-14T09:30:00"), failedAt = base, failures = n)
+        assertNull(ReleaseSchedule.due(log(1), at("2026-12-14T10:59:00"), utc))
+        assertEquals(null, ReleaseSchedule.due(log(2), at("2026-12-14T11:59:00"), utc))
+        assertNull(ReleaseSchedule.due(log(3), at("2026-12-14T13:59:00"), utc))
+        assertNull(ReleaseSchedule.due(log(4), at("2026-12-15T08:59:00"), utc))
+        assertEquals("daily", ReleaseSchedule.due(log(4), at("2026-12-15T09:00:00"), utc))
+        assertEquals("daily", ReleaseSchedule.due(log(1).copy(dailyAt = ms("2026-12-13T09:30:00")), at("2026-12-14T11:00:00"), utc))
+    }
+
+    @Test
+    fun `a bad releases file is set aside once and the store writes again`(@TempDir dir: File) {
+        val f = File(dir, "releases.json")
+        f.writeText("{broken")
+        val s = ReleaseStore(f)
+        s.update { it.copy(fetchCount = 1) }
+        s.update { it.copy(fetchCount = 2) }
+        assertEquals(2, ReleaseStore(f).get().fetchCount)
+    }
+
+    @Test
+    fun `a run that would drop every watched series is refused`(@TempDir dir: File) {
+        val s = ReleaseStore(File(dir, "releases.json"))
+        s.update { it.copy(series = listOf(series(12, auto = true))) }
+        val failed = runCatching { ReleaseRun.applyChunk(s, java.time.Instant.now(), emptyList(), emptyMap(), setOf(1L), emptyMap(), emptyMap(), emptyMap(), emptyMap()) }
+        assertTrue(failed.isFailure)
+        assertEquals(listOf(series(12, auto = true)), ReleaseStore(File(dir, "releases.json")).get().series)
+    }
+
+    @Test
+    fun `only one check runs at a time`() = kotlinx.coroutines.runBlocking {
+        val scope = this
+        val one = OneAtATime()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val first = scope.async { one.tryRun { release.await(); "ran" } }
+        kotlinx.coroutines.yield()
+        assertNull(one.tryRun { "second" })
+        release.complete(Unit)
+        assertEquals("ran", first.await())
+        assertEquals("again", one.tryRun { "again" })
+    }
+
+    @Test
+    fun `on the PC a title off the tablet needs a file here unless the switch is on`() {
+        val rows = listOf(row(13))
+        assertFalse(AutoFetchPlan.pcOn(series(12), rows, hasFileHere = false))
+        assertTrue(AutoFetchPlan.pcOn(series(12), rows, hasFileHere = true))
+        assertTrue(AutoFetchPlan.pcOn(series(12, auto = true), rows, hasFileHere = false))
+        assertFalse(AutoFetchPlan.pcOn(series(12, auto = false), rows, hasFileHere = true))
+        assertFalse(AutoFetchPlan.pcOn(series(10), rows, hasFileHere = true))
     }
 }
