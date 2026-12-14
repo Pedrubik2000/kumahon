@@ -5,7 +5,7 @@ import android.net.Uri
 import android.util.Log
 import android.util.LruCache
 import chimahon.chardict.CharacterDictionary
-import chimahon.lang.JapaneseModel
+import kumahub.jiten.JapaneseModel
 import chimahon.lang.WordColourer
 import chimahon.lang.WordOutline
 import chimahon.srs.Cards

@@ -2,7 +2,7 @@ package chimahon.chardict
 
 import kumahub.chardict.*
 
-import chimahon.lang.JapaneseModel
+import kumahub.jiten.JapaneseModel
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.io.File

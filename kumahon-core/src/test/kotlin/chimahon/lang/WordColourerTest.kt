@@ -1,6 +1,7 @@
 package chimahon.lang
 
-import chimahon.lang.JapaneseModel.Token
+import kumahub.jiten.JapaneseModel
+import kumahub.jiten.JapaneseModel.Token
 import kumahub.srs.JdbcSqlDb
 import kumahub.srs.Srs
 import org.json.JSONObject

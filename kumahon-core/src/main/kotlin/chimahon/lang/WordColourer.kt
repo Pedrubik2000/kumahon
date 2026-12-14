@@ -1,5 +1,6 @@
 package chimahon.lang
 
+import kumahub.jiten.JapaneseModel
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.WordKey

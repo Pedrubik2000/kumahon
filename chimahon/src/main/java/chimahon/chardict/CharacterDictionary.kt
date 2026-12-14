@@ -6,7 +6,7 @@ import kumahub.chardict.*
 import android.content.Context
 import android.text.format.DateUtils
 import chimahon.HoshiDicts
-import chimahon.lang.JapaneseModel
+import kumahub.jiten.JapaneseModel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

@@ -2,7 +2,7 @@ package chimahon.chardict
 
 import kumahub.chardict.*
 
-import chimahon.lang.JapaneseModel
+import kumahub.jiten.JapaneseModel
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -119,7 +119,7 @@ class FaceMatcher(
     private val autoKnown: (String) -> Boolean = { true },
     private val cache: (String, () -> ByteArray?) -> ByteArray? = { _, f -> f() },
     /** Whether these pieces of the text are an ordinary word (Android: not a noun, or a frequent one); a name piece that is must get no face. */
-    private val commonWord: (List<chimahon.lang.JapaneseModel.Token>) -> Boolean = { false },
+    private val commonWord: (List<JapaneseModel.Token>) -> Boolean = { false },
 ) {
     class Hit(val start: Int, val length: Int, val name: String, val portrait: ByteArray)
 
