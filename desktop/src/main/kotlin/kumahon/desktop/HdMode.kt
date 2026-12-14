@@ -44,7 +44,7 @@ fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
     }
 }.getOrNull()
 
-class HdMode(private val data: File, private val ext: File?, private val jcef: File = File(PcStore.defaultDir().parentFile, "jcef"), private val store: () -> PcBackend) {
+class HdMode(private val data: File, private val ext: File?, private val jcef: File = File(PcStore.defaultDir().parentFile, "jcef"), private val cards: KumapieCards? = null, private val store: () -> PcBackend) {
     val pc = HachidoriPc().also { it.log = { m -> System.err.println("hachidori: $m") } }
     var on by mutableStateOf(false)
         private set
@@ -80,6 +80,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
             javax.swing.SwingUtilities.invokeLater { if (showing) frame = image to at }
         }
         pc.onPopupCursor = { hand = it == CURSOR_HAND }
+        pc.appAnki = cards?.let { c -> c::anki }
     }
 
     private fun work(block: () -> Unit) {
@@ -99,12 +100,25 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
                 val k = e as? java.awt.event.KeyEvent ?: return@AWTEventListener
                 if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupForward(k, 0, 0)
             }.also { java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(it, java.awt.AWTEvent.KEY_EVENT_MASK) }
+            presetAnki()
         }
     }
 
     fun set(value: Boolean) {
         if (!started) { problem = if (ext == null) "Hachidori is not installed next to kumahon.exe (hachidori-ext folder)." else "Hachidori is still starting. Try again in a moment."; return }
         work { pc.enabled = value }
+        presetAnki()
+    }
+
+    fun presetAnki() {
+        val c = cards ?: return
+        Thread {
+            val p = c.ankiPreset() ?: return@Thread
+            val mark = File(data, "hachidori-pc/anki-preset")
+            if (!pc.enabled || runCatching { mark.readText() }.getOrNull() == p.toString()) return@Thread
+            val f = p.optJSONObject("fields") ?: return@Thread
+            if (pc.presetAnki(p.getString("deck"), p.getString("model"), f.keys().asSequence().associateWith { f.getString(it) })) mark.writeText(p.toString())
+        }.apply { isDaemon = true }.start()
     }
 
     fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {

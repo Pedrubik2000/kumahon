@@ -53,6 +53,11 @@ class KumapieCards(private val token: File, private val base: String = "http://1
     fun answer(key: String, word: String, rating: Int, id: Long) =
         call("/answer", JSONObject().put("key", key).put("word", word).put("rating", rating).put("timeMs", id / 1000).put("id", id))
 
+    fun anki(req: JSONObject): JSONObject = runCatching { call("/anki", req) }.getOrNull()
+        ?: JSONObject().put("result", JSONObject.NULL).put("error", OFFLINE)
+
+    fun ankiPreset(): JSONObject? = runCatching { call("/anki-preset", null) }.getOrNull()
+
     fun mine(card: JSONObject, media: List<String> = emptyList()) = call("/mine", JSONObject().put("card", card).put("media", JSONArray(media)))
 
     fun outlines(texts: List<String>): List<String?>? {

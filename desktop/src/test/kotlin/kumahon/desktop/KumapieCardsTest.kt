@@ -64,6 +64,19 @@ class KumapieCardsTest {
         assertTrue(k.calls.isEmpty())
     }
 
+    @Test fun ankiCallsGoToKumapieAndOfflineAnswersInAnkiConnectShape(@TempDir dir: File) {
+        val req = JSONObject().put("action", "addNote").put("version", 6)
+        FakeKumapie(dir) { _, _ -> 200 to """{"result":42,"error":null}""" }.use { k ->
+            assertEquals(42, k.cards.anki(req).getInt("result"))
+            assertEquals("/anki" to "addNote", k.calls.single().let { it.first to it.second.getString("action") })
+        }
+        val port = ServerSocket(0, 0, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        File(dir, "t").writeText("a".repeat(64))
+        val off = KumapieCards(File(dir, "t"), "http://127.0.0.1:$port").anki(req)
+        assertTrue(off.isNull("result"))
+        assertEquals(KumapieCards.OFFLINE, off.getString("error"))
+    }
+
     @Test fun refusedConnectionIsOffline(@TempDir dir: File) {
         val port = ServerSocket(0, 0, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
         File(dir, "t").writeText("a".repeat(64))

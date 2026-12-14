@@ -94,7 +94,7 @@ fun main() {
     backend.fetch.start()
     backend.releases.start()
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.stopTorrents() } })
-    val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
+    val hd = HdMode(data, hdExtension(), cards = backend.cards) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
     application {
