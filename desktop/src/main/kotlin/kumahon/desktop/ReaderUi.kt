@@ -171,10 +171,11 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     var view by remember { mutableStateOf(1) }
     val count = pages.count
     val paceUi = remember { PaceUi() }
+    val paused = pace.paused(page + 1)
     LaunchedEffect(pace) { pace?.let { it.pace.open(it.mediaId) } }
     var sent by remember { mutableStateOf(false) }
-    LaunchedEffect(page, view) {
-        if (pace != null && !sent && finished(page, view, count)) {
+    LaunchedEffect(page, view, paused) {
+        if (pace != null && !paused && !sent && finished(page, view, count)) {
             sent = true
             pace.volume?.let { pace.pace.finish(pace.mediaId, it) }
         }
@@ -191,9 +192,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     fun apply(k: ReaderKey?) {
         when (k) {
             null -> {}
+            ReaderKey.Forward, ReaderKey.Back, ReaderKey.First, ReaderKey.Last -> if (!paused) page = move(k, page, count, view)
             ReaderKey.Exit -> onBack()
             ReaderKey.Fullscreen -> onFullscreen()
-            else -> page = move(k, page, count, view)
         }
     }
     val focus = remember { FocusRequester() }
@@ -292,11 +293,11 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
                 if (pace != null) {
-                    PaceBlock(pace, paceUi, page + 1, { page = it.coerceIn(0, count - 1) }, onBack)
+                    PaceBlock(pace, paceUi, page + 1, { page = spreadStart(it.coerceIn(0, count - 1), view) }, onBack)
                     PaceSheets(pace, paceUi, title)
                 }
             }
-            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, page + 1, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
+            BottomBar(page, count, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
         }
     }
 }

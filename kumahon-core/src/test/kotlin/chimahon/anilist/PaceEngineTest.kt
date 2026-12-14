@@ -41,7 +41,7 @@ class PaceEngineTest {
     fun `offline keeps the chapter pending and flush sends it later`() {
         val e = engine()
         online = false
-        e.press(9, 9, 9, 1, 1, 0, 3) { } 
+        e.press(9, 9, 9, 1, 1, 0, 3) { }
         e.of(9).pending shouldBe 5
         online = true
         runBlocking { e.flush(9, 9) }

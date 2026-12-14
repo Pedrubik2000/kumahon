@@ -13,7 +13,9 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 private fun saveAtomic(file: File, text: String) {
     val part = File(file.path + ".part")
@@ -21,31 +23,64 @@ private fun saveAtomic(file: File, text: String) {
     Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
 }
 
-class PaceFile(private val file: File) : PaceStorage {
+private fun readObject(file: File): JSONObject? {
+    if (!file.exists()) return null
+    return try {
+        JSONObject(file.readText())
+    } catch (e: Exception) {
+        runCatching { file.renameTo(File(file.path + ".bad-" + System.currentTimeMillis())) }
+        null
+    }
+}
+
+private val pool = Executors.newSingleThreadExecutor { Thread(it, "pace-io").apply { isDaemon = true } }
+
+fun awaitWrites() { pool.submit {}.get() }
+
+private class LatestWriter(private val file: File) {
+    private val latest = AtomicReference<String?>()
+
+    fun put(text: String) {
+        if (latest.getAndSet(text) == null) pool.execute { drain() }
+    }
+
+    private fun drain() {
+        val text = latest.getAndSet(null) ?: return
+        repeat(2) {
+            try { saveAtomic(file, text); return } catch (e: Exception) { System.err.println("pace write: $e") }
+        }
+    }
+}
+
+class PaceFile(file: File) : PaceStorage {
     private val raw = HashMap<String, String>()
+    private val out = LatestWriter(file)
 
     init {
-        runCatching { JSONObject(file.readText()).let { o -> for (k in o.keys()) raw[k] = o.getString(k) } }
+        readObject(file)?.let { o -> for (k in o.keys()) runCatching { raw[k] = o.getString(k) } }
     }
+
+    private fun save() = out.put(JSONObject(raw as Map<*, *>).toString())
 
     @Synchronized override fun readAll() = raw.mapNotNull { (k, v) -> k.toLongOrNull()?.to(v) }.toMap()
 
     @Synchronized override fun write(key: Long, raw: String) {
         this.raw[key.toString()] = raw
-        saveAtomic(file, JSONObject(this.raw as Map<*, *>).toString())
+        save()
     }
 
     @Synchronized override fun backup(key: Long, raw: String, error: Throwable) {
-        if (this.raw.putIfAbsent("bak_$key", raw) == null) saveAtomic(file, JSONObject(this.raw as Map<*, *>).toString())
+        if (this.raw.putIfAbsent("bak_$key", raw) == null) save()
     }
 }
 
-class VolumeOutbox(private val file: File, private val send: suspend (Long, Int) -> Unit) {
+class VolumeOutbox(file: File, private val send: suspend (Long, Int) -> Unit) {
     private val todo = HashMap<Long, Int>()
     private val busy = AtomicBoolean(false)
+    private val out = LatestWriter(file)
 
     init {
-        runCatching { JSONObject(file.readText()).let { o -> for (k in o.keys()) todo[k.toLong()] = o.getInt(k) } }
+        readObject(file)?.let { o -> for (k in o.keys()) runCatching { todo[k.toLong()] = o.getInt(k) } }
     }
 
     @Synchronized fun add(mediaId: Long, volume: Int) {
@@ -62,17 +97,21 @@ class VolumeOutbox(private val file: File, private val send: suspend (Long, Int)
         }
     }
 
-    private fun save() = saveAtomic(file, JSONObject(todo.mapKeys { it.key.toString() } as Map<*, *>).toString())
+    private fun save() = out.put(JSONObject(todo.mapKeys { it.key.toString() } as Map<*, *>).toString())
 
     suspend fun flush() {
-        if (!busy.compareAndSet(false, true)) return
-        try {
-            for ((id, v) in pending()) {
-                try { send(id, v) } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
-                done(id, v)
+        val failed = HashMap<Long, Int>()
+        while (true) {
+            if (!busy.compareAndSet(false, true)) return
+            try {
+                while (true) {
+                    val (id, v) = pending().entries.firstOrNull { failed[it.key] != it.value } ?: break
+                    try { send(id, v); done(id, v) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed[id] = v }
+                }
+            } finally {
+                busy.set(false)
             }
-        } finally {
-            busy.set(false)
+            if (pending().none { failed[it.key] != it.value }) return
         }
     }
 }
@@ -81,7 +120,6 @@ class PaceLink(val pace: PcPace, val mediaId: Long, val volume: Int?)
 
 class PcPace(dir: File, private val client: AniListClient, private val token: () -> String?, private val mediaOf: (String) -> Long?, private val scope: CoroutineScope) {
     val progress = mutableStateMapOf<Long, Int>()
-    @Volatile private var user = 0
 
     private val remote = object : PaceRemote {
         override fun cached(mediaId: Long) = progress[mediaId]
@@ -99,9 +137,7 @@ class PcPace(dir: File, private val client: AniListClient, private val token: ()
 
     val engine = PaceEngine(scope, PaceFile(File(dir, "pace.json")), remote)
 
-    private suspend fun userId(): Int = user.takeIf { it > 0 } ?: client.getCurrentUser().first.also { user = it }
-
-    val outbox = VolumeOutbox(File(dir, "volumes-pending.json")) { id, v -> VolumeProgress.send(client, id, v, userId()) }
+    val outbox = VolumeOutbox(File(dir, "volumes-pending.json")) { id, v -> VolumeProgress.send(client, id, v) }
 
     fun link(series: String, volume: String): PaceLink? {
         val id = mediaOf(series)?.takeIf { token() != null } ?: return null

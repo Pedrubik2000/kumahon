@@ -36,6 +36,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.minutes
 
+class ALVolumeEntry(val status: String, val volumes: Int, val started: Boolean)
+
 class AniListHttpException(val code: Int) : IllegalStateException("HTTP error $code")
 
 class AniListClient(
@@ -293,6 +295,40 @@ class AniListClient(
         )
         return json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("Media")?.jsonObject
             ?.get("mediaListEntry")?.takeIf { it !is JsonNull }?.jsonObject?.get("progress")?.jsonPrimitive?.intOrNull
+    }
+
+    suspend fun volumeEntry(mediaId: Long): ALVolumeEntry? {
+        val body = rawQuery(
+            $$"""
+            |query ($id: Int) { Media(id: $id, type: MANGA) { mediaListEntry { status progressVolumes startedAt { year } } } }
+            |
+            """.trimMargin(),
+            buildJsonObject { put("id", mediaId) },
+        )
+        val e = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("Media")?.jsonObject
+            ?.get("mediaListEntry")?.takeIf { it !is JsonNull }?.jsonObject ?: return null
+        return ALVolumeEntry(
+            e["status"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            e["progressVolumes"]?.jsonPrimitive?.intOrNull ?: 0,
+            (e["startedAt"] as? JsonObject)?.get("year")?.takeIf { it !is JsonNull } != null,
+        )
+    }
+
+    suspend fun saveVolumes(mediaId: Long, volumes: Int, status: String?, startedAt: Long?) {
+        rawQuery(
+            $$"""
+            |mutation ($id: Int, $volumes: Int, $status: MediaListStatus, $started: FuzzyDateInput) {
+                |SaveMediaListEntry(mediaId: $id, progressVolumes: $volumes, status: $status, startedAt: $started) { id }
+            |}
+            |
+            """.trimMargin(),
+            buildJsonObject {
+                put("id", mediaId)
+                put("volumes", volumes)
+                status?.let { put("status", it) }
+                startedAt?.let { put("started", createDate(it)) }
+            },
+        )
     }
 
     suspend fun saveProgress(mediaId: Long, progress: Int) {

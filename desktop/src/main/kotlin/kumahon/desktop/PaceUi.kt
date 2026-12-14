@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +59,6 @@ private fun PaceLink.state(): PaceState {
     return all[mediaId] ?: PaceState()
 }
 
-@Composable
 private fun PaceLink.chapter(s: PaceState) = s.pending ?: pace.progress[mediaId] ?: 0
 
 @Composable
@@ -80,11 +80,12 @@ private fun PaceField(value: String, onChange: (String) -> Unit, placeholder: St
     }
 
 @Composable
-fun PaceBar(link: PaceLink, ui: PaceUi, page: Int, lastPage: Int) {
+fun PaceBar(link: PaceLink, ui: PaceUi, lastPage: Int) {
     val s = link.state()
     val now by link.pace.engine.now.collectAsState()
     val sending by link.pace.engine.sending.collectAsState()
-    val off = s.locked(now) || link.mediaId in sending
+    val loaded by produceState(link.pace.engine.loaded.isCompleted) { link.pace.engine.loaded.await(); value = true }
+    val off = !loaded || s.locked(now) || link.mediaId in sending
     Row(Modifier.height(48.dp).clickable { ui.picker = true }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Ch ${link.chapter(s)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Ic("chevDown", Look.text, 16)
@@ -226,4 +227,12 @@ private fun PaceNotes(link: PaceLink, s: PaceState, onClose: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+fun PaceLink?.paused(page: Int): Boolean {
+    if (this == null) return false
+    val s = state()
+    val now by pace.engine.now.collectAsState()
+    return s.previouslyDue(now) || PaceLogic.blocked(s, now, (volume ?: -1).toLong(), volume, volume ?: -1, mediaId, page)
 }
