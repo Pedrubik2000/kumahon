@@ -34,7 +34,6 @@ interface RealDebridHooks {
 }
 
 class RealDebridApi(private val client: OkHttpClient, private val token: String, private val base: String = API) {
-
     fun api(path: String, vararg form: Pair<String, String>): String {
         val req = Request.Builder().url(base + path).header("Authorization", "Bearer $token")
         if (form.isNotEmpty()) req.post(FormBody.Builder().apply { form.forEach { add(it.first, it.second) } }.build())

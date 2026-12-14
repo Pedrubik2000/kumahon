@@ -61,6 +61,12 @@ fun folderFor(title: String) = MangaImportUtil.getSafeFolderName(title).trimEnd(
 
 const val OUR_PART = ".kumahon.part"
 
+fun unpackDir(tmp: File, n: Int) = File(tmp, "unpacked/$n")
+
+fun lands(ok: Boolean, placed: Boolean) = ok || placed
+
+fun dropsRdTorrent(cancelled: Boolean, state: FetchJob.State) = cancelled || state == FetchJob.State.FAILED
+
 fun freeFolder(base: String, mediaId: Long, links: Map<String, Long>) =
     if (links[base]?.let { it != mediaId } == true) "$base ($mediaId)" else base
 
@@ -100,6 +106,7 @@ class FetchService(
 
     fun start() {
         scope.launch(Dispatchers.IO) {
+            killStale(File(data, "torrents"))
             File(data, "torrents").deleteRecursively()
             File(data, "fetch-tmp").deleteRecursively()
             while (true) {
@@ -110,6 +117,7 @@ class FetchService(
                         if (due == null) wake.receive() else withTimeoutOrNull((due - System.currentTimeMillis()).coerceAtLeast(500)) { wake.receive() }
                         continue
                     }
+                    current = job.id
                     bump()
                     run(job)
                     bump()
@@ -117,7 +125,10 @@ class FetchService(
                     throw e
                 } catch (e: Exception) {
                     System.err.println("fetch: $e")
+                    current?.let { queue.stall(it) }
                     delay(5_000)
+                } finally {
+                    current = null
                 }
             }
         }
@@ -139,18 +150,22 @@ class FetchService(
     fun retry(id: String) { queue.retry(id); bump(); wake.trySend(Unit) }
 
     fun cancel(id: String) {
-        val job = queue.jobs().firstOrNull { it.id == id } ?: return
-        if (job.state == FetchJob.State.RUNNING) {
-            cancelled += id
-            active?.takeIf { it.job.id == id }?.interrupt()
-        } else {
-            queue.remove(id)
-            File(data, "fetch-tmp/$id").deleteRecursively()
+        scope.launch(Dispatchers.IO) {
+            val job = queue.jobs().firstOrNull { it.id == id } ?: return@launch
+            if (job.state == FetchJob.State.RUNNING) {
+                cancelled += id
+                active?.takeIf { it.job.id == id }?.interrupt()
+            } else {
+                queue.remove(id)
+                File(data, "fetch-tmp/$id").deleteRecursively()
+            }
+            bump()
         }
-        bump()
     }
 
     @Volatile private var active: Run? = null
+    @Volatile private var current: String? = null
+    @Volatile var closing = false
 
     private fun safely(what: String, block: () -> Unit) {
         try { block() } catch (e: Exception) { System.err.println("fetch: $what: $e") }
@@ -182,14 +197,20 @@ class FetchService(
         } catch (e: DeadLinkException) {
             safely("fail") { queue.fail(job.id, if (e.stalled) e.message.orEmpty() else "Dead link: ${e.message}") }
         } catch (e: Exception) {
-            safely("fail") { if (job.id in cancelled) queue.remove(job.id) else queue.fail(job.id, e.message ?: e.javaClass.simpleName) }
+            safely("fail") {
+                when {
+                    job.id in cancelled -> queue.remove(job.id)
+                    closing -> queue.update(job.id) { it.state = FetchJob.State.QUEUED }
+                    else -> queue.fail(job.id, e.message ?: e.javaClass.simpleName)
+                }
+            }
         } finally {
             active = null
-            run.clean()
+            run.clean(dropsRdTorrent(job.id in cancelled, job.state))
             cancelled -= job.id
             if (!existed && dir.list().isNullOrEmpty()) dir.delete()
         }
-        if (ok) safely("landed") { landed(job.folder, job.mediaId) }
+        if (lands(ok, run.placed())) safely("landed") { landed(job.folder, job.mediaId) }
     }
 
     private inner class Run(val job: FetchJob, val dir: File) {
@@ -198,6 +219,7 @@ class FetchService(
         private var rdKey: String? = null
         private val tmp = File(data, "fetch-tmp/${job.id}")
         private val parts = mutableListOf<File>()
+        private var unpacked = 0
         private val chapters = sortedMapOf<String, MutableList<Pair<String, File>>>()
         private val dead = mutableListOf<String>()
         private var session: TorrentSession? = null
@@ -259,6 +281,10 @@ class FetchService(
             if (key.isEmpty()) throw Stop(NO_TOKEN)
             rdKey = key
             val rd = RealDebridApi(client, key)
+            job.rdTorrent?.let { old ->
+                runCatching { rd.deleteTorrent(old) }
+                queue.update(job.id) { it.rdTorrent = null }
+            }
             if (!url.startsWith("magnet:")) return rd.linkFiles(url)
             return rd.torrentFiles(url, object : RealDebridHooks {
                 override fun checkCancelled() = check()
@@ -301,7 +327,7 @@ class FetchService(
         private fun unpack(bundle: File) {
             job.step = "unpacking"
             bump()
-            val out = File(tmp, "unpacked/${bundle.nameWithoutExtension}").also { it.mkdirs() }
+            val out = unpackDir(tmp, unpacked++).also { it.mkdirs() }
             val ex = try {
                 LibArchive.extract(bundle, out) { _, _ -> true }
             } catch (e: IllegalStateException) {
@@ -381,19 +407,21 @@ class FetchService(
             return Opened(r.body.byteStream(), r.body.contentLength()) { r.close() }
         }
 
+        fun placed() = this::shelf.isInitialized && shelf.written.isNotEmpty()
+
         fun interrupt() {
             runCatching { live?.close() }
             runCatching { session?.close() }
         }
 
-        fun clean() {
+        fun clean(dropTorrent: Boolean) {
             live = null
             parts.forEach { runCatching { it.delete() } }
             runCatching { tmp.deleteRecursively() }
             runCatching { session?.close() }
             val id = job.rdTorrent
             val key = rdKey
-            if (id != null && key != null && !finished) {
+            if (id != null && key != null && !finished && dropTorrent) {
                 runCatching { RealDebridApi(client, key).deleteTorrent(id) }
                 runCatching { queue.update(job.id) { it.rdTorrent = null } }
             }

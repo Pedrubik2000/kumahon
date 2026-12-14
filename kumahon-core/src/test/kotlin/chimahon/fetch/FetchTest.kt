@@ -80,6 +80,30 @@ class FetchTest {
     }
 
     @Test
+    fun `an unreadable queue file is never written over`(@TempDir dir: File) {
+        val f = File(dir, "fetch.json")
+        f.mkdirs()
+        val q = FetchQueue(f)
+        q.jobs() shouldBe emptyList()
+        q.add(job("a"))
+        f.isDirectory shouldBe true
+        q.jobs().size shouldBe 1
+    }
+
+    @Test
+    fun `a stalled job goes back to queued and waits`(@TempDir dir: File) {
+        var t = 0L
+        val q = FetchQueue(File(dir, "fetch.json")) { t }
+        q.add(job("a"))
+        q.next()
+        q.stall("a")
+        q.jobs().single().state shouldBe FetchJob.State.QUEUED
+        q.next() shouldBe null
+        t = FetchQueue.BACKOFF_MS
+        q.next()!!.id shouldBe "a"
+    }
+
+    @Test
     fun `a done job lasts a day after it finished, not after it was queued`(@TempDir dir: File) {
         var t = 1_000L
         val f = File(dir, "fetch.json")

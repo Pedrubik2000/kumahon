@@ -42,6 +42,11 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val sync: PeerSync = PeerSync(peerPrefs, { syncStore }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
         .also { it.places = places::send }
 
+    fun stopTorrents() {
+        fetch.closing = true
+        torrents.stopAll()
+    }
+
     fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
     private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))
@@ -84,7 +89,7 @@ fun main() {
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     backend.fetch.start()
-    Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.torrents.stopAll() } })
+    Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.stopTorrents() } })
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
     val kit = OcrKit(LensHttp(OkHttpClient()), backend.dict, backend.cards, hd, active, FileFlag(File(data, "outline-word-colour")))
@@ -108,7 +113,7 @@ fun main() {
                 scope.launch(Dispatchers.IO) {
                     backend.places.flush()
                     awaitWrites()
-                    runCatching { backend.torrents.stopAll() }
+                    runCatching { backend.stopTorrents() }
                     runCatching { hd.dispose() }
                     runCatching { HachidoriHost.close() }
                     Thread { backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)

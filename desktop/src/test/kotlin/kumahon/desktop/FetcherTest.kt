@@ -46,4 +46,32 @@ class FetcherTest {
         assertEquals("Berserk", freeFolder("Berserk", 5, emptyMap()))
         assertEquals("Berserk (5)", freeFolder("Berserk", 5, mapOf("Berserk" to 9L)))
     }
+
+    @Test
+    fun `two archives of one name unpack apart`() {
+        val tmp = File("t")
+        assertEquals(false, unpackDir(tmp, 0) == unpackDir(tmp, 1))
+    }
+
+    @Test
+    fun `a partly filled folder is told to the library, an empty one is not`() {
+        assertEquals(true, lands(ok = true, placed = false))
+        assertEquals(true, lands(ok = false, placed = true))
+        assertEquals(false, lands(ok = false, placed = false))
+    }
+
+    @Test
+    fun `the Real-Debrid torrent goes on a cancel or a last failure, not between retries`() {
+        assertEquals(true, dropsRdTorrent(true, chimahon.fetch.FetchJob.State.QUEUED))
+        assertEquals(true, dropsRdTorrent(false, chimahon.fetch.FetchJob.State.FAILED))
+        assertEquals(false, dropsRdTorrent(false, chimahon.fetch.FetchJob.State.QUEUED))
+        assertEquals(false, dropsRdTorrent(false, chimahon.fetch.FetchJob.State.RUNNING))
+    }
+
+    @Test
+    fun `a stale pid file of another program is left alone`(@TempDir dir: File) {
+        File(dir, "${ProcessHandle.current().pid()}.pid").writeText("x")
+        killStale(dir)
+        assertEquals(true, ProcessHandle.current().isAlive)
+    }
 }

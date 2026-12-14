@@ -4,6 +4,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -49,14 +50,22 @@ class FetchJob(
 
 class FetchQueue(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
     private val json = Json { ignoreUnknownKeys = true }
+    private var readOnly = false
+
     private fun load(): List<FetchJob> {
         if (!file.exists()) return emptyList()
-        return try {
-            json.decodeFromString<List<FetchJob>>(file.readText())
-        } catch (e: SerializationException) {
-            file.renameTo(File(file.path + ".bad-" + now()))
-            emptyList()
+        repeat(2) { attempt ->
+            try {
+                return json.decodeFromString<List<FetchJob>>(file.readText())
+            } catch (e: SerializationException) {
+                if (!file.renameTo(File(file.path + ".bad-" + now()))) readOnly = true
+                return emptyList()
+            } catch (e: IOException) {
+                if (attempt == 0) Thread.sleep(RETRY_MS)
+            }
         }
+        readOnly = true
+        return emptyList()
     }
 
     private val all: MutableList<FetchJob> = load().toMutableList()
@@ -96,6 +105,13 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
 
     @Synchronized fun remove(id: String) { if (all.removeAll { it.id == id }) save() }
 
+    @Synchronized fun stall(id: String) {
+        all.firstOrNull { it.id == id }?.let {
+            it.state = FetchJob.State.QUEUED
+            it.retryAt = now() + BACKOFF_MS
+        }
+    }
+
     @Synchronized fun update(id: String, change: (FetchJob) -> Unit) = edit(id, change)
 
     private fun edit(id: String, change: (FetchJob) -> Unit) {
@@ -103,6 +119,7 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
     }
 
     private fun save() {
+        if (readOnly) return
         file.parentFile?.mkdirs()
         val part = File(file.path + ".part")
         part.writeText(json.encodeToString(all.toList()))
@@ -112,6 +129,7 @@ class FetchQueue(private val file: File, private val now: () -> Long = System::c
     companion object {
         const val MAX_ATTEMPTS = 3
         const val BACKOFF_MS = 30_000L
+        const val RETRY_MS = 500L
         const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }

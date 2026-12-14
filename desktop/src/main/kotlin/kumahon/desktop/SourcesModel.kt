@@ -25,6 +25,7 @@ class SourcesModel(private val dir: File, private val client: OkHttpClient, priv
     private val json = Json { ignoreUnknownKeys = true }
     private val gate = Semaphore(3)
     private val asked = HashSet<Long>()
+    private val ioLock = Any()
     var covered by mutableStateOf(emptyMap<Long, List<Coverage>>())
         private set
     var loading by mutableStateOf(emptySet<Long>())
@@ -62,11 +63,12 @@ class SourcesModel(private val dir: File, private val client: OkHttpClient, priv
         }
     }
 
-    @Synchronized private fun add(id: Long, c: Coverage) {
-        val all = covered[id].orEmpty().filter { it.sourceId != c.sourceId } + c
-        covered = covered + (id to all)
+    private fun add(id: Long, c: Coverage) {
+        synchronized(this) {
+            covered = covered + (id to (covered[id].orEmpty().filter { it.sourceId != c.sourceId } + c))
+        }
         if (c.state == Coverage.State.FOUND || c.state == Coverage.State.NOT_FOUND) {
-            runCatching { write(id, (read(id).filter { it.sourceId != c.sourceId }) + c) }
+            synchronized(ioLock) { runCatching { write(id, (read(id).filter { it.sourceId != c.sourceId }) + c) } }
         }
     }
 

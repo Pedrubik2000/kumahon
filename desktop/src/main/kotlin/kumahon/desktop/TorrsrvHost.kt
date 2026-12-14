@@ -22,6 +22,14 @@ import java.util.concurrent.TimeUnit
 fun torrsrvExe(data: File): File? =
     listOfNotNull(System.getenv("KUMAHON_TORRSRV")?.takeIf { it.isNotBlank() }?.let(::File), File(data, "torrsrv.exe")).firstOrNull { it.isFile }
 
+fun killStale(scratch: File) {
+    scratch.listFiles { f -> f.extension == "pid" }.orEmpty().forEach { f ->
+        f.nameWithoutExtension.toLongOrNull()?.let { pid ->
+            ProcessHandle.of(pid).ifPresent { h -> if (h.info().command().orElse("").endsWith("torrsrv.exe", ignoreCase = true)) h.destroyForcibly() }
+        }
+    }
+}
+
 class TorrsrvHost(private val exe: () -> File?, private val scratch: File, client: OkHttpClient) : TorrentHost {
     private val live = java.util.concurrent.ConcurrentHashMap.newKeySet<() -> Unit>()
     private val http = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(3, TimeUnit.MINUTES).build()
@@ -45,9 +53,11 @@ class TorrsrvHost(private val exe: () -> File?, private val scratch: File, clien
                 live.remove(this)
                 process.destroyForcibly()
                 dir.deleteRecursively()
+                File(scratch, "${process.pid()}.pid").delete()
             }
         }
         live += stopper
+        File(scratch, "${process.pid()}.pid").writeText(bin.path)
         fun stop() = stopper()
         try {
             val first = CompletableFuture<String?>()
