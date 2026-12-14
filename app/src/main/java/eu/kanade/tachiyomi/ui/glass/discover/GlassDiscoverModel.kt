@@ -44,8 +44,7 @@ import kotlin.random.Random
 
 enum class DiscoverTab { PICK, DUEL, BROWSE }
 
-/** LENGTH group: AniList volumes_greater / volumes_lesser (both exclusive). */
-enum class Length(val gt: Int?, val lt: Int?) { SHORT(null, 6), MEDIUM(5, 16), LONG(15, 31), VERY_LONG(30, null) }
+typealias Length = chimahon.anilist.Length
 
 enum class MyList { HIDE, ONLY_PLANNING }
 

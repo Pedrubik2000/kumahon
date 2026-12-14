@@ -100,6 +100,13 @@ object PaceLogic {
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()
 
+    fun cadenceFor(old: Cadence?, speed: Speed, day: Int, second: Boolean, today: LocalDate): Cadence {
+        val keep = old != null && old.speed == speed && old.day == day && old.anchor != 0L
+        val first = LocalDate.ofEpochDay(anchorFor(today, day))
+        val anchor = if (speed == Speed.BIWEEKLY) (if (keep) old!!.anchor else (if (second) first.plusDays(7) else first).toEpochDay()) else old?.anchor ?: 0
+        return Cadence(speed, day, anchor)
+    }
+
     fun until(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE d MMM, H:mm", Locale.ENGLISH))
 
     fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("'Locked until' d MMM", Locale.ENGLISH))

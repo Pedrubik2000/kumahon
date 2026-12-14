@@ -130,9 +130,7 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pill("Save", {
-                        val keep = c != null && c.speed == speed && c.day == day && c.anchor != 0L
-                        val anchor = if (speed == Speed.BIWEEKLY) (if (keep) c!!.anchor else dates[if (second) 1 else 0].toEpochDay()) else c?.anchor ?: 0
-                        Pace.setCadence(key, Cadence(speed, day, anchor))
+                        Pace.setCadence(key, PaceLogic.cadenceFor(c, speed, day, second, today))
                         change = false
                     }, Modifier.weight(1f), primary = true, centered = true)
                     Pill("Cancel", { change = false }, Modifier.weight(1f), onRaised = true, centered = true)

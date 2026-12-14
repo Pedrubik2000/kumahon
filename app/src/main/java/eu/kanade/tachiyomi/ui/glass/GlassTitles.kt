@@ -150,7 +150,7 @@ object GlassTitles {
 
     /** Browse's LENGTH ranges over AniList volumes (exclusive bounds); unknown volumes match no bucket. */
     fun inLength(volumes: Int?, l: Length): Boolean =
-        volumes != null && volumes > 0 && (l.gt == null || volumes > l.gt) && (l.lt == null || volumes < l.lt)
+        l.contains(volumes)
 
     /** [skip] = leave that group out (its own counts). */
     fun matches(t: GlassTitle, f: TitleFilters, skip: Facet? = null): Boolean {
@@ -224,7 +224,7 @@ object GlassTitles {
      * number (-1), a duplicate edition or a number past the volume count each count by themselves.
      */
     fun unreadLocal(numbers: List<Double>, readHere: List<Boolean>, progress: Int): Int =
-        numbers.indices.count { i -> !(readHere.getOrElse(i) { false } || numbers[i] >= 1 && numbers[i] <= progress) }
+        chimahon.anilist.LocalVolumes.unread(numbers, readHere, progress)
 
     /** Every volume here is read. */
     fun isCaughtUp(t: GlassTitle) = t.localMangaId != null && t.volumesHere > 0 && unreadHere(t) == 0
@@ -319,10 +319,7 @@ object GlassTitles {
      * after it, in a row, count too.
      */
     fun volumesHere(numbers: List<Double>, total: Int?, learned: Boolean = false): Int {
-        if (total == null) return numbers.size
-        var top = total
-        if (learned) while ((top + 1).toDouble() in numbers) top++
-        return numbers.count { it >= 1 && it <= top }
+        return chimahon.anilist.LocalVolumes.here(numbers, total, learned)
     }
 
     /** [counts] = [eu.kanade.tachiyomi.data.anilist.VolumeCounts.counts]. */

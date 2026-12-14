@@ -11,8 +11,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
@@ -29,19 +27,16 @@ import java.io.File
  */
 class AniListLibrary(private val app: Application) {
 
-    @Serializable
-    private data class Saved(val refreshedAt: Long = 0, val entries: List<AniListLibraryEntry> = emptyList())
-
     private val trackerManager: TrackerManager by injectLazy()
     private val getFavorites: GetFavorites by injectLazy()
     private val getTracks: GetTracks by injectLazy()
     private val insertTrack: InsertTrack by injectLazy()
 
-    private val file get() = File(app.filesDir, "anilist/list.json")
+    private val listFile get() = chimahon.anilist.AniListListFile(File(app.filesDir, "anilist/list.json"))
 
     // ponytail: first use reads the file on the caller's thread (~300 KB); move to a load() at app start if it shows
     private val saved by lazy {
-        runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrDefault(Saved())
+        listFile.load()
     }
     private val _entries by lazy { MutableStateFlow(saved.entries.filterNot { it.format == NOVEL }) } // lists saved before
     private val _refreshedAt by lazy { MutableStateFlow(saved.refreshedAt) }
@@ -73,10 +68,7 @@ class AniListLibrary(private val app: Application) {
             check(anilist.isLoggedIn) { "Not logged in to AniList" }
             val list = AniListLibraryEntry.parseList(anilist.core.getMangaListCollection(anilist.getUsername().toInt()))
             val now = System.currentTimeMillis()
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(Saved(now, list)))
-            check(tmp.renameTo(file)) { "Can't write ${file.name}" }
+            listFile.save(now, list)
             _entries.value = list
             _refreshedAt.value = now
             _error.value = null
@@ -92,10 +84,7 @@ class AniListLibrary(private val app: Application) {
         val list = _entries.value.filterNot { it.mediaId == entry.mediaId } + entry
         _entries.value = list
         runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(Saved(_refreshedAt.value, list)))
-            check(tmp.renameTo(file)) { "Can't write ${file.name}" }
+            listFile.save(_refreshedAt.value, list)
         }.onFailure { logcat(LogPriority.WARN, it) { "AniList cache write failed" } }
     }
 
@@ -174,8 +163,6 @@ class AniListLibrary(private val app: Application) {
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
-
         /** AniList keeps light novels in the manga list; the manga screens leave them out everywhere. */
         const val NOVEL = AniListLibraryEntry.NOVEL
 
