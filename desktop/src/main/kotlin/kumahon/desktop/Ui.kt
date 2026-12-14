@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ProvideTextStyle
@@ -33,15 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -66,9 +62,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 internal object K {
-    val page = Color(0xFF07090D)
-    val panel = Color(0xFF14171D)
-    val line = Color.White.copy(alpha = 0.18f)
+    val page = Color(0xFF080808)
+    val panel = Color(0xFF151515)
     val secondary = Color.White.copy(alpha = 0.62f)
     val blue = Color(0xFF6FA8FF)
     val red = Color(0xFFFF6B6B)
@@ -181,7 +176,7 @@ fun ReviewScreen(m: ReviewModel) {
             }
             if (!m.shown) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val shape = RoundedCornerShape(16.dp)
+                    val shape = RectangleShape
                     Box(Modifier.width(420.dp).height(72.dp).clip(shape).background(Color.White).clickable { m.show() }, contentAlignment = Alignment.Center) {
                         Text("Show answer   Space", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
@@ -198,10 +193,10 @@ fun ReviewScreen(m: ReviewModel) {
 @Composable
 private fun AnswerButton(m: ReviewModel, rating: Int) {
     val good = rating == 3
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RectangleShape
     Column(
         Modifier.width(180.dp).height(84.dp).clip(shape)
-            .then(if (good) Modifier.background(Color.White) else Modifier.background(K.panel).border(1.dp, K.line, shape))
+            .then(if (good) Modifier.background(Color.White) else Modifier.background(K.panel))
             .clickable { m.answer(rating) },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -220,9 +215,9 @@ private fun CardPanel(m: ReviewModel, wordRaw: String, sentenceRaw: String, mean
     val word = remember(wordRaw) { ReviewLogic.parseWord(wordRaw) }
     val face = m.faces.firstOrNull() ?: Face("", ReviewLogic.cardSentence(sentenceRaw))
     val meaning = remember(meaningRaw) { ReviewLogic.plainText(meaningRaw) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RectangleShape
     Column(
-        Modifier.widthIn(max = 960.dp).fillMaxWidth().fillMaxHeight().clip(shape).background(K.panel).border(1.dp, K.line, shape)
+        Modifier.widthIn(max = 960.dp).fillMaxWidth().fillMaxHeight().clip(shape).background(K.panel)
             .clickable(enabled = !m.shown) { m.show() }.padding(36.dp),
     ) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -234,7 +229,7 @@ private fun CardPanel(m: ReviewModel, wordRaw: String, sentenceRaw: String, mean
             }
         }
         if (m.shown) {
-            Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(1.dp).background(K.line))
+            Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(1.dp))
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (word.reading.isNotEmpty()) Text(word.reading, color = K.secondary, fontSize = 18.sp)
                 if (face.sentence.isNotBlank()) Text(word.spelling, fontSize = 52.sp, fontWeight = FontWeight.Bold)
@@ -254,9 +249,7 @@ private fun marked(text: String, word: String): AnnotatedString = buildAnnotated
 private fun EmptyReview(m: ReviewModel, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().drawBehind {
-                drawRoundRect(Color.White.copy(alpha = 0.3f), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))))
-            }.padding(36.dp),
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -285,8 +278,8 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
     LaunchedEffect(sync) { while (true) { kotlinx.coroutines.delay(5_000); if (!busy) status = line() } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val shape = RectangleShape
+        Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Sync", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("kumapie on this PC picks the hub; kumahon follows it.", color = K.secondary, fontSize = 16.sp, lineHeight = 24.sp)
             Text(if (busy) "Syncing..." else status, fontSize = 16.sp, lineHeight = 24.sp)
@@ -296,15 +289,15 @@ fun SettingsScreen(sync: PeerSync, syncNow: suspend () -> Boolean, hd: HdMode? =
                 scope.launch { try { syncNow() } finally { busy = false; status = line() } }
             }
         }
-        if (lib != null) AniListSettings(lib, Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp))
-        if (outline != null) Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (lib != null) AniListSettings(lib, Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).padding(28.dp))
+        if (outline != null) Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).padding(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Outline boxes by word colour", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text("Only boxes with a coloured word: red, then green, then blue. Needs kumapie open on this PC.", color = K.secondary, fontSize = 15.sp, lineHeight = 22.sp)
             }
             PillButton(if (outline.on) "On" else "Off", primary = outline.on) { outline.set(!outline.on) }
         }
-        if (hd != null) Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).border(1.dp, K.line, shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (hd != null) Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().clip(shape).background(K.panel).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Hachidori", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -355,16 +348,15 @@ private fun SyncPage(choice: SyncChoice, kumapieHere: () -> Boolean, firstSync: 
 
 @Composable
 private fun SyncOption(title: String, sub: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RectangleShape
     Row(
         Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).clip(shape)
             .background(if (selected) Color.White.copy(alpha = 0.08f) else K.panel)
-            .border(1.dp, if (selected) Color.White else K.line, shape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.padding(top = 2.dp).height(20.dp).width(20.dp).clip(RoundedCornerShape(999.dp)).border(2.dp, if (selected) Color.White else K.secondary, RoundedCornerShape(999.dp)), contentAlignment = Alignment.Center) {
-            if (selected) Box(Modifier.height(10.dp).width(10.dp).clip(RoundedCornerShape(999.dp)).background(Color.White))
+        Box(Modifier.padding(top = 2.dp).height(20.dp).width(20.dp).clip(RectangleShape).border(2.dp, if (selected) Color.White else K.secondary, RectangleShape), contentAlignment = Alignment.Center) {
+            if (selected) Box(Modifier.height(10.dp).width(10.dp).clip(RectangleShape).background(Color.White))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -375,10 +367,10 @@ private fun SyncOption(title: String, sub: String, selected: Boolean, enabled: B
 
 @Composable
 fun PillButton(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RectangleShape
     Box(
         Modifier.height(44.dp).alpha(if (enabled) 1f else 0.4f).clip(shape)
-            .then(if (primary) Modifier.background(Color.White) else Modifier.background(K.panel).border(1.dp, K.line, shape))
+            .then(if (primary) Modifier.background(Color.White) else Modifier.background(K.panel))
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (primary) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
