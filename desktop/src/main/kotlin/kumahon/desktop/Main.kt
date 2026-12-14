@@ -95,6 +95,7 @@ fun main() {
                 closing = true
                 scope.launch(Dispatchers.IO) {
                     backend.places.flush()
+                    awaitWrites()
                     runCatching { hd.dispose() }
                     runCatching { HachidoriHost.close() }
                     Thread { backend.syncNow() }.apply { isDaemon = true; start() }.join(10_000)

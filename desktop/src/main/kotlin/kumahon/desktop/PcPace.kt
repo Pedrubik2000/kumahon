@@ -9,8 +9,10 @@ import chimahon.anilist.VolumeProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
@@ -23,13 +25,17 @@ private fun saveAtomic(file: File, text: String) {
     Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
 }
 
-private fun readObject(file: File): JSONObject? {
-    if (!file.exists()) return null
-    return try {
-        JSONObject(file.readText())
-    } catch (e: Exception) {
-        runCatching { file.renameTo(File(file.path + ".bad-" + System.currentTimeMillis())) }
-        null
+private class Loaded(val obj: JSONObject?, val writable: Boolean)
+
+private fun readObject(file: File): Loaded {
+    if (!file.exists()) return Loaded(null, true)
+    val text = try { file.readText() } catch (e: IOException) {
+        System.err.println("pace read $file: $e")
+        return Loaded(null, false)
+    }
+    return try { Loaded(JSONObject(text), true) } catch (e: JSONException) {
+        val moved = runCatching { Files.move(file.toPath(), File(file.path + ".bad-" + System.currentTimeMillis()).toPath()) }.isSuccess
+        Loaded(null, moved)
     }
 }
 
@@ -37,27 +43,34 @@ private val pool = Executors.newSingleThreadExecutor { Thread(it, "pace-io").app
 
 fun awaitWrites() { pool.submit {}.get() }
 
-private class LatestWriter(private val file: File) {
+private class LatestWriter(private val file: File, private val writable: Boolean) {
     private val latest = AtomicReference<String?>()
 
     fun put(text: String) {
-        if (latest.getAndSet(text) == null) pool.execute { drain() }
+        if (writable && latest.getAndSet(text) == null) pool.execute { drain() }
     }
 
     private fun drain() {
         val text = latest.getAndSet(null) ?: return
-        repeat(2) {
+        repeat(2) { n ->
             try { saveAtomic(file, text); return } catch (e: Exception) { System.err.println("pace write: $e") }
+            if (n == 0) Thread.sleep(200)
         }
     }
 }
 
 class PaceFile(file: File) : PaceStorage {
     private val raw = HashMap<String, String>()
-    private val out = LatestWriter(file)
+    private val loaded = readObject(file)
+    private val out = LatestWriter(file, loaded.writable)
 
     init {
-        readObject(file)?.let { o -> for (k in o.keys()) runCatching { raw[k] = o.getString(k) } }
+        loaded.obj?.let { o ->
+            for (k in o.keys()) {
+                val v = o.opt(k)
+                if (v is String) raw[k] = v else raw["bak_$k"] = v.toString()
+            }
+        }
     }
 
     private fun save() = out.put(JSONObject(raw as Map<*, *>).toString())
@@ -77,10 +90,11 @@ class PaceFile(file: File) : PaceStorage {
 class VolumeOutbox(file: File, private val send: suspend (Long, Int) -> Unit) {
     private val todo = HashMap<Long, Int>()
     private val busy = AtomicBoolean(false)
-    private val out = LatestWriter(file)
+    private val loaded = readObject(file)
+    private val out = LatestWriter(file, loaded.writable)
 
     init {
-        readObject(file)?.let { o -> for (k in o.keys()) runCatching { todo[k.toLong()] = o.getInt(k) } }
+        loaded.obj?.let { o -> for (k in o.keys()) runCatching { todo[k.toLong()] = o.getInt(k) } }
     }
 
     @Synchronized fun add(mediaId: Long, volume: Int) {
