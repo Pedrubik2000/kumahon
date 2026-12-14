@@ -62,8 +62,8 @@ class HdWindowTest {
             val block = OcrTextBlock(0.6f, 0.2f, 0.7f, 0.5f, listOf("食べた"), vertical = true)
             val hit = OcrHit(block, "食べた", 0, "食べた", Rect(700f, 200f, 740f, 320f), true, 3, 0, 0)
             assertTrue(hd.show(hit, 700 to 200, pages::bytes))
-            assertTrue(until(20_000) { hd.showing && hd.bounds != null }, "no popup bounds")
-            println("bounds ${hd.bounds}")
+            assertTrue(until(20_000) { hd.showing && hd.frame != null }, "no popup bounds")
+            println("bounds ${hd.frame?.second}")
             shot(win, "hd-1-shown.png")
             hd.hide()
             assertTrue(until(5_000) { !hd.showing }, "still showing")
@@ -73,8 +73,8 @@ class HdWindowTest {
             reading = true
             Thread.sleep(1500)
             assertTrue(hd.show(OcrHit(block, "見る", 0, "見る", Rect(300f, 300f, 340f, 400f), true, 2, 0, 0), 300 to 300, pages::bytes))
-            assertTrue(until(20_000) { hd.showing && hd.bounds != null }, "no popup after leaving the reader")
-            println("bounds again ${hd.bounds}")
+            assertTrue(until(20_000) { hd.showing && hd.frame != null }, "no popup after leaving the reader")
+            println("bounds again ${hd.frame?.second}")
             shot(win, "hd-3-again.png")
             assertNotNull(sceneJpeg(pages.bytes(0)))
         } finally {

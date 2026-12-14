@@ -54,11 +54,11 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         private set
     var showing by mutableStateOf(false)
         private set
-    var bounds by mutableStateOf<java.awt.Rectangle?>(null)
-        private set
     var match by mutableStateOf<Pair<OcrHit, Int>?>(null)
         private set
     @Volatile private var engine: PcBackend? = null
+    private var keys: java.awt.event.AWTEventListener? = null
+    private val lookups = java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.ArrayBlockingQueue(1), { r -> Thread(r, "hd-match").apply { isDaemon = true } }, java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy())
     var frame by mutableStateOf<Pair<androidx.compose.ui.graphics.ImageBitmap, java.awt.Rectangle>?>(null)
         private set
     var over by mutableStateOf(false)
@@ -66,15 +66,14 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         private set
     @Volatile private var page: (() -> ByteArray?)? = null
     @Volatile private var started = false
-    private var shownKey: String? = null
+    @Volatile private var shownKey: String? = null
 
     init {
         pc.scenePicture = { page?.invoke()?.let(::sceneJpeg) }
         pc.sceneAudio = { null }
         pc.wordAudio = chimahon.audio.KumapieAudio.URL
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false; bounds = null; match = null; javax.swing.SwingUtilities.invokeLater { frame = null; over = false } }
-        pc.onPopupBounds = { bounds = it }
+        pc.onPopupHidden = { showing = false; match = null; javax.swing.SwingUtilities.invokeLater { frame = null; over = false; shownKey = null } }
         pc.onPopupFrame = { bgra, at ->
             val info = org.jetbrains.skia.ImageInfo(at.width, at.height, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.PREMUL)
             val image = Image.makeRaster(info, bgra, at.width * 4).toComposeImageBitmap()
@@ -96,10 +95,10 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
             val s = store()
             engine = s
             pc.start(File(data, "hachidori-pc"), ext, s, jcef, osrPopup = false, app = "kumahon", imagePopup = true)
-            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
-                val k = e as? java.awt.event.KeyEvent ?: return@addAWTEventListener
-                if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupKey(k)
-            }, java.awt.AWTEvent.KEY_EVENT_MASK)
+            if (keys == null) keys = java.awt.event.AWTEventListener { e ->
+                val k = e as? java.awt.event.KeyEvent ?: return@AWTEventListener
+                if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupForward(k, 0, 0)
+            }.also { java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(it, java.awt.AWTEvent.KEY_EVENT_MASK) }
         }
     }
 
@@ -111,17 +110,16 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     fun show(hit: OcrHit, at: Pair<Int, Int>, bytes: (Int) -> ByteArray): Boolean {
         if (showing && hit.key == shownKey) return true
         shownKey = hit.key
-        if (!showing) bounds = null
         page = { bytes(hit.page) }
         match = null
         if (!pc.showPopup(hit.sentence, hit.offset, at.first, at.second, true)) return false
-        Thread { matchLength(hit)?.let { n -> javax.swing.SwingUtilities.invokeLater { if (shownKey == hit.key) match = hit to n } } }.start()
+        lookups.execute { if (shownKey == hit.key) matchLength(hit)?.let { n -> javax.swing.SwingUtilities.invokeLater { if (showing && shownKey == hit.key) match = hit to n } } }
         return true
     }
 
     private fun matchLength(hit: OcrHit): Int? {
         val text = hit.sentence.drop(hit.offset).ifEmpty { return null }
-        val s = engine ?: return null
+        val s = engine?.takeIf { on } ?: return null
         val reply = runCatching { org.json.JSONObject(s.call("hdw_lookup", org.json.JSONArray(listOf(text, "16", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
         return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
     }
@@ -151,6 +149,8 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
 
     fun dispose() {
         javax.swing.SwingUtilities.invokeLater { settings?.dispose() }
+        keys?.let { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(it) }
+        lookups.shutdownNow()
         if (started) pc.dispose()
     }
 }

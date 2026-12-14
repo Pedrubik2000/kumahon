@@ -158,6 +158,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
             pace.volume?.let { pace.pace.finish(pace.mediaId, it) }
         }
     }
+    DisposableEffect(hd) { onDispose { hd?.hide() } }
     LaunchedEffect(page, view) {
         lookup?.close()
         hd?.hide()
@@ -202,6 +203,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     ProvideTextStyle(Look.base) {
         Column(
             Modifier.fillMaxSize().background(Look.page).focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+                if (hd?.over == true && hd.showing && e.key != Key.Escape) return@onPreviewKeyEvent true
                 if (paceUi.typing) {
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) paceUi.close()
                     return@onPreviewKeyEvent e.key == Key.Escape
