@@ -96,6 +96,7 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                         }
                     }
                     if (fetch != null && t.entry != null) {
+                        AutoFetchSwitch(t.entry.mediaId, fetch.releases)
                         FetchBar(t, picked, { picked = emptySet() }, fetch) { lib.message = it }
                         SourceBars(t, cells.size, fetch)
                     }

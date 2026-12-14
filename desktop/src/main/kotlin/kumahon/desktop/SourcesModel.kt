@@ -11,7 +11,9 @@ import eu.kanade.tachiyomi.data.coverage.CoverageMatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.encodeToString
@@ -51,15 +53,23 @@ class SourcesModel(private val dir: File, private val client: OkHttpClient, priv
             if (!force && !asked.add(e.mediaId)) return
             loading = loading + e.mediaId
         }
-        scope.launch(Dispatchers.IO) {
-            try {
-                val cached = if (force) emptyList() else read(e.mediaId).filter { now() - it.fetchedAt < TTL }
-                synchronized(this@SourcesModel) { covered = covered + (e.mediaId to cached) }
-                val missing = RdSources.all.filter { s -> cached.none { it.sourceId == s.id } }
-                missing.map { s -> launch { val c = gate.withPermit { ask(e, s) }; add(e.mediaId, c) } }.forEach { it.join() }
-            } finally {
-                synchronized(this@SourcesModel) { loading = loading - e.mediaId }
-            }
+        scope.launch(Dispatchers.IO) { gather(e, force) }
+    }
+
+    suspend fun fresh(e: AniListLibraryEntry, force: Boolean = false): List<Coverage> {
+        synchronized(this) { loading = loading + e.mediaId }
+        withContext(Dispatchers.IO) { gather(e, force) }
+        return of(e.mediaId)
+    }
+
+    private suspend fun gather(e: AniListLibraryEntry, force: Boolean) {
+        try {
+            val cached = if (force) emptyList() else read(e.mediaId).filter { now() - it.fetchedAt < TTL }
+            synchronized(this) { covered = covered + (e.mediaId to cached) }
+            val missing = RdSources.all.filter { s -> cached.none { it.sourceId == s.id } }
+            coroutineScope { missing.map { s -> launch { val c = gate.withPermit { ask(e, s) }; add(e.mediaId, c) } }.forEach { it.join() } }
+        } finally {
+            synchronized(this) { loading = loading - e.mediaId }
         }
     }
 

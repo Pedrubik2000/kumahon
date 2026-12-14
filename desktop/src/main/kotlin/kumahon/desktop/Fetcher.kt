@@ -67,6 +67,11 @@ fun lands(ok: Boolean, placed: Boolean) = ok || placed
 
 fun dropsRdTorrent(cancelled: Boolean, state: FetchJob.State) = cancelled || state == FetchJob.State.FAILED
 
+fun targetFolder(t: PcTitle, links: Map<String, Long>): String {
+    val e = t.entry
+    return t.series?.name ?: freeFolder(folderFor(e?.romaji ?: e?.native ?: e?.english ?: "Untitled"), e?.mediaId ?: 0, links)
+}
+
 fun freeFolder(base: String, mediaId: Long, links: Map<String, Long>) =
     if (links[base]?.let { it != mediaId } == true) "$base ($mediaId)" else base
 
@@ -164,6 +169,9 @@ class FetchService(
     @Volatile private var active: Run? = null
     @Volatile private var current: String? = null
     @Volatile var closing = false
+    @Volatile var onEnded: (FetchJob, List<Int>, Boolean) -> Unit = { _, _, _ -> }
+
+    fun hasToken() = !token().isNullOrBlank()
 
     private fun safely(what: String, block: () -> Unit) {
         try { block() } catch (e: Exception) { System.err.println("fetch: $what: $e") }
@@ -175,6 +183,7 @@ class FetchService(
         val run = Run(job, dir)
         active = run
         var ok = false
+        var userCancelled = false
         try {
             val (delivered, missing, served) = run.go()
             if (missing.isEmpty()) {
@@ -185,6 +194,7 @@ class FetchService(
                 queue.fail(job.id, run.reason(missing), delivered, missing)
             }
         } catch (e: UserCancel) {
+            userCancelled = true
             queue.remove(job.id)
         } catch (e: Stop) {
             safely("fail") { queue.fail(job.id, e.message.orEmpty(), final = true) }
@@ -208,6 +218,8 @@ class FetchService(
             cancelled -= job.id
             if (!existed && dir.list().isNullOrEmpty()) dir.delete()
         }
+        if (userCancelled) safely("ended") { onEnded(job, emptyList(), true) }
+        else if (job.state == FetchJob.State.DONE || job.state == FetchJob.State.FAILED) safely("ended") { onEnded(job, job.delivered, false) }
         if (lands(ok, run.placed())) safely("landed") { landed(job.folder, job.mediaId) }
     }
 

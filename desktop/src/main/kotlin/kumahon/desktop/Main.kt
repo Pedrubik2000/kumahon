@@ -59,7 +59,9 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
         if (lib.links[folder] == null) lib.link(folder, id)
         lib.scan()
     }
-    val titleFetch = TitleFetch(SourcesModel(dir, http, CoroutineScope(SupervisorJob() + Dispatchers.IO)), fetch, { !settings.realDebridToken.isNullOrBlank() }, { torrsrvExe(dir) != null }, { lib.links })
+    private val sources = SourcesModel(dir, http, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val releases = ReleasesModel(dir, libraryDir(dir), lib, sources, fetch, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val titleFetch = TitleFetch(sources, fetch, { !settings.realDebridToken.isNullOrBlank() }, { torrsrvExe(dir) != null }, { lib.links }, releases)
 
     fun importOld() {
         val old = File(dir, "srs/ja.db")
@@ -89,6 +91,7 @@ fun main() {
     File(data, "cache").deleteRecursively()
     val backend = Backend(data, model)
     backend.fetch.start()
+    backend.releases.start()
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { backend.stopTorrents() } })
     val hd = HdMode(data, hdExtension()) { HachidoriHost.backend(data) }
     val active = ActiveSync(File(data, "active-profile-seen"), backend.dict) { HachidoriHost.backend(data)::call }
@@ -131,6 +134,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data)) }
     }
 }

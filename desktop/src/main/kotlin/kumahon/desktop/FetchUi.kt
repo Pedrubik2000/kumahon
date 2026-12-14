@@ -33,7 +33,7 @@ import eu.kanade.tachiyomi.data.coverage.Coverage
 import eu.kanade.tachiyomi.data.coverage.CoverageMatch
 import eu.kanade.tachiyomi.data.download.TorrentDownload
 
-class TitleFetch(val sources: SourcesModel, val service: FetchService, val hasToken: () -> Boolean, val torrentOn: () -> Boolean, val links: () -> Map<String, Long>)
+class TitleFetch(val sources: SourcesModel, val service: FetchService, val hasToken: () -> Boolean, val torrentOn: () -> Boolean, val links: () -> Map<String, Long>, val releases: ReleasesModel)
 
 private val IP_NOTICE = "The people sharing this file can see your internet address (IP) while it downloads. A VPN hides it; that choice is yours."
 private val SHARE_NOTICE = "While it downloads, kumahon also sends parts of the file to others. It stops when the download ends."
@@ -85,7 +85,7 @@ fun FetchBar(t: PcTitle, picked: Set<Int>, clear: () -> Unit, f: TitleFetch, say
     var torrents by remember { mutableStateOf(false) }
     val order = f.sources.of(e.mediaId)
     val here = t.cells().filter { it.file != null }.mapTo(HashSet()) { it.number }
-    val folder = t.series?.name ?: freeFolder(folderFor(e.romaji ?: e.native ?: e.english ?: "Untitled"), e.mediaId, f.links())
+    val folder = targetFolder(t, f.links())
     val title = e.native ?: e.romaji ?: folder
     if (picked.isEmpty()) return
     Row(Modifier.fillMaxWidth().background(Look.raised).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
