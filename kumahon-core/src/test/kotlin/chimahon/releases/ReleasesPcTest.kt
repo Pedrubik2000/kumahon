@@ -94,7 +94,7 @@ class ReleasesPcTest {
     }
 
     @Test
-    fun `a run that would drop every watched series is refused`(@TempDir dir: File) {
+    fun `a run with an empty AniList list keeps the stored watch list`(@TempDir dir: File) {
         val s = ReleaseStore(File(dir, "releases.json"))
         s.update { it.copy(series = listOf(series(12, auto = true))) }
         val failed = runCatching { ReleaseRun.applyChunk(s, java.time.Instant.now(), emptyList(), emptyMap(), setOf(1L), emptyMap(), emptyMap(), emptyMap(), emptyMap()) }
