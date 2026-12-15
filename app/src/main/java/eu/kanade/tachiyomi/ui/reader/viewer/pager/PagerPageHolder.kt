@@ -95,6 +95,8 @@ class PagerPageHolder(
     private var mergedPage2H: Int = 0
     private var mergedCenterMargin: Int = 0
     private var mergedIsLTR: Boolean = true
+    private var mergedCrop1: android.graphics.RectF? = null
+    private var mergedCrop2: android.graphics.RectF? = null
 
     /**
      * Job for loading the page.
@@ -451,7 +453,7 @@ class PagerPageHolder(
             MergeKey(
                 chapterId, page.index, extraPage?.index ?: -1, imageSource.buffer.size, imageSource2.buffer.size,
                 isLTR, this.height, viewer.config.centerMarginType, viewer.config.imageCropBorders,
-                viewer.config.pageCanvasColor,
+                viewer.config.pageCanvasColor, 2,
             )
         }
         cacheKey?.let { k -> mergeCache[k] ?: MergeDiskCache.get(context, k)?.also { mergeCache.put(k, it) } }?.let { hit ->
@@ -464,6 +466,8 @@ class PagerPageHolder(
             mergedPage2H = hit.h2
             mergedCenterMargin = hit.centerMargin
             mergedIsLTR = isLTR
+            mergedCrop1 = hit.crop1
+            mergedCrop2 = hit.crop2
             return Buffer().write(hit.bytes)
         }
         val tStart = SystemClock.elapsedRealtime()
@@ -477,6 +481,9 @@ class PagerPageHolder(
             splitDoublePages()
             return imageSource
         }
+
+        val rawCrop1 = if (viewer.config.imageCropBorders) OcrCoordinateMapper.detectCropRect(imageSource) else null
+        val rawCrop2 = if (viewer.config.imageCropBorders) OcrCoordinateMapper.detectCropRect(imageSource2) else null
 
         val imageBitmap = decodeImage(imageSource)
         if (imageBitmap == null) {
@@ -514,14 +521,27 @@ class PagerPageHolder(
             return imageSource
         }
 
+        val (crop1, crop2) = if (rawCrop1 != null || rawCrop2 != null) {
+            val top = minOf(rawCrop1?.top ?: 0f, rawCrop2?.top ?: 0f)
+            val bottom = maxOf(rawCrop1?.bottom ?: 1f, rawCrop2?.bottom ?: 1f)
+            android.graphics.RectF(rawCrop1?.left ?: 0f, top, rawCrop1?.right ?: 1f, bottom) to
+                android.graphics.RectF(rawCrop2?.left ?: 0f, top, rawCrop2?.right ?: 1f, bottom)
+        } else {
+            null to null
+        }
+        val bitmap1 = cropTo(imageBitmap, crop1)
+        val bitmap2 = cropTo(imageBitmap2, crop2)
+        mergedCrop1 = crop1
+        mergedCrop2 = crop2
+
         val tDecoded = SystemClock.elapsedRealtime()
-        val centerMargin = calculateCenterMargin(imageBitmap.height, imageBitmap2.height)
+        val centerMargin = calculateCenterMargin(bitmap1.height, bitmap2.height)
 
         // Store dimensions for the OCR mapper
-        mergedPage1W = imageBitmap.width
-        mergedPage1H = imageBitmap.height
-        mergedPage2W = imageBitmap2.width
-        mergedPage2H = imageBitmap2.height
+        mergedPage1W = bitmap1.width
+        mergedPage1H = bitmap1.height
+        mergedPage2W = bitmap2.width
+        mergedPage2H = bitmap2.height
         mergedCenterMargin = centerMargin
         mergedIsLTR = isLTR
 
@@ -529,13 +549,13 @@ class PagerPageHolder(
         imageSource2.close()
 
         val merged = ImageUtil.mergeBitmaps(
-            imageBitmap, imageBitmap2, isLTR, centerMargin, viewer.config.pageCanvasColor, MERGE_JPEG_QUALITY,
+            bitmap1, bitmap2, isLTR, centerMargin, viewer.config.pageCanvasColor, MERGE_JPEG_QUALITY,
         ) {
             updateProgress(it)
         }
         if (cacheKey != null) {
             val bytes = merged.peek().readByteArray()
-            val result = MergeResult(bytes, imageBitmap.width, imageBitmap.height, imageBitmap2.width, imageBitmap2.height, centerMargin)
+            val result = MergeResult(bytes, bitmap1.width, bitmap1.height, bitmap2.width, bitmap2.height, centerMargin, crop1, crop2)
             mergeCache.put(cacheKey, result)
             MergeDiskCache.put(context, cacheKey, result)
         }
@@ -557,9 +577,23 @@ class PagerPageHolder(
         val centerMarginType: Int,
         val cropBorders: Boolean,
         val canvasColor: Int,
+        val format: Int,
     )
 
-    private class MergeResult(val bytes: ByteArray, val w1: Int, val h1: Int, val w2: Int, val h2: Int, val centerMargin: Int)
+    private class MergeResult(
+        val bytes: ByteArray, val w1: Int, val h1: Int, val w2: Int, val h2: Int, val centerMargin: Int,
+        val crop1: android.graphics.RectF?, val crop2: android.graphics.RectF?,
+    )
+
+    private fun cropTo(bitmap: Bitmap, crop: android.graphics.RectF?): Bitmap {
+        if (crop == null) return bitmap
+        val x = (crop.left * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
+        val y = (crop.top * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+        val w = ((crop.right * bitmap.width).toInt() - x).coerceIn(1, bitmap.width - x)
+        val h = ((crop.bottom * bitmap.height).toInt() - y).coerceIn(1, bitmap.height - y)
+        if (x == 0 && y == 0 && w == bitmap.width && h == bitmap.height) return bitmap
+        return Bitmap.createBitmap(bitmap, x, y, w, h)
+    }
 
     /**
      * Merged spreads on disk (app cache, `merged/`), so a volume reopened after the app was closed opens on a spread it
@@ -577,9 +611,18 @@ class PagerPageHolder(
             if (!f.isFile) return null
             java.io.DataInputStream(f.inputStream().buffered()).use { d ->
                 val w1 = d.readInt(); val h1 = d.readInt(); val w2 = d.readInt(); val h2 = d.readInt(); val m = d.readInt()
-                MergeResult(d.readBytes(), w1, h1, w2, h2, m)
+                val c1 = readRect(d); val c2 = readRect(d)
+                MergeResult(d.readBytes(), w1, h1, w2, h2, m, c1, c2)
             }.also { f.setLastModified(System.currentTimeMillis()) }
         }.getOrNull()
+
+        private fun readRect(d: java.io.DataInputStream): android.graphics.RectF? =
+            if (d.readBoolean()) android.graphics.RectF(d.readFloat(), d.readFloat(), d.readFloat(), d.readFloat()) else null
+
+        private fun writeRect(d: java.io.DataOutputStream, r: android.graphics.RectF?) {
+            d.writeBoolean(r != null)
+            if (r != null) { d.writeFloat(r.left); d.writeFloat(r.top); d.writeFloat(r.right); d.writeFloat(r.bottom) }
+        }
 
         fun put(context: android.content.Context, key: MergeKey, r: MergeResult) {
             runCatching {
@@ -587,7 +630,8 @@ class PagerPageHolder(
                 f.parentFile?.mkdirs()
                 val tmp = java.io.File(f.parentFile, f.name + ".tmp")
                 java.io.DataOutputStream(tmp.outputStream().buffered()).use { d ->
-                    d.writeInt(r.w1); d.writeInt(r.h1); d.writeInt(r.w2); d.writeInt(r.h2); d.writeInt(r.centerMargin); d.write(r.bytes)
+                    d.writeInt(r.w1); d.writeInt(r.h1); d.writeInt(r.w2); d.writeInt(r.h2); d.writeInt(r.centerMargin)
+                    writeRect(d, r.crop1); writeRect(d, r.crop2); d.write(r.bytes)
                 }
                 tmp.renameTo(f)
                 val all = f.parentFile?.listFiles().orEmpty().sortedByDescending { it.lastModified() }
@@ -789,8 +833,8 @@ class PagerPageHolder(
             val ep = extraPage
             if (ep != null && mergedPage1W > 0 && !page.fullPage && !page.isolatedPage) {
                 logcat { "OCR merge-mode: page=${page.index} extra=${ep.index}" }
-                val rawBlocks1 = viewModel.getOcrBlocks(page)
-                val rawBlocks2 = viewModel.getOcrBlocks(ep)
+                val rawBlocks1 = viewModel.getOcrBlocks(page).let { b -> mergedCrop1?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
+                val rawBlocks2 = viewModel.getOcrBlocks(ep).let { b -> mergedCrop2?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
                 var merged = OcrCoordinateMapper.mapToMerged(
                     blocks1 = rawBlocks1,
                     page1W = mergedPage1W,
