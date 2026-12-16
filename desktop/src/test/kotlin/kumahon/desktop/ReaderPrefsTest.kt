@@ -25,6 +25,9 @@ class ReaderPrefsTest {
         assertEquals(true, ReaderPrefs(f).fitWidth)
         ReaderPrefs(f).fitWidth(false)
         assertEquals(false, ReaderPrefs(f).fitWidth)
+        ReaderPrefs(f).sharper(true)
+        assertEquals(true, ReaderPrefs(f).sharper)
+        assertEquals(File(dir, "sharper").absolutePath, ReaderPrefs(f).sharperDir.absolutePath)
     }
 
     @Test fun bookmarksAndLightSurviveARestart() {

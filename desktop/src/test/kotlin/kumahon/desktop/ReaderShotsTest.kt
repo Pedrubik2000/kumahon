@@ -56,6 +56,9 @@ class ReaderShotsTest {
         scroll.fitWidth(true)
         shot("pc-reader-p8b-fitwidth.png", 57, scroll, view = SCROLL)
         shot("pc-reader-p8b-panel.png", 57, scroll, gear = true, view = SCROLL)
+        scroll.sharper(true)
+        shot("pc-reader-p8c-panel.png", 57, scroll, gear = true)
+        scroll.sharper(false)
         scroll.fitWidth(false)
         shot("pc-reader-p8b-wheel.png", 57, scroll, view = SCROLL, wheel = 12f)
     }

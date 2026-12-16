@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier) =
+fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailing: Boolean = false) =
     Column(
         modifier.padding(12.dp).width(320.dp).background(Look.panel)
             .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(20.dp),
@@ -40,6 +40,9 @@ fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier) =
         SwitchRow("Grey pages", prefs.grey) { prefs.light(grey = it) }
         SwitchRow("Invert colours", prefs.invert) { prefs.light(invert = it) }
         Btn("Reset light", enabled = prefs.brightness < 100 || prefs.grey || prefs.invert) { prefs.light(100, grey = false, invert = false) }
+        Caps("Page", Modifier.padding(top = 8.dp))
+        SwitchRow("Sharper pages", prefs.sharper) { prefs.sharper(it) }
+        if (prefs.sharper) Text(if (sharpenFailing) "The sharpen server on this PC does not answer (port 8805)." else "Small pages are redrawn at twice their size by kumahon-sharpen on this PC.", color = Look.quiet, fontSize = 13.sp)
         Caps("Scroll view", Modifier.padding(top = 8.dp))
         SwitchRow("Fit width", prefs.fitWidth) { prefs.fitWidth(it) }
     }

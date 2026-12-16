@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ColorFilter
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.mutableStateMapOf
@@ -136,7 +137,8 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs) { current = it }
+        val sharpen = remember(readerPrefs) { readerPrefs?.let { PcSharpen(it.sharperDir) } }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs, sharpen = sharpen) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -152,7 +154,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, sharpen: PcSharpen? = null, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(initialView) }
@@ -162,6 +164,18 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     val sizes = remember { mutableStateMapOf<Int, Size>() }
     var boxSize by remember { mutableStateOf(Size.Zero) }
     val fit = prefs?.fitWidth == true
+    val sharp = sharpen?.takeIf { prefs?.sharper == true }
+    val ready = sharp?.ready ?: -1
+    val pageBytes: (Int) -> ByteArray = { i -> pages.bytes(i).let { raw -> sharp?.copy(raw) ?: raw } }
+    LaunchedEffect(page, view, sharp) {
+        if (sharp == null) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            for (i in page until minOf(count, page + 4)) {
+                if (!isActive) break
+                runCatching { sharp.make(pages.bytes(i)) }
+            }
+        }
+    }
     LaunchedEffect(view, list) {
         if (view != SCROLL) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to list.layoutInfo.viewportEndOffset }
@@ -188,9 +202,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         hd?.hide()
         ocr?.fill((page until minOf(count, page + view + 2)).toList())
     }
-    val shown by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view) {
+    val shown by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view, ready) {
         val ids = if (view == SCROLL) emptyList() else listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
-        value = withContext(Dispatchers.IO) { ids.map { it to runCatching { decode(pages.bytes(it)) }.getOrNull() } }
+        value = withContext(Dispatchers.IO) { ids.map { it to runCatching { decode(pageBytes(it)) }.getOrNull() } }
     }
     fun apply(k: ReaderKey?) {
         when (k) {
@@ -315,7 +329,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 val bitmaps = shownRtl.map { it.second }
                 if (view == SCROLL && boxSize.height > 0f) {
                     LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(count) { i -> ScrollPage(pages, i, boxSize, fit, filter, sizes) }
+                        items(count) { i -> ScrollPage(pageBytes, ready, i, boxSize, fit, filter, sizes) }
                     }
                 } else if (bitmaps.size == 1) {
                     val b = bitmaps[0]
@@ -352,7 +366,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 bubble?.let { BubblePanel(it, colours, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
-                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd))
+                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd), sharpen?.failing == true)
                 if (pace != null) {
                     PaceBlock(pace, paceUi, page + 1, { goTo(spreadStart(it.coerceIn(0, count - 1), view)) }, onBack)
                     PaceSheets(pace, paceUi, title)
@@ -364,9 +378,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
 }
 
 @Composable
-private fun ScrollPage(pages: Pages, i: Int, box: Size, fit: Boolean, filter: ColorFilter?, sizes: MutableMap<Int, Size>) {
-    val b by produceState<Result<ImageBitmap?>?>(null, i) {
-        value = withContext(Dispatchers.IO) { runCatching { decode(pages.bytes(i)) } }
+private fun ScrollPage(bytes: (Int) -> ByteArray, ready: Int, i: Int, box: Size, fit: Boolean, filter: ColorFilter?, sizes: MutableMap<Int, Size>) {
+    val b by produceState<Result<ImageBitmap?>?>(null, i, ready) {
+        value = withContext(Dispatchers.IO) { runCatching { decode(bytes(i)) } }
         value?.getOrNull()?.let { sizes[i] = Size(it.width.toFloat(), it.height.toFloat()) }
     }
     val s = scrollPageSize(box, sizes[i], fit)
