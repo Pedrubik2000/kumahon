@@ -85,7 +85,7 @@ follows it: later mockups vary layout and behaviour only, never colours, fonts, 
 
 Reference pictures (`C:\dojo\state\oficina\files\ramon\`): `look11-all-dark.jpg`, `look11-all-light.jpg` (14 tablet
 + 15 phone screens), `look12-C.jpg` (the colour picker); per-device pictures in the device files.
-**Device files** (layout, sizes, input): `DESIGN-phone.md`, `DESIGN-tablet.md`. This file is the base for both.
+**Device files** (layout, sizes, input): `DESIGN-phone.md`, `DESIGN-tablet.md`, `DESIGN-pc.md`. This file is the base for all three.
 Sources: `C:\dojo\code\plans\mockups\kumahon-whole-look\` (`python gen13.py` rebuilds the boards, `gen19.py` the
 picker; the CSS of the look is `gen12.KILL + gen12.OPT['B'] + gen14.FIX['B']`, colours in `gen9.py`).
 
