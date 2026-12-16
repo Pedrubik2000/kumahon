@@ -1911,11 +1911,9 @@ class ReaderActivity : BaseActivity() {
         }
         val currentChapter = viewModel.state.value.currentChapter
         if (doublePages) {
-            // If we're moving from singe to double, we want the current page to be the first page
-            val currentPage = viewModel.state.value.currentPage
-            viewer.config.shiftDoublePage = (
-                currentPage + (currentChapter?.pages?.take(currentPage)?.count { it.fullPage || it.isolatedPage } ?: 0)
-                ) % 2 != 0
+            viewer.config.shiftDoublePage = shiftsDoublePage(viewModel.state.value.currentPage, currentChapter?.pages) {
+                it.fullPage || it.isolatedPage
+            }
         }
         viewModel.state.value.viewerChapters?.let {
             viewer.setChaptersInternal(it)
