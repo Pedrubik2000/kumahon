@@ -84,7 +84,8 @@ follows it: later mockups vary layout and behaviour only, never colours, fonts, 
 **Built on 2026-11-30** (see "Built so far"); change this file only on Pedro's word.
 
 Reference pictures (`C:\dojo\state\oficina\files\ramon\`): `look11-all-dark.jpg`, `look11-all-light.jpg` (14 tablet
-+ 15 phone screens), `look11-phone-dark.jpg`, `look11-phone-light.jpg`, `look12-C.jpg` (the colour picker).
++ 15 phone screens), `look12-C.jpg` (the colour picker); per-device pictures in the device files.
+**Device files** (layout, sizes, input): `DESIGN-phone.md`, `DESIGN-tablet.md`. This file is the base for both.
 Sources: `C:\dojo\code\plans\mockups\kumahon-whole-look\` (`python gen13.py` rebuilds the boards, `gen19.py` the
 picker; the CSS of the look is `gen12.KILL + gen12.OPT['B'] + gen14.FIX['B']`, colours in `gen9.py`).
 
@@ -161,10 +162,10 @@ Nothing has an outline and almost nothing has a fill. Things are told apart by s
 - **Fields**: soft block, padding 12 × 16, min height 56; a number value is 26 px bold with its unit as a caption.
 - **Toggles**: square, 52 × 30, accent when on, grey when off.
 - **Cards, lists, groups, source boxes, settings rows**: no fill, no line; rows are separated by space (settings
-  row padding 18, list row 14). A selected row or source = bold name in text colour, the others quiet. The
-  selected settings section in the tablet's left column = bold, 20 px.
+  row padding 18, list row 14). A selected row or source = bold name in text colour, the others quiet.
 - **Dictionary popup**: raised tone, shadow `0 18px 56px rgba(0,0,0,.45)`, no line; its example block has no fill.
-- **Rail (tablet) / bottom bar (phone)**: plain icons; the selected one sits on a solid white / ink square.
+- **Main navigation** (rail or bottom bar, see the device files): plain icons; the selected one sits on a solid
+  white / ink square.
 - **Covers and volume tiles**: square, no shadow, no line. Volume tiles keep their status marks.
 - Touch targets at least 48.
 
@@ -202,12 +203,12 @@ Open for Pedro: in light mode the pale ice and amber volume-status marks are fai
 
 ## Review (his pick 2026-12-08: kumapie's "D · Word panel", in this look)
 
-Picture and sentence on the left (sentence normal weight, the target word bold in the accent; several contexts swipe
-here, the right side stays put). Right: a panel (`Glass.panel`, square, no outline). Front: the small caps label "The
-word is hidden", Show (primary) and Listen (soft block, plays the sentence). Back: the word big, the kana reading with
-its pitch line (up to 2 patterns from the installed pitch dictionaries; none = the reading alone) and a speaker that
-plays the word, then the numbered senses in the quiet text colour, then the ratings stacked. Under 700 dp it is one
-column: picture, sentence, panel, ratings. No sentence-meaning line (manga has no translation).
+Picture and sentence (sentence normal weight, the target word bold in the accent; several contexts swipe there, the
+panel stays put), and a panel (`Glass.panel`, square, no outline). Front: the small caps label "The word is hidden",
+Show (primary) and Listen (soft block, plays the sentence). Back: the word big, the kana reading with its pitch line
+(up to 2 patterns from the installed pitch dictionaries; none = the reading alone) and a speaker that plays the word,
+then the numbered senses in the quiet text colour, then the ratings. No sentence-meaning line (manga has no
+translation). Where each part sits: the device files.
 **Second exception to "No red": the four rating buttons** take kumapie's rating colours so the buttons read the same
 in both apps: Again `Glass.red`, Hard `#B9B5C6` dark / `#6B6678` light, Good `Glass.green`, Easy `Glass.blue`
 (`#FF6B6B`, `#7CC47F`, `#6FA8FF` in dark). Text on them is `onInk`. Nothing else in Review uses these colours.
