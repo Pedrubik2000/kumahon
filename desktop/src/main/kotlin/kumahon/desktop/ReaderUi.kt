@@ -110,7 +110,7 @@ object Look {
 }
 
 @Composable
-fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, readerPrefs: ReaderPrefs? = null, onDictionaries: () -> Unit = {}) {
+fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, readerPrefs: ReaderPrefs? = null, readingLog: ReadingLog? = null, onDictionaries: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val opened by produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
@@ -138,7 +138,10 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
         val sharpen = remember(readerPrefs) { readerPrefs?.let { PcSharpen(it.sharperDir) } }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs, sharpen = sharpen) { current = it }
+        val recorder = remember(pages) { readingLog?.open(series, label) }
+        val chars: (Int) -> Int = { i -> ocr?.blocks?.get(i)?.sumOf { b -> b.lines.sumOf { it.length } } ?: 0 }
+        DisposableEffect(recorder) { onDispose { recorder?.close(chars) } }
+        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs, sharpen = sharpen, onView = { recorder?.view(it, chars) }) { current = it }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -154,7 +157,7 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, sharpen: PcSharpen? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, sharpen: PcSharpen? = null, onView: (List<Int>) -> Unit = {}, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
     var view by remember { mutableStateOf(initialView) }
@@ -188,6 +191,8 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     }
     val paceUi = remember { PaceUi() }
     val paused = pace.paused(page + 1)
+    val viewIds = if (view == SCROLL) listOf(page) else listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
+    LaunchedEffect(viewIds, paused) { onView(if (paused) emptyList() else viewIds) }
     LaunchedEffect(pace) { pace?.let { it.pace.open(it.mediaId) } }
     var sent by remember { mutableStateOf(false) }
     LaunchedEffect(page, view, paused) {

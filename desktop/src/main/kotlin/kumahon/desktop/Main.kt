@@ -38,6 +38,7 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     private val syncStore = Srs(JdbcSqlDb(File(dir, "srs/sync.db").also { it.parentFile.mkdirs() }), model)
     val places = PlaceStore(File(dir, "places.json"), File(dir, "links.json"))
     val readerPrefs = ReaderPrefs(File(dir, "reader.json"))
+    val readingLog = ReadingLog(File(dir, "reading-sessions.json"))
     val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() })
     private val peerPrefs = FilePeerPrefs(File(dir, "peer.properties"))
     val sync: PeerSync = PeerSync(peerPrefs, { syncStore }, model, log = { System.err.println(it) }, body = settings::put, answered = { places.take(it); settings.take(it) })
@@ -143,6 +144,6 @@ fun main() {
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }
             }
-            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data), choice = choice, kumapieHere = { backend.cards.mainHub() != null }, firstSync = backend::firstSync, readerPrefs = backend.readerPrefs) }
+            App(review, backend.sync, { sync.now() }, initialTab = Tab.Home, cache = File(data, "cache"), isFullscreen = { win.placement == WindowPlacement.Fullscreen }, onFullscreen = { win.placement = if (win.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }, places = backend.places, placed = sync::later, kit = kit, pace = backend.pace, lib = backend.lib, covers = backend.covers, releases = backend.releases, discover = backend.discover, fetch = backend.fetch, titleFetch = backend.titleFetch, libraryDir = libraryDir(data), choice = choice, kumapieHere = { backend.cards.mainHub() != null }, firstSync = backend::firstSync, readerPrefs = backend.readerPrefs, readingLog = backend.readingLog) }
     }
 }
