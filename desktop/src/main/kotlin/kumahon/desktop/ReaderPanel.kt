@@ -40,6 +40,8 @@ fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier) =
         SwitchRow("Grey pages", prefs.grey) { prefs.light(grey = it) }
         SwitchRow("Invert colours", prefs.invert) { prefs.light(invert = it) }
         Btn("Reset light", enabled = prefs.brightness < 100 || prefs.grey || prefs.invert) { prefs.light(100, grey = false, invert = false) }
+        Caps("Scroll view", Modifier.padding(top = 8.dp))
+        SwitchRow("Fit width", prefs.fitWidth) { prefs.fitWidth(it) }
     }
 
 @Composable

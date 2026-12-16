@@ -22,6 +22,8 @@ class ReaderPrefs(private val file: File) {
         private set
     var invert by mutableStateOf(saved.optBoolean("invert"))
         private set
+    var fitWidth by mutableStateOf(saved.optBoolean("fitWidth"))
+        private set
     private val marks = mutableStateMapOf<String, Set<Int>>().apply {
         saved.optJSONObject("bookmarks")?.let { o -> o.keys().forEach { put(it, PageBookmarkLogic.parse(o.optString(it))) } }
     }
@@ -30,6 +32,11 @@ class ReaderPrefs(private val file: File) {
         this.brightness = brightness.coerceIn(DIM_MIN, 100)
         this.grey = grey
         this.invert = invert
+        save()
+    }
+
+    fun fitWidth(on: Boolean) {
+        fitWidth = on
         save()
     }
 
@@ -45,7 +52,7 @@ class ReaderPrefs(private val file: File) {
     private fun key(series: String, volume: String) = "$series\u0000$volume"
 
     @Synchronized private fun save() = runCatching {
-        val o = JSONObject().put("brightness", brightness).put("grey", grey).put("invert", invert)
+        val o = JSONObject().put("brightness", brightness).put("grey", grey).put("invert", invert).put("fitWidth", fitWidth)
             .put("bookmarks", JSONObject().apply { marks.forEach { (k, v) -> put(k, PageBookmarkLogic.encode(v)) } })
         val part = File(file.path + ".part")
         part.writeText(o.toString())

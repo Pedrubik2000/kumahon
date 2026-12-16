@@ -19,6 +19,14 @@ import java.io.File
 class ReaderPrefsTest {
     @TempDir lateinit var dir: File
 
+    @Test fun fitWidthSurvivesARestart() {
+        val f = File(dir, "reader.json")
+        ReaderPrefs(f).fitWidth(true)
+        assertEquals(true, ReaderPrefs(f).fitWidth)
+        ReaderPrefs(f).fitWidth(false)
+        assertEquals(false, ReaderPrefs(f).fitWidth)
+    }
+
     @Test fun bookmarksAndLightSurviveARestart() {
         val f = File(dir, "reader.json")
         ReaderPrefs(f).apply {

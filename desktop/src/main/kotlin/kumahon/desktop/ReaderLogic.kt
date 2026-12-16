@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 
 enum class ReaderKey { Forward, Back, First, Last, Exit, Fullscreen }
@@ -49,3 +50,16 @@ fun move(key: ReaderKey, p: Int, count: Int, view: Int): Int = when (key) {
 }
 
 fun finished(page: Int, view: Int, count: Int) = page + (if (view == 2 && page > 0) 1 else 0) >= count - 1
+
+const val SCROLL = 3
+
+fun scrollPageSize(box: Size, image: Size?, fitWidth: Boolean): Size {
+    if (image == null || image.width <= 0f || image.height <= 0f || box.width <= 0f) return Size(box.width, box.height)
+    val k = if (fitWidth || box.height <= 0f) box.width / image.width else minOf(box.width / image.width, box.height / image.height)
+    return Size(image.width * k, image.height * k)
+}
+
+fun pageAt(items: List<Triple<Int, Int, Int>>, y: Int): Int? =
+    items.firstOrNull { (_, top, size) -> y >= top && y < top + size }?.first
+        ?: items.lastOrNull { (_, top, _) -> top <= y }?.first
+        ?: items.firstOrNull()?.first

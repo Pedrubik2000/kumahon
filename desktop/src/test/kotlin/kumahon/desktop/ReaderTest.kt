@@ -1,5 +1,6 @@
 package kumahon.desktop
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -209,5 +210,25 @@ class ReaderTest {
         assertEquals(1, spreadStart(2, 2))
         assertEquals(2, spreadStart(2, 1))
         assertEquals(0, spreadStart(0, 2))
+        assertEquals(7, spreadStart(7, SCROLL))
+    }
+
+    @Test fun scrollPagesFitTheWindowOrItsWidth() {
+        val box = Size(1600f, 900f)
+        val page = Size(1000f, 1500f)
+        fun r(s: Size) = Math.round(s.width) to Math.round(s.height)
+        assertEquals(600 to 900, r(scrollPageSize(box, page, fitWidth = false)))
+        assertEquals(1600 to 2400, r(scrollPageSize(box, page, fitWidth = true)))
+        assertEquals(Size(1600f, 900f), scrollPageSize(box, null, fitWidth = true))
+        assertEquals(Size(1600f, 900f), scrollPageSize(box, Size(0f, 0f), fitWidth = false))
+    }
+
+    @Test fun scrollCurrentPageIsTheOneUnderTheLine() {
+        val items = listOf(Triple(4, -500, 900), Triple(5, 408, 900), Triple(6, 1316, 900))
+        assertEquals(4, pageAt(items, 300))
+        assertEquals(5, pageAt(items, 500))
+        assertEquals(4, pageAt(items, 402))
+        assertEquals(4, pageAt(items, -900))
+        assertNull(pageAt(emptyList(), 300))
     }
 }

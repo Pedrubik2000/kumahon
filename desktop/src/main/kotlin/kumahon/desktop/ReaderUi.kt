@@ -1,6 +1,14 @@
 package kumahon.desktop
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -144,11 +152,26 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, onPage: (Int) -> Unit = {}) {
+fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(page) { onPage(page) }
-    var view by remember { mutableStateOf(1) }
+    var view by remember { mutableStateOf(initialView) }
     val count = pages.count
+    val list = rememberLazyListState(initialPage)
+    val scope = rememberCoroutineScope()
+    val sizes = remember { mutableStateMapOf<Int, Size>() }
+    var boxSize by remember { mutableStateOf(Size.Zero) }
+    val fit = prefs?.fitWidth == true
+    LaunchedEffect(view, list) {
+        if (view != SCROLL) return@LaunchedEffect
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to list.layoutInfo.viewportEndOffset }
+            .collect { (items, end) -> pageAt(items, end / 3)?.let { if (it != page) page = it } }
+    }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) { lookup?.close(); hd?.hide() } }
+    fun goTo(p: Int) {
+        page = p
+        if (view == SCROLL) scope.launch { list.scrollToItem(p) }
+    }
     val paceUi = remember { PaceUi() }
     val paused = pace.paused(page + 1)
     LaunchedEffect(pace) { pace?.let { it.pace.open(it.mediaId) } }
@@ -166,13 +189,23 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         ocr?.fill((page until minOf(count, page + view + 2)).toList())
     }
     val shown by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view) {
-        val ids = listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
+        val ids = if (view == SCROLL) emptyList() else listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
         value = withContext(Dispatchers.IO) { ids.map { it to runCatching { decode(pages.bytes(it)) }.getOrNull() } }
     }
     fun apply(k: ReaderKey?) {
         when (k) {
             null -> {}
-            ReaderKey.Forward, ReaderKey.Back, ReaderKey.First, ReaderKey.Last -> if (!paused) page = move(k, page, count, view)
+            ReaderKey.Forward, ReaderKey.Back, ReaderKey.First, ReaderKey.Last -> if (!paused) {
+                if (view != SCROLL) page = move(k, page, count, view)
+                else scope.launch {
+                    when (k) {
+                        ReaderKey.Forward -> list.animateScrollBy(boxSize.height * 0.9f)
+                        ReaderKey.Back -> list.animateScrollBy(-boxSize.height * 0.9f)
+                        ReaderKey.First -> list.scrollToItem(0)
+                        else -> list.scrollToItem(count - 1)
+                    }
+                }
+            }
             ReaderKey.Exit -> onBack()
             ReaderKey.Fullscreen -> onFullscreen()
         }
@@ -180,25 +213,33 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     val focus = remember { FocusRequester() }
     val wheel = remember { WheelGate() }
     LaunchedEffect(paceUi.typing) { if (!paceUi.typing) focus.requestFocus() }
-    var boxSize by remember { mutableStateOf(Size.Zero) }
     val shownRtl = shown.reversed()
     val rects = pageRects(boxSize, shownRtl.map { (_, b) -> b?.let { Size(it.width.toFloat(), it.height.toFloat()) } })
+    val placed: List<Pair<Int, Rect?>> = if (view == SCROLL) {
+        list.layoutInfo.visibleItemsInfo.map { item ->
+            item.index to sizes[item.index]?.let { s ->
+                val ps = scrollPageSize(boxSize, s, fit)
+                Rect((boxSize.width - ps.width) / 2f, item.offset.toFloat(), (boxSize.width + ps.width) / 2f, item.offset + ps.height)
+            }
+        }
+    } else shownRtl.mapIndexed { i, (id, _) -> id to rects[i] }
+    val placedNow by rememberUpdatedState(placed)
     fun hitAt(at: Offset): OcrHit? {
         if (ocr == null) return null
-        shownRtl.forEachIndexed { i, (id, _) -> rects[i]?.takeIf { at.x in it.left..it.right && at.y in it.top..it.bottom }?.let { r -> hitOcr(ocr.blocks[id].orEmpty(), r, at, id)?.let { return it } } }
+        placedNow.forEach { (id, rect) -> rect?.takeIf { at.x in it.left..it.right && at.y in it.top..it.bottom }?.let { r -> hitOcr(ocr.blocks[id].orEmpty(), r, at, id)?.let { return it } } }
         return null
     }
     val outlines = remember { mutableStateMapOf<Int, Pair<List<OcrTextBlock>, List<String?>>>() }
     var bubble by remember { mutableStateOf<String?>(null) }
     var panel by remember { mutableStateOf(false) }
-    val shownPages = shown.map { it.first + 1 }
+    val shownPages = if (view == SCROLL) listOf(page + 1) else shown.map { it.first + 1 }
     val marks = prefs?.bookmarks(title, volume).orEmpty()
     fun bookmark() { if (prefs != null && shownPages.isNotEmpty()) prefs.toggle(title, volume, shownPages) }
     val filter = prefs?.let { lightFilter(it.brightness, it.grey, it.invert) }
-    val outlineKeys = shownRtl.map { (id, _) -> ocr?.blocks?.get(id) }
+    val outlineKeys = placed.map { (id, _) -> ocr?.blocks?.get(id) }
     LaunchedEffect(outlineKeys, lookup?.open == null, cards) {
         if (cards == null || ocr == null) return@LaunchedEffect
-        for ((id, _) in shownRtl) {
+        for ((id, _) in placed) {
             val blocks = ocr.blocks[id] ?: continue
             withContext(Dispatchers.IO) { runCatching { cards.outlines(blocks.map { it.lines.joinToString("") }) }.getOrNull() }?.let { outlines[id] = blocks to it }
         }
@@ -240,7 +281,10 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 k != null
             },
         ) {
-            TopBar(title, volume, pages.damaged, view, onBack, prefs?.let { shownPages.any { it in marks } }, ::bookmark, prefs?.let { { panel = !panel } }) { view = it; page = spreadStart(page, it) }
+            TopBar(title, volume, pages.damaged, view, onBack, prefs?.let { shownPages.any { it in marks } }, ::bookmark, prefs?.let { { panel = !panel } }) {
+                view = it
+                goTo(spreadStart(page, it))
+            }
             Box(
                 Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .onPointerEvent(PointerEventType.Move) { e ->
@@ -252,9 +296,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     }
                     .onPointerEvent(PointerEventType.Scroll) { e ->
                         val c = e.changes.first()
-                        if (!c.isConsumed && lookup?.bounds?.contains(c.position) != true) apply(wheel.feed(c.scrollDelta.y, System.currentTimeMillis()))
+                        if (view != SCROLL && !c.isConsumed && lookup?.bounds?.contains(c.position) != true) apply(wheel.feed(c.scrollDelta.y, System.currentTimeMillis()))
                     }
-                    .pointerInput(shown, boxSize, lookup) {
+                    .pointerInput(shown, boxSize, lookup, view) {
                         detectTapGestures { p ->
                             val h = if (lookup != null) hitAt(p) else null
                             when {
@@ -269,7 +313,11 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 contentAlignment = Alignment.Center,
             ) {
                 val bitmaps = shownRtl.map { it.second }
-                if (bitmaps.size == 1) {
+                if (view == SCROLL && boxSize.height > 0f) {
+                    LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(count) { i -> ScrollPage(pages, i, boxSize, fit, filter, sizes) }
+                    }
+                } else if (bitmaps.size == 1) {
                     val b = bitmaps[0]
                     if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = filter) else Text("Cannot show this page.", color = Look.quiet)
                 } else if (bitmaps.size == 2) {
@@ -281,9 +329,9 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     }
                 }
                 if (cards != null) Canvas(Modifier.fillMaxSize()) {
-                    shownRtl.forEachIndexed { i, (id, _) ->
-                        val r = rects.getOrNull(i) ?: return@forEachIndexed
-                        val (blocks, states) = outlines[id] ?: return@forEachIndexed
+                    placed.forEach { (id, r) ->
+                        if (r == null) return@forEach
+                        val (blocks, states) = outlines[id] ?: return@forEach
                         blocks.forEachIndexed { j, b ->
                             val s = states.getOrNull(j) ?: return@forEachIndexed
                             val w = (b.xmax - b.xmin) * r.width
@@ -306,12 +354,27 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
                 if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd))
                 if (pace != null) {
-                    PaceBlock(pace, paceUi, page + 1, { page = spreadStart(it.coerceIn(0, count - 1), view) }, onBack)
+                    PaceBlock(pace, paceUi, page + 1, { goTo(spreadStart(it.coerceIn(0, count - 1), view)) }, onBack)
                     PaceSheets(pace, paceUi, title)
                 }
             }
-            BottomBar(page, count, prefs?.let { marks }, { page = spreadStart(it - 1, view) }, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
+            BottomBar(page, count, prefs?.let { marks }, { goTo(spreadStart(it - 1, view)) }, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
         }
+    }
+}
+
+@Composable
+private fun ScrollPage(pages: Pages, i: Int, box: Size, fit: Boolean, filter: ColorFilter?, sizes: MutableMap<Int, Size>) {
+    val b by produceState<Result<ImageBitmap?>?>(null, i) {
+        value = withContext(Dispatchers.IO) { runCatching { decode(pages.bytes(i)) } }
+        value?.getOrNull()?.let { sizes[i] = Size(it.width.toFloat(), it.height.toFloat()) }
+    }
+    val s = scrollPageSize(box, sizes[i], fit)
+    val d = LocalDensity.current
+    Box(Modifier.fillMaxWidth().height(with(d) { s.height.toDp() }), contentAlignment = Alignment.Center) {
+        val img = b?.getOrNull()
+        if (img != null) Image(img, null, Modifier.width(with(d) { s.width.toDp() }).fillMaxHeight(), contentScale = ContentScale.FillBounds, colorFilter = filter)
+        else if (b != null) Text("Cannot show this page.", color = Look.quiet)
     }
 }
 
@@ -332,7 +395,7 @@ private fun TopBar(title: String, volume: String, damaged: String?, view: Int, o
         Box(Modifier.weight(1f))
         ViewChip("page1", "1", view == 1) { setView(1) }
         ViewChip("page2", "2", view == 2) { setView(2) }
-        ViewChip("list", "Scroll", false, enabled = false) {}
+        ViewChip("list", "Scroll", view == SCROLL) { setView(SCROLL) }
         IconBtn("gear", enabled = onGear != null) { onGear?.invoke() }
         Row(Modifier.padding(horizontal = 6.dp).height(40.dp).alpha(0.4f).background(Look.soft).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ic("crop", Look.text)
