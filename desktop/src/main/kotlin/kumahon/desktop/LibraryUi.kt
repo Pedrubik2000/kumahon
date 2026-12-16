@@ -40,7 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chimahon.anilist.Length
 import chimahon.anilist.SeriesLinker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.UIManager
 
 private fun Length.label() = when (this) {
     Length.SHORT -> "1–5 vols"
@@ -57,6 +63,9 @@ fun LibraryScreen(lib: LibraryModel, covers: CoverCache?, openTitle: (PcTitle) -
     var linking by remember { mutableStateOf<Series?>(null) }
     val shown = Titles.library(all, f)
     val genres = remember(lib.entries) { Titles.genres(all) }
+    var naming by remember { mutableStateOf<List<File>?>(null) }
+    LaunchedEffect(lib) { while (true) { withContext(Dispatchers.IO) { lib.scan() }; delay(3000) } }
+    lib.message?.let { m -> LaunchedEffect(m) { delay(4000); if (lib.message == m) lib.message = null } }
     ProvideTextStyle(Look.base) {
         Row(Modifier.fillMaxSize().background(Look.page)) {
             Column(Modifier.width(260.dp).fillMaxHeight().background(Look.panel).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -75,7 +84,13 @@ fun LibraryScreen(lib: LibraryModel, covers: CoverCache?, openTitle: (PcTitle) -
                     Text("Library", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     Field(f.query, "Search my ${plural(all.size, "title")}", Modifier.weight(1f)) { f = Filters(f.status, f.pc, f.genres, f.length, it) }
                     Text(plural(shown.size, "title"), color = Look.quiet)
+                    Btn(if (lib.importing) "Importing…" else "Import", enabled = !lib.importing) {
+                        val picked = chooseImport()
+                        if (picked.any { it.isFile }) naming = picked else if (picked.isNotEmpty()) lib.import(picked, "")
+                    }
+                    Btn("Open folder") { openFolder(lib.folder) }
                 }
+                lib.message?.let { Text(it, color = Look.accent) }
                 if (all.isEmpty()) Text(if (lib.refreshing) "Refreshing…" else "Your AniList list isn't here yet: log in to AniList, then refresh. Folders in the library folder show here once they are on this PC.", color = Look.quiet)
                 LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     items(shown, key = { it.key }) { t ->
@@ -87,6 +102,7 @@ fun LibraryScreen(lib: LibraryModel, covers: CoverCache?, openTitle: (PcTitle) -
             }
         }
         linking?.let { LinkDialog(lib, it) { linking = null } }
+        naming?.let { picked -> SeriesNameDialog(picked, { lib.import(picked, it); naming = null }) { naming = null } }
     }
 }
 
@@ -133,6 +149,39 @@ fun LinkDialog(lib: LibraryModel, series: Series, close: () -> Unit) {
             }
             note?.let { Text(it, color = Look.accent) }
             Btn("Cancel", onClick = close)
+        }
+    }
+}
+
+fun chooseImport(): List<File> {
+    runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
+    val c = JFileChooser()
+    c.dialogTitle = "Import volumes or folders"
+    c.fileSelectionMode = JFileChooser.FILES_AND_DIRECTORIES
+    c.isMultiSelectionEnabled = true
+    c.approveButtonText = "Import"
+    if (c.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return emptyList()
+    return c.selectedFiles.toList().ifEmpty { listOfNotNull(c.selectedFile) }
+}
+
+fun openFolder(dir: File) {
+    dir.mkdirs()
+    runCatching { java.awt.Desktop.getDesktop().open(dir) }.onFailure { System.err.println("open folder: $it") }
+}
+
+@Composable
+fun SeriesNameDialog(picked: List<File>, import: (String) -> Unit, close: () -> Unit) {
+    var name by remember { mutableStateOf(seriesGuess(picked.filter { it.isFile })) }
+    Overlay(close) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Which series are these volumes?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(plural(picked.count { it.isFile }, "file"), color = Look.quiet)
+            Field(name, "Series name", Modifier.fillMaxWidth()) { name = it }
+            Text("They go into a folder with this name in the library.", color = Look.quiet)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("Import", primary = true, enabled = name.isNotBlank() && name.trim().none { it in "\\/:*?\"<>|" }) { import(name.trim()) }
+                Btn("Cancel", onClick = close)
+            }
         }
     }
 }

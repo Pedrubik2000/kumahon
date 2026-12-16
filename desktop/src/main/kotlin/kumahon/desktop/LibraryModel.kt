@@ -60,10 +60,39 @@ class LibraryModel(
         return memo
     }
 
+    var importing by mutableStateOf(false)
+
+    val folder get() = root
+
     fun scan() {
-        series = listLibrary(root)
-        links = readLinks(linksFile)
+        listLibrary(root).let { if (it != series) series = it }
+        readLinks(linksFile).let { if (it != links) links = it }
         token = settings.anilistToken
+    }
+
+    fun import(picked: List<File>, filesSeries: String) {
+        if (importing) return
+        importing = true
+        scope.launch(Dispatchers.IO) {
+            message = try {
+                val all = planImport(picked, root.apply { mkdirs() }, filesSeries)
+                val plan = all.filterNot { it.second.exists() }
+                if (all.isEmpty()) "Nothing to import: pick .cbz, .zip, .cbr or .rar files, or a folder of them or of images."
+                else if (plan.isEmpty()) "Those volumes are already in the library."
+                else {
+                    val n = runImport(plan, root)
+                    scan()
+                    "Imported ${plural(n, "volume")}"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                scan()
+                "Import failed: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                importing = false
+            }
+        }
     }
 
     fun refresh() {

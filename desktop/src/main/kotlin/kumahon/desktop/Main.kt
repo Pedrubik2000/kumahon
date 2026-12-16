@@ -135,11 +135,15 @@ fun main() {
             },
             visible = !closing,
             title = "kumahon",
+            icon = remember { Thread.currentThread().contextClassLoader.getResourceAsStream("kumahon.png")?.use { androidx.compose.ui.graphics.painter.BitmapPainter(androidx.compose.ui.res.loadImageBitmap(it)) } },
             state = win,
         ) {
             androidx.compose.runtime.DisposableEffect(Unit) {
                 val l = object : java.awt.event.WindowAdapter() {
-                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { scope.launch(Dispatchers.IO) { active.follow() } }
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
+                        scope.launch(Dispatchers.IO) { active.follow() }
+                        scope.launch(Dispatchers.IO) { backend.lib.scan() }
+                    }
                 }
                 window.addWindowFocusListener(l)
                 onDispose { window.removeWindowFocusListener(l) }

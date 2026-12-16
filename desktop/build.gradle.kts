@@ -67,9 +67,15 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "kumahon"
-            packageVersion = "1.0.11"
+            packageVersion = "1.0.12"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             modules("java.instrument", "java.sql", "jdk.httpserver", "jdk.unsupported")
+            windows {
+                menu = true
+                menuGroup = "kumahon"
+                shortcut = true
+                iconFile.set(project.layout.projectDirectory.file("icons/kumahon.ico"))
+            }
         }
     }
 }
