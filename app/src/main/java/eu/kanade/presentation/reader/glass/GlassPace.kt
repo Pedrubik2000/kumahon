@@ -145,7 +145,7 @@ fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val c = s.cadence
     Box(Modifier.fillMaxSize().background(Glass.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", color = Glass.ink, fontSize = Glass.title, lineHeight = 38.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", color = Glass.ink, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(
                 listOfNotNull("Magazine pace", s.magazine, c?.let { "new chapter ${it.phrase}" }).joinToString(" · "),
                 color = Glass.secondary,

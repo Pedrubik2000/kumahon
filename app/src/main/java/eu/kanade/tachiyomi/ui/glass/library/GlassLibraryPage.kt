@@ -132,7 +132,7 @@ fun GlassLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(MR.strings.glass_library), fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(MR.strings.glass_library), fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.SemiBold)
                 GlassSearchField(
                     value = query,
                     onValueChange = { model.query = it },

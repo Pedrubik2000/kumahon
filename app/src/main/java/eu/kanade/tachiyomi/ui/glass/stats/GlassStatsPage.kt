@@ -173,6 +173,7 @@ fun GlassStatsPage(navigator: Navigator, statsModel: @Composable () -> StatsScre
                 stringResource(MR.strings.glass_stats),
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
                 fontSize = Glass.title,
+                lineHeight = Glass.titleLine,
                 fontWeight = FontWeight.SemiBold,
             )
             StatsTab.entries
@@ -391,7 +392,7 @@ internal fun StatTile(t: Tile, modifier: Modifier) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(t.value, color = if (t.selected) Glass.ice else Glass.stateOff, fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.value, color = if (t.selected) Glass.ice else Glass.stateOff, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(t.label, color = Glass.secondary, fontSize = Glass.body, maxLines = 1)
         t.note?.let { Text(it, color = Glass.ice, fontSize = Glass.body, maxLines = 1) }
     }

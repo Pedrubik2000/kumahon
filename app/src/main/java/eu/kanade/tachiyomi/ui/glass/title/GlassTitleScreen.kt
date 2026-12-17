@@ -1078,7 +1078,7 @@ private fun VolumePopover(
             Text(stringResource(MR.strings.glass_title_volumes_read), color = Glass.secondary, fontSize = Glass.caption)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("$n", color = Glass.ink, fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
+                    Text("$n", color = Glass.ink, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.SemiBold)
                     Text(
                         stringResource(MR.strings.glass_title_volumes_of, entry.volumes?.takeIf { it > 0 }?.toString() ?: "?"),
                         color = Glass.secondary,

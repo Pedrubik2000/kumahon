@@ -154,7 +154,7 @@ fun GlassReleasesPage(navigator: Navigator, updates: eu.kanade.tachiyomi.ui.upda
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(MR.strings.glass_rel_title), fontSize = Glass.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(stringResource(MR.strings.glass_rel_title), fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (loaded && state.series.isNotEmpty()) {
                     Text(
                         if (checked == null && state.lastRunAt == null) {

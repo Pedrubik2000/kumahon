@@ -205,6 +205,7 @@ object Glass {
     val label = 16.sp
     val heading = 22.sp
     val title = 32.sp
+    val titleLine = 38.sp
     val hero = 40.sp
 
     val r12 = 0.dp

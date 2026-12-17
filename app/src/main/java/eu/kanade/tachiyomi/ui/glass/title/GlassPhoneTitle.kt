@@ -129,7 +129,7 @@ internal fun GlassPhoneTitle(
                     Text(
                         entry?.let { it.native ?: it.romaji ?: it.english } ?: fallbackTitle.orEmpty(),
                         fontSize = Glass.title,
-                        lineHeight = 38.sp,
+                        lineHeight = Glass.titleLine,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

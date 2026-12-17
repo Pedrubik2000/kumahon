@@ -109,6 +109,7 @@ fun GlassPhoneSettingsPage(navigator: Navigator) {
             stringResource(MR.strings.glass_settings_title),
             Modifier.padding(top = 16.dp, bottom = 4.dp),
             fontSize = Glass.title,
+            lineHeight = Glass.titleLine,
             fontWeight = FontWeight.SemiBold,
         )
         Row(

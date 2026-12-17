@@ -200,7 +200,7 @@ class GlassDictionaryLicencesScreen : Screen() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Pill(stringResource(MR.strings.glass_back), onClick = { navigator.pop() }, icon = "chevLeft", small = true)
-                Text(stringResource(MR.strings.glass_dict_licences), fontSize = Glass.title, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(MR.strings.glass_dict_licences), fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.SemiBold)
                 RecommendedDictionaries.all.forEach { d ->
                     Column(
                         Modifier.fillMaxWidth().glassCard().padding(20.dp),

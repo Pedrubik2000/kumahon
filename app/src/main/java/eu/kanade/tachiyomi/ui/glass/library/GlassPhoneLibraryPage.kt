@@ -100,6 +100,7 @@ fun GlassPhoneLibraryPage(model: GlassTitlesModel, navigator: Navigator) {
                 Text(
                     stringResource(MR.strings.glass_library),
                     fontSize = Glass.title,
+                    lineHeight = Glass.titleLine,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )

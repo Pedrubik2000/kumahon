@@ -128,6 +128,7 @@ fun GlassSettingsPage(navigator: Navigator) {
                 stringResource(MR.strings.glass_settings_title),
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
                 fontSize = Glass.title,
+                lineHeight = Glass.titleLine,
                 fontWeight = FontWeight.SemiBold,
             )
             Sections.forEach { s ->

@@ -156,6 +156,7 @@ internal fun ReviewTitle(modifier: Modifier = Modifier) {
         GlassRailItems.first { it.first == "review" }.second,
         modifier,
         fontSize = Glass.title,
+        lineHeight = Glass.titleLine,
         fontWeight = FontWeight.SemiBold,
     )
 }
