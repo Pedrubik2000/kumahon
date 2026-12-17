@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailing: Boolean = false) =
+fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailing: Boolean = false, hayaiFailing: Boolean = false) =
     Column(
         modifier.padding(12.dp).width(320.dp).background(Look.panel)
             .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(20.dp),
@@ -48,7 +48,7 @@ fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailin
         }
         SwitchRow("Better text (Hayai)", prefs.hayai) { prefs.hayai(it) }
         if (prefs.hayai) {
-            Text("After Google Lens finds the text, Hayai OCR in kumahon-sharpen on this PC reads each box again, a few pages ahead.", color = Look.quiet, fontSize = 13.sp)
+            Text(if (hayaiFailing) "Needs the Sharper pages server (kumahon-sharpen) on this PC. It does not answer, so pages keep the Google Lens text." else "After Google Lens finds the text, Hayai OCR in kumahon-sharpen on this PC reads each box again, a few pages ahead.", color = Look.quiet, fontSize = 13.sp)
         }
         Caps("Scroll view", Modifier.padding(top = 8.dp))
         SwitchRow("Fit width", prefs.fitWidth) { prefs.fitWidth(it) }

@@ -181,6 +181,21 @@ class PcReadOcrTest {
     }
 
     @Test
+    fun hayaiWithoutTheServerIsFlaggedUntilARereadWorks(): Unit = runBlocking {
+        var up = false
+        val ocr = PageOcr(Memory(), { byteArrayOf(it.toByte()) }, { listOf(blockOf("lens${it[0]}")) }, bg,
+            reread = { _, blocks -> if (!up) error("connect refused"); blocks.map { "hayai" } })
+        ocr.load()
+        ocr.fill(listOf(1))
+        withTimeout(5000) { while (!ocr.rereadFailing.value) delay(20) }
+        assertEquals("lens1", ocr.blocks[1]!!.single().lines.single())
+        up = true
+        ocr.fill(listOf(1))
+        withTimeout(5000) { while (ocr.rereadFailing.value) delay(20) }
+        assertEquals("hayai", ocr.blocks[1]!!.single().lines.single())
+    }
+
+    @Test
     fun aFailureStopsQuietlyAndLeavesNothingSaved(): Unit = runBlocking {
         val mem = Memory()
         val ocr = PageOcr(mem, { byteArrayOf(0) }, { error("offline") }, bg)

@@ -143,6 +143,7 @@ class PageOcr(
     private val rereadLock = Mutex()
     val blocks: SnapshotStateMap<Int, List<OcrTextBlock>> = mutableStateMapOf()
     val failed = mutableStateOf<String?>(null)
+    val rereadFailing = mutableStateOf(false)
 
     suspend fun load() {
         if (loaded) return
@@ -202,9 +203,11 @@ class PageOcr(
                         throw e
                     } catch (e: Exception) {
                         System.err.println("hayai: page $p: $e")
+                        rereadFailing.value = true
                         todo.filter { it >= p }.forEach { tried.remove(it) }
                         break
                     }
+                    rereadFailing.value = false
                     val better = withHayaiTexts(lens, texts)
                     saveLock.withLock {
                         file?.savePage(p, OcrPageData(better, language, engine = HAYAI_ENGINE))

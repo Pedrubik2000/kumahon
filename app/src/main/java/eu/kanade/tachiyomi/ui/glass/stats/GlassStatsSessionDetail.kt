@@ -84,7 +84,7 @@ internal fun GlassStatsSessionDetail(state: StatsScreenState.Success, fallback: 
                     buildList {
                         add(formatDurationCompact(session.activeDuration.value) to stringResource(MR.strings.glass_stats_d_active_time))
                         add(formatCount(session.grossCharacters.value) to stringResource(MR.strings.glass_stats_chars))
-                        add(formatCount(session.sourceUnitCount.value) to stringResource(MR.strings.glass_stats_d_pages))
+                        add(formatCount(session.sourceUnitCount.value) to stringResource(if (session.sourceUnitCount.value == 1L) MR.strings.glass_stats_d_page else MR.strings.glass_stats_d_pages))
                         ratePerHour(session.grossCharacters.value, session.activeDuration.value)?.let { add(formatRate(it) to stringResource(MR.strings.glass_stats_d_an_hour)) }
                     },
                     narrow,

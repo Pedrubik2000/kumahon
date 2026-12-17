@@ -1700,6 +1700,7 @@
     <string name="glass_stats_d_left">left, about</string>
     <string name="glass_stats_d_new_cards">new cards</string>
     <string name="glass_stats_d_pages">pages</string>
+    <string name="glass_stats_d_page">page</string>
     <string name="glass_stats_d_an_hour">an hour</string>
     <string name="glass_stats_d_chars_per_day">Characters read per day</string>
     <string name="glass_stats_d_over_session">Over the session</string>

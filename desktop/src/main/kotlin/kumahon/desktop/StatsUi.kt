@@ -131,7 +131,7 @@ private fun Sessions(list: List<ReadingSession>, zone: ZoneId) {
         list.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("${s.series} · ${s.volume}", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${WHEN.format(Instant.ofEpochMilli(s.start).atZone(zone))} · ${duration(s.ms)} · ${count(s.chars.toLong())} characters · ${s.pages} pages", color = Look.quiet, maxLines = 1)
+                Text("${WHEN.format(Instant.ofEpochMilli(s.start).atZone(zone))} · ${duration(s.ms)} · ${count(s.chars.toLong())} characters · ${s.pages} ${if (s.pages == 1) "page" else "pages"}", color = Look.quiet, maxLines = 1)
             }
         }
     }

@@ -371,7 +371,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 bubble?.let { BubblePanel(it, colours, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
-                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd), sharpen?.failing == true)
+                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd), sharpen?.failing == true, ocr?.rereadFailing?.value == true)
                 if (pace != null) {
                     PaceBlock(pace, paceUi, page + 1, { goTo(spreadStart(it.coerceIn(0, count - 1), view)) }, onBack)
                     PaceSheets(pace, paceUi, title)
