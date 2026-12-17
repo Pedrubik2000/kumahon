@@ -47,6 +47,14 @@ object ReviewLogic {
             .joinToString("") { "%02x".format(it) } + ".wav"
 
     /** The reading to look a word's recording up with: the card's Reading field, else the one in its furigana form. */
+    private val audioTag = Regex("""\[audio:([^\]\r\n]+)]""")
+
+    fun sentenceAudio(fieldsJson: String): String? {
+        val o = runCatching { org.json.JSONObject(fieldsJson) }.getOrNull() ?: return null
+        val keys = o.keys().asSequence().toList().sortedBy { if (it.contains("sentence", ignoreCase = true)) 0 else 1 }
+        return keys.firstNotNullOfOrNull { k -> audioTag.find(o.optString(k))?.groupValues?.get(1) }
+    }
+
     fun audioReading(fieldsJson: String, word: Word): String {
         val r = try { org.json.JSONObject(fieldsJson).optString("Reading") } catch (_: Exception) { "" }
         return r.ifBlank { word.reading }

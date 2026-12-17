@@ -20,7 +20,7 @@ data class Face(val where: String, val sentence: String)
 
 data class ReviewCard(val id: Long, val word: String, val sentence: String, val meaning: String)
 
-class ReviewModel(private val api: KumapieCards, private val scope: CoroutineScope) {
+class ReviewModel(private val api: KumapieCards, private val scope: CoroutineScope, private val device: () -> String? = { null }, private val sound: CardSound? = null) {
     var session by mutableStateOf(ReviewLogic.Session())
         private set
     var loading by mutableStateOf(true)
@@ -37,6 +37,10 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
         private set
     var confirmDelete by mutableStateOf(false)
     var note by mutableStateOf<String?>(null)
+        private set
+    var canUndo by mutableStateOf(false)
+        private set
+    var sentenceAudio by mutableStateOf<String?>(null)
         private set
 
     private val cards = HashMap<Long, JSONObject>()
@@ -74,7 +78,7 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
             val key = cards[c.id]?.optString("key") ?: return@launch
             val res = io.withLock {
                 if (session.current != c.id) return@launch
-                withContext(Dispatchers.IO) { runCatching { api.answer(key, c.word, rating, id) } }
+                withContext(Dispatchers.IO) { runCatching { api.answer(key, c.word, rating, id, device()) } }
             }
             if (session.current != c.id) return@launch
             val code = (res.exceptionOrNull() as? KumapieCards.Refused)?.code
@@ -83,9 +87,43 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
             if (res.isFailure && !gone) return@launch
             if (!gone && res.getOrNull() == null) { offline = true; return@launch }
             pending = null
+            canUndo = !gone
             session = if (gone) session.copy(queue = session.queue.drop(1), prev = null) else session.answer(rating)
             if (setCurrent() == null) load()
         } finally { busy = false }
+    }
+
+    fun undo(): Job = scope.launch {
+        val d = device() ?: return@launch
+        if (!canUndo || busy) return@launch
+        busy = true
+        note = null
+        try {
+            val res = io.withLock { withContext(Dispatchers.IO) { runCatching { api.undo(d) } } }
+            if (res.isFailure) { note = "Undo did not work."; return@launch }
+            canUndo = false
+            val o = res.getOrNull() ?: run { note = "Nothing to undo."; return@launch }
+            val id = o.optLong("id").takeIf { o.has("id") } ?: return@launch
+            cards[id] = o
+            pending = null
+            session = if (session.prev?.current == id) session.undo()
+                else session.copy(queue = listOf(id) + session.queue.filter { it != id }, again = session.again - id, done = (session.done - 1).coerceAtLeast(0), prev = null)
+            setCurrent()
+        } finally { busy = false }
+    }
+
+    fun playSentence() {
+        val name = sentenceAudio ?: return
+        val s = sound ?: return
+        scope.launch(Dispatchers.IO) { val b = api.media(name); note = if (b == null || !s.play(b, name)) "The sentence audio did not play." else null }
+    }
+
+    fun playWord() {
+        val c = card ?: return
+        val s = sound ?: return
+        val w = ReviewLogic.parseWord(c.word)
+        val reading = ReviewLogic.audioReading(cards[c.id]?.optString("fields", "{}") ?: "{}", w)
+        scope.launch(Dispatchers.IO) { note = if (!s.playWord(w.spelling, reading)) "No recording of this word." else null }
     }
 
     fun delete(): Job = scope.launch {
@@ -99,6 +137,7 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
             note = if (ok) "Card deleted." else "The card was not deleted."
             if (ok && session.current == c.id) {
                 pending = null
+                canUndo = false
                 session = session.drop(c.id)
                 if (setCurrent() == null) load()
             }
@@ -112,6 +151,7 @@ class ReviewModel(private val api: KumapieCards, private val scope: CoroutineSco
         shown = false
         faces = if (o == null || c == null) emptyList() else faces(o, c)
         intervals = o?.let(::labels).orEmpty()
+        sentenceAudio = o?.let { CardSound.sentenceAudio(it.optString("fields", "{}")) }
         return c?.id
     }
 

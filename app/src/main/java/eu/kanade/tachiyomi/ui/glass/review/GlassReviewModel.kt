@@ -101,7 +101,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
     private var pitchJob: Job? = null
     private var shownTapAt = 0L
 
-    val canUndo: Boolean get() = session.prev != null && kumapie == null
+    val canUndo: Boolean get() = session.prev != null
 
     private val cards = HashMap<Long, Srs.Card>() // main thread only
     private val io = Mutex()
@@ -251,7 +251,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                 withContext(Dispatchers.IO) {
                     try {
                         if (sentence) {
-                            src = ttsFile(text, gen)?.let { Src.Wav(it) }
+                            src = cardAudio(c, text) ?: ttsFile(text, gen)?.let { Src.Wav(it) }
                         } else {
                             val w = ReviewLogic.parseWord(c.word)
                             val reading = ReviewLogic.audioReading(c.fields, w)
@@ -280,6 +280,13 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                 if (gen == playGen) voice = Voice.None
             }
         }
+    }
+
+    private fun cardAudio(c: Srs.Card, text: String): Src? {
+        val k = kumapie ?: return null
+        if (text != ReviewLogic.pickSentence(null, c.sentence)) return null
+        val name = ReviewLogic.sentenceAudio(c.fields) ?: return null
+        return k.mediaFile(name)?.let { Src.Fd(it) }
     }
 
     /** The word's first recording (url or a local dictionary file), or null. Blocking: IO thread. */
@@ -370,7 +377,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                     withContext(Dispatchers.IO) {
                         try {
                             if (k != null) {
-                                if (key == null || k.rate(key, c.word, rating, w.reviewId) == 0) return@withContext null
+                                if (key == null || k.rate(key, c.word, rating, w.reviewId, device()) == 0) return@withContext null
                             } else Cards.store(app).rate(c.id, rating, answerMs = ms)
                             w.written = true
                             true
@@ -407,8 +414,10 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
         Log.i(TIMING, "rate timing ${SystemClock.elapsedRealtime() - t0} ms (card shown)")
     }
 
+    private fun device(): String? = runCatching { chimahon.srs.Cards.peer(app).deviceName() }.getOrNull()
+
     fun undo() {
-        if (kumapie != null) return
+        val k = kumapie
         val w = lastWrite ?: return
         val id = session.prev?.current ?: return
         if (id != w.card) return
@@ -424,8 +433,7 @@ class GlassReviewModel(private val app: Application = Injekt.get()) : ScreenMode
                     if (!w.written) return@withLock true // it never reached the store: nothing to take back, the sitting is already as it was
                     withContext(Dispatchers.IO) {
                         try {
-                            Cards.store(app).undo(id)
-                            true
+                            if (k != null) k.undo(device() ?: return@withContext false) == id else { Cards.store(app).undo(id); true }
                         } catch (e: Exception) {
                             Log.w("kumahon", "review undo failed: $e")
                             false

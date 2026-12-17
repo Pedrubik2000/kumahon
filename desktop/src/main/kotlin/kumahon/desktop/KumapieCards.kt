@@ -46,8 +46,16 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     fun queue(now: Long): List<JSONObject>? = call(LocalCards.QUEUE, LocalCards.queue(now))?.let(LocalCards::cards)
 
-    fun answer(key: String, word: String, rating: Int, id: Long) =
-        call(LocalCards.ANSWER, LocalCards.answer(key, word, rating, id))
+    fun answer(key: String, word: String, rating: Int, id: Long, device: String? = null) =
+        call(LocalCards.ANSWER, LocalCards.answer(key, word, rating, id).also { if (device != null) it.put("device", device) })
+
+    fun undo(device: String): JSONObject? = try { call(LocalCards.UNDO, LocalCards.undo(device))?.optJSONObject("card") } catch (e: Refused) { if (e.code == 409) null else throw e }
+
+    fun media(name: String): ByteArray? {
+        val t = localToken() ?: return null
+        val req = Request.Builder().url(base + LocalCards.media(name)).header(LocalCards.TOKEN, t).build()
+        return try { http.newCall(req).execute().use { if (it.isSuccessful) it.body.bytes() else null } } catch (e: IOException) { null }
+    }
 
     fun delete(key: String, word: String): Boolean = try { call(LocalCards.DELETE, LocalCards.delete(key, word)) != null } catch (e: Refused) { if (e.code == 404) true else throw e }
 

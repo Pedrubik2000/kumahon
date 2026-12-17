@@ -54,6 +54,50 @@ class LogicTest {
         }
     }
 
+    @Test fun undoTakesBackThisDevicesLastAnswer(@TempDir dir: File): Unit = runBlocking {
+        val one = """{"id":1,"key":"k1","word":"約束","due":5,"fields":"{\"Sentence Audio\":\"[audio:s1.ogg]\"}"}"""
+        val queue = """{"cards":[$one,{"id":2,"key":"k2","word":"実行","due":5}]}"""
+        var undo = 200 to """{"card":$one}"""
+        FakeKumapie(dir) { path, _ -> when (path) { "/queue" -> 200 to queue; "/undo" -> undo; else -> 200 to """{"ok":true}""" } }.use { k ->
+            val m = ReviewModel(k.cards, CoroutineScope(Dispatchers.Unconfined), { "PC kumahon" })
+            m.load()
+            assertFalse(m.canUndo)
+            assertEquals("s1.ogg", m.sentenceAudio)
+            m.show(); m.answer(3).join()
+            assertEquals(2L, m.card!!.id)
+            assertEquals(null, m.sentenceAudio)
+            assertTrue(m.canUndo)
+            assertEquals("PC kumahon", k.calls.single { it.first == "/answer" }.second.getString("device"))
+            m.undo().join()
+            assertEquals(1L, m.card!!.id)
+            assertFalse(m.shown)
+            assertEquals(0, m.session.done)
+            assertEquals("PC kumahon", k.calls.single { it.first == "/undo" }.second.getString("device"))
+            assertFalse(m.canUndo)
+            m.show(); m.answer(1).join()
+            undo = 409 to """{"error":"nothing to undo"}"""
+            m.undo().join()
+            assertEquals("Nothing to undo.", m.note)
+            assertEquals(2L, m.card!!.id)
+        }
+    }
+
+    @Test fun cardSoundPicksTheSentenceAudioAndTheFirstWordRecording() {
+        assertEquals("b.ogg", CardSound.sentenceAudio("""{"Word Audio":"[audio:a.mp3]","Sentence Audio":"[audio:b.ogg]"}"""))
+        assertEquals("a.mp3", CardSound.sentenceAudio("""{"Word Audio":"[audio:a.mp3]"}"""))
+        assertNull(CardSound.sentenceAudio("""{"Sentence":"約束"}"""))
+        assertNull(CardSound.sentenceAudio("not json"))
+        assertEquals("audio/ogg", CardSound.mime("x.OGG"))
+        assertEquals("audio/mpeg", CardSound.mime("x.mp3"))
+        assertEquals("http://h/a.mp3", CardSound.firstUrl("""{"type":"audioSourceList","audioSources":[{"name":"x","url":""},{"url":"http://h/a.mp3"}]}"""))
+        assertNull(CardSound.firstUrl("{}"))
+        assertTrue(CardSound.playScript("data:audio/ogg;base64,AA'").contains("\"data:audio/ogg;base64,AA'\""))
+    }
+
+    @Test fun mediaComesBackAsBytes(@TempDir dir: File): Unit = FakeKumapie(dir) { path, _ -> if (path == "/media") 200 to "OGGS" else 404 to "" }.use { k ->
+        assertEquals("OGGS", k.cards.media("s 1.ogg")!!.toString(Charsets.UTF_8))
+    }
+
     @Test fun aDeletedCardIsDroppedAndAFailedQueueIsOffline(@TempDir dir: File): Unit = runBlocking {
         val queue = """{"cards":[{"id":1,"key":"k1","word":"約束","due":5},{"id":2,"key":"k2","word":"実行","due":5}]}"""
         var status = 409

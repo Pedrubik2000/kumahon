@@ -100,8 +100,20 @@ class KumapieCards(private val context: Context, private val authority: String) 
             ?: throw IllegalStateException("kumapie refused card ${w.key}")
     }
 
-    fun rate(key: String, word: String, rating: Int, id: Long): Int =
-        context.contentResolver.update(uri(LocalCards.Provider.RATE, key, word), ContentValues().apply { put("rating", rating); put("id", id) }, null, null)
+    fun rate(key: String, word: String, rating: Int, id: Long, device: String? = null): Int =
+        context.contentResolver.update(uri(LocalCards.Provider.RATE, key, word), ContentValues().apply { put("rating", rating); put("id", id); if (device != null) put("device", device) }, null, null)
+
+    fun undo(device: String): Long? {
+        val b = call(LocalCards.Provider.UNDO, android.os.Bundle().apply { putString("device", device) }) ?: throw IllegalStateException("kumapie did not answer undo")
+        if (!b.getBoolean("undone")) return null
+        val o = org.json.JSONObject(b.getString("card") ?: return null)
+        val id = o.optLong("id").takeIf { o.has("id") } ?: return null
+        seen[id] = o.optString("key") to o.optString("word")
+        return id
+    }
+
+    fun mediaFile(name: String): android.os.ParcelFileDescriptor? =
+        if (!CardWire.safe(name)) null else runCatching { context.contentResolver.openFileDescriptor(uri("media/$name"), "r") }.getOrNull()
 
     fun rate(row: Row, rating: Int, retry: MutableMap<String, Long>): Int {
         val id = answerId(retry, row.key, System.currentTimeMillis())

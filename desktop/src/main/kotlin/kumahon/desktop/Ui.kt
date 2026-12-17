@@ -155,6 +155,9 @@ fun ReviewScreen(m: ReviewModel) {
             when {
                 m.confirmDelete -> { if (e.key == Key.Escape) m.confirmDelete = false; true }
                 e.key == Key.Delete && m.card != null && !m.offline -> { m.confirmDelete = true; true }
+                e.key == Key.Z && m.canUndo -> { m.undo(); true }
+                e.key == Key.S && m.sentenceAudio != null -> { m.playSentence(); true }
+                e.key == Key.W && m.shown -> { m.playWord(); true }
                 e.key == Key.Spacebar && !m.shown -> { m.show(); true }
                 m.shown && e.key in answerKeys -> { m.answer(answerKeys.indexOf(e.key) + 1); true }
                 else -> false
@@ -173,6 +176,9 @@ fun ReviewScreen(m: ReviewModel) {
             }
             Spacer(Modifier.weight(1f))
             m.note?.let { Text(it, color = K.secondary) }
+            if (m.card != null && !m.offline && m.sentenceAudio != null) Btn("Sentence   S") { m.playSentence() }
+            if (m.card != null && !m.offline && m.shown) Btn("Word   W") { m.playWord() }
+            if (m.canUndo && !m.offline) Btn("Undo   Z") { m.undo() }
             if (m.card != null && !m.offline) Btn("Delete   Del") { m.confirmDelete = true }
         }
         val card = m.card

@@ -115,7 +115,7 @@ fun main() {
     application {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
-        val review = remember { ReviewModel(backend.cards, scope) }
+        val review = remember { ReviewModel(backend.cards, scope, { runCatching { backend.sync.deviceName() }.getOrNull() }, CardSound({ hd.pc.takeIf { hd.on } })) }
         val sync = remember { SyncControl(scope, backend.sync, run = { choice.syncs && backend.syncNow() }, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
         LaunchedEffect(Unit) {
             launch(Dispatchers.IO) { hd.start() }
