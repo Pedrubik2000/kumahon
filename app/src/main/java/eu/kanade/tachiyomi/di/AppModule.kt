@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.RealDebridQueue
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
+import eu.kanade.tachiyomi.data.ocr.HayaiText
 import eu.kanade.tachiyomi.data.ocr.LocalOcrBridge
 import eu.kanade.tachiyomi.data.ocr.ModelDownloader
 import eu.kanade.tachiyomi.data.ocr.OcrFiles
@@ -186,6 +187,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { LensClient() }
         addSingletonFactory { LocalOcrBridge(app) }
         addSingletonFactory { ModelDownloader(app, get<NetworkHelper>().client) }
+        addSingletonFactory { HayaiText(app, get<NetworkHelper>().client, get()) }
         addSingletonFactory { OcrStore(app) }
         addSingletonFactory { OcrFiles(app, get()) }
         addSingletonFactory { OcrManager(app, get(), get()) }

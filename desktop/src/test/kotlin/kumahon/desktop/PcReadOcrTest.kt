@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kumahub.srs.WordKey
 import org.json.JSONObject
@@ -151,6 +152,32 @@ class PcReadOcrTest {
         again.fill(listOf(4, 5, 7))
         assertEquals(listOf("p7"), seen)
         assertEquals("t4", again.blocks[4]!!.single().lines.single())
+    }
+
+    @Test
+    fun hayaiReplacesTheLensTextOnceAndIsKeptByEngine(): Unit = runBlocking {
+        val mem = Memory()
+        var on = false
+        var rereads = 0
+        val ocr = PageOcr(mem, { byteArrayOf(it.toByte()) }, { listOf(blockOf("lens${it[0]}")) }, bg,
+            reread = { b, blocks -> rereads++; blocks.map { "hayai${b[0]}" } }, rereadOn = { on })
+        ocr.load()
+        ocr.fill(listOf(1))
+        delay(200)
+        assertEquals("lens1", ocr.blocks[1]!!.single().lines.single())
+        on = true
+        ocr.fill(listOf(1, 2))
+        withTimeout(5000) { while (ocr.blocks[2]?.single()?.lines?.single() != "hayai2") delay(20) }
+        assertEquals("hayai1", ocr.blocks[1]!!.single().lines.single())
+        val data = OcrFile(mem, Json { ignoreUnknownKeys = true }).load()!!
+        assertEquals("hayai", data.pages[2]!!.engine)
+        val again = PageOcr(mem, { byteArrayOf(it.toByte()) }, { listOf(blockOf("x")) }, bg,
+            reread = { _, blocks -> rereads++; blocks.map { "again" } })
+        again.load()
+        again.fill(listOf(1, 2))
+        delay(200)
+        assertEquals(2, rereads)
+        assertEquals("hayai2", again.blocks[2]!!.single().lines.single())
     }
 
     @Test

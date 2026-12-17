@@ -18,6 +18,7 @@ data class OcrPageData(
     val blocks: List<OcrTextBlock>,
     val language: String,
     val version: Int = 2,
+    val engine: String = "",
 )
 
 @OptIn(ExperimentalSerializationApi::class)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.mutableStateMapOf
 import chimahon.ocr.CHUNK_HEIGHT_LIMIT
+import chimahon.ocr.HAYAI_ENGINE
 import chimahon.ocr.CHUNK_OVERLAP_PX
 import chimahon.ocr.IMAGE_MAX_DIMENSION
 import chimahon.ocr.LensHttp
@@ -20,11 +21,13 @@ import chimahon.ocr.TALL_IMAGE_CHUNK_THRESHOLD
 import chimahon.ocr.WEBTOON_ASPECT_RATIO
 import chimahon.ocr.mergeRawChunks
 import chimahon.ocr.pageBlocks
+import chimahon.ocr.withHayaiTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -129,17 +132,25 @@ class PageOcr(
     private val recognize: suspend (ByteArray) -> List<OcrTextBlock>,
     private val scope: CoroutineScope,
     private val language: String = OcrLanguage.JAPANESE.bcp47,
+    private val reread: (suspend (ByteArray, List<OcrTextBlock>) -> List<String>)? = null,
+    private val rereadOn: () -> Boolean = { true },
 ) {
     private val file = storage?.let { OcrFile(it, ocrJson) }
     private val inflight = ConcurrentHashMap<Int, Deferred<Result<Unit>>>()
     private var loaded = false
+    private val engines = ConcurrentHashMap<Int, String>()
+    private val tried = ConcurrentHashMap.newKeySet<Int>()
+    private val rereadLock = Mutex()
     val blocks: SnapshotStateMap<Int, List<OcrTextBlock>> = mutableStateMapOf()
     val failed = mutableStateOf<String?>(null)
 
     suspend fun load() {
         if (loaded) return
         val data = withContext(Dispatchers.IO) { file?.load() }
-        data?.pages?.forEach { (i, p) -> blocks.putIfAbsent(i, p.blocks) }
+        data?.pages?.forEach { (i, p) ->
+            blocks.putIfAbsent(i, p.blocks)
+            engines[i] = p.engine
+        }
         loaded = true
     }
 
@@ -171,6 +182,36 @@ class PageOcr(
                 inflight.remove(p)
                 failed.value = e.message ?: e.toString()
                 return
+            }
+        }
+        improve(pages)
+    }
+
+    private fun improve(pages: List<Int>) {
+        val reread = reread?.takeIf { rereadOn() } ?: return
+        if (language.isNotEmpty() && !language.startsWith("ja")) return
+        val todo = pages.filter { engines[it] != HAYAI_ENGINE && !blocks[it].isNullOrEmpty() && tried.add(it) }
+        if (todo.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            rereadLock.withLock {
+                for (p in todo) {
+                    val lens = blocks[p] ?: continue
+                    val texts = try {
+                        reread(read(p), lens)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        System.err.println("hayai: page $p: $e")
+                        todo.filter { it >= p }.forEach { tried.remove(it) }
+                        break
+                    }
+                    val better = withHayaiTexts(lens, texts)
+                    saveLock.withLock {
+                        file?.savePage(p, OcrPageData(better, language, engine = HAYAI_ENGINE))
+                        blocks[p] = better
+                        engines[p] = HAYAI_ENGINE
+                    }
+                }
             }
         }
     }

@@ -46,6 +46,10 @@ fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailin
             SHARPER_MODELS.forEach { (m, label) -> Opt(label, prefs.sharperModel == m) { prefs.useModel(m) } }
             Text(if (sharpenFailing) "The sharpen server on this PC does not answer (port 8805), or does not have this model." else "Small pages are redrawn at twice their size by kumahon-sharpen on this PC.", color = Look.quiet, fontSize = 13.sp)
         }
+        SwitchRow("Better text (Hayai)", prefs.hayai) { prefs.hayai(it) }
+        if (prefs.hayai) {
+            Text("After Google Lens finds the text, Hayai OCR in kumahon-sharpen on this PC reads each box again, a few pages ahead.", color = Look.quiet, fontSize = 13.sp)
+        }
         Caps("Scroll view", Modifier.padding(top = 8.dp))
         SwitchRow("Fit width", prefs.fitWidth) { prefs.fitWidth(it) }
     }

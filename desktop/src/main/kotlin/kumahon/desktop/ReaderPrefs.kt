@@ -28,6 +28,8 @@ class ReaderPrefs(private val file: File) {
         private set
     var sharperModel by mutableStateOf(sharperModel(saved.optString("sharperModel").ifEmpty { null }))
         private set
+    var hayai by mutableStateOf(saved.optBoolean("hayai", true))
+        private set
     val sharperDir: File get() = File(file.absoluteFile.parentFile, "sharper")
     private val marks = mutableStateMapOf<String, Set<Int>>().apply {
         saved.optJSONObject("bookmarks")?.let { o -> o.keys().forEach { put(it, PageBookmarkLogic.parse(o.optString(it))) } }
@@ -50,6 +52,11 @@ class ReaderPrefs(private val file: File) {
         save()
     }
 
+    fun hayai(on: Boolean) {
+        hayai = on
+        save()
+    }
+
     fun useModel(m: String) {
         sharperModel = sharperModel(m)
         save()
@@ -67,7 +74,7 @@ class ReaderPrefs(private val file: File) {
     private fun key(series: String, volume: String) = "$series\u0000$volume"
 
     @Synchronized private fun save() = runCatching {
-        val o = JSONObject().put("brightness", brightness).put("grey", grey).put("invert", invert).put("fitWidth", fitWidth).put("sharper", sharper).put("sharperModel", sharperModel)
+        val o = JSONObject().put("brightness", brightness).put("grey", grey).put("invert", invert).put("fitWidth", fitWidth).put("sharper", sharper).put("sharperModel", sharperModel).put("hayai", hayai)
             .put("bookmarks", JSONObject().apply { marks.forEach { (k, v) -> put(k, PageBookmarkLogic.encode(v)) } })
         val part = File(file.path + ".part")
         part.writeText(o.toString())

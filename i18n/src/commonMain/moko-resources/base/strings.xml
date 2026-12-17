@@ -1542,6 +1542,16 @@
     <string name="glass_reader_sharper_model_fast_hint">waifu2x: about half the wait, softer lines. For comparison.</string>
     <string name="glass_reader_sharper_model_mangajanai_hint">MangaJaNai: for clean pages. Only on the PC helper.</string>
     <string name="glass_reader_sharper_model_illustration_hint">IllustrationJaNai: for bad scans. Only on the PC helper.</string>
+    <string name="glass_hayai_text">Better text (Hayai)</string>
+    <string name="glass_hayai_text_hint">Hayai OCR reads each text box again</string>
+    <string name="glass_hayai_battery">It reads a few pages ahead. Lens text shows until Hayai's is ready. Reading on this tablet uses more battery than reading on the PC.</string>
+    <string name="glass_hayai_ready">Hayai is on this tablet. The PC under Sharper reads first when it answers.</string>
+    <string name="glass_hayai_missing_pc">The PC under Sharper reads the pages. To read without the PC, download Hayai to this tablet.</string>
+    <string name="glass_hayai_missing">No PC is set under Sharper. Download Hayai to read the pages on this tablet.</string>
+    <string name="glass_hayai_downloading">Downloading Hayai: %1$d of 270 MB</string>
+    <string name="glass_hayai_failed">Download failed: %1$s</string>
+    <string name="glass_hayai_download">Download Hayai (270 MB)</string>
+    <string name="glass_hayai_needs_wifi">Connect to Wi-Fi to download Hayai.</string>
     <string name="glass_reader_sharper_model_no_pc">No PC helper is set, so pages use Real-CUGAN clean.</string>
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>

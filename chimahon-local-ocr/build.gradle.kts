@@ -29,4 +29,5 @@ dependencies {
 
     implementation(androidxCompose.foundation)
     implementation(androidxCompose.material3.core)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
 }

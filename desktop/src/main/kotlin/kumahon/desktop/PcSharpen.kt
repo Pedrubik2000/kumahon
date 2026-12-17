@@ -33,6 +33,11 @@ private val sharpenClient by lazy {
     HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()
 }
 
+private val hayaiClient by lazy { okhttp3.OkHttpClient.Builder().readTimeout(java.time.Duration.ofMinutes(2)).build() }
+
+fun hayaiOnThisPc(page: ByteArray, blocks: List<chimahon.ocr.OcrTextBlock>): List<String> =
+    chimahon.ocr.readWithHayaiOnPc(hayaiClient, SHARPEN_HOST, "", page, blocks)
+
 fun sharpenOnThisPc(page: ByteArray, model: String): ByteArray {
     val req = HttpRequest.newBuilder(URI("http://$SHARPEN_HOST/sharpen?model=${sharperModel(model)}"))
         .timeout(Duration.ofMinutes(3))

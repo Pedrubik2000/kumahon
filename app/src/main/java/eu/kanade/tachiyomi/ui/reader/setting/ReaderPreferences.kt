@@ -80,6 +80,8 @@ class ReaderPreferences(
 
     fun sharperPagesPcToken() = preferenceStore.getString("sharper_pages_pc_token", "")
 
+    fun hayaiText() = preferenceStore.getBoolean("hayai_text", true)
+
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)

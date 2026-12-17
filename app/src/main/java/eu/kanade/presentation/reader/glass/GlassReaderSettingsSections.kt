@@ -58,6 +58,7 @@ import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.api.get
 import java.text.NumberFormat
 
 // One composable per section of the Glass settings panel. Every preference of the classic tabs (ReadingModePage,
@@ -77,6 +78,9 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
     )
     GlassPrefToggle(stringResource(MR.strings.pref_crop_borders), prefs.cropBorders())
     GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), prefs.ocrOutlineVisible())
+    GlassPrefToggle(stringResource(MR.strings.glass_hayai_text), prefs.hayaiText(), stringResource(MR.strings.glass_hayai_text_hint))
+    val hayaiOn by prefs.hayaiText().collectAsState()
+    if (hayaiOn) GlassHayaiModel(prefs)
     GlassPrefToggle(stringResource(MR.strings.pref_ocr_outline_word_colour), prefs.ocrOutlineByWordColour(), stringResource(MR.strings.pref_ocr_outline_word_colour_hint))
     val byColour by prefs.ocrOutlineByWordColour().collectAsState()
     if (byColour) {
@@ -108,6 +112,29 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())
     }
     GlassPrefToggle(stringResource(MR.strings.pref_navigate_pan), prefs.navigateToPan())
+}
+
+@Composable
+private fun GlassHayaiModel(prefs: ReaderPreferences) {
+    val hayai = remember { uy.kohesive.injekt.Injekt.get<eu.kanade.tachiyomi.data.ocr.HayaiText>() }
+    val model by hayai.model.collectAsState()
+    val pc by prefs.sharperPagesPc().collectAsState()
+    var noWifi by remember { mutableStateOf(false) }
+    val line = when (val m = model) {
+        eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Ready -> stringResource(MR.strings.glass_hayai_ready)
+        is eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Downloading -> stringResource(MR.strings.glass_hayai_downloading, (m.done / 1_000_000).toInt())
+        is eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Failed -> stringResource(MR.strings.glass_hayai_failed, m.reason)
+        eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Missing -> stringResource(if (pc.isBlank()) MR.strings.glass_hayai_missing else MR.strings.glass_hayai_missing_pc)
+    }
+    Text(stringResource(MR.strings.glass_hayai_battery), color = Glass.secondary, fontSize = Glass.caption)
+    Text(line, color = Glass.secondary, fontSize = Glass.caption)
+    if (model is eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Missing || model is eu.kanade.tachiyomi.data.ocr.HayaiText.Model.Failed) {
+        GlassChip(stringResource(MR.strings.glass_hayai_download), selected = false, onClick = {
+            noWifi = !hayai.onUnmeteredNetwork()
+            if (!noWifi) hayai.download()
+        })
+        if (noWifi) Text(stringResource(MR.strings.glass_hayai_needs_wifi), color = Glass.secondary, fontSize = Glass.caption)
+    }
 }
 
 /** The Sharper tab: the switch, the model, the size cap, the PC helper and the "sharpen this volume" job. */

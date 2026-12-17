@@ -180,6 +180,7 @@ Code:
 - [hoshidicts](https://github.com/Manhhao/hoshidicts/) (GPL-3.0), the native dictionary engine.
 - [KumaHub](https://github.com/Pedrubik2000/KumaHub) (GPL-3.0), the cards, sync and word splitter kumahon shares with kumapie.
 - [owocr](https://github.com/AuroraWright/owocr) (GPL-3.0), the base for the OCR merge and reconstruction logic.
+- The Hayai OCR engine code (GPL-3.0) comes from a Chimahon build by the Chimahon developers. It feeds page crops to the Hayai model through [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 - [Sudachi](https://github.com/WorksApplications/Sudachi) and SudachiDict (Apache-2.0) split Japanese into words for word colouring, with a port of [Jiten](https://github.com/Sirush/Jiten)'s parser (Apache-2.0) and [JL](https://github.com/rampaa/JL)'s deconjugation rules (Apache-2.0), the same as kumapie.
 - [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary) by Autumn (Bee) (MIT), ported to Kotlin for character faces. See `kumahon-core/.../chardict/NOTICE.md`.
 - [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause) runs the Sharper pages models, with tiling after [realcugan-ncnn-vulkan](https://github.com/nihui/realcugan-ncnn-vulkan) (MIT). The idea of upscaling inside the reader comes from [mihon_img_upscale](https://github.com/HaoweiLi97/mihon_img_upscale).
@@ -187,9 +188,10 @@ Code:
 
 Models:
 
-- [Real-CUGAN](https://github.com/bilibili/ailab/tree/main/Real-CUGAN) (MIT), the Best model of Sharper pages.
-- [waifu2x](https://github.com/nagadomi/waifu2x) (MIT), the Fast model.
-- [2xNomosUni_span_multijpg](https://huggingface.co/Phips/2xNomosUni_span_multijpg) by Phips (CC BY 4.0), the NomosUni model. It runs only in [kumahon-sharpen](https://github.com/Pedrubik2000/kumahon-sharpen) on your own PC.
+- [Real-CUGAN](https://github.com/bilibili/ailab/tree/main/Real-CUGAN) (MIT), the Real-CUGAN clean model of Sharper pages.
+- [waifu2x](https://github.com/nagadomi/waifu2x) (MIT), the waifu2x model.
+- [MangaJaNai and IllustrationJaNai](https://github.com/the-database/MangaJaNai) by the-database (CC BY-NC-SA 4.0). They are not part of kumahon. They run only in [kumahon-sharpen](https://github.com/Pedrubik2000/kumahon-sharpen) on your own PC, from files you put there.
+- [Hayai OCR v2.7 Supernova](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova) by JustANormalTinkerer (Apache-2.0), the model behind Better text. kumahon does not ship it. The tablet downloads the [ONNX version](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova-onnx) when you ask, and kumahon-sharpen reads it from its own folder.
 
 Data and services:
 

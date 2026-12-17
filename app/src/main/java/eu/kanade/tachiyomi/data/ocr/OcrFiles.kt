@@ -161,6 +161,7 @@ class OcrFiles(
         pageIndex: Int,
         blocks: List<OcrTextBlock>,
         language: String,
+        engine: String = "",
     ) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val key = keyOf(manga, chapter, source)
@@ -168,7 +169,7 @@ class OcrFiles(
             val volume = volumeFile(manga, chapter, source)
             val downloaded = downloadedVolume(volume)
             val isDownloaded = isDownloaded(manga, chapter, source)
-            val page = OcrPageData(blocks = blocks, language = language, version = CURRENT_VERSION)
+            val page = OcrPageData(blocks = blocks, language = language, version = CURRENT_VERSION, engine = engine)
 
             try {
                 if (isDownloaded && downloaded != null) {
@@ -215,10 +216,17 @@ class OcrFiles(
         chapter: Chapter,
         source: Source,
         pageIndex: Int,
-    ): List<OcrTextBlock>? = withContext(Dispatchers.IO) {
+    ): List<OcrTextBlock>? = loadPageData(manga, chapter, source, pageIndex)?.blocks
+
+    suspend fun loadPageData(
+        manga: Manga,
+        chapter: Chapter,
+        source: Source,
+        pageIndex: Int,
+    ): OcrPageData? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val m = memoLocked(manga, chapter, source)
-            (m.downloadData?.pages?.get(pageIndex) ?: m.internalData?.pages?.get(pageIndex))?.blocks
+            m.downloadData?.pages?.get(pageIndex) ?: m.internalData?.pages?.get(pageIndex)
         }
     }
 

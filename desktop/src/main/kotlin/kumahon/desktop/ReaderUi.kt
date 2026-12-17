@@ -134,7 +134,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
             places?.flush = { save(current) }
             onDispose { save(current); places?.flush = {} }
         }
-        val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
+        val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope, reread = readerPrefs?.let { { b, blocks -> hayaiOnThisPc(b, blocks) } }, rereadOn = { readerPrefs?.hayai == true }) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
         val sharpen = remember(readerPrefs) { readerPrefs?.let { p -> PcSharpen(p.sharperDir, model = { p.sharperModel }) } }

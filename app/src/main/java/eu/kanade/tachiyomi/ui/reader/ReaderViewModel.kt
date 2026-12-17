@@ -76,7 +76,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -181,6 +183,13 @@ class ReaderViewModel @JvmOverloads constructor(
     private val ocrDispatcher = Dispatchers.IO.limitedParallelism(2)
     private var ocrScanJob: Job? = null
     private val ocrDiagLoggedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+    private val hayaiText: eu.kanade.tachiyomi.data.ocr.HayaiText by lazy { Injekt.get() }
+    private val hayaiDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private var hayaiJob: Job? = null
+    @Volatile private var hayaiWanted: List<ReaderPage> = emptyList()
+    private val hayaiTried = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, Int>>()
+    private val mutableOcrUpdates = MutableSharedFlow<Pair<Long, Int>>(extraBufferCapacity = 16)
+    val ocrUpdates = mutableOcrUpdates.asSharedFlow()
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
@@ -1874,8 +1883,9 @@ class ReaderViewModel @JvmOverloads constructor(
         ocrScanJob = viewModelScope.launch {
             val pages = currentPage.chapter.pages ?: return@launch
             val ahead = if (ocrMustRest()) 0 else OCR_LOOKAHEAD
-            val scanPages = pages.drop(currentPage.index).take(1 + ahead)
-                .filter { getCachedOcrBlocks(it).isEmpty() }
+            val window = pages.drop(currentPage.index).take(1 + ahead)
+            wantHayai(window)
+            val scanPages = window.filter { getCachedOcrBlocks(it).isEmpty() }
             if (scanPages.isEmpty()) return@launch
 
             var completed = 0
@@ -1915,6 +1925,59 @@ class ReaderViewModel @JvmOverloads constructor(
             delay(800)
             mutableState.update { it.copy(ocrScanProgress = null) }
         }
+    }
+
+    private fun wantHayai(pages: List<ReaderPage>) {
+        if (!readerPreferences.hayaiText().get()) return
+        hayaiWanted = pages
+        if (hayaiJob?.isActive == true) return
+        hayaiJob = viewModelScope.launch(hayaiDispatcher) {
+            val later = HashSet<Pair<Long, Int>>()
+            while (readerPreferences.hayaiText().get() && isOcrEnabled()) {
+                val page = hayaiWanted.firstOrNull { p -> p.chapter.chapter.id?.let { (it to p.index) !in hayaiTried && (it to p.index) !in later } == true } ?: break
+                val key = page.chapter.chapter.id!! to page.index
+                val outcome = try {
+                    hayaiPage(page)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Hayai: page ${page.index} failed" }
+                    HayaiOutcome.LATER
+                }
+                when (outcome) {
+                    HayaiOutcome.DONE -> hayaiTried += key
+                    HayaiOutcome.LATER -> later += key
+                    HayaiOutcome.NO_READER -> break
+                }
+            }
+        }
+    }
+
+    private enum class HayaiOutcome { DONE, LATER, NO_READER }
+
+    private suspend fun hayaiPage(page: ReaderPage): HayaiOutcome {
+        val domainChapter = page.chapter.chapter.toDomainChapter() ?: return HayaiOutcome.DONE
+        val chapterId = domainChapter.id ?: return HayaiOutcome.DONE
+        val manga = state.value.manga ?: return HayaiOutcome.LATER
+        val source = sourceManager.getOrStub(manga.source)
+        val ocrSource = state.value.ocrSource
+        if (ocrSource.usesPersistentCache && ocrFiles.loadPageData(manga, domainChapter, source, page.index)?.engine == chimahon.ocr.HAYAI_ENGINE) return HayaiOutcome.DONE
+        val here = !ocrMustRest()
+        if (!hayaiText.canRead(here)) return HayaiOutcome.NO_READER
+        val lens = getOcrBlocks(page)
+        if (lens.isEmpty()) return HayaiOutcome.LATER
+        if (lens.any { it.language.isNotEmpty() && !it.language.startsWith("ja") }) return HayaiOutcome.DONE
+        val bytes = withIOContext { page.stream?.invoke()?.use { it.readBytes() } } ?: return HayaiOutcome.LATER
+        val start = SystemClock.elapsedRealtime()
+        val (where, texts) = hayaiText.read(bytes, lens, here) ?: return HayaiOutcome.NO_READER
+        val blocks = chimahon.ocr.withHayaiTexts(lens, texts)
+        if (ocrSource.usesPersistentCache) {
+            ocrFiles.savePage(manga, domainChapter, source, page.index, blocks, lens.firstOrNull()?.language?.ifEmpty { null } ?: chimahon.ocr.OcrLanguage.JAPANESE.bcp47, chimahon.ocr.HAYAI_ENGINE)
+        }
+        ocrCache.put(OcrCacheKey(chapterId, page.index, ocrSource), blocks)
+        logcat.logcat("KumahonOcr", LogPriority.INFO) { "Hayai: page ${page.index} read on the $where in ${SystemClock.elapsedRealtime() - start} ms (${blocks.size} boxes)" }
+        mutableOcrUpdates.emit(chapterId to page.index)
+        return HayaiOutcome.DONE
     }
 
     private fun ocrMustRest(): Boolean {

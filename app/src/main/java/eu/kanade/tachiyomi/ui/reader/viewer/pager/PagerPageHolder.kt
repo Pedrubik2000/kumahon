@@ -86,6 +86,7 @@ class PagerPageHolder(
      */
     private var loadJob: Job? = null
     private var ocrLoadJob: Job? = null
+    private var ocrUpdateJob: Job? = null
 
     // Dimensions recorded at merge-time so the OCR mapper can compute offsets correctly.
     // Only valid when extraPage != null and the merge succeeded (not fullPage / isolatedPage).
@@ -150,6 +151,8 @@ class PagerPageHolder(
         // Chimahon: Cancel OCR jobs
         ocrLoadJob?.cancel()
         ocrLoadJob = null
+        ocrUpdateJob?.cancel()
+        ocrUpdateJob = null
         clearOcr()
     }
 
@@ -763,6 +766,17 @@ class PagerPageHolder(
             return
         }
 
+        if (ocrUpdateJob?.isActive != true) {
+            ocrUpdateJob = scope.launch {
+                viewer.activity.viewModel.ocrUpdates.collect { (chapterId, index) ->
+                    val shown = listOfNotNull(page, extraPage).any { it.chapter.chapter.id == chapterId && it.index == index }
+                    if (shown && this@PagerPageHolder.ocrEnabled) {
+                        ocrLoadJob?.cancel()
+                        ocrLoadJob = scope.launch { loadOcrWithTransform() }
+                    }
+                }
+            }
+        }
         ocrLoadJob?.cancel()
         val t0 = android.os.SystemClock.elapsedRealtime()
         ocrLoadJob = scope.launch {
