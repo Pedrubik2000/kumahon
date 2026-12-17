@@ -67,7 +67,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "kumahon"
-            packageVersion = "1.0.14"
+            packageVersion = "1.0.15"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             modules("java.instrument", "java.net.http", "java.sql", "jdk.httpserver", "jdk.unsupported")
             windows {
