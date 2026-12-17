@@ -139,32 +139,30 @@ internal fun GlassSharperSection(screenModel: ReaderSettingsScreenModel, onCompa
             fontSize = Glass.caption,
         )
         GlassCap(stringResource(MR.strings.glass_rset_cap_setup))
-        // One choice of model (his wish: three switches were confusing). NomosUni exists only on a PC helper.
         val pc by prefs.sharperPagesPc().collectAsState()
         val picked by prefs.sharperPagesModel().collectAsState()
-        val model = eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.modelName(picked).let { if (it == "nomos" && pc.isBlank()) "best" else it }
+        val model = eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.modelName(picked)
         GlassValueRow(
             stringResource(MR.strings.glass_reader_sharper_model),
-            buildList {
-                add(stringResource(MR.strings.glass_reader_sharper_model_best) to "best")
-                add(stringResource(MR.strings.glass_reader_sharper_model_fast) to "fast")
-                if (pc.isNotBlank()) add("NomosUni" to "nomos")
-            },
+            eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.MODELS.map { modelLabel(it) to it },
             model,
         ) { prefs.sharperPagesModel().set(it) }
         Text(
             stringResource(
                 when (model) {
-                    "fast" -> MR.strings.glass_reader_sharper_model_fast_hint
-                    "nomos" -> MR.strings.glass_reader_sharper_model_nomos_hint
+                    "waifu2x" -> MR.strings.glass_reader_sharper_model_fast_hint
+                    "mangajanai48" -> MR.strings.glass_reader_sharper_model_mangajanai_hint
+                    "illustrationjanai" -> MR.strings.glass_reader_sharper_model_illustration_hint
                     else -> MR.strings.glass_reader_sharper_model_best_hint
                 },
             ),
             color = Glass.secondary,
             fontSize = Glass.caption,
         )
+        if (pc.isBlank() && eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.pcOnly(model)) {
+            Text(stringResource(MR.strings.glass_reader_sharper_model_no_pc), color = Glass.secondary, fontSize = Glass.caption)
+        }
         onCompare?.let { GlassChip(stringResource(MR.strings.glass_compare_button), selected = false, onClick = it, leading = "eye") }
-        if (model != "nomos") GlassPrefToggle(stringResource(MR.strings.glass_reader_sharper_pages_clean), prefs.sharperPagesDenoise())
         GlassPrefValueRow(stringResource(MR.strings.glass_reader_sharper_pages_max), prefs.sharperPagesMaxSide(), listOf(800, 1000, 1200).map { stringResource(MR.strings.glass_reader_sharper_pages_px, it) to it } + (stringResource(MR.strings.glass_reader_sharper_pages_no_limit) to Int.MAX_VALUE))
         eu.kanade.tachiyomi.ui.reader.viewer.PageUpscaler.readingSize()?.let {
             Text(stringResource(MR.strings.glass_reader_sharper_pages_this, it), color = Glass.secondary, fontSize = Glass.caption)

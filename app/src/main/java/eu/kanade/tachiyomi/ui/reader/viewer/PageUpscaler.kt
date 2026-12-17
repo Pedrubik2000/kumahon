@@ -260,28 +260,22 @@ object PageUpscaler {
     /** A model of the PC helper is an [Upscaler.Model] whose asset is "pc/<the helper's model name>". */
     private val Upscaler.Model.onPc: Boolean get() = asset.startsWith("pc/")
 
-    /** The saved model choice; "mangajanai" (until 1.6.5) is now "nomos". */
-    fun modelName(saved: String): String = if (saved == "mangajanai") "nomos" else saved
+    val MODELS = listOf("cugan-clean", "mangajanai48", "illustrationjanai", "waifu2x")
 
-    private fun model() = modelFor(modelName(prefs.sharperPagesModel().get()), prefs.sharperPagesDenoise().get())
-
-    private fun modelFor(picked: String, denoise: Boolean): Upscaler.Model {
-        val fast = picked == "fast"
-        if (pc().isNotEmpty()) {
-            val name = when {
-                picked == "nomos" -> "nomos"
-                fast -> if (denoise) "waifu2x-clean" else "waifu2x"
-                else -> if (denoise) "cugan-clean" else "cugan"
-            }
-            return Upscaler.Model("pc/$name", "", "", 0, true)
-        }
-        return tabletModel(fast, denoise)
+    fun modelName(saved: String): String = when (saved) {
+        "fast", "waifu2x" -> "waifu2x"
+        "mangajanai48", "illustrationjanai" -> saved
+        else -> "cugan-clean"
     }
 
-    private fun tabletModel(fast: Boolean, denoise: Boolean): Upscaler.Model = when {
-        fast -> if (denoise) Upscaler.FAST_DENOISE else Upscaler.FAST
-        else -> if (denoise) Upscaler.CUGAN_DENOISE else Upscaler.CUGAN
-    }
+    fun pcOnly(model: String): Boolean = model == "mangajanai48" || model == "illustrationjanai"
+
+    private fun model() = modelFor(modelName(prefs.sharperPagesModel().get()))
+
+    private fun modelFor(picked: String): Upscaler.Model =
+        if (pc().isNotEmpty()) Upscaler.Model("pc/$picked", "", "", 0, true) else tabletModel(picked)
+
+    private fun tabletModel(picked: String): Upscaler.Model = if (picked == "waifu2x") Upscaler.FAST else Upscaler.CUGAN_DENOISE
 
     @Volatile
     private var pcRetryAt = 0L
@@ -296,8 +290,7 @@ object PageUpscaler {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(job.image.peek().inputStream(), null, bounds)
         if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return false
-        val picked = modelName(prefs.sharperPagesModel().get())
-        return redraw(context, job, tabletModel(picked == "fast", prefs.sharperPagesDenoise().get()))
+        return redraw(context, job, tabletModel(modelName(prefs.sharperPagesModel().get())))
     }
 
     // Its own plain client: the app's one resolves names over DoH (a home PC's name is not there) and can log headers.
@@ -560,7 +553,7 @@ object PageUpscaler {
     fun firstAsk(id: String): Boolean = synchronized(lock) { asked.add(id) }
 
     /**
-     * "Compare on this page": one page's [image] redrawn with the model [picked] ("best", "fast", "nomos"),
+     * "Compare on this page": one page's [image] redrawn with the model [picked] (one of [MODELS]),
      * whatever the live settings say and whatever the page's size. Returns the redraw when it is already in the cache;
      * else it is queued and [done] is called (worker thread) with the redraw or null, the redraw's ms and whether the PC
      * did not answer. [done] is also called at once (null) when this page cannot be redrawn at all.
@@ -571,11 +564,10 @@ object PageUpscaler {
         index: Int,
         pages: List<ReaderPage>?,
         picked: String,
-        denoise: Boolean,
         done: (Buffer?, Long, Boolean) -> Unit,
     ): Buffer? {
         val app = context.applicationContext
-        val model = modelFor(picked, denoise)
+        val model = modelFor(picked)
         var queued = false
         val ready = lookUp(app, image, model, null, index, pages, Int.MAX_VALUE, true, { queued = true }) { made, ms, silent ->
             done(if (made) lookUp(app, image, model, null, index, pages, Int.MAX_VALUE, true) else null, ms, silent)

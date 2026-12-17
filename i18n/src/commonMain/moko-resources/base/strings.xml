@@ -1537,13 +1537,12 @@
     <string name="glass_stats_goals_turn_on">Turn on goals</string>
     <string name="glass_reader_sharper_pages">Sharper pages</string>
     <string name="glass_reader_sharper_pages_hint">Redraws small, blurry pages in the background</string>
-    <string name="glass_reader_sharper_pages_clean">Also clean up the dirt</string>
     <string name="glass_reader_sharper_model">Model</string>
-    <string name="glass_reader_sharper_model_best">Best</string>
-    <string name="glass_reader_sharper_model_fast">Fast</string>
-    <string name="glass_reader_sharper_model_best_hint">Real-CUGAN: the clearest letters.</string>
-    <string name="glass_reader_sharper_model_fast_hint">waifu2x: about half the wait, softer lines.</string>
-    <string name="glass_reader_sharper_model_nomos_hint">Keeps the dot patterns and cleans JPEG blocks. As fast as Best; only with a PC.</string>
+    <string name="glass_reader_sharper_model_best_hint">Real-CUGAN with noise removal: the best all-round choice.</string>
+    <string name="glass_reader_sharper_model_fast_hint">waifu2x: about half the wait, softer lines. For comparison.</string>
+    <string name="glass_reader_sharper_model_mangajanai_hint">MangaJaNai: for clean pages. Only on the PC helper.</string>
+    <string name="glass_reader_sharper_model_illustration_hint">IllustrationJaNai: for bad scans. Only on the PC helper.</string>
+    <string name="glass_reader_sharper_model_no_pc">No PC helper is set, so pages use Real-CUGAN clean.</string>
     <string name="glass_reader_sharper_pages_max">Only pages up to this width</string>
     <string name="glass_reader_sharper_pages_px">%1$d px</string>
     <string name="glass_reader_sharper_pages_no_limit">No limit</string>
@@ -1556,7 +1555,6 @@
     <string name="glass_compare_page">Page %1$d</string>
     <string name="glass_compare_other">Other page</string>
     <string name="glass_compare_original">Original</string>
-    <string name="glass_compare_clean">Clean</string>
     <string name="glass_compare_versions">Versions</string>
     <string name="glass_compare_ready">Ready</string>
     <string name="glass_compare_ready_took">Ready · took %1$s s</string>
@@ -1569,7 +1567,7 @@
     <string name="glass_compare_close">Close</string>
     <string name="glass_compare_hint">Hold the page to see the original.</string>
     <string name="glass_compare_pc_busy">The PC is in use: its versions take a little longer now.</string>
-    <string name="glass_compare_no_pc">NomosUni needs the PC helper (set it below in Sharper pages).</string>
+    <string name="glass_compare_no_pc">MangaJaNai and IllustrationJaNai need the PC helper (set it below in Sharper pages).</string>
     <string name="glass_compare_large">This page is already large: the change may be small.</string>
     <string name="glass_compare_paused">Paused: %1$s</string>
     <string name="glass_compare_no_page">This page couldn't be read.</string>

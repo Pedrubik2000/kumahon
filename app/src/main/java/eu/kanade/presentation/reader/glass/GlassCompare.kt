@@ -70,11 +70,16 @@ import okio.Buffer
 import tachiyomi.i18n.MR
 import java.util.Locale
 
-/** The choices in the order shown. NomosUni only with a PC helper. */
-internal fun compareChoices(pc: Boolean): List<String> = listOf("original", "best", "fast") + if (pc) listOf("nomos") else emptyList()
+internal fun compareChoices(pc: Boolean): List<String> = listOf("original") + PageUpscaler.MODELS.filter { pc || !PageUpscaler.pcOnly(it) }
 
-/** The order the versions are made in: the quickest first. */
-internal fun compareMakeOrder(pc: Boolean): List<String> = listOf("fast", "best") + if (pc) listOf("nomos") else emptyList()
+internal fun compareMakeOrder(pc: Boolean): List<String> = listOf("waifu2x", "cugan-clean", "mangajanai48", "illustrationjanai").filter { pc || !PageUpscaler.pcOnly(it) }
+
+internal fun modelLabel(model: String): String = when (model) {
+    "cugan-clean" -> "Real-CUGAN clean"
+    "mangajanai48" -> "MangaJaNai"
+    "illustrationjanai" -> "IllustrationJaNai"
+    else -> model
+}
 
 /** "4.1" for 4123 ms. */
 internal fun compareSeconds(ms: Long): String = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
@@ -113,7 +118,6 @@ fun GlassCompareScreen(
     val savedModel by prefs.sharperPagesModel().collectAsState()
     val usedModel = PageUpscaler.modelName(savedModel)
     val maxSide by prefs.sharperPagesMaxSide().collectAsState()
-    var clean by remember { mutableStateOf(prefs.sharperPagesDenoise().get()) }
     var which by remember { mutableIntStateOf(0) }
     val page = pages[which]
     var shown by remember { mutableStateOf("original") }
@@ -123,8 +127,8 @@ fun GlassCompareScreen(
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var original by remember(which) { mutableStateOf<ByteArray?>(null) }
     // one set of versions per page and Clean setting; leaving it ([gen] dies) stops what is not made yet
-    val versions = remember(which, clean) { mutableStateMapOf<String, Version>() }
-    val gen = remember(which, clean) { object { @Volatile var alive = true } }
+    val versions = remember(which) { mutableStateMapOf<String, Version>() }
+    val gen = remember(which) { object { @Volatile var alive = true } }
     DisposableEffect(gen) { onDispose { gen.alive = false; PageUpscaler.cancelCompare() } }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = SystemClock.elapsedRealtime() } }
     // the PC helper works only a quarter of the time while someone uses the PC: say so (its /health knows)
@@ -145,7 +149,7 @@ fun GlassCompareScreen(
         val bytes = original ?: return
         val began = SystemClock.elapsedRealtime()
         versions[model] = Version(Phase.Making, began)
-        val ready = PageUpscaler.compare(context, Buffer().write(bytes), page.index, page.chapter.pages, model, clean) { out, ms, silent ->
+        val ready = PageUpscaler.compare(context, Buffer().write(bytes), page.index, page.chapter.pages, model) { out, ms, silent ->
             if (gen.alive) versions[model] = if (out != null) Version(Phase.Ready, ms, out.readByteArray()) else Version(if (silent) Phase.Silent else Phase.Failed)
         }
         if (ready != null && gen.alive) versions[model] = Version(Phase.Ready, 0, ready.readByteArray())
@@ -154,21 +158,14 @@ fun GlassCompareScreen(
     LaunchedEffect(original, gen) {
         if (original != null) withContext(Dispatchers.IO) { compareMakeOrder(hasPc).forEach(::start) }
     }
-    if (shown == "nomos" && !hasPc) shown = "original"
+    if (PageUpscaler.pcOnly(shown) && !hasPc) shown = "original"
 
     val originalBitmap = rememberBitmap(original)
     val versionBitmap = rememberBitmap(versions[shown]?.bytes)
     val picture = if (holding || shown == "original") originalBitmap else versionBitmap ?: originalBitmap
 
-    fun name(model: String) = when (model) {
-        "best" -> MR.strings.glass_reader_sharper_model_best
-        "fast" -> MR.strings.glass_reader_sharper_model_fast
-        "original" -> MR.strings.glass_compare_original
-        else -> null
-    }
-
     @Composable
-    fun label(model: String) = name(model)?.let { stringResource(it) } ?: "NomosUni"
+    fun label(model: String) = if (model == "original") stringResource(MR.strings.glass_compare_original) else modelLabel(model)
 
     @Composable
     fun stateLine(v: Version, model: String): String = when (v.phase) {
@@ -238,7 +235,6 @@ fun GlassCompareScreen(
                         GlassChip(stringResource(MR.strings.glass_compare_other), selected = false, onClick = { which = (which + 1) % pages.size; shown = "original"; zoom = 1f; pan = Offset.Zero })
                     }
                 }
-                GlassToggleRow(stringResource(MR.strings.glass_compare_clean), clean, { clean = it })
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     GlassCap(stringResource(MR.strings.glass_compare_versions))
                     compareChoices(hasPc).forEach { model ->
@@ -279,7 +275,6 @@ fun GlassCompareScreen(
                         stringResource(MR.strings.glass_compare_use, label(model)),
                         onClick = {
                             prefs.sharperPagesModel().set(model)
-                            prefs.sharperPagesDenoise().set(clean)
                             prefs.sharperPages().set(true)
                             onUsed()
                         },

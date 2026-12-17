@@ -137,7 +137,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val ocr = remember(pages) { kit?.let { k -> PageOcr(FileOcrStorage(ocrFileOf(volume)!!), pages::bytes, { lensBlocks(k.http, it) }, scope) } }
         val host = remember(pages) { kit?.let { k -> LookupHost(k.dict, k.cards, scope, series, label, { runCatching { k.dict.entries().any { !it.missing && it.enabled } }.getOrDefault(true) }, onDictionaries, pages::bytes, k.pictures) } }
         val link = remember(pages) { pace?.link(series, label) }
-        val sharpen = remember(readerPrefs) { readerPrefs?.let { PcSharpen(it.sharperDir) } }
+        val sharpen = remember(readerPrefs) { readerPrefs?.let { p -> PcSharpen(p.sharperDir, model = { p.sharperModel }) } }
         val recorder = remember(pages) { readingLog?.open(series, label) }
         val chars: (Int) -> Int = { i -> ocr?.blocks?.get(i)?.sumOf { b -> b.lines.sumOf { it.length } } ?: 0 }
         DisposableEffect(recorder) { onDispose { recorder?.close(chars) } }

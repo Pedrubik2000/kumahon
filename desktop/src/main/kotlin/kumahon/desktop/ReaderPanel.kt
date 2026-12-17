@@ -42,7 +42,10 @@ fun ReaderPanel(prefs: ReaderPrefs, modifier: Modifier = Modifier, sharpenFailin
         Btn("Reset light", enabled = prefs.brightness < 100 || prefs.grey || prefs.invert) { prefs.light(100, grey = false, invert = false) }
         Caps("Page", Modifier.padding(top = 8.dp))
         SwitchRow("Sharper pages", prefs.sharper) { prefs.sharper(it) }
-        if (prefs.sharper) Text(if (sharpenFailing) "The sharpen server on this PC does not answer (port 8805)." else "Small pages are redrawn at twice their size by kumahon-sharpen on this PC.", color = Look.quiet, fontSize = 13.sp)
+        if (prefs.sharper) {
+            SHARPER_MODELS.forEach { (m, label) -> Opt(label, prefs.sharperModel == m) { prefs.useModel(m) } }
+            Text(if (sharpenFailing) "The sharpen server on this PC does not answer (port 8805), or does not have this model." else "Small pages are redrawn at twice their size by kumahon-sharpen on this PC.", color = Look.quiet, fontSize = 13.sp)
+        }
         Caps("Scroll view", Modifier.padding(top = 8.dp))
         SwitchRow("Fit width", prefs.fitWidth) { prefs.fitWidth(it) }
     }

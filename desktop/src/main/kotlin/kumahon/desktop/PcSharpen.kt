@@ -12,6 +12,14 @@ import java.security.MessageDigest
 import java.time.Duration
 
 const val SHARPEN_HOST = "127.0.0.1:8805"
+val SHARPER_MODELS = listOf(
+    "cugan-clean" to "Real-CUGAN clean",
+    "mangajanai48" to "MangaJaNai",
+    "illustrationjanai" to "IllustrationJaNai",
+    "waifu2x" to "waifu2x",
+)
+
+fun sharperModel(saved: String?): String = saved?.takeIf { s -> SHARPER_MODELS.any { it.first == s } } ?: "cugan-clean"
 private const val KEEP_FILES = 400
 private const val RETRY_MS = 60_000L
 
@@ -25,8 +33,8 @@ private val sharpenClient by lazy {
     HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()
 }
 
-fun sharpenOnThisPc(page: ByteArray): ByteArray {
-    val req = HttpRequest.newBuilder(URI("http://$SHARPEN_HOST/sharpen?model=cugan-clean"))
+fun sharpenOnThisPc(page: ByteArray, model: String): ByteArray {
+    val req = HttpRequest.newBuilder(URI("http://$SHARPEN_HOST/sharpen?model=${sharperModel(model)}"))
         .timeout(Duration.ofMinutes(3))
         .POST(HttpRequest.BodyPublishers.ofByteArray(page))
         .build()
@@ -35,7 +43,7 @@ fun sharpenOnThisPc(page: ByteArray): ByteArray {
     return r.body()
 }
 
-class PcSharpen(private val dir: File, private val send: (ByteArray) -> ByteArray = ::sharpenOnThisPc, private val now: () -> Long = System::currentTimeMillis) {
+class PcSharpen(private val dir: File, private val send: (ByteArray, String) -> ByteArray = ::sharpenOnThisPc, private val now: () -> Long = System::currentTimeMillis, private val model: () -> String = { "cugan-clean" }) {
     var ready by mutableStateOf(0)
         private set
     var failing by mutableStateOf(false)
@@ -46,16 +54,18 @@ class PcSharpen(private val dir: File, private val send: (ByteArray) -> ByteArra
         dir.listFiles { f -> f.name.endsWith(".jpg") }?.sortedByDescending { it.lastModified() }?.drop(KEEP_FILES)?.forEach { it.delete() }
     }
 
-    private fun file(raw: ByteArray) = File(dir, MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } + ".jpg")
+    private fun file(raw: ByteArray, m: String = sharperModel(model())) =
+        File(dir, MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } + (if (m == "cugan-clean") "" else "-$m") + ".jpg")
 
     fun copy(raw: ByteArray): ByteArray? = file(raw).takeIf { it.length() > 0 }?.readBytes()
 
     fun make(raw: ByteArray): Boolean {
-        val f = file(raw)
+        val m = sharperModel(model())
+        val f = file(raw, m)
         if (f.length() > 0 || now() < retryAt) return false
         val (w, h) = imageSize(raw) ?: return false
         if (!sharperWorth(w, h)) return false
-        val out = runCatching { send(raw) }.onFailure {
+        val out = runCatching { send(raw, m) }.onFailure {
             System.err.println("sharpen: $it")
             failing = true
             retryAt = now() + RETRY_MS
