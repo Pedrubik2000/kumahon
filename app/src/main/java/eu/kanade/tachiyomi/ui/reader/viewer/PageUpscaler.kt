@@ -290,6 +290,7 @@ object PageUpscaler {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(job.image.peek().inputStream(), null, bounds)
         if (!shouldUpscale(bounds.outWidth, bounds.outHeight, prefs.sharperPagesMaxSide().get())) return false
+        if (warm(context) != null) return false
         return redraw(context, job, tabletModel(modelName(prefs.sharperPagesModel().get())))
     }
 
@@ -459,9 +460,13 @@ object PageUpscaler {
      * Redrawing heats a tablet (Tab S7+: thermal status 2 after a minute of large pages), so nothing is redrawn
      * unless the app is in front and the device is cool; the pages are asked for again when they are next loaded.
      */
-    private fun mayWork(context: Context): String? {
+    private fun mayWork(context: Context, here: Boolean): String? {
         val state = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
         if (state.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return "the app is not in front"
+        return if (here) warm(context) else null
+    }
+
+    private fun warm(context: Context): String? {
         val power = context.getSystemService(PowerManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
             return "the device is warm (thermal status ${power.currentThermalStatus})"
@@ -504,7 +509,7 @@ object PageUpscaler {
         val job = synchronized(lock) {
             working = null
             while (waiting.isEmpty()) lock.wait()
-            val why = mayWork(context)
+            val why = mayWork(context, here = pc().isEmpty())
             if (why != null) {
                 // Pages a page view waits for are kept (that view will not ask again); pages prepared ahead go.
                 waiting.removeAll { it.onReady.isEmpty() && !it.keep }
@@ -536,7 +541,7 @@ object PageUpscaler {
         // and its pages are not marked failed: they are asked for again when they are next loaded.
         if (!made && job.model.onPc) Thread.sleep(5_000)
         // A page that failed while the app was leaving the front or the device got warm gets another try later.
-        val forGood = !made && !job.model.onPc && mayWork(context) == null
+        val forGood = !made && !job.model.onPc && mayWork(context, here = true) == null
         val waitingViews = synchronized(lock) {
             working = null
             if (forGood) failed += job.key
