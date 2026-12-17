@@ -92,6 +92,8 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     }
 }
 
+fun firstWindowSize(workWidth: Int, workHeight: Int): DpSize = DpSize(minOf(1280, workWidth).dp, minOf(800, workHeight).dp)
+
 fun main() {
     Thread.setDefaultUncaughtExceptionHandler { t, e ->
         System.err.println("uncaught in ${t.name}: ${e.javaClass.name} ${e.message} frames=${e.stackTrace.size} cause=${e.cause}")
@@ -124,7 +126,7 @@ fun main() {
             review.load()
             sync.now()
         }
-        val win = rememberWindowState(size = DpSize(1280.dp, 800.dp))
+        val win = rememberWindowState(position = androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center), size = remember { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.let { firstWindowSize(it.width, it.height) } })
         Window(
             onCloseRequest = {
                 if (closing) return@Window

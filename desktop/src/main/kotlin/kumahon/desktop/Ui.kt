@@ -175,7 +175,7 @@ fun ReviewScreen(m: ReviewModel) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            m.note?.let { Text(it, color = K.secondary) }
+            m.note?.let { Text(it, Modifier.weight(1f, fill = false), color = K.secondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             if (m.card != null && !m.offline && m.sentenceAudio != null) Btn("Sentence   S") { m.playSentence() }
             if (m.card != null && !m.offline && m.shown) Btn("Word   W") { m.playWord() }
             if (m.canUndo && !m.offline) Btn("Undo   Z") { m.undo() }

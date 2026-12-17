@@ -54,6 +54,12 @@ class LogicTest {
         }
     }
 
+    @Test fun firstWindowFitsTheWorkArea() {
+        assertEquals(androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(1280f), androidx.compose.ui.unit.Dp(800f)), firstWindowSize(2560, 1400))
+        assertEquals(androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(1280f), androidx.compose.ui.unit.Dp(752f)), firstWindowSize(1280, 752))
+        assertEquals(androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(1024f), androidx.compose.ui.unit.Dp(728f)), firstWindowSize(1024, 728))
+    }
+
     @Test fun undoTakesBackThisDevicesLastAnswer(@TempDir dir: File): Unit = runBlocking {
         val one = """{"id":1,"key":"k1","word":"約束","due":5,"fields":"{\"Sentence Audio\":\"[audio:s1.ogg]\"}"}"""
         val queue = """{"cards":[$one,{"id":2,"key":"k2","word":"実行","due":5}]}"""
