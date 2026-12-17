@@ -11,6 +11,10 @@
             android:name="eu.kanade.tachiyomi.ui.dictionary.DictAbDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <receiver
+            android:name="mihon.feature.stats.sync.SessionsDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 
 </manifest>

@@ -128,6 +128,9 @@ import tachiyomi.domain.immersion.repository.ImmersionAnkiRepository
 import tachiyomi.domain.immersion.repository.ImmersionGoalRepository
 import tachiyomi.domain.immersion.repository.ImmersionIndexRepository
 import tachiyomi.domain.immersion.repository.ImmersionLegacyImportRepository
+import tachiyomi.domain.immersion.repository.ImmersionPeerSessionRepository
+import tachiyomi.domain.immersion.repository.OwnReadingSession
+import tachiyomi.domain.immersion.repository.PeerReadingSession
 import tachiyomi.domain.immersion.repository.ImmersionMaintenanceRepository
 import tachiyomi.domain.immersion.repository.ImmersionRecorderRepository
 import tachiyomi.domain.immersion.repository.ImmersionStatsRepository
@@ -158,7 +161,8 @@ class SqlDelightImmersionRepository(
     ImmersionMaintenanceRepository,
     ImmersionGoalRepository,
     ImmersionAnkiRepository,
-    ImmersionLegacyImportRepository {
+    ImmersionLegacyImportRepository,
+    ImmersionPeerSessionRepository {
 
     private val ankiSummaryCache =
         object : LinkedHashMap<AnkiSummaryCacheKey, AnalyticsAnkiSummary>(
@@ -4121,6 +4125,143 @@ class SqlDelightImmersionRepository(
                 immersionQueries.selectImmersionCharacterCodePointsForSources(ids).executeAsList()
             }
 
+    override suspend fun ownMangaSessions(): List<OwnReadingSession> =
+        handler.awaitList {
+            immersionQueries.selectImmersionOwnMangaSessions {
+                    id, startedAt, endedAt, activeMs, characters, pages, title, libraryId, chapterId ->
+                OwnReadingSession(
+                    id = id,
+                    startedAt = startedAt,
+                    endedAt = endedAt ?: (startedAt + activeMs),
+                    activeMs = activeMs,
+                    characters = characters,
+                    pages = pages,
+                    title = title,
+                    libraryId = libraryId,
+                    chapterId = chapterId,
+                )
+            }
+        }
+
+    override suspend fun importPeerSession(title: ImmersionTitle, session: PeerReadingSession): Boolean {
+        require(session.endedAt >= session.startedAt) { "Peer session end cannot precede its start" }
+        val origin = PEER_SESSION_ORIGIN + session.key
+        val id = SessionId(peerUuid("session", origin, session.endedAt, session.activeMs, session.characters, session.pages))
+        val zone = ZoneId.systemDefault()
+        val offset = zone.rules.getOffset(Instant.ofEpochMilli(session.startedAt)).totalSeconds
+        val now = System.currentTimeMillis()
+        val replaced = mutableListOf<SessionId>()
+        val applied = handler.await(inTransaction = true) {
+            val had = immersionQueries.selectImmersionSessionsBySyncOrigin(origin).executeAsList()
+            if (had.any { it.id == id.value }) return@await false
+            val longer = had.all {
+                val end = it.ended_at ?: 0
+                session.endedAt > end ||
+                    (session.endedAt == end && (session.activeMs > it.active_duration_ms || session.characters > it.gross_characters))
+            }
+            if (!longer) return@await false
+            val excluded = captureExclusionTitleIds(title.id.value).any { candidate ->
+                immersionQueries.isImmersionIndexEntityExcluded(
+                    entityType = IMMERSION_TITLE_EXCLUSION_TYPE,
+                    entityId = candidate,
+                    scopeKeys = listOf(IMMERSION_CAPTURE_EXCLUSION_SCOPE),
+                ).executeAsOne() > 0
+            }
+            if (excluded) return@await false
+            had.forEach {
+                if (deleteSessionInDatabase(SessionId(it.id), now)) replaced += SessionId(it.id)
+            }
+            val titleId = resolveImmersionTitleId(title.id.value)
+            if (immersionQueries.selectImmersionTitleById(titleId).executeAsOneOrNull() == null) {
+                upsertTitleInDatabase(title)
+            }
+            createSessionInDatabase(
+                session = ImmersionSessionStart(
+                    id = id,
+                    deviceId = session.device.ifBlank { PEER_SESSION_ORIGIN },
+                    titleId = TitleId(titleId),
+                    mediaKind = title.mediaKind,
+                    languageTag = title.languageTag,
+                    profileId = title.profileId,
+                    startedAtEpochMillis = session.startedAt,
+                    startZoneId = zone.id,
+                    startOffsetSeconds = offset,
+                    captureVersion = ImmersionStatsVersions.CAPTURE,
+                    schemaVersion = ImmersionStatsVersions.SCHEMA,
+                    syncOrigin = origin,
+                ),
+                originTitleId = title.id,
+            )
+            appendSessionEventInDatabase(
+                SessionEvent(
+                    id = EventId(peerUuid("event", id.value, 1)),
+                    sessionId = id,
+                    sequence = 1,
+                    occurredAtEpochMillis = session.startedAt,
+                    timezoneOffsetSeconds = offset,
+                    type = EventType.SESSION_STARTED,
+                ),
+            )
+            val parts = session.pages.coerceIn(1, MAX_PEER_SESSION_PAGES)
+            val activeMs = session.activeMs.coerceIn(0, MAX_RECORDED_IMMERSION_EVENT_ACTIVE_DURATION_MILLIS)
+            val span = session.endedAt - session.startedAt
+            for (part in 0 until parts) {
+                val at = session.startedAt + span * (part + 1) / parts
+                val characters = share(session.characters, part, parts)
+                val locator = "peer:${id.value}:$part"
+                appendExposureInDatabase(
+                    ExposureEvent(
+                        id = EventId(peerUuid("event", id.value, part + 2)),
+                        sessionId = id,
+                        sequence = part + 2L,
+                        occurredAtEpochMillis = at,
+                        timezoneOffsetSeconds = offset,
+                        source = ImmersionSourceUnit(
+                            id = SourceUnitId(peerUuid("source", locator)),
+                            titleId = title.id,
+                            sourceKind = SourceKind.MANGA_PAGE,
+                            canonicalLocator = locator,
+                            normalizedTextHash = locator,
+                            chapterOrSectionId = session.volume.ifBlank { null },
+                            pageOrCueIndex = part.toLong(),
+                            firstExposedAtEpochMillis = at,
+                            lastExposedAtEpochMillis = at,
+                            characterCounts = CharacterVolume(
+                                NonNegativeCounter(characters),
+                                NonNegativeCounter(characters),
+                            ),
+                        ),
+                        activeDuration = MillisecondDuration(share(activeMs, part, parts)),
+                        grossCharacters = NonNegativeCounter(characters),
+                        uniqueSourceCharacters = NonNegativeCounter(characters),
+                        netCharacters = NetCharacterProgress.ZERO,
+                        exposurePolicy = PEER_EXPOSURE_POLICY,
+                    ),
+                )
+            }
+            immersionQueries.finalizeImmersionSession(
+                status = SessionStatus.COMPLETED.name,
+                endedAt = session.endedAt,
+                elapsedDurationMs = span,
+                lastHeartbeatAt = session.endedAt,
+                id = id.value,
+            )
+            checkExactlyOneChange("finalizing peer session ${id.value}")
+            markRollupDirty(session.startedAt, offset, titleId, "PEER_SESSION")
+            markRollupDirty(session.endedAt, offset, titleId, "PEER_SESSION")
+            immersionQueries.incrementImmersionRevision(now)
+            true
+        }
+        replaced.forEach(onSessionDeleted)
+        return applied
+    }
+
+    private fun share(total: Long, part: Int, parts: Int): Long =
+        total * (part + 1) / parts - total * part / parts
+
+    private fun peerUuid(vararg parts: Any): String =
+        UUID.nameUUIDFromBytes(parts.joinToString("\u0000", prefix = "kumahub\u0000").toByteArray(Charsets.UTF_8)).toString()
+
     private fun Database.upsertTitleInDatabase(title: ImmersionTitle): PersistenceResult {
         val existing = immersionQueries.selectImmersionTitleById(title.id.value).executeAsOneOrNull()
         if (
@@ -5672,6 +5813,9 @@ private const val IMMERSION_CAPTURE_EXCLUSION_SCOPE = "capture"
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val MAX_ZONE_OFFSET_MILLIS = 18L * 60L * 60L * 1_000L
 private const val UTF8 = "UTF-8"
+private const val PEER_SESSION_ORIGIN = "kumahub:"
+private const val PEER_EXPOSURE_POLICY = "kumahub-session-v1"
+private const val MAX_PEER_SESSION_PAGES = 400
 private const val MIN_TIMEZONE_OFFSET_SECONDS = -18 * 60 * 60
 private const val MAX_TIMEZONE_OFFSET_SECONDS = 18 * 60 * 60
 private const val COMPLETION_UNIT_METADATA_VERSION = 2L

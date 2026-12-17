@@ -4646,3 +4646,36 @@ deleteImmersionAnkiSnapshots:
 DELETE FROM immersion_anki_snapshot
 WHERE profile_id = :profileId;
 
+
+selectImmersionOwnMangaSessions:
+SELECT
+    session.id,
+    session.started_at,
+    session.ended_at,
+    session.active_duration_ms,
+    session.gross_characters,
+    session.source_unit_count,
+    coalesce(override.display_title, title.display_title) AS display_title,
+    title.library_id,
+    (
+        SELECT source.chapter_or_section_id
+        FROM immersion_source_exposure AS exposure
+        JOIN immersion_event AS event ON event.id = exposure.event_id
+        JOIN immersion_source_unit AS source ON source.id = exposure.source_unit_id
+        WHERE exposure.session_id = session.id
+        ORDER BY event.sequence DESC
+        LIMIT 1
+    ) AS chapter_id
+FROM immersion_session AS session
+JOIN immersion_title AS title ON title.id = session.title_id
+LEFT JOIN immersion_title_override AS override ON override.title_id = title.id
+WHERE session.media_kind = 'MANGA'
+    AND session.status IN ('COMPLETED', 'ABANDONED')
+    AND (session.sync_origin IS NULL OR session.sync_origin LIKE 'legacy:%')
+    AND (session.active_duration_ms > 0 OR session.gross_characters > 0)
+ORDER BY session.started_at, session.id;
+
+selectImmersionSessionsBySyncOrigin:
+SELECT id, ended_at, active_duration_ms, gross_characters, source_unit_count
+FROM immersion_session
+WHERE sync_origin = :syncOrigin;

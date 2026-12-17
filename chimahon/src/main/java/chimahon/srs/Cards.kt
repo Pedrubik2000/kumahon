@@ -3,6 +3,7 @@ package chimahon.srs
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.WordKey
+import kumahub.stats.ReadingSessions
 
 import kumahub.srs.Fsrs6
 
@@ -36,10 +37,14 @@ object Cards {
     fun peer(context: Context): PeerSync = peer ?: context.applicationContext.let { app ->
         // app = KUMAHON (the default); the trailing lambda is `log`
         PeerSync(AndroidPeerPrefs(app), { store(app) }, Build.MODEL.orEmpty(), log = { Log.i("kumahon", it) },
-            body = { req -> runCatching { settingsOut?.invoke(req) }.onFailure { Log.w("kumahon", "settings out: $it") } },
+            body = { req ->
+                runCatching { settingsOut?.invoke(req) }.onFailure { Log.w("kumahon", "settings out: $it") }
+                sessionsOf(req.optString("device"))?.let { (device, own) -> ReadingSessions.addTo(req, device, own) }
+            },
             answered = {
                 received(app).take(it, peer?.deviceName().orEmpty())
                 runCatching { settingsIn?.invoke(it) }.onFailure { e -> Log.w("kumahon", "settings in: $e") }
+                sessionsIn?.let { take -> runCatching { take(ReadingSessions.others(it, peer?.deviceName().orEmpty())) }.onFailure { e -> Log.w("kumahon", "sessions in: $e") } }
             }).also {
             it.places = {
                 val t0 = android.os.SystemClock.elapsedRealtime()
@@ -52,6 +57,21 @@ object Cards {
 
     @Volatile var settingsOut: ((JSONObject) -> Unit)? = null
     @Volatile var settingsIn: ((JSONObject) -> Unit)? = null
+
+    @Volatile var sessionsOut: ((String) -> List<ReadingSessions.Session>)? = null
+    @Volatile var sessionsIn: ((List<ReadingSessions.Session>) -> Unit)? = null
+
+    @Volatile private var lastSessions: Pair<String, List<ReadingSessions.Session>>? = null
+
+    private fun sessionsOf(device: String): Pair<String, List<ReadingSessions.Session>>? {
+        val out = sessionsOut ?: return null
+        if (device.isBlank()) return null
+        return runCatching { device to out(device) }
+            .onSuccess { Log.i("kumahon", "sessions out: ${it.second.size}") }
+            .onFailure { Log.w("kumahon", "sessions out: $it") }
+            .getOrNull()?.also { lastSessions = it }
+            ?: lastSessions?.takeIf { it.first == device }
+    }
 
     /** The manga history rows for the hub's `read` places; set by the app (the database lives there). Blocking: called on the sync thread. */
     @Volatile var mangaRows: (() -> List<Places.ReadRow>)? = null

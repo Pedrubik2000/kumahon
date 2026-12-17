@@ -19,6 +19,7 @@ import tachiyomi.domain.immersion.repository.ImmersionGoalRepository
 import tachiyomi.domain.immersion.repository.ImmersionIndexRepository
 import tachiyomi.domain.immersion.repository.ImmersionLegacyImportRepository
 import tachiyomi.domain.immersion.repository.ImmersionMaintenanceRepository
+import tachiyomi.domain.immersion.repository.ImmersionPeerSessionRepository
 import tachiyomi.domain.immersion.repository.ImmersionRecorderRepository
 import tachiyomi.domain.immersion.repository.ImmersionStatsRepository
 import tachiyomi.domain.immersion.repository.NoOpImmersionRecorderRepository
@@ -76,6 +77,7 @@ class KMKDomainModule : InjektModule {
         }
         addSingletonFactory<ImmersionIndexRepository> { get<SqlDelightImmersionRepository>() }
         addSingletonFactory<ImmersionLegacyImportRepository> { get<SqlDelightImmersionRepository>() }
+        addSingletonFactory<ImmersionPeerSessionRepository> { get<SqlDelightImmersionRepository>() }
         addSingletonFactory<ImmersionStatsRepository> { get<SqlDelightImmersionRepository>() }
         addSingletonFactory<ImmersionAnalyticsRepository> { get<SqlDelightImmersionRepository>() }
         addSingletonFactory<ImmersionMaintenanceRepository> { get<SqlDelightImmersionRepository>() }
