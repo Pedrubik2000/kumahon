@@ -69,7 +69,7 @@ compose.desktop {
             packageName = "kumahon"
             packageVersion = "1.0.12"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
-            modules("java.instrument", "java.sql", "jdk.httpserver", "jdk.unsupported")
+            modules("java.instrument", "java.net.http", "java.sql", "jdk.httpserver", "jdk.unsupported")
             windows {
                 menu = true
                 menuGroup = "kumahon"
