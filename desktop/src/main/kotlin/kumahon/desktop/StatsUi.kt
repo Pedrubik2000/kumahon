@@ -41,7 +41,7 @@ private val WHEN = DateTimeFormatter.ofPattern("EEE d MMM, H:mm")
 fun StatsScreen(log: ReadingLog, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), initialPart: StatsPart = StatsPart.OVERVIEW) {
     var part by remember { mutableStateOf(initialPart) }
     var range by remember { mutableStateOf(StatsRange.MONTH) }
-    val all = remember(log) { log.sessions() }
+    val all = remember(log) { log.everything() }
     val s = summarize(all, range, today, zone)
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
