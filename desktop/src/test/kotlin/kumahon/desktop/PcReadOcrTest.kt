@@ -191,8 +191,8 @@ class PcReadOcrTest {
         assertEquals("lens1", ocr.blocks[1]!!.single().lines.single())
         up = true
         ocr.fill(listOf(1))
-        withTimeout(5000) { while (ocr.rereadFailing.value) delay(20) }
-        assertEquals("hayai", ocr.blocks[1]!!.single().lines.single())
+        withTimeout(5000) { while (ocr.blocks[1]?.single()?.lines?.single() != "hayai") delay(20) }
+        assertFalse(ocr.rereadFailing.value)
     }
 
     @Test

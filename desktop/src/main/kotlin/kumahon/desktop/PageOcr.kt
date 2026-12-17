@@ -203,8 +203,8 @@ class PageOcr(
                         throw e
                     } catch (e: Exception) {
                         System.err.println("hayai: page $p: $e")
-                        rereadFailing.value = true
                         todo.filter { it >= p }.forEach { tried.remove(it) }
+                        rereadFailing.value = true
                         break
                     }
                     rereadFailing.value = false
