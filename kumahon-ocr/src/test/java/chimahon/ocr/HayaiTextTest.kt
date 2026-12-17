@@ -27,6 +27,25 @@ class HayaiTextTest {
     }
 
     @Test
+    fun `columns follow the matching characters, not the old lengths`() {
+        block("熱帯魚の", "餌に…").withHayaiText("熱帯魚の餌に・・・").lines shouldBe listOf("熱帯魚の", "餌に…")
+        block("熱帯魚の", "餌に…").withHayaiText("熱帯魚の餌に...").lines shouldBe listOf("熱帯魚の", "餌に…")
+        block("熟帯魚の", "餌に").withHayaiText("熱帯魚の餌に…").lines shouldBe listOf("熱帯魚の", "餌に…")
+        block("ご自宅で", "育てるんです", "か?").withHayaiText("ご自宅で育てるんですか？").lines shouldBe listOf("ご自宅で", "育てるんです", "か？")
+    }
+
+    @Test
+    fun `an old Hayai page is dropped so it is read again`() {
+        var saved = """{"pages":{"1":{"blocks":[],"language":"ja","engine":"hayai"},"2":{"blocks":[],"language":"ja","engine":"hayai2"},"3":{"blocks":[],"language":"ja"}}}"""
+        val storage = object : OcrFileStorage {
+            override fun read() = saved
+            override fun write(text: String): Boolean { saved = text; return true }
+            override fun delete() {}
+        }
+        OcrFile(storage, kotlinx.serialization.json.Json { ignoreUnknownKeys = true }).load()!!.pages.keys shouldBe setOf(2, 3)
+    }
+
+    @Test
     fun `fewer characters than lines leaves the last lines empty`() {
         block("あ", "い", "う").withHayaiText("え!").lines shouldBe listOf("え", "!", "")
     }

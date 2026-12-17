@@ -80,6 +80,7 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
     GlassPrefToggle(stringResource(MR.strings.pref_show_ocr_outlines), prefs.ocrOutlineVisible())
     GlassPrefToggle(stringResource(MR.strings.glass_hayai_text), prefs.hayaiText(), stringResource(MR.strings.glass_hayai_text_hint))
     val hayaiOn by prefs.hayaiText().collectAsState()
+    GlassHayaiPage(hayaiOn)
     if (hayaiOn) GlassHayaiModel(prefs)
     GlassPrefToggle(stringResource(MR.strings.pref_ocr_outline_word_colour), prefs.ocrOutlineByWordColour(), stringResource(MR.strings.pref_ocr_outline_word_colour_hint))
     val byColour by prefs.ocrOutlineByWordColour().collectAsState()
@@ -112,6 +113,23 @@ internal fun GlassPageSection(screenModel: ReaderSettingsScreenModel) {
         GlassPrefToggle(stringResource(MR.strings.pref_landscape_zoom), prefs.landscapeZoom())
     }
     GlassPrefToggle(stringResource(MR.strings.pref_navigate_pan), prefs.navigateToPan())
+}
+
+@Composable
+private fun GlassHayaiPage(on: Boolean) {
+    val hayai = remember { uy.kohesive.injekt.Injekt.get<eu.kanade.tachiyomi.data.ocr.HayaiText>() }
+    val page by hayai.page.collectAsState()
+    val line = if (!on) {
+        MR.strings.glass_hayai_page_off
+    } else {
+        when (page) {
+            eu.kanade.tachiyomi.data.ocr.HayaiText.PageState.PC -> MR.strings.glass_hayai_page_pc
+            eu.kanade.tachiyomi.data.ocr.HayaiText.PageState.TABLET -> MR.strings.glass_hayai_page_tablet
+            eu.kanade.tachiyomi.data.ocr.HayaiText.PageState.DONE -> MR.strings.glass_hayai_page_done
+            eu.kanade.tachiyomi.data.ocr.HayaiText.PageState.WAITING -> MR.strings.glass_hayai_page_waiting
+        }
+    }
+    Text(stringResource(line), color = Glass.secondary, fontSize = Glass.caption)
 }
 
 @Composable

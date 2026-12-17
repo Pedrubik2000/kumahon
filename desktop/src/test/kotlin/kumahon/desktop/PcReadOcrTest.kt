@@ -170,7 +170,7 @@ class PcReadOcrTest {
         withTimeout(5000) { while (ocr.blocks[2]?.single()?.lines?.single() != "hayai2") delay(20) }
         assertEquals("hayai1", ocr.blocks[1]!!.single().lines.single())
         val data = OcrFile(mem, Json { ignoreUnknownKeys = true }).load()!!
-        assertEquals("hayai", data.pages[2]!!.engine)
+        assertEquals("hayai2", data.pages[2]!!.engine)
         val again = PageOcr(mem, { byteArrayOf(it.toByte()) }, { listOf(blockOf("x")) }, bg,
             reread = { _, blocks -> rereads++; blocks.map { "again" } })
         again.load()

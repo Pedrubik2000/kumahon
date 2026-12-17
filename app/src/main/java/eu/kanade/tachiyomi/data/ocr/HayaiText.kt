@@ -38,6 +38,10 @@ class HayaiText(
         data object Ready : Model
     }
 
+    enum class PageState { WAITING, PC, TABLET, DONE }
+
+    val page = MutableStateFlow(PageState.WAITING)
+
     private val appContext = context.applicationContext
     private val dir = File(appContext.filesDir, HayaiOcrEngine.MODEL_DIR)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

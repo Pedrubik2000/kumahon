@@ -29,7 +29,9 @@ class OcrFile(
         }
         if (text.isNullOrBlank()) return EMPTY
         return try {
-            json.decodeFromString<OcrFileData>(text)
+            json.decodeFromString<OcrFileData>(text).let { data ->
+                data.copy(pages = data.pages.filterValues { it.engine != OLD_HAYAI_ENGINE })
+            }
         } catch (e: Exception) {
             null
         }

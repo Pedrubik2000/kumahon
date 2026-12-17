@@ -13,9 +13,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.min
 
-const val HAYAI_ENGINE = "hayai"
+const val HAYAI_ENGINE = "hayai2"
+const val OLD_HAYAI_ENGINE = "hayai"
+
+private val dotRuns = Regex("\\.\\.\\.|・・・|･･･|．．．")
+
+fun normaliseHayai(text: String): String = text.replace("\r", "").replace("\n", "").trim().replace(dotRuns, "…")
 
 fun hayaiCropRect(block: OcrTextBlock, width: Int, height: Int): IntArray? {
     val bw = block.xmax - block.xmin
@@ -31,26 +35,54 @@ fun hayaiCropRect(block: OcrTextBlock, width: Int, height: Int): IntArray? {
 }
 
 fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
-    val joined = text.replace("\r", "").replace("\n", "").trim()
+    val joined = normaliseHayai(text)
     if (joined.isEmpty() || lines.isEmpty()) return this
     if (lines.size == 1) return copy(lines = listOf(joined))
-    val flat = joined.codePoints().toArray()
-    val weights = lines.map { it.length.coerceAtLeast(1) }
-    val total = weights.sum()
-    val n = flat.size
+    val hayai = joined.codePoints().toArray()
+    val lens = lines.joinToString("").codePoints().toArray()
+    val at = alignLensToHayai(lens, hayai)
     val out = ArrayList<String>(lines.size)
+    var lensEnd = 0
     var cursor = 0
-    var cumulative = 0
     for (i in lines.indices) {
-        cumulative += weights[i]
-        val linesAfter = lines.lastIndex - i
-        val share = if (i == lines.lastIndex) n else Math.round(n.toDouble() * cumulative / total).toInt()
-        val upper = if (n - cursor > linesAfter) n - linesAfter else min(cursor + 1, n)
-        val end = share.coerceAtLeast(min(cursor + 1, n)).coerceAtMost(upper)
-        out += String(flat, cursor, end - cursor)
+        lensEnd += lines[i].codePointCount(0, lines[i].length)
+        val end = if (i == lines.lastIndex) hayai.size else at[lensEnd].coerceAtLeast(cursor)
+        out += String(hayai, cursor, end - cursor)
         cursor = end
     }
     return copy(lines = out)
+}
+
+private fun alignLensToHayai(lens: IntArray, hayai: IntArray): IntArray {
+    val n = lens.size
+    val m = hayai.size
+    val cost = Array(n + 1) { IntArray(m + 1) }
+    for (i in n downTo 0) {
+        for (j in m downTo 0) {
+            cost[i][j] = when {
+                i == n -> m - j
+                j == m -> n - i
+                else -> minOf(
+                    cost[i + 1][j + 1] + if (lens[i] == hayai[j]) 0 else 1,
+                    cost[i + 1][j] + 1,
+                    cost[i][j + 1] + 1,
+                )
+            }
+        }
+    }
+    val at = IntArray(n + 1)
+    var i = 0
+    var j = 0
+    while (i < n) {
+        val diagonal = if (j < m) cost[i + 1][j + 1] + if (lens[i] == hayai[j]) 0 else 1 else Int.MAX_VALUE
+        when (cost[i][j]) {
+            diagonal -> { i++; j++ }
+            cost[i + 1][j] + 1 -> i++
+            else -> j++
+        }
+        at[i] = j
+    }
+    return at
 }
 
 fun withHayaiTexts(blocks: List<OcrTextBlock>, texts: List<String>): List<OcrTextBlock> =
