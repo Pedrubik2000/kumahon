@@ -170,17 +170,35 @@ Since 1.8 kumahon is trimmed to what it is for: the anime player, the classic sc
 
 ## 🤝 Credits
 
-- [Chimahon](https://github.com/sohilsayed/chimahon) by sohilsayed, and [Mihon](https://github.com/mihonapp/mihon) and [Komikku](https://github.com/komikku-app/komikku) under it. Questions about anything outside the tablet look belong there.
-- [Yomitan](https://github.com/yomidevs/yomitan): inspiration for language-processing workflows.
-- [owocr](https://github.com/AuroraWright/owocr): base for OCR merge and reconstruction logic.
-- [hoshidicts](https://github.com/Manhhao/hoshidicts/): native dictionary engine.
-- Word colouring: [Sudachi](https://github.com/WorksApplications/Sudachi) and SudachiDict (Apache-2.0) split Japanese into words, with a port of
-  [Jiten](https://github.com/Sirush/Jiten)'s parser (Apache-2.0) and [JL](https://github.com/rampaa/JL)'s deconjugation rules (Apache-2.0), the same as kumapie.
-- Character faces: a Kotlin port of [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary)
-  by Autumn (Bee) (MIT, see `kumahon-core/.../chardict/NOTICE.md`), with character data from [AniList](https://anilist.co).
-- Sharper pages: [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause) runs [Real-CUGAN](https://github.com/bilibili/ailab/tree/main/Real-CUGAN) (MIT) and [waifu2x](https://github.com/nagadomi/waifu2x) (MIT) models, with tiling after [realcugan-ncnn-vulkan](https://github.com/nihui/realcugan-ncnn-vulkan) (MIT). The idea of doing it inside the reader comes from [mihon_img_upscale](https://github.com/HaoweiLi97/mihon_img_upscale).
-- [Jitendex](https://jitendex.org) and the [EDRDG](https://www.edrdg.org/) (JMnedict, KANJIDIC): the dictionaries offered for download.
-- [Machita Chima (町田ちま)](https://www.youtube.com/channel/UCo7TRj3cS-f_1D9ZDmuTsjw): app name inspiration.
+kumahon is built on other people's work. Each project keeps its own licence.
+
+Code:
+
+- [Chimahon](https://github.com/sohilsayed/chimahon) by sohilsayed (GPL-3.0), the app kumahon is a fork of. Questions about anything outside the tablet look belong there.
+- [Mihon](https://github.com/mihonapp/mihon) (Apache-2.0) and [Komikku](https://github.com/komikku-app/komikku) (Apache-2.0), the apps under Chimahon.
+- [Hachidori](https://github.com/Pedrubik2000/hachidori) (GPL-3.0), the dictionary popup on the PC. It is a fork of [Yomitan](https://github.com/yomidevs/yomitan) (GPL-3.0), which also shaped the language processing on the tablet.
+- [hoshidicts](https://github.com/Manhhao/hoshidicts/) (GPL-3.0), the native dictionary engine.
+- [KumaHub](https://github.com/Pedrubik2000/KumaHub) (GPL-3.0), the cards, sync and word splitter kumahon shares with kumapie.
+- [owocr](https://github.com/AuroraWright/owocr) (GPL-3.0), the base for the OCR merge and reconstruction logic.
+- [Sudachi](https://github.com/WorksApplications/Sudachi) and SudachiDict (Apache-2.0) split Japanese into words for word colouring, with a port of [Jiten](https://github.com/Sirush/Jiten)'s parser (Apache-2.0) and [JL](https://github.com/rampaa/JL)'s deconjugation rules (Apache-2.0), the same as kumapie.
+- [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary) by Autumn (Bee) (MIT), ported to Kotlin for character faces. See `kumahon-core/.../chardict/NOTICE.md`.
+- [ncnn](https://github.com/Tencent/ncnn) (BSD-3-Clause) runs the Sharper pages models, with tiling after [realcugan-ncnn-vulkan](https://github.com/nihui/realcugan-ncnn-vulkan) (MIT). The idea of upscaling inside the reader comes from [mihon_img_upscale](https://github.com/HaoweiLi97/mihon_img_upscale).
+- The Windows app also ships JCEF and Chromium, libarchive, the Inter font, Phosphor icons and other libraries. The full list with licences is in [THIRD-PARTY.md](desktop/appResources/common/THIRD-PARTY.md).
+
+Models:
+
+- [Real-CUGAN](https://github.com/bilibili/ailab/tree/main/Real-CUGAN) (MIT), the Best model of Sharper pages.
+- [waifu2x](https://github.com/nagadomi/waifu2x) (MIT), the Fast model.
+- [2xNomosUni_span_multijpg](https://huggingface.co/Phips/2xNomosUni_span_multijpg) by Phips (CC BY 4.0), the NomosUni model. It runs only in [kumahon-sharpen](https://github.com/Pedrubik2000/kumahon-sharpen) on your own PC.
+
+Data and services:
+
+- [Jitendex](https://jitendex.org) (CC BY-SA 4.0) and the [EDRDG](https://www.edrdg.org/edrdg/licence.html) files JMnedict and KANJIDIC (CC BY-SA 4.0), the dictionaries offered for download.
+- [AniList](https://anilist.co): your list, titles, covers and character data come from its API, under its terms of use.
+- Google Lens: when OCR runs through Google Lens, page images go to Google. kumahon is not made or endorsed by Google.
+- [Real-Debrid](https://real-debrid.com): downloads, with your own account.
+
+Name: [Machita Chima (町田ちま)](https://www.youtube.com/channel/UCo7TRj3cS-f_1D9ZDmuTsjw) inspired the name of Chimahon.
 
 ### License
 
