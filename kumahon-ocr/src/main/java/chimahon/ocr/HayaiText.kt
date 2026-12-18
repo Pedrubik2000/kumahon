@@ -39,11 +39,11 @@ fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
     val block = withoutCrossLines()
     val lines = block.lines
     if (joined.isEmpty() || lines.isEmpty()) return block
-    if (lines.size == 1) return block.withHayaiLines(listOf(joined))
     val order = block.orderedLineIndices()
-    val hayai = joined.codePoints().toArray()
     val lens = order.joinToString("") { lines[it] }.codePoints().toArray()
-    val (before, after) = alignLensToHayai(lens, hayai)
+    val hayai = withoutDoubledKanji(lens, joined.codePoints().toArray())
+    if (lines.size == 1) return block.withHayaiLines(listOf(String(hayai, 0, hayai.size)))
+    val (before, after) = alignLensToHayai(lens, hayai).let { it.before to it.after }
     val out = MutableList(lines.size) { "" }
     var lensEnd = 0
     var cursor = 0
@@ -63,7 +63,21 @@ fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
 private fun OcrTextBlock.withHayaiLines(hayai: List<String>): OcrTextBlock =
     copy(lines = hayai, lensLines = (lensLines ?: lines).takeIf { it != hayai })
 
-private fun alignLensToHayai(lens: IntArray, hayai: IntArray): Pair<IntArray, IntArray> {
+private class Alignment(val before: IntArray, val after: IntArray, val lensOf: IntArray)
+
+private fun isKanji(codePoint: Int) = codePoint != '々'.code && Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN
+
+private fun withoutDoubledKanji(lens: IntArray, hayai: IntArray): IntArray {
+    if ((1 until hayai.size).none { hayai[it] == hayai[it - 1] && isKanji(hayai[it]) }) return hayai
+    val lensOf = alignLensToHayai(lens, hayai).lensOf
+    fun readOnce(j: Int) = lensOf[j] >= 0 && lens[lensOf[j]] == hayai[j]
+    return hayai.indices.filterNot { j ->
+        lensOf[j] < 0 && isKanji(hayai[j]) &&
+            ((j > 0 && hayai[j - 1] == hayai[j] && readOnce(j - 1)) || (j < hayai.lastIndex && hayai[j + 1] == hayai[j] && readOnce(j + 1)))
+    }.map { hayai[it] }.toIntArray()
+}
+
+private fun alignLensToHayai(lens: IntArray, hayai: IntArray): Alignment {
     val n = lens.size
     val m = hayai.size
     val cost = Array(n + 1) { IntArray(m + 1) }
@@ -81,19 +95,20 @@ private fun alignLensToHayai(lens: IntArray, hayai: IntArray): Pair<IntArray, In
         }
     }
     val before = IntArray(n + 1) { m }
-    val at = IntArray(n + 1)
+    val after = IntArray(n + 1)
+    val lensOf = IntArray(m) { -1 }
     var i = 0
     var j = 0
     while (i < n) {
         val diagonal = if (j < m) cost[i + 1][j + 1] + if (lens[i] == hayai[j]) 0 else 1 else Int.MAX_VALUE
         when (cost[i][j]) {
-            diagonal -> { before[i] = j; i++; j++ }
+            diagonal -> { before[i] = j; lensOf[j] = i; i++; j++ }
             cost[i + 1][j] + 1 -> { before[i] = j; i++ }
             else -> j++
         }
-        at[i] = j
+        after[i] = j
     }
-    return before to at
+    return Alignment(before, after, lensOf)
 }
 
 fun withHayaiTexts(blocks: List<OcrTextBlock>, texts: List<String>): List<OcrTextBlock> =
