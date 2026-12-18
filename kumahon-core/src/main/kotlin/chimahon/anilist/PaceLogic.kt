@@ -65,6 +65,13 @@ object PaceLogic {
 
     const val UNDO_MS = 10 * 60_000L
 
+    const val STEP_MS = 2_000L
+
+    fun holdDelay(repeats: Int): Long = if (repeats == 0) 400 else if (repeats < 8) 150 else 50
+
+    fun day(now: ZonedDateTime, at: ZonedDateTime): String =
+        at.format(DateTimeFormatter.ofPattern(if (at.isBefore(now.plusDays(7))) "EEE" else "d MMM", Locale.ENGLISH))
+
     fun unlockAt(now: ZonedDateTime, c: Cadence): ZonedDateTime {
         val day = c.safeDay
         val weekday = c.day.coerceIn(1, 7)

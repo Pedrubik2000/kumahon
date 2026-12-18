@@ -113,8 +113,8 @@ import eu.kanade.presentation.reader.glass.GlassSettingsSection
 import eu.kanade.presentation.reader.glass.GlassSheetBorder
 import eu.kanade.presentation.reader.glass.GlassVolumeList
 import eu.kanade.presentation.reader.glass.PaceBar
-import eu.kanade.presentation.reader.glass.PaceTalk
-import eu.kanade.presentation.reader.glass.rememberPaceTalk
+import eu.kanade.presentation.reader.glass.PaceTools
+import eu.kanade.presentation.reader.glass.rememberPaceTools
 import eu.kanade.presentation.reader.glass.rememberPaceNow
 import chimahon.anilist.PaceLogic
 import eu.kanade.presentation.reader.glass.PaceBlock
@@ -562,10 +562,10 @@ class ReaderActivity : BaseActivity() {
                 paceCtx?.let { PaceBlock(it, paceUi) }
 
                 val barCtx = paceCtx?.takeIf { glassUi && it.mediaId != null }
-                val paceTalk = barCtx?.let { rememberPaceTalk(it) }
-                AppBars(state = state, paceBar = barCtx?.let { { PaceBar(it, paceUi) } }, paceTalk = paceTalk?.let { { PaceTalk(it) } })
+                val paceTools = barCtx?.takeIf { rememberPaceTools(it) }
+                AppBars(state = state, paceBar = barCtx?.let { { PaceBar(it) } }, paceTalk = paceTools?.let { { PaceTools(it, paceUi) } })
 
-                paceCtx?.let { PaceSheets(it, paceUi, state.menuVisible) }
+                paceCtx?.let { PaceSheets(it, paceUi) }
 
                 OcrProgressHud(
                     visible = state.menuVisible && !glassUi, // glass: the badge is in the A3 header

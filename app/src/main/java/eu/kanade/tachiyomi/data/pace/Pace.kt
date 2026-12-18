@@ -74,20 +74,20 @@ object Pace {
 
     private fun onMain(report: (String?) -> Unit): (String?) -> Unit = { text -> scope.launch(Dispatchers.Main) { report(text) } }
 
-    fun press(key: Long, mangaId: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int, report: (String?) -> Unit): Boolean =
-        engine.press(key, mangaId, mediaId, chapterId, volume, order, page, onMain(report))
+    fun step(key: Long, mediaId: Long, delta: Int, report: (String?) -> Unit) = engine.step(key, mediaId, delta, report = onMain(report))
 
-    fun setChapter(key: Long, mediaId: Long, to: Int, report: (String?) -> Unit) = engine.setChapter(key, mediaId, to, onMain(report))
+    fun stop(key: Long, mangaId: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int): Boolean =
+        engine.stop(key, mangaId, mediaId, chapterId, volume, order, page)
+
+    fun unstop(key: Long) = engine.unstop(key)
 
     suspend fun flush(key: Long, mediaId: Long) = engine.flush(key, mediaId)
 
     suspend fun flushAll() = engine.flushAll()
 
-    fun saveNote(key: Long, text: String) = engine.saveNote(key, text)
+    fun saveNote(key: Long, chapter: Int, volume: Int, text: String) = engine.saveNote(key, chapter, volume, text)
 
     fun editNote(key: Long, chapter: Int, text: String) = engine.editNote(key, chapter, text)
-
-    fun undo(key: Long, mediaId: Long?) = engine.undo(key, mediaId)
 
     fun previouslySeen(key: Long) = engine.previouslySeen(key)
 

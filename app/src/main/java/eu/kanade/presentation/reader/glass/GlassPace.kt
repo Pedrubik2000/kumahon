@@ -1,7 +1,14 @@
 package eu.kanade.presentation.reader.glass
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,15 +35,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -63,11 +72,8 @@ import java.time.Instant
 import java.time.ZoneId
 
 class PaceUi {
-    var picker by mutableStateOf(false)
-    var noting by mutableStateOf(false)
+    var noting by mutableStateOf<Int?>(null)
     var notes by mutableStateOf(false)
-    var noted by mutableStateOf<Int?>(null)
-    var noteSaved by mutableStateOf(false)
 }
 
 class PaceCtx(
@@ -112,51 +118,106 @@ private fun PaceCtx.chapter(s: PaceState): Int {
 }
 
 @Composable
-fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
+private fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, pad: Dp = 12.dp) {
+    Box(modifier.height(28.dp).background(Glass.soft).padding(horizontal = pad), contentAlignment = Alignment.Center) {
+        Text(text, color = if (enabled) Glass.ink else Glass.secondary, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StepButton(text: String, onStep: () -> Unit) {
+    val step by rememberUpdatedState(onStep)
+    BarButton(
+        text,
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown()
+                step()
+                var repeats = 0
+                while (true) {
+                    try {
+                        withTimeout(PaceLogic.holdDelay(repeats)) { waitForUpOrCancellation() }
+                        break
+                    } catch (_: PointerEventTimeoutCancellationException) {
+                        step()
+                        repeats++
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+fun PaceBar(ctx: PaceCtx) {
     val media = ctx.mediaId ?: return
     val s = ctx.state()
     val chapter = ctx.chapter(s)
-    val sending by Pace.sending.collectAsState()
-    val off = s.locked(rememberPaceNow()) || ctx.key in sending
+    fun step(by: Int) = Pace.step(ctx.key, media, by) { it?.let(ctx.toast) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.height(28.dp).clickable { ui.picker = true },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text("Ch $chapter", color = Glass.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            GlassIcon("chevDown", size = 16.dp, tint = Glass.secondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton("\u2212") { step(-1) }
+            Text(
+                "Ch $chapter",
+                Modifier.widthIn(min = 64.dp).padding(horizontal = 8.dp),
+                color = Glass.ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+            )
+            StepButton("+") { step(1) }
         }
-        Box(
-            Modifier
-                .height(28.dp)
-                .background(Glass.soft)
-                .clickable(enabled = !off) {
-                    if (Pace.press(ctx.key, ctx.mangaId, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) { it?.let(ctx.toast) } &&
-                        Pace.of(ctx.key).locked(System.currentTimeMillis())
-                    ) {
-                        ui.noting = true
-                    }
-                }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("+1", color = if (off) Glass.secondary else Glass.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
+        if (paceWide()) PaceStop(ctx)
     }
 }
+
+@Composable
+private fun paceWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 600
+
+@Composable
+private fun PaceStop(ctx: PaceCtx, pad: Dp = 12.dp) {
+    val media = ctx.mediaId ?: return
+    val s = ctx.state()
+    val cadence = s.cadence?.takeIf { s.on && it.ready } ?: return
+    val now = rememberPaceNow()
+    val zoned = paceAt(now)
+    when {
+        !s.locked(now) -> BarButton(
+            "Stop until ${PaceLogic.day(zoned, PaceLogic.unlockAt(zoned, cadence))}",
+            Modifier.clickable { Pace.stop(ctx.key, ctx.mangaId, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) },
+            pad = pad,
+        )
+        PaceLogic.undoMinutes(s.plusOneAt, now) != null -> BarButton("Undo", Modifier.clickable { Pace.unstop(ctx.key) }, pad = pad)
+        else -> BarButton("Until ${PaceLogic.day(zoned, paceAt(s.lockUntil))}", enabled = false, pad = pad)
+    }
+}
+
+@Composable
+fun rememberPaceTools(ctx: PaceCtx): Boolean {
+    val s = ctx.state()
+    return ctx.mediaId != null && (ctx.chapter(s) > 0 || (!paceWide() && s.on && s.cadence?.ready == true))
+}
+
+@Composable
+fun rememberPaceChapter(ctx: PaceCtx): Int = ctx.chapter(ctx.state())
 
 @Composable
 fun rememberPaceTalk(ctx: PaceCtx): ChapterTalk? = rememberTalk(ctx.mediaId, ctx.chapter(ctx.state()))
 
 @Composable
-fun PaceTalk(talk: ChapterTalk) {
+fun PaceTools(ctx: PaceCtx, ui: PaceUi) {
+    val chapter = rememberPaceChapter(ctx)
+    val talk = rememberPaceTalk(ctx)
     val context = LocalContext.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Reddit" to talk.reddit, "MangaDex" to talk.mangaDex).forEach { (label, url) ->
-            Box(Modifier.height(28.dp).background(Glass.soft).clickable { context.openInBrowser(url) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(label, color = Glass.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
+    val wide = paceWide()
+    val pad = if (wide) 12.dp else 8.dp
+    Row(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp)) {
+        if (!wide) PaceStop(ctx, pad)
+        if (chapter > 0) BarButton("Note", Modifier.clickable { ui.noting = chapter }, pad = pad)
+        if (talk != null) {
+            BarButton("Reddit", Modifier.clickable { context.openInBrowser(talk.reddit) }, pad = pad)
+            BarButton("MangaDex", Modifier.clickable { context.openInBrowser(talk.mangaDex) }, pad = pad)
         }
     }
 }
@@ -225,97 +286,30 @@ private fun PaceField(value: String, onChange: (String) -> Unit, placeholder: St
 }
 
 @Composable
-fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
+fun PaceSheets(ctx: PaceCtx, ui: PaceUi) {
     val s = ctx.state()
-    val chapter = ctx.chapter(s)
     val now = rememberPaceNow()
 
-    val media = ctx.mediaId
-    if (ui.picker && media != null) {
-        var value by remember { mutableIntStateOf(chapter) }
-        Scrim {
-            Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().shadow(18.dp, RectangleShape).background(Glass.raised).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Set AniList chapter", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("-", { value = (value - 1).coerceAtLeast(0) }, onRaised = true, centered = true, modifier = Modifier.widthIn(min = 56.dp))
-                    PaceField(value.toString(), { value = it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0 }, "", Modifier.weight(1f), numeric = true, align = TextAlign.Center)
-                    Pill("+", { value = (value + 1).coerceAtMost(9999) }, onRaised = true, centered = true, modifier = Modifier.widthIn(min = 56.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Save", {
-                        ui.picker = false
-                        Pace.setChapter(ctx.key, media, value) { it?.let(ctx.toast) }
-                    }, Modifier.weight(1f), primary = true, centered = true)
-                    Pill("Cancel", { ui.picker = false }, Modifier.weight(1f), onRaised = true, centered = true)
-                }
-            }
-        }
-    }
-
-    if (ui.noting && s.locked(now)) {
-        var text by remember(s.chapterDone) { mutableStateOf("") }
+    val noting = ui.noting
+    if (noting != null) {
+        var text by remember(noting) { mutableStateOf(s.notes.firstOrNull { it.chapter == noting }?.text.orEmpty()) }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Scrim(alignment = Alignment.BottomCenter) {
             Column(
                 Modifier.navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp).widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Chapter ${s.chapterDone} done", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
-                PaceField(text, { text = it }, "What happened? (optional)")
+                Text("Chapter $noting note", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
+                PaceField(text, { text = it }, "What happened?")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Save note", { Pace.saveNote(ctx.key, text); ui.noteSaved = true; ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), primary = true, centered = true)
-                    Pill("Skip", { ui.noteSaved = false; ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), centered = true)
+                    Pill("Save note", { Pace.saveNote(ctx.key, noting, ctx.volume ?: 0, text); ui.noting = null }, Modifier.weight(1f), primary = true, centered = true)
+                    Pill("Cancel", { ui.noting = null }, Modifier.weight(1f), centered = true)
                 }
             }
         }
     }
 
-    val noted = ui.noted
-    val talk = rememberTalk(ctx.mediaId, noted ?: 0)
-    if (noted != null && talk != null) {
-        Scrim(alignment = Alignment.BottomCenter) {
-            Column(
-                Modifier.navigationBarsPadding().padding(bottom = 96.dp).widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(if (ui.noteSaved) "Chapter $noted note saved" else "Chapter $noted done", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
-                Text("See what others said about this chapter", color = Glass.secondary, fontSize = Glass.body)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TalkPills(talk)
-                    Spacer(Modifier.weight(1f))
-                    Pill("Done", { ui.noted = null }, small = true)
-                }
-            }
-        }
-    }
-
-    val minutes = PaceLogic.undoMinutes(s.plusOneAt, now)
-    if (!ui.noting && (noted == null || talk == null) && s.locked(now) && minutes != null) {
-        Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (menuVisible) 120.dp else 24.dp), contentAlignment = Alignment.BottomCenter) {
-            Row(
-                Modifier.widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GlassIcon("lock", size = 20.dp, tint = Glass.secondary)
-                Column(Modifier.weight(1f)) {
-                    Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Medium)
-                    Text("Undo for $minutes min", color = Glass.secondary, fontSize = Glass.caption)
-                }
-                val sending by Pace.sending.collectAsState()
-                val busy = ctx.key in sending
-                Text(
-                    "Undo",
-                    Modifier.clickable(enabled = !busy) { Pace.undo(ctx.key, media) }.padding(8.dp),
-                    color = if (busy) Glass.secondary else Glass.ice,
-                    fontSize = Glass.body,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-    }
-
-    if (s.previouslyDue(now) && !ui.noting) {
+    if (s.previouslyDue(now) && noting == null) {
         Scrim {
             Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(18.dp, RectangleShape).background(Glass.raised).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Previously in ${ctx.title}", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)

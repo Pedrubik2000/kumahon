@@ -259,7 +259,7 @@ fun GlassReaderAppBars(
                 navigator(false)
             } else if (paceBar != null) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, bottom = 8.dp).background(barColor).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { paceBar(); paceTalk?.invoke() }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { paceBar(); paceTalk?.invoke() }
                 }
             }
         }

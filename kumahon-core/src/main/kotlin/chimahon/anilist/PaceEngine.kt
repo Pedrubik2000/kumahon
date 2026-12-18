@@ -2,6 +2,7 @@ package chimahon.anilist
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,8 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val lock = Any()
+
+    private val steps = HashMap<Long, Job>()
 
     private val early = ArrayList<Pair<Long, (PaceState) -> PaceState>>()
 
@@ -152,6 +155,51 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
         update(key) { it.copy(pending = to, pendingForce = true) }
         scope.launch { report(if (write(key, mediaId, to)) null else "Saved here, AniList later") }
     }
+
+    fun step(key: Long, mediaId: Long, delta: Int, waitMs: Long = PaceLogic.STEP_MS, report: (String?) -> Unit) {
+        synchronized(steps) {
+            val from = of(key).pending ?: remote.cached(mediaId) ?: 0
+            val to = (from + delta).coerceAtLeast(0)
+            if (to == from) return
+            update(key) { it.copy(pending = to, pendingForce = true) }
+            steps.remove(key)?.cancel()
+            steps[key] = scope.launch {
+                delay(waitMs)
+                val value = of(key).pending ?: return@launch
+                report(if (write(key, mediaId, value)) null else "Saved here, AniList later")
+            }
+        }
+    }
+
+    fun stop(key: Long, mangaId: Long, mediaId: Long?, chapterId: Long, volume: Int, order: Int, page: Int): Boolean {
+        val s = of(key)
+        val now = System.currentTimeMillis()
+        val cadence = s.cadence?.takeIf { s.on && it.ready } ?: return false
+        if (s.locked(now)) return false
+        val chapter = s.pending ?: mediaId?.let { remote.cached(it) } ?: 0
+        val at = PaceLogic.unlockAt(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()), cadence)
+        update(key) {
+            it.copy(
+                lockUntil = at.toInstant().toEpochMilli(),
+                markChapter = chapterId,
+                markVolume = volume,
+                markOrder = order,
+                markManga = mangaId,
+                markPage = page,
+                plusOneAt = now,
+                chapterDone = chapter,
+                prevProgress = chapter,
+                notes = if (chapter <= 0 || it.notes.any { n -> n.chapter == chapter }) it.notes else it.notes + PaceNote(chapter, volume, "", now),
+            )
+        }
+        return true
+    }
+
+    fun unstop(key: Long) =
+        update(key) { s -> s.copy(lockUntil = 0, plusOneAt = 0, notes = s.notes.filterNot { it.chapter == s.chapterDone && it.text.isBlank() }) }
+
+    fun saveNote(key: Long, chapter: Int, volume: Int, text: String) =
+        update(key) { it.copy(notes = PaceLogic.withNote(it.notes, PaceNote(chapter, volume, text.trim(), System.currentTimeMillis()))) }
 
     private suspend fun write(key: Long, mediaId: Long, to: Int): Boolean {
         val sent = remote.set(mediaId, to)

@@ -203,10 +203,7 @@ internal fun GlassPageBar(
                 Box(Modifier.fillMaxWidth().height(28.dp)) {
                     val leftText = if (chapterLabel != null) stringResource(MR.strings.glass_rbar_left_in, left, chapterLabel) else stringResource(MR.strings.glass_rbar_left, left)
                     if (paceBar != null) {
-                        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            paceBar()
-                            if (wide) paceTalk?.invoke()
-                        }
+                        Box(Modifier.align(Alignment.CenterStart)) { paceBar() }
                     } else {
                         Text(
                             buildAnnotatedString {
@@ -231,33 +228,35 @@ internal fun GlassPageBar(
                         },
                         modifier = Modifier.align(Alignment.Center),
                     )
-                    if (showBackPill(origin, landed, currentPage, arrived)) {
-                        val back = origin ?: 1
-                        Box(
-                            Modifier
-                                .align(Alignment.CenterEnd)
-                                .height(28.dp)
-                                .clip(RectangleShape)
-                                .clickable {
-                                    origin = null
-                                    landed = back
-                                    arrived = false
-                                    onPageIndexChange(back - 1)
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(stringResource(MR.strings.glass_rbar_back, back), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
-                        }
-                    } else {
-                        (if (paceBar != null) leftText else chapterTitle)?.let {
+                    Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (wide && paceBar != null) paceTalk?.invoke()
+                        if (showBackPill(origin, landed, currentPage, arrived)) {
+                            val back = origin ?: 1
+                            Box(
+                                Modifier
+                                    .height(28.dp)
+                                    .clip(RectangleShape)
+                                    .clickable {
+                                        origin = null
+                                        landed = back
+                                        arrived = false
+                                        onPageIndexChange(back - 1)
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(stringResource(MR.strings.glass_rbar_back, back), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
+                            }
+                        } else if (paceBar != null) {
+                            Text(leftText, color = Glass.ink, fontSize = 14.sp, maxLines = 1)
+                        } else if (chapterTitle != null) {
                             Text(
-                                it,
+                                chapterTitle,
                                 color = Glass.ink,
                                 fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.34f),
+                                modifier = Modifier.fillMaxWidth(0.34f),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             )
                         }

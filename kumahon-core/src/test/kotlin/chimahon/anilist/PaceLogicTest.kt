@@ -277,4 +277,16 @@ class PaceLogicTest {
         }
         PaceLogic.fromDates(slave.take(3)) shouldBe null
     }
+
+    @Test
+    fun `holding a stepper button waits, then counts, then counts faster`() {
+        (0..9).map { PaceLogic.holdDelay(it) } shouldBe listOf(400L, 150L, 150L, 150L, 150L, 150L, 150L, 150L, 50L, 50L)
+    }
+
+    @Test
+    fun `the stop button names the weekday of a near release and the date of a far one`() {
+        PaceLogic.day(at(2026, 12, 18, 15), at(2026, 12, 25, 4)) shouldBe "Fri"
+        PaceLogic.day(at(2026, 12, 18, 15), at(2026, 12, 21, 4)) shouldBe "Mon"
+        PaceLogic.day(at(2026, 12, 18, 15), at(2027, 1, 19, 4)) shouldBe "19 Jan"
+    }
 }
