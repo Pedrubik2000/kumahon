@@ -26,6 +26,6 @@ fun List<OcrResult>.toTextBlocks(language: String = ""): List<OcrTextBlock> = ma
                 )
             },
             language = language,
-        )
+        ).withoutCrossLines()
     }
 }

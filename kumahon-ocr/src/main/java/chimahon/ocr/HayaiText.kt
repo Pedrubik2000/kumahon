@@ -36,28 +36,34 @@ fun hayaiCropRect(block: OcrTextBlock, width: Int, height: Int): IntArray? {
 
 fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
     val joined = normaliseHayai(text)
-    if (joined.isEmpty() || lines.isEmpty()) return this
-    if (lines.size == 1) return withHayaiLines(listOf(joined))
-    val order = orderedLineIndices()
+    val block = withoutCrossLines()
+    val lines = block.lines
+    if (joined.isEmpty() || lines.isEmpty()) return block
+    if (lines.size == 1) return block.withHayaiLines(listOf(joined))
+    val order = block.orderedLineIndices()
     val hayai = joined.codePoints().toArray()
     val lens = order.joinToString("") { lines[it] }.codePoints().toArray()
-    val at = alignLensToHayai(lens, hayai)
+    val (before, after) = alignLensToHayai(lens, hayai)
     val out = MutableList(lines.size) { "" }
     var lensEnd = 0
     var cursor = 0
     for ((k, i) in order.withIndex()) {
         lensEnd += lines[i].codePointCount(0, lines[i].length)
-        val end = if (k == order.lastIndex) hayai.size else at[lensEnd].coerceAtLeast(cursor)
+        val end = when {
+            k == order.lastIndex -> hayai.size
+            lines[i].isEmpty() -> before[lensEnd].coerceAtLeast(cursor)
+            else -> after[lensEnd].coerceAtLeast(cursor)
+        }
         out[i] = String(hayai, cursor, end - cursor)
         cursor = end
     }
-    return withHayaiLines(out)
+    return block.withHayaiLines(out)
 }
 
 private fun OcrTextBlock.withHayaiLines(hayai: List<String>): OcrTextBlock =
     copy(lines = hayai, lensLines = (lensLines ?: lines).takeIf { it != hayai })
 
-private fun alignLensToHayai(lens: IntArray, hayai: IntArray): IntArray {
+private fun alignLensToHayai(lens: IntArray, hayai: IntArray): Pair<IntArray, IntArray> {
     val n = lens.size
     val m = hayai.size
     val cost = Array(n + 1) { IntArray(m + 1) }
@@ -74,19 +80,20 @@ private fun alignLensToHayai(lens: IntArray, hayai: IntArray): IntArray {
             }
         }
     }
+    val before = IntArray(n + 1) { m }
     val at = IntArray(n + 1)
     var i = 0
     var j = 0
     while (i < n) {
         val diagonal = if (j < m) cost[i + 1][j + 1] + if (lens[i] == hayai[j]) 0 else 1 else Int.MAX_VALUE
         when (cost[i][j]) {
-            diagonal -> { i++; j++ }
-            cost[i + 1][j] + 1 -> i++
+            diagonal -> { before[i] = j; i++; j++ }
+            cost[i + 1][j] + 1 -> { before[i] = j; i++ }
             else -> j++
         }
         at[i] = j
     }
-    return at
+    return before to at
 }
 
 fun withHayaiTexts(blocks: List<OcrTextBlock>, texts: List<String>): List<OcrTextBlock> =
