@@ -51,7 +51,11 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
         torrents.stopAll()
     }
 
-    fun syncNow(): Boolean = chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling)
+    private val syncLock = Any()
+
+    fun syncNow(): Boolean = synchronized(syncLock) { chimahon.srs.FollowHub.sync(sync, peerPrefs, cards::mainHub, cards::sibling) }
+
+    fun quickSettings(): Boolean = kumahub.settings.QuickSettings.run(peerPrefs, settings::part, { settings.takePart(it) }, syncLock)
 
     fun firstSync(): Boolean = syncNow().also { ok ->
         if (!ok) return@also
@@ -119,7 +123,10 @@ fun main() {
         var closing by remember { mutableStateOf(false) }
         val review = remember { ReviewModel(backend.cards, scope, { runCatching { backend.sync.deviceName() }.getOrNull() }, CardSound({ hd.pc.takeIf { hd.on } })) }
         val sync = remember { SyncControl(scope, backend.sync, run = { choice.syncs && backend.syncNow() }, afterSync = { scope.launch(Dispatchers.IO) { runCatching { backend.link() }.onFailure { System.err.println("link: $it") } } }) }
+        val front = remember { kumahub.settings.QuickSettings.Gate() }
+        val quick = remember { SyncControl(scope, backend.sync, waitMs = kumahub.srs.SyncGate.COALESCE_MS, run = { choice.syncs && backend.quickSettings() }) }
         LaunchedEffect(Unit) {
+            backend.settings.changed = quick::later
             launch(Dispatchers.IO) { hd.start() }
             launch(Dispatchers.IO) { active.follow() }
             withContext(Dispatchers.IO) { runCatching { backend.importOld() }.onFailure { System.err.println("import to kumapie: $it") } }
@@ -151,6 +158,7 @@ fun main() {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
                         scope.launch(Dispatchers.IO) { active.follow() }
                         scope.launch(Dispatchers.IO) { backend.lib.scan() }
+                        if (choice.syncs && front.pass()) scope.launch(Dispatchers.IO) { backend.quickSettings() }
                     }
                 }
                 window.addWindowFocusListener(l)

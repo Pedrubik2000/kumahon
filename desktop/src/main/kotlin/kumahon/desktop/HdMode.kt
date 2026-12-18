@@ -47,6 +47,7 @@ fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
 
 class HdMode(private val data: File, private val ext: File?, private val jcef: File = File(PcStore.defaultDir().parentFile, "jcef"), private val cards: KumapieCards? = null, private val store: () -> PcBackend) {
     val pc = HachidoriPc().also { it.log = { m -> System.err.println("hachidori: $m") } }
+    private val shared = FileWatch(File(PcStore.dictionariesDir().parentFile, "hachidori-settings.json")) { pc.syncSettings() }
     var on by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
@@ -104,6 +105,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
                 if (over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) pc.popupForward(k, 0, 0)
             }.also { java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(it, java.awt.AWTEvent.KEY_EVENT_MASK) }
             presetAnki()
+            shared.start()
         }
     }
 
@@ -146,6 +148,7 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
     fun openSettings() = settings.open()
 
     fun dispose() {
+        shared.stop()
         settings.close()
         keys?.let { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(it) }
         lookups.shutdownNow()

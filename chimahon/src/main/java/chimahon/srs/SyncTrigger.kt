@@ -22,6 +22,17 @@ object SyncTrigger {
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "kumahon-sync").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var foreground = false
+    private val front = kumahub.settings.QuickSettings.Gate()
+
+    fun quick(context: Context, why: String) {
+        val app = context.applicationContext
+        worker.execute { quickNow(app, why) }
+    }
+
+    private fun quickNow(app: Context, why: String) {
+        val sent = runCatching { Cards.quickSettings(app) }.getOrDefault(false)
+        Log.i(TAG, "quick settings ($why): ${if (sent) "exchanged" else "not sent"}")
+    }
 
     /** A reason to sync ([why] is for the log). Cheap and safe from any thread; nothing when not paired. */
     fun request(context: Context, why: String) {
@@ -54,7 +65,12 @@ object SyncTrigger {
         foreground = true
         worker.execute {
             val last = runCatching { Cards.peer(app).lastSyncTime() }.getOrDefault(0L)
-            if (SyncGate.dueOnStart(last, System.currentTimeMillis())) requestNow(app, "app start")
+            val full = SyncGate.dueOnStart(last, System.currentTimeMillis())
+            if (full) requestNow(app, "app start")
+            if (front.pass()) {
+                KumapieCards.of(app)?.let { Log.i(TAG, "asked kumapie for a settings sync: ${it.askSettings()}") }
+                if (!full) quickNow(app, "app in front")
+            }
         }
         main.removeCallbacksAndMessages(null)
         tick(app)

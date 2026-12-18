@@ -21,19 +21,28 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     val anilistToken: String? get() = if (loggedOut.exists()) null else values()?.get("anilist_token") as? String
     val realDebridToken: String? get() = values()?.get("rd_token") as? String
 
+    @Volatile var changed: () -> Unit = {}
+
+    @Synchronized fun part(): JSONObject = sync.outgoing(checkNotNull(values()) { "settings.json is unreadable" })
+
     @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it)) } }
 
-    @Synchronized fun take(answer: JSONObject): Set<String> {
+    fun take(answer: JSONObject): Set<String> = takePart(answer.optJSONObject(SettingsSync.PART))
+
+    @Synchronized fun takePart(part: JSONObject?): Set<String> {
         val have = values() ?: return emptySet()
-        return sync.incoming(answer.optJSONObject(SettingsSync.PART), have) { changes ->
+        return sync.incoming(part, have) { changes ->
             write(have, changes)
             emptySet()
         }
     }
 
-    @Synchronized fun setAnilistToken(token: String): Boolean {
-        write(values() ?: return false, mapOf("anilist_token" to token))
-        loggedOut.delete()
+    fun setAnilistToken(token: String): Boolean {
+        synchronized(this) {
+            write(values() ?: return false, mapOf("anilist_token" to token))
+            loggedOut.delete()
+        }
+        changed()
         return true
     }
 

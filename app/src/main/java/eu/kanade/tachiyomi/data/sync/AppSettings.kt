@@ -6,14 +6,26 @@ import chimahon.settings.KumahonSettings
 import kumahub.settings.DictProfiles
 import kumahub.settings.SettingsSync
 import chimahon.srs.Cards
+import chimahon.srs.SyncTrigger
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kumahub.srs.SyncGate
+import org.json.JSONObject
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.download.service.DownloadPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 object AppSettings {
     fun ankiOf(p: AnkiProfile): Map<String, Any?> = mapOf(
@@ -58,27 +70,37 @@ object AppSettings {
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
             "rd_sources_off" to dl.realDebridSourcesOff().ifSet(),
         )
-        Cards.settingsOut = { req -> req.put(SettingsSync.PART, settings.outgoing(values())) }
-        Cards.settingsIn = { answer ->
-            settings.incoming(answer.optJSONObject(SettingsSync.PART), values()) { changes ->
-                val failed = mutableSetOf<String>()
-                for ((k, v) in changes) {
-                    runCatching {
-                        when (k) {
-                            "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
-                            "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
-                            "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
-                            "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
-                        }
-                    }.onFailure { failed += k }
-                }
-                val anki = changes.filterKeys { it in KumahonSettings.ANKI }
-                failed += anki.filterValues { it == null }.keys
-                if (anki.any { it.value != null }) {
-                    runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
-                }
-                failed
+        val seen = AtomicReference<String>()
+        fun out() = settings.outgoing(values()).also { seen.set(values().toString()) }
+        fun take(part: JSONObject?) = settings.incoming(part, values()) { changes ->
+            val failed = mutableSetOf<String>()
+            for ((k, v) in changes) {
+                runCatching {
+                    when (k) {
+                        "rd_token" -> if (v is String) dl.realDebridToken().set(v) else dl.realDebridToken().delete()
+                        "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
+                        "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
+                        "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
+                    }
+                }.onFailure { failed += k }
             }
+            val anki = changes.filterKeys { it in KumahonSettings.ANKI }
+            failed += anki.filterValues { it == null }.keys
+            if (anki.any { it.value != null }) {
+                runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
+            }
+            failed
+        }.also { seen.set(values().toString()) }
+        Cards.settingsOut = { req -> req.put(SettingsSync.PART, out()) }
+        Cards.settingsIn = { answer -> take(answer.optJSONObject(SettingsSync.PART)) }
+        Cards.settingsPart = Cards.SettingsPart(::out) { take(it) }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val tokens = Injekt.get<TrackPreferences>()
+            val dict = Injekt.get<DictionaryPreferences>()
+            merge(
+                dl.realDebridToken().changes().drop(1), dl.realDebridSourceOrder().changes().drop(1), dl.realDebridSourcesOff().changes().drop(1),
+                dict.rawProfiles().changes().drop(1), dict.rawActiveProfileId().changes().drop(1), tokens.trackToken(al).changes().drop(1),
+            ).debounce(SyncGate.COALESCE_MS).collect { if (values().toString() != seen.get()) SyncTrigger.quick(app, "setting changed") }
         }
     }
 }

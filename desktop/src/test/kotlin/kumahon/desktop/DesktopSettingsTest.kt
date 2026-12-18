@@ -85,6 +85,40 @@ class DesktopSettingsTest {
         assertEquals(5L, req.getJSONObject("settings").getJSONObject("shared.rd_token").getLong("t"))
     }
 
+    @Test fun aLoginHereSignalsOnceAndAnArrivingValueDoesNot(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        var fired = 0
+        s.changed = { fired++ }
+        s.takePart(answer("shared.rd_token" to entry("rd", 5)).getJSONObject("settings"))
+        assertEquals(0, fired)
+        s.setAnilistToken("al")
+        assertEquals(1, fired)
+    }
+
+    @Test fun theQuickExchangeSendsALoginAndTakesTheHubsAnswer(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        s.setAnilistToken("al")
+        var sent: JSONObject? = null
+        var claim: String? = null
+        val ok = kumahub.settings.QuickSettings.exchange("hub:1", "pc", null, { claim = it }, s::part, { s.takePart(it) }) { body ->
+            sent = JSONObject(String(body, Charsets.UTF_8))
+            answer("shared.rd_token" to entry("rd", 5)).put("seq", JSONObject().put("epoch", "e").put("top", 3)).toString().toByteArray(Charsets.UTF_8)
+        }
+        assertEquals(true, ok)
+        assertEquals("al", sent!!.getJSONObject("settings").getJSONObject("shared.anilist_token").getString("v"))
+        assertFalse(sent!!.has("events"))
+        assertEquals("rd", s.realDebridToken)
+        assertEquals("hub:1", JSONObject(claim!!).getString("hub"))
+    }
+
+    @Test fun anUnreadableSettingsFileMakesTheQuickExchangeFailQuietly(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        File(dir, "settings.json").writeText("{\"rd_tok")
+        var posted = false
+        assertFalse(kumahub.settings.QuickSettings.exchange("hub:1", "pc", null, {}, s::part, { s.takePart(it) }) { posted = true; null })
+        assertFalse(posted)
+    }
+
     @Test fun onlyExactTitlesAreWrittenToLinksAndOthersStayUnlinked(): Unit = runBlocking {
         val links = File(dir, "links.json")
         links.writeText(JSONObject().put("Mine", 9).toString())

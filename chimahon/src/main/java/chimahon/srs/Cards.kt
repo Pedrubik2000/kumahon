@@ -58,6 +58,17 @@ object Cards {
     @Volatile var settingsOut: ((JSONObject) -> Unit)? = null
     @Volatile var settingsIn: ((JSONObject) -> Unit)? = null
 
+    class SettingsPart(val out: () -> JSONObject, val into: (JSONObject) -> Unit)
+
+    @Volatile var settingsPart: SettingsPart? = null
+
+    private val syncLock = Any()
+
+    fun quickSettings(context: Context): Boolean {
+        val part = settingsPart ?: return false
+        return kumahub.settings.QuickSettings.run(AndroidPeerPrefs(context.applicationContext), part.out, part.into, syncLock)
+    }
+
     @Volatile var sessionsOut: ((String) -> List<ReadingSessions.Session>)? = null
     @Volatile var sessionsIn: ((List<ReadingSessions.Session>) -> Unit)? = null
 
@@ -94,9 +105,9 @@ object Cards {
     }
 
     /** One exchange of review events with kumapie ([PeerSync.sync]): false = not paired or it failed (never throws). Blocking: call it off the main thread. */
-    fun sync(context: Context): Boolean {
+    fun sync(context: Context): Boolean = synchronized(syncLock) {
         val t0 = android.os.SystemClock.elapsedRealtime()
-        return (KumapieCards.of(context)?.let { k -> FollowHub.sync(peer(context), AndroidPeerPrefs(context.applicationContext), k::mainHub, k::sibling) } ?: peer(context).sync()).also {
+        (KumapieCards.of(context)?.let { k -> FollowHub.sync(peer(context), AndroidPeerPrefs(context.applicationContext), k::mainHub, k::sibling) } ?: peer(context).sync()).also {
             chimahon.ocr.KumapieColours.clear() // new known words, marks and reviews: page colours change
             Log.i("KumahonTiming", "sync with kumapie (ok=$it): ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         }

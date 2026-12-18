@@ -62,6 +62,10 @@ class KumapieCards(private val context: Context, private val authority: String) 
         fun gone(card: Srs.Card) = Srs.DELETED in card.tags.split(' ')
     }
 
+    fun askSettings(): Boolean = runCatching {
+        context.contentResolver.call(Uri.parse("content://$authority"), "settings-sync", null, null)?.getBoolean("asked") ?: false
+    }.getOrDefault(false)
+
     private fun uri(path: String, key: String? = null, word: String? = null): Uri = Uri.parse("content://$authority/$path").buildUpon()
         .apply { if (key != null) appendQueryParameter("key", key).appendQueryParameter("word", word) }.build()
 
