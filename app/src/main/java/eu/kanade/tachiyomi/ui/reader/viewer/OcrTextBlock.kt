@@ -86,12 +86,12 @@ fun OcrTextBlock.toOrderedOffset(rawOffset: Int): Int {
     val safeRawOffset = rawOffset.coerceIn(0, fullText.length)
     var rawLineStart = 0
     var rawLineIndex = lines.lastIndex
-    var offsetInLine = 0
+    var offsetInLine = lines.last().length
 
     for (i in lines.indices) {
         val lineLength = lines[i].length
         val rawLineEnd = rawLineStart + lineLength
-        if (safeRawOffset <= rawLineEnd) {
+        if (safeRawOffset < rawLineEnd) {
             rawLineIndex = i
             offsetInLine = (safeRawOffset - rawLineStart).coerceIn(0, lineLength)
             break

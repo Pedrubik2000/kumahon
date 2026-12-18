@@ -47,4 +47,24 @@ class OcrLineHitTest {
         assertEquals("ABC", block.orderedFullText)
         assertEquals(1, block.toOrderedOffset(1))
     }
+
+    @Test
+    fun `an empty line Lens added does not move the popup's offset`() {
+        val block = OcrTextBlock(
+            xmin = 0.51f, ymin = 0.37f, xmax = 0.61f, ymax = 0.48f,
+            lines = listOf("", "出落ち芸と", "理不尽芸の", "完璧な融合かと…"),
+            vertical = true,
+            lineGeometries = listOf(
+                OcrLineGeometry(0.5781f, 0.3753f, 0.6007f, 0.4320f, 0.07f),
+                OcrLineGeometry(0.5713f, 0.3740f, 0.5901f, 0.4380f, 0.37f),
+                OcrLineGeometry(0.5453f, 0.3747f, 0.5650f, 0.4400f, -0.07f),
+                OcrLineGeometry(0.5180f, 0.3747f, 0.5368f, 0.4773f, -0.05f),
+            ),
+        )
+        val sentence = block.orderedDisplayText
+        assertEquals("出落ち芸と理不尽芸の完璧な融合かと…", sentence)
+        assertEquals(0, block.toOrderedOffset(0))
+        assertEquals("理", sentence[block.toOrderedOffset(5)].toString())
+        assertEquals(sentence.length, block.toOrderedOffset(block.fullText.length))
+    }
 }
