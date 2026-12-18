@@ -202,8 +202,15 @@ internal fun GlassPageBar(
             ) {
                 Box(Modifier.fillMaxWidth().height(28.dp)) {
                     val leftText = if (chapterLabel != null) stringResource(MR.strings.glass_rbar_left_in, left, chapterLabel) else stringResource(MR.strings.glass_rbar_left, left)
+                    val count = buildAnnotatedString {
+                        withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Glass.ink)) { append(spreadText ?: currentPage.toString()) }
+                        withStyle(SpanStyle(fontSize = 15.sp, color = Glass.secondary)) { append(" / $totalPages") }
+                    }
                     if (paceBar != null) {
-                        Box(Modifier.align(Alignment.CenterStart)) { paceBar() }
+                        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            paceBar()
+                            if (!wide) Text(count, maxLines = 1)
+                        }
                     } else {
                         Text(
                             buildAnnotatedString {
@@ -221,13 +228,7 @@ internal fun GlassPageBar(
                             modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.34f),
                         )
                     }
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(fontFamily = Glass.font, fontSize = 22.sp, color = Glass.ink)) { append(spreadText ?: currentPage.toString()) }
-                            withStyle(SpanStyle(fontSize = 15.sp, color = Glass.secondary)) { append(" / $totalPages") }
-                        },
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    if (wide || paceBar == null) Text(count, Modifier.align(Alignment.Center))
                     Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (wide && paceBar != null) paceTalk?.invoke()
                         if (showBackPill(origin, landed, currentPage, arrived)) {
