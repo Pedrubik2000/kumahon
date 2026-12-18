@@ -67,4 +67,28 @@ class OcrLineHitTest {
         assertEquals("理", sentence[block.toOrderedOffset(5)].toString())
         assertEquals(sentence.length, block.toOrderedOffset(block.fullText.length))
     }
+
+    @Test
+    fun `a horizontal box gives the popup the tapped word, past the spaces between its lines`() {
+        val block = OcrTextBlock(
+            xmin = 0.6667f, ymin = 0.5220f, xmax = 0.8230f, ymax = 0.5654f,
+            lines = listOf("忙しそうだから", "話しかけられずに", "二時間経過したこまろ", "!", ""),
+            vertical = false,
+            lineGeometries = listOf(
+                OcrLineGeometry(0.6676f, 0.5220f, 0.7853f, 0.5340f, 0.02f),
+                OcrLineGeometry(0.6695f, 0.5361f, 0.8022f, 0.5494f, 0.08f),
+                OcrLineGeometry(0.6667f, 0.5514f, 0.8230f, 0.5654f, 0.08f),
+                OcrLineGeometry(0.6723f, 0.5520f, 0.6855f, 0.5633f, -0.14f),
+                OcrLineGeometry(0.7052f, 0.5587f, 0.7194f, 0.5647f, 90.2f),
+            ),
+        )
+        val sentence = block.orderedDisplayText
+        assertEquals("忙しそうだから 話しかけられずに 二時間経過したこまろ ! ", sentence)
+        val tapped = block.fullText.indexOf("経過")
+        assertEquals("経過", sentence.substring(block.toOrderedOffset(tapped)).take(2))
+        assertEquals("忙", sentence[block.toOrderedOffset(0)].toString())
+        assertEquals("話", sentence[block.toOrderedOffset(7)].toString())
+        assertEquals("!", sentence[block.toOrderedOffset(block.fullText.length - 1)].toString())
+        assertEquals(sentence.length, block.toOrderedOffset(block.fullText.length))
+    }
 }
