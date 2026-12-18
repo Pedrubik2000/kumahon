@@ -41,6 +41,8 @@ class HayaiText(
     enum class PageState { WAITING, PC, TABLET, DONE }
 
     val page = MutableStateFlow(PageState.WAITING)
+    val readingAgain = MutableStateFlow(false)
+    val readAgain = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private val appContext = context.applicationContext
     private val dir = File(appContext.filesDir, HayaiOcrEngine.MODEL_DIR)

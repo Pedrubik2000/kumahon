@@ -190,6 +190,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private val hayaiTried = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, Int>>()
     private val hayaiWhere = java.util.concurrent.ConcurrentHashMap<Pair<Long, Int>, eu.kanade.tachiyomi.data.ocr.HayaiText.PageState>()
     @Volatile private var hayaiShown: Pair<Long, Int>? = null
+    @Volatile private var textShown: List<ReaderPage> = emptyList()
     private val mutableOcrUpdates = MutableSharedFlow<Pair<Long, Int>>(extraBufferCapacity = 16)
     val ocrUpdates = mutableOcrUpdates.asSharedFlow()
 
@@ -460,6 +461,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
     init {
         viewModelScope.launchIO { PageBookmarks.warm() }
+        viewModelScope.launch { hayaiText.readAgain.collect { readTextAgain() } }
 
         // To save state
         state.map { it.viewerChapters?.currChapter }
@@ -891,6 +893,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val paceStop = paceBlocks(page)
         mutableState.update { it.copy(currentPageText = currentPageText, currentPageChapterId = page.chapter.chapter.id ?: -1L, paceStop = paceStop) }
         hayaiShown = page.chapter.chapter.id?.let { it to page.index }
+        textShown = listOfNotNull(page, page.chapter.pages?.getOrNull(page.index + 1)?.takeIf { hasExtraPage })
         showHayaiState()
         // SY <--
         if (paceStop) return
@@ -1959,6 +1962,35 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private enum class HayaiOutcome { DONE, LATER, NO_READER }
 
+    private fun readTextAgain() {
+        val pages = textShown
+        if (pages.isEmpty() || !isOcrEnabled() || !hayaiText.readingAgain.compareAndSet(false, true)) return
+        viewModelScope.launch(ocrDispatcher) {
+            try {
+                pages.forEach { readTextAgain(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "OCR: reading the page again failed" }
+            } finally {
+                hayaiText.readingAgain.value = false
+            }
+        }
+    }
+
+    private suspend fun readTextAgain(page: ReaderPage) {
+        val key = (page.chapter.chapter.id ?: return) to page.index
+        val lens = fetchOcrBlocks(page, state.value.ocrSource, fresh = true)
+        if (lens.isEmpty()) return
+        hayaiTried -= key
+        hayaiWhere.remove(key)
+        val hayai = if (readerPreferences.hayaiText().get()) hayaiPage(page) else HayaiOutcome.NO_READER
+        logcat.logcat("KumahonOcr", LogPriority.INFO) { "OCR: page ${page.index} read again (${lens.size} boxes, Hayai $hayai)" }
+        if (hayai == HayaiOutcome.DONE) hayaiTried += key
+        mutableOcrUpdates.emit(key)
+        showHayaiState()
+    }
+
     private fun showHayaiState() {
         hayaiText.page.value = hayaiShown?.let { hayaiWhere[it] } ?: eu.kanade.tachiyomi.data.ocr.HayaiText.PageState.WAITING
     }
@@ -2025,6 +2057,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private suspend fun fetchOcrBlocks(
         page: ReaderPage,
         ocrSource: ReaderOcrSource,
+        fresh: Boolean = false,
     ): List<eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock> {
         if (!isOcrEnabled()) return emptyList()
         val startMs = SystemClock.elapsedRealtime()
@@ -2057,7 +2090,7 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
 
-        if (ocrSource.usesPersistentCache) {
+        if (ocrSource.usesPersistentCache && !fresh) {
             val diskBlocks = ocrFiles.loadPage(manga, domainChapter, source, page.index)
             if (diskBlocks != null) {
                 ocrCache.put(cacheKey, diskBlocks)

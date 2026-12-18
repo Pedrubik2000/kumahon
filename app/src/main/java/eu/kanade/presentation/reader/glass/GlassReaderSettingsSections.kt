@@ -130,6 +130,10 @@ private fun GlassHayaiPage(on: Boolean) {
         }
     }
     Text(stringResource(line), color = Glass.secondary, fontSize = Glass.caption)
+    val reading by hayai.readingAgain.collectAsState()
+    GlassChip(stringResource(if (reading) MR.strings.glass_text_reading_again else MR.strings.glass_text_read_again), selected = reading, onClick = {
+        if (!reading) hayai.readAgain.tryEmit(Unit)
+    })
 }
 
 @Composable

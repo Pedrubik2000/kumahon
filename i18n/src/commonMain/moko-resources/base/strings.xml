@@ -1547,6 +1547,8 @@
     <string name="glass_hayai_battery">It reads a few pages ahead. Lens text shows until Hayai's is ready. Reading on this tablet uses more battery than reading on the PC.</string>
     <string name="glass_hayai_page_off">Better text: off</string>
     <string name="glass_hayai_page_waiting">Better text: waiting for this page</string>
+    <string name="glass_text_read_again">Read this page\'s text again</string>
+    <string name="glass_text_reading_again">Reading this page\'s text…</string>
     <string name="glass_hayai_page_pc">Better text: this page was read on the PC</string>
     <string name="glass_hayai_page_tablet">Better text: this page was read on the tablet</string>
     <string name="glass_hayai_page_done">Better text: this page is done</string>

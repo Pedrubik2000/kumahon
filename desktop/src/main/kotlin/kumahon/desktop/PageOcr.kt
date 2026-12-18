@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -144,6 +145,7 @@ class PageOcr(
     val blocks: SnapshotStateMap<Int, List<OcrTextBlock>> = mutableStateMapOf()
     val failed = mutableStateOf<String?>(null)
     val rereadFailing = mutableStateOf(false)
+    val readingAgain = mutableStateOf(false)
 
     suspend fun load() {
         if (loaded) return
@@ -188,12 +190,39 @@ class PageOcr(
         improve(pages)
     }
 
-    private fun improve(pages: List<Int>) {
-        val reread = reread?.takeIf { rereadOn() } ?: return
-        if (language.isNotEmpty() && !language.startsWith("ja")) return
+    suspend fun readAgain(pages: List<Int>) {
+        if (readingAgain.value) return
+        readingAgain.value = true
+        try {
+            load()
+            withContext(Dispatchers.IO) {
+                for (p in pages) {
+                    val found = recognize(read(p))
+                    saveLock.withLock {
+                        file?.savePage(p, OcrPageData(found, language))
+                        blocks[p] = found
+                        engines.remove(p)
+                    }
+                    tried.remove(p)
+                }
+            }
+            failed.value = null
+            improve(pages)?.join()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed.value = e.message ?: e.toString()
+        } finally {
+            readingAgain.value = false
+        }
+    }
+
+    private fun improve(pages: List<Int>): Job? {
+        val reread = reread?.takeIf { rereadOn() } ?: return null
+        if (language.isNotEmpty() && !language.startsWith("ja")) return null
         val todo = pages.filter { engines[it] != HAYAI_ENGINE && !blocks[it].isNullOrEmpty() && tried.add(it) }
-        if (todo.isEmpty()) return
-        scope.launch(Dispatchers.IO) {
+        if (todo.isEmpty()) return null
+        return scope.launch(Dispatchers.IO) {
             rereadLock.withLock {
                 for (p in todo) {
                     val lens = blocks[p] ?: continue

@@ -140,7 +140,9 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         return true
     }
 
-    private fun matchLength(hit: OcrHit): Int? = engine?.takeIf { on }?.let { PcHost.matchLength(it, hit.sentence.drop(hit.offset)) }
+    private fun matchLength(hit: OcrHit): Int? = matchLength(hit.sentence.drop(hit.offset))
+
+    fun matchLength(text: String): Int? = engine?.takeIf { on }?.let { PcHost.matchLength(it, text) }
 
     fun hide() = pc.hidePopup()
 

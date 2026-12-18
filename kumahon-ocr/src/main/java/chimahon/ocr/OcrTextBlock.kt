@@ -32,4 +32,5 @@ data class OcrTextBlock(
     @EncodeDefault val vertical: Boolean = false,
     val lineGeometries: List<OcrLineGeometry>? = null,
     val language: String = "",
+    val lensLines: List<String>? = null,
 )

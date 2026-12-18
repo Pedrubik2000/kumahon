@@ -21,6 +21,8 @@ import androidx.core.os.postDelayed
 import androidx.core.view.isVisible
 import chimahon.ocr.OcrCharacterLine
 import chimahon.ocr.OcrHitTester
+import chimahon.ocr.lensLookupText
+import chimahon.ocr.withLensWord
 import coil3.BitmapImage
 import coil3.asDrawable
 import coil3.dispose
@@ -607,6 +609,24 @@ open class ReaderPageImageView @JvmOverloads constructor(
         ocrLayoutCache = null
         ocrPopupLookupString = null
         onDismissOcrPopup?.invoke()
+    }
+
+    val activeLensLookup: String?
+        get() = activeOcrBlock?.takeIf { activeOcrCharOffset >= 0 }?.lensLookupText(activeOcrCharOffset)
+
+    class LensWord(val lookup: String, val sentence: String, val offset: Int)
+
+    fun takeLensWord(shownLookup: String, charCount: Int): LensWord? {
+        val old = activeOcrBlock?.takeIf { ocrPopupLookupString == shownLookup } ?: return null
+        val block = old.withLensWord(activeOcrCharOffset, charCount)
+        if (block == old) return null
+        ocrBlocks = ocrBlocks.map { if (it == old) block else it }
+        activeOcrBlock = block
+        ocrLayoutCache = null
+        val lookup = extractOcrLookupString(block.fullText, activeOcrCharOffset)
+        ocrPopupLookupString = lookup
+        (pageView as? SubsamplingScaleImageView)?.invalidate()
+        return LensWord(lookup, block.orderedDisplayText, block.toOrderedOffset(activeOcrCharOffset))
     }
 
     fun refineActiveOcrBlock(charCount: Int): RectF? {

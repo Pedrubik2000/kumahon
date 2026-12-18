@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.drawscope.Stroke
 import chimahon.lang.WordOutline
 import chimahon.ocr.OcrTextBlock
+import chimahon.ocr.lensLookupText
+import chimahon.ocr.orderedLineIndices
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -264,8 +266,24 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
         }
     }
     val density = LocalDensity.current.density
-    fun look(h: OcrHit) {
+    fun show(h: OcrHit) {
         if (hd?.on != true || !hd.show(h, h.span(1).let { (it.left / density).toInt() to (it.top / density).toInt() }, pages::bytes)) lookup?.show(h)
+    }
+    var lensWord by remember { mutableStateOf<Pair<String, OcrHit>?>(null) }
+    var lensPending by remember { mutableStateOf<String?>(null) }
+    fun look(h: OcrHit) {
+        lensWord?.takeIf { it.first == h.key }?.let { return show(it.second) }
+        if (h.block.lensLookupText(h.offset, h.block.orderedLineIndices()) == null) return show(h)
+        if (lensPending == h.key) return
+        lensPending = h.key
+        scope.launch {
+            val better = withContext(Dispatchers.IO) { h.withLensWord { text -> if (hd?.on == true) hd.matchLength(text) else lookup?.matchLength(text) } }
+            lensWord = h.key to better
+            if (lensPending == h.key) {
+                lensPending = null
+                show(better)
+            }
+        }
     }
     ProvideTextStyle(Look.base) {
         Column(
@@ -371,7 +389,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                 if (lookup != null) LookupLayer(lookup, Modifier.align(Alignment.TopStart))
                 bubble?.let { BubblePanel(it, colours, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
                 if (hd?.on == true) HdLayer(hd, boxSize, density, Modifier.align(Alignment.TopStart))
-                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd), sharpen?.failing == true, ocr?.rereadFailing?.value == true)
+                if (panel && prefs != null) ReaderPanel(prefs, Modifier.align(Alignment.TopEnd), sharpen?.failing == true, ocr?.rereadFailing?.value == true, ocr?.readingAgain?.value == true, ocr?.let { o -> { scope.launch { o.readAgain(shownPages.map { it - 1 }) } } })
                 if (pace != null) {
                     PaceBlock(pace, paceUi, page + 1, { goTo(spreadStart(it.coerceIn(0, count - 1), view)) }, onBack)
                     PaceSheets(pace, paceUi, title)

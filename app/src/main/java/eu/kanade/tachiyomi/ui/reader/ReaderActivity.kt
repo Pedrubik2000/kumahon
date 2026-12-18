@@ -972,24 +972,42 @@ class ReaderActivity : BaseActivity() {
             is PagerViewer -> {
                 if (viewer.onShowOcrPopup == null) {
                     viewer.onShowOcrPopup = { lookupString, fullText, charOffset, anchorX, anchorY, anchorWidth, anchorHeight, isVertical, _, sourcePage ->
-                        val (activeProfile, deferredLookup) = preDeferLookup(lookupString)
+                        var shown = ReaderPageImageView.LensWord(lookupString, fullText, charOffset)
+                        var deferredLookup = preDeferLookup(lookupString).second
+                        val tapped = (0 until viewer.pager.childCount).firstNotNullOfOrNull { i ->
+                            (viewer.pager.getChildAt(i) as? PagerPageHolder)?.takeIf { it.hasActiveOcrBlock }
+                        }
+                        val lensLookup = tapped?.activeLensLookup?.let { preDeferLookup(it).second }
 
                         lifecycleScope.launch(Dispatchers.Default) {
-                            val result = try {
-                                deferredLookup.await()
-                            } catch (_: Exception) {
-                                null
+                            suspend fun matchedChars(lookup: kotlinx.coroutines.Deferred<chimahon.LookupResult2>): Int? {
+                                val matched = try {
+                                    lookup.await().results.firstOrNull()?.matched
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                return matched?.codePointCount(0, matched.length)
+                            }
+                            var charCount = matchedChars(deferredLookup)
+                            val lensCount = lensLookup?.let { matchedChars(it) }
+                            if (lensCount != null && chimahon.ocr.lensWordWins(charCount, lensCount)) {
+                                withContext(Dispatchers.Main) {
+                                    tapped.takeLensWord(lookupString, lensCount)?.let {
+                                        shown = it
+                                        deferredLookup = preDeferLookup(it.lookup).second
+                                        charCount = lensCount
+                                    }
+                                }
                             }
                             eu.kanade.tachiyomi.util.KumahonTiming.popupStep("tap lookup result ready")
-                            val firstMatched = result?.results?.firstOrNull()?.matched
-                            val charCount = firstMatched?.codePointCount(0, firstMatched.length)
+                            val matchedCount = charCount
 
                             val rect = withContext(Dispatchers.Main) {
-                                if (charCount != null) {
+                                if (matchedCount != null) {
                                     val pager = viewer.pager
                                     for (i in 0 until pager.childCount) {
                                         val h = pager.getChildAt(i) as? PagerPageHolder
-                                        if (h?.hasActiveOcrBlock == true) return@withContext h.refineActiveOcrBlock(charCount)
+                                        if (h?.hasActiveOcrBlock == true) return@withContext h.refineActiveOcrBlock(matchedCount)
                                     }
                                 }
                                 null as android.graphics.RectF?
@@ -1004,7 +1022,7 @@ class ReaderActivity : BaseActivity() {
                                 }
                                 showLookup(
                                     OcrPopupState(
-                                        lookupString, fullText, charOffset, dictionaryRepository,
+                                        shown.lookup, shown.sentence, shown.offset, dictionaryRepository,
                                         rect?.left ?: anchorX, rect?.top ?: anchorY,
                                         rect?.width() ?: anchorWidth, rect?.height() ?: anchorHeight,
                                         isVertical, getOrRefreshLookupPaths().first, mediaInfo, sourcePage, deferredLookup,

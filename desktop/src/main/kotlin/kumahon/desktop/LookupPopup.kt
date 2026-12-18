@@ -93,6 +93,8 @@ class LookupHost(
     @Volatile private var epoch = 0
     private val serial = Dispatchers.IO.limitedParallelism(1)
 
+    fun matchLength(text: String): Int? = runCatching { store.lookup(text).results.firstOrNull()?.matched?.length }.getOrNull()?.takeIf { it > 0 }
+
     fun show(hit: OcrHit) {
         if (open?.key == hit.key) return
         session.clear()

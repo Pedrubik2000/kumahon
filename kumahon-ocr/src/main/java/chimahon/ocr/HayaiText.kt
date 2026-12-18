@@ -37,7 +37,7 @@ fun hayaiCropRect(block: OcrTextBlock, width: Int, height: Int): IntArray? {
 fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
     val joined = normaliseHayai(text)
     if (joined.isEmpty() || lines.isEmpty()) return this
-    if (lines.size == 1) return copy(lines = listOf(joined))
+    if (lines.size == 1) return withHayaiLines(listOf(joined))
     val order = orderedLineIndices()
     val hayai = joined.codePoints().toArray()
     val lens = order.joinToString("") { lines[it] }.codePoints().toArray()
@@ -51,8 +51,11 @@ fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
         out[i] = String(hayai, cursor, end - cursor)
         cursor = end
     }
-    return copy(lines = out)
+    return withHayaiLines(out)
 }
+
+private fun OcrTextBlock.withHayaiLines(hayai: List<String>): OcrTextBlock =
+    copy(lines = hayai, lensLines = (lensLines ?: lines).takeIf { it != hayai })
 
 private fun alignLensToHayai(lens: IntArray, hayai: IntArray): IntArray {
     val n = lens.size

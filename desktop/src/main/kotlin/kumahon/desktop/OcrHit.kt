@@ -8,6 +8,9 @@ import chimahon.ocr.OcrHitTester
 import chimahon.ocr.OcrNormalizedBounds
 import chimahon.ocr.OcrTextBlock
 import chimahon.ocr.extractOcrLookupText
+import chimahon.ocr.lensLookupText
+import chimahon.ocr.lensWordWins
+import chimahon.ocr.withLensWord
 import chimahon.ocr.orderedLineIndices
 import kotlin.math.min
 
@@ -24,6 +27,16 @@ class OcrHit(val block: OcrTextBlock, val sentence: String, val offset: Int, val
             Rect(line.left + lineOffset * cw, line.top, line.left + (lineOffset + n) * cw, line.bottom)
         }
     }
+}
+
+fun OcrHit.withLensWord(matchLength: (String) -> Int?): OcrHit {
+    val order = block.orderedLineIndices()
+    val lens = block.lensLookupText(offset, order) ?: return this
+    val count = matchLength(lens) ?: return this
+    if (!lensWordWins(matchLength(text), count)) return this
+    val better = block.withLensWord(offset, count, order)
+    val sentence = order.joinToString("") { better.lines[it] }
+    return OcrHit(better, sentence, offset, extractOcrLookupText(sentence, offset), line, vertical, lineLength, lineOffset, page)
 }
 
 fun pageRects(box: Size, images: List<Size?>): List<Rect?> {

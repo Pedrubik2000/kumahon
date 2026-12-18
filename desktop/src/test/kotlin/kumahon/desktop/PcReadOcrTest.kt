@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kumahub.srs.WordKey
 import org.json.JSONObject
@@ -178,6 +179,30 @@ class PcReadOcrTest {
         delay(200)
         assertEquals(2, rereads)
         assertEquals("hayai2", again.blocks[2]!!.single().lines.single())
+    }
+
+    @Test
+    fun readingAPageAgainRunsLensAndHayaiAndKeepsLensLines(): Unit = runBlocking {
+        val mem = Memory()
+        var lens = 0
+        var rereads = 0
+        val ocr = PageOcr(mem, { byteArrayOf(it.toByte()) }, { lens++; listOf(blockOf("横領して")) }, bg,
+            reread = { _, blocks -> rereads++; blocks.map { "横頷して" } })
+        mem.text = Json.encodeToString(chimahon.ocr.OcrFileData(mapOf(1 to OcrPageData(listOf(blockOf("横頷して")), "ja", engine = chimahon.ocr.HAYAI_ENGINE)), order = OcrFile.PAGE_ORDER))
+        ocr.fill(listOf(1))
+        delay(200)
+        assertEquals(0, lens)
+        assertEquals(0, rereads)
+        assertEquals(null, ocr.blocks[1]!!.single().lensLines)
+        ocr.readAgain(listOf(1))
+        assertFalse(ocr.readingAgain.value)
+        assertEquals(1, lens)
+        assertEquals(1, rereads)
+        assertEquals(listOf("横頷して"), ocr.blocks[1]!!.single().lines)
+        assertEquals(listOf("横領して"), ocr.blocks[1]!!.single().lensLines)
+        val saved = OcrFile(mem, Json { ignoreUnknownKeys = true }).load()!!.pages[1]!!
+        assertEquals(chimahon.ocr.HAYAI_ENGINE, saved.engine)
+        assertEquals(listOf("横領して"), saved.blocks.single().lensLines)
     }
 
     @Test
