@@ -67,6 +67,7 @@ class PaceUi {
     var noting by mutableStateOf(false)
     var notes by mutableStateOf(false)
     var noted by mutableStateOf<Int?>(null)
+    var noteSaved by mutableStateOf(false)
 }
 
 class PaceCtx(
@@ -247,8 +248,8 @@ fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
                 Text("Chapter ${s.chapterDone} done", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
                 PaceField(text, { text = it }, "What happened? (optional)")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Save note", { Pace.saveNote(ctx.key, text); ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), primary = true, centered = true)
-                    Pill("Skip", { ui.noting = false }, Modifier.weight(1f), centered = true)
+                    Pill("Save note", { Pace.saveNote(ctx.key, text); ui.noteSaved = true; ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), primary = true, centered = true)
+                    Pill("Skip", { ui.noteSaved = false; ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), centered = true)
                 }
             }
         }
@@ -262,7 +263,7 @@ fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
                 Modifier.navigationBarsPadding().padding(bottom = 96.dp).widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Chapter $noted note saved", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
+                Text(if (ui.noteSaved) "Chapter $noted note saved" else "Chapter $noted done", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
                 Text("See what others said about this chapter", color = Glass.secondary, fontSize = Glass.body)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TalkPills(talk)
