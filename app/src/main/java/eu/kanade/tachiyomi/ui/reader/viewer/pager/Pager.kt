@@ -176,7 +176,7 @@ open class Pager(
         super.dispatchDraw(canvas)
     }
 
-    private fun isSpread(v: View) = (v as? PagerPageHolder)?.item?.second != null
+    private fun isSpread(v: View) = (v as? PagerPageHolder)?.viewer?.config?.doublePages == true
 
     /** Draws [c] at screen x=0 (canvas is in screen space: origin at scrollX), optionally clipped, un-mirrored. */
     private fun still(canvas: Canvas, c: View, clip: RectF?) {
