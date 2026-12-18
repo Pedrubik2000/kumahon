@@ -8,14 +8,14 @@ class ChapterTalkTest {
     @Test
     fun `Reddit is a Google search on reddit for the English title and the exact chapter`() {
         ChapterTalk.of("Frieren: Beyond Journey's End", "Sousou no Frieren", 12)!!.reddit shouldBe
-            "https://www.google.com/search?q=site%3Areddit.com+Frieren%3A+Beyond+Journey%27s+End+%22Chapter+12%22"
+            "https://www.google.com/search?q=site%3Areddit.com+Frieren%3A+Beyond+Journey%27s+End+Ch.+%2212%22"
     }
 
     @Test
     fun `Reddit falls back to the romaji title`() {
         ChapterTalk.of(null, "Seitokai ni mo Ana wa Aru!", 3)!!.reddit shouldBe
-            "https://www.google.com/search?q=site%3Areddit.com+Seitokai+ni+mo+Ana+wa+Aru%21+%22Chapter+3%22"
-        ChapterTalk.of("  ", "Yani Neko", 1)!!.reddit shouldBe "https://www.google.com/search?q=site%3Areddit.com+Yani+Neko+%22Chapter+1%22"
+            "https://www.google.com/search?q=site%3Areddit.com+Seitokai+ni+mo+Ana+wa+Aru%21+Ch.+%223%22"
+        ChapterTalk.of("  ", "Yani Neko", 1)!!.reddit shouldBe "https://www.google.com/search?q=site%3Areddit.com+Yani+Neko+Ch.+%221%22"
     }
 
     @Test

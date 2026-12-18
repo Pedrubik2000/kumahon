@@ -11,7 +11,7 @@ class ChapterTalk(val reddit: String, val mangaDex: String) {
             val series = en.ifEmpty { ro }
             if (series.isEmpty()) return null
             return ChapterTalk(
-                "https://www.google.com/search?q=" + enc("site:reddit.com $series \"Chapter $chapter\""),
+                "https://www.google.com/search?q=" + enc("site:reddit.com $series Ch. \"$chapter\""),
                 "https://forums.mangadex.org/search/?q=" + enc("${ro.ifEmpty { en }} \"Ch. $chapter\"") + "&c%5Btitle_only%5D=1&o=relevance",
             )
         }
