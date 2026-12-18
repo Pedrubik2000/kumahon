@@ -92,7 +92,7 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
             GlassIcon("chevRight", size = 18.dp, tint = Glass.secondary)
         }
     }
-    if (notes) Dialog({ notes = false }, DialogProperties(usePlatformDefaultWidth = false)) { PaceNotes(key) { notes = false } }
+    if (notes) Dialog({ notes = false }, DialogProperties(usePlatformDefaultWidth = false)) { PaceNotes(key, entry.mediaId) { notes = false } }
     if (change) {
         var speed by remember { mutableStateOf(c?.speed ?: Speed.WEEKLY) }
         var day by remember { mutableIntStateOf(c?.day ?: 1) }

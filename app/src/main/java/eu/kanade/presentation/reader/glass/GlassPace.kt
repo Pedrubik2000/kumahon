@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,8 @@ import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.pace.Pace
+import eu.kanade.tachiyomi.util.system.openInBrowser
+import chimahon.anilist.ChapterTalk
 import chimahon.anilist.PaceLogic
 import chimahon.anilist.PaceState
 import androidx.lifecycle.Lifecycle
@@ -63,6 +66,7 @@ class PaceUi {
     var picker by mutableStateOf(false)
     var noting by mutableStateOf(false)
     var notes by mutableStateOf(false)
+    var noted by mutableStateOf<Int?>(null)
 }
 
 class PaceCtx(
@@ -166,6 +170,21 @@ fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
 }
 
 @Composable
+private fun rememberTalk(mediaId: Long?, chapter: Int): ChapterTalk? {
+    val entries by Injekt.get<AniListLibrary>().entries.collectAsState()
+    return remember(entries, mediaId, chapter) {
+        entries.firstOrNull { it.mediaId == mediaId }?.let { ChapterTalk.of(it.english, it.romaji, chapter) }
+    }
+}
+
+@Composable
+private fun TalkPills(talk: ChapterTalk, onRaised: Boolean = false) {
+    val context = LocalContext.current
+    Pill("Reddit", { context.openInBrowser(talk.reddit) }, small = true, onRaised = onRaised)
+    Pill("MangaDex", { context.openInBrowser(talk.mangaDex) }, small = true, onRaised = onRaised)
+}
+
+@Composable
 private fun Scrim(modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center, content: @Composable () -> Unit) {
     Box(
         modifier.fillMaxSize().background(Glass.scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.imePadding(),
@@ -228,15 +247,34 @@ fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
                 Text("Chapter ${s.chapterDone} done", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
                 PaceField(text, { text = it }, "What happened? (optional)")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Save note", { Pace.saveNote(ctx.key, text); ui.noting = false }, Modifier.weight(1f), primary = true, centered = true)
+                    Pill("Save note", { Pace.saveNote(ctx.key, text); ui.noted = s.chapterDone; ui.noting = false }, Modifier.weight(1f), primary = true, centered = true)
                     Pill("Skip", { ui.noting = false }, Modifier.weight(1f), centered = true)
                 }
             }
         }
     }
 
+    val noted = ui.noted
+    val talk = rememberTalk(ctx.mediaId, noted ?: 0)
+    if (noted != null && talk != null) {
+        Scrim(alignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.navigationBarsPadding().padding(bottom = 96.dp).widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Chapter $noted note saved", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
+                Text("See what others said about this chapter", color = Glass.secondary, fontSize = Glass.body)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TalkPills(talk)
+                    Spacer(Modifier.weight(1f))
+                    Pill("Done", { ui.noted = null }, small = true)
+                }
+            }
+        }
+    }
+
     val minutes = PaceLogic.undoMinutes(s.plusOneAt, now)
-    if (!ui.noting && s.locked(now) && minutes != null) {
+    if (!ui.noting && (noted == null || talk == null) && s.locked(now) && minutes != null) {
         Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (menuVisible) 120.dp else 24.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
                 Modifier.widthIn(max = 420.dp).fillMaxWidth().background(Glass.panel).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -279,11 +317,11 @@ fun PaceSheets(ctx: PaceCtx, ui: PaceUi, menuVisible: Boolean) {
         }
     }
 
-    if (ui.notes) PaceNotes(ctx.key) { ui.notes = false }
+    if (ui.notes) PaceNotes(ctx.key, ctx.mediaId) { ui.notes = false }
 }
 
 @Composable
-fun PaceNotes(key: Long, onClose: () -> Unit) {
+fun PaceNotes(key: Long, mediaId: Long?, onClose: () -> Unit) {
     val all by Pace.all.collectAsState()
     val notes = (all[key] ?: PaceState()).notes
     Scrim {
@@ -301,9 +339,15 @@ fun PaceNotes(key: Long, onClose: () -> Unit) {
                     }
                     items(list.sortedBy { it.chapter }, key = { it.chapter }) { n ->
                         var text by remember(n.chapter) { mutableStateOf(n.text) }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Ch ${n.chapter}", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Bold)
-                            PaceField(text, { text = it; Pace.editNote(key, n.chapter, it) }, "no note", Modifier.weight(1f))
+                        val talk = rememberTalk(mediaId, n.chapter)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Ch ${n.chapter}", color = Glass.ink, fontSize = Glass.body, fontWeight = FontWeight.Bold)
+                                PaceField(text, { text = it; Pace.editNote(key, n.chapter, it) }, "no note", Modifier.weight(1f))
+                            }
+                            if (talk != null) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) { TalkPills(talk, onRaised = true) }
+                            }
                         }
                     }
                 }
