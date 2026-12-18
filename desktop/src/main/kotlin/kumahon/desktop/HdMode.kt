@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.IntOffset
 import java.io.File
+import org.json.JSONObject
 
 fun hdExtension(): File? = PcHost.extension(
     System.getProperty("kumahon.hdext"),
@@ -117,10 +118,12 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
         Thread { synchronized(this) {
             val p = c.ankiPreset() ?: return@Thread
             pc.appAnki = if (p.optBoolean("anki")) null else c::anki
-            val mark = File(data, "hachidori-pc/anki-preset")
-            if (!pc.enabled || runCatching { mark.readText() }.getOrNull() == p.toString()) return@Thread
-            val f = p.optJSONObject("fields") ?: return@Thread
-            if (pc.presetAnki(p.getString("deck"), p.getString("model"), f.keys().asSequence().associateWith { f.getString(it) })) mark.writeText(p.toString())
+            if (!pc.enabled) return@Thread
+            pc.flush()
+            val storage = File(data, "hachidori-pc/hachidori-storage.json")
+            val stored = if (storage.exists()) runCatching { JSONObject(storage.readText()) }.getOrNull() ?: return@Thread else null
+            val plan = ankiPresetPlan(p, stored) ?: return@Thread
+            pc.presetAnki(plan.deck, plan.model, plan.fields, plan.tags)
         } }.apply { isDaemon = true }.start()
     }
 
