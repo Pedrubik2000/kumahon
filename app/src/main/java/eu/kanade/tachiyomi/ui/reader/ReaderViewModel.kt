@@ -1984,7 +1984,7 @@ class ReaderViewModel @JvmOverloads constructor(
         if (lens.isEmpty()) return
         hayaiTried -= key
         hayaiWhere.remove(key)
-        val hayai = if (readerPreferences.hayaiText().get()) hayaiPage(page) else HayaiOutcome.NO_READER
+        val hayai = if (readerPreferences.hayaiText().get()) hayaiPage(page, logText = true) else HayaiOutcome.NO_READER
         logcat.logcat("KumahonOcr", LogPriority.INFO) { "OCR: page ${page.index} read again (${lens.size} boxes, Hayai $hayai)" }
         if (hayai == HayaiOutcome.DONE) hayaiTried += key
         mutableOcrUpdates.emit(key)
@@ -2000,7 +2000,7 @@ class ReaderViewModel @JvmOverloads constructor(
         showHayaiState()
     }
 
-    private suspend fun hayaiPage(page: ReaderPage): HayaiOutcome {
+    private suspend fun hayaiPage(page: ReaderPage, logText: Boolean = false): HayaiOutcome {
         val domainChapter = page.chapter.chapter.toDomainChapter() ?: return HayaiOutcome.DONE
         val chapterId = domainChapter.id ?: return HayaiOutcome.DONE
         val manga = state.value.manga ?: return HayaiOutcome.LATER
@@ -2019,6 +2019,15 @@ class ReaderViewModel @JvmOverloads constructor(
         val start = SystemClock.elapsedRealtime()
         val (where, texts) = hayaiText.read(bytes, lens, here) ?: return HayaiOutcome.NO_READER
         val blocks = chimahon.ocr.withHayaiTexts(lens, texts)
+        if (logText) {
+            fun at(vararg v: Float) = v.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it) }
+            lens.forEachIndexed { i, box ->
+                logcat.logcat("KumahonOcr", LogPriority.INFO) {
+                    val lines = box.lines.mapIndexed { j, line -> box.lineGeometries?.getOrNull(j)?.let { "$line@${at(it.xmin, it.ymin, it.xmax, it.ymax)}" } ?: line }
+                    "OCR again: page ${page.index} box $i [${at(box.xmin, box.ymin, box.xmax, box.ymax)}] vertical=${box.vertical} lens=$lines hayai='${texts.getOrNull(i)}' lines=${blocks[i].lines}"
+                }
+            }
+        }
         if (ocrSource.usesPersistentCache) {
             ocrFiles.savePage(manga, domainChapter, source, page.index, blocks, lens.firstOrNull()?.language?.ifEmpty { null } ?: chimahon.ocr.OcrLanguage.JAPANESE.bcp47, chimahon.ocr.HAYAI_ENGINE)
         }

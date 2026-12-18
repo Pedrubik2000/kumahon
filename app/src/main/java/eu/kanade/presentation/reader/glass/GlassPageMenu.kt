@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,6 +57,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.i18n.MR
+import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** Which page of a double spread the actions of [GlassPageMenu] act on. */
@@ -128,6 +130,12 @@ fun GlassPageMenu(
             }
             PageAction("download", stringResource(MR.strings.action_save)) {
                 if (both) onSaveCombined() else onSave(second)
+                onClose()
+            }
+            val hayai = remember { uy.kohesive.injekt.Injekt.get<eu.kanade.tachiyomi.data.ocr.HayaiText>() }
+            val reading by hayai.readingAgain.collectAsState()
+            PageAction("refresh", stringResource(if (reading) MR.strings.glass_text_reading_again else MR.strings.glass_text_read_again)) {
+                if (!reading) hayai.readAgain.tryEmit(Unit)
                 onClose()
             }
         }
