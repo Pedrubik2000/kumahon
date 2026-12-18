@@ -35,14 +35,22 @@ class HayaiTextTest {
     }
 
     @Test
+    fun `columns Lens lists out of reading order get their own text`() {
+        val col = { x: Float -> OcrLineGeometry(x, 0.1f, x + 0.04f, 0.5f) }
+        val b = OcrTextBlock(0.5f, 0.1f, 0.7f, 0.6f, listOf("理不尽芸と", "出落ち芸と", "完璧な融合かと…"), vertical = true,
+            lineGeometries = listOf(col(0.6f), col(0.65f), col(0.55f)))
+        b.withHayaiText("出落ち芸と理不尽芸と完璧な融合かと...").lines shouldBe listOf("理不尽芸と", "出落ち芸と", "完璧な融合かと…")
+    }
+
+    @Test
     fun `an old Hayai page is dropped so it is read again`() {
-        var saved = """{"pages":{"1":{"blocks":[],"language":"ja","engine":"hayai"},"2":{"blocks":[],"language":"ja","engine":"hayai2"},"3":{"blocks":[],"language":"ja"}}}"""
+        var saved = """{"pages":{"1":{"blocks":[],"language":"ja","engine":"hayai"},"2":{"blocks":[],"language":"ja","engine":"hayai2"},"3":{"blocks":[],"language":"ja"},"4":{"blocks":[],"language":"ja","engine":"hayai3"}}}"""
         val storage = object : OcrFileStorage {
             override fun read() = saved
             override fun write(text: String): Boolean { saved = text; return true }
             override fun delete() {}
         }
-        OcrFile(storage, kotlinx.serialization.json.Json { ignoreUnknownKeys = true }).load()!!.pages.keys shouldBe setOf(2, 3)
+        OcrFile(storage, kotlinx.serialization.json.Json { ignoreUnknownKeys = true }).load()!!.pages.keys shouldBe setOf(3, 4)
     }
 
     @Test

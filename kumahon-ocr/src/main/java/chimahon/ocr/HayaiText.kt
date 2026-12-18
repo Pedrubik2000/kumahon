@@ -14,8 +14,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
-const val HAYAI_ENGINE = "hayai2"
-const val OLD_HAYAI_ENGINE = "hayai"
+const val HAYAI_ENGINE = "hayai3"
+val OLD_HAYAI_ENGINES = setOf("hayai", "hayai2")
 
 private val dotRuns = Regex("\\.\\.\\.|・・・|･･･|．．．")
 
@@ -38,16 +38,17 @@ fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
     val joined = normaliseHayai(text)
     if (joined.isEmpty() || lines.isEmpty()) return this
     if (lines.size == 1) return copy(lines = listOf(joined))
+    val order = orderedLineIndices()
     val hayai = joined.codePoints().toArray()
-    val lens = lines.joinToString("").codePoints().toArray()
+    val lens = order.joinToString("") { lines[it] }.codePoints().toArray()
     val at = alignLensToHayai(lens, hayai)
-    val out = ArrayList<String>(lines.size)
+    val out = MutableList(lines.size) { "" }
     var lensEnd = 0
     var cursor = 0
-    for (i in lines.indices) {
+    for ((k, i) in order.withIndex()) {
         lensEnd += lines[i].codePointCount(0, lines[i].length)
-        val end = if (i == lines.lastIndex) hayai.size else at[lensEnd].coerceAtLeast(cursor)
-        out += String(hayai, cursor, end - cursor)
+        val end = if (k == order.lastIndex) hayai.size else at[lensEnd].coerceAtLeast(cursor)
+        out[i] = String(hayai, cursor, end - cursor)
         cursor = end
     }
     return copy(lines = out)
