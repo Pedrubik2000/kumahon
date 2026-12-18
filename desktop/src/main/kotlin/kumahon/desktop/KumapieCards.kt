@@ -37,6 +37,10 @@ class KumapieCards(private val token: File, private val base: String = "http://1
 
     fun version() = call(LocalCards.VERSION, null)
 
+    fun removesDictionaries(): Boolean? = if (!token.isFile) false else runCatching { version() }.getOrNull()?.optBoolean("dictRemove")
+
+    fun removeDictionary(title: String): Boolean = runCatching { call("/dict-remove", JSONObject().put("title", title)) }.getOrNull() != null
+
     fun mainHub(): chimahon.srs.FollowHub.Main? = runCatching { call(LocalCards.HUB, null) }.getOrNull()
         ?.let { o -> LocalCards.Hub.of(LocalCards.text(o)) }?.let { chimahon.srs.FollowHub.Main(it.hub, it.hubApp, it.hubName) }
 

@@ -73,6 +73,61 @@ class DictionariesTest {
         assertTrue(store!!.lookup("食べた").results.isEmpty())
     }
 
+    @Test fun removeAsksForAllDevicesWhenKumapieCanMarkIt(): Unit = runBlocking {
+        native()
+        val m = model()
+        m.importAll(listOf(zip("tiny-yomitan.zip")))
+        val marked = mutableListOf<String>()
+        m.everywhere = RemoveEverywhere({ true }) { marked += it; true }
+        m.askRemove("Tiny")
+        assertEquals("Tiny", m.confirm)
+        assertEquals(RemoveScope.EVERYWHERE, m.removeScope)
+        m.remove("Tiny")
+        assertEquals(listOf("Tiny"), marked)
+        assertTrue(m.entries.isEmpty())
+        assertFalse(File(root, "Tiny").exists())
+        assertNull(m.error)
+    }
+
+    @Test fun removeIsRefusedWhileKumapieIsNotRunning(): Unit = runBlocking {
+        native()
+        val m = model()
+        m.importAll(listOf(zip("tiny-yomitan.zip")))
+        val marked = mutableListOf<String>()
+        m.everywhere = RemoveEverywhere({ null }) { marked += it; true }
+        m.askRemove("Tiny")
+        assertEquals(RemoveScope.NEEDS_KUMAPIE, m.removeScope)
+        m.remove("Tiny")
+        assertTrue(marked.isEmpty())
+        assertEquals(listOf("Tiny"), m.entries.map { it.name })
+        assertTrue(File(root, "Tiny").exists())
+    }
+
+    @Test fun removeStaysLocalWithoutKumapieOrWithAnOldOne(): Unit = runBlocking {
+        native()
+        val m = model()
+        m.importAll(listOf(zip("tiny-yomitan.zip")))
+        val marked = mutableListOf<String>()
+        m.everywhere = RemoveEverywhere({ false }) { marked += it; true }
+        m.askRemove("Tiny")
+        assertEquals(RemoveScope.HERE, m.removeScope)
+        m.remove("Tiny")
+        assertTrue(marked.isEmpty())
+        assertTrue(m.entries.isEmpty())
+    }
+
+    @Test fun aMarkThatFailsKeepsTheDictionaryAndSaysWhy(): Unit = runBlocking {
+        native()
+        val m = model()
+        m.importAll(listOf(zip("tiny-yomitan.zip")))
+        m.everywhere = RemoveEverywhere({ true }) { false }
+        m.askRemove("Tiny")
+        m.remove("Tiny")
+        assertEquals(OPEN_KUMAPIE, m.error)
+        assertEquals(listOf("Tiny"), m.entries.map { it.name })
+        assertTrue(File(root, "Tiny").exists())
+    }
+
     @Test fun orderAndOnOffAreSavedAndHonouredByLookupAtOnce(): Unit = runBlocking {
         native()
         val m = model()

@@ -54,6 +54,12 @@ import java.awt.Frame
 import java.io.File
 import kotlin.math.roundToInt
 
+enum class RemoveScope { HERE, EVERYWHERE, NEEDS_KUMAPIE }
+
+class RemoveEverywhere(val can: () -> Boolean?, val remove: (String) -> Boolean)
+
+const val OPEN_KUMAPIE = "Open kumapie to remove a dictionary."
+
 class DictionariesModel(private val store: DictionaryStore, private val scope: CoroutineScope, private val switched: () -> Unit = {}, private val changed: () -> Unit = {}, private val pick: () -> List<File> = ::chooseZips) {
     var entries by mutableStateOf(emptyList<DictionaryStore.Entry>())
         private set
@@ -68,6 +74,9 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
     var error by mutableStateOf<String?>(null)
     var filter by mutableStateOf<String?>(null)
     var confirm by mutableStateOf<String?>(null)
+    var everywhere: RemoveEverywhere? = null
+    var removeScope by mutableStateOf(RemoveScope.HERE)
+        private set
     var picking by mutableStateOf(false)
         private set
     val busy get() = picking || importing != null
@@ -139,10 +148,27 @@ class DictionariesModel(private val store: DictionaryStore, private val scope: C
         if (failed.isNotEmpty()) error = failed.joinToString("\n")
     }
 
+    suspend fun askRemove(name: String) {
+        removeScope = withContext(Dispatchers.IO) {
+            val link = everywhere ?: return@withContext RemoveScope.HERE
+            when (link.can()) {
+                true -> RemoveScope.EVERYWHERE
+                false -> RemoveScope.HERE
+                null -> RemoveScope.NEEDS_KUMAPIE
+            }
+        }
+        confirm = name
+    }
+
     suspend fun remove(name: String) {
+        val where = removeScope
         confirm = null
-        if (busy) return
-        guarded { store.remove(name) }
+        if (busy || where == RemoveScope.NEEDS_KUMAPIE) return
+        if (where == RemoveScope.EVERYWHERE && !withContext(Dispatchers.IO) { everywhere?.remove?.invoke(entries.firstOrNull { it.name == name }?.title ?: name) == true }) {
+            error = OPEN_KUMAPIE
+            return
+        }
+        guarded { if (where == RemoveScope.HERE || store.entries().any { it.name == name && !it.missing }) store.remove(name) }
     }
 
     suspend fun move(from: Int, to: Int) {
@@ -239,10 +265,24 @@ fun DictionariesScreen(m: DictionariesModel) {
             }
             m.confirm?.let { name ->
                 Column(Modifier.fillMaxWidth().padding(top = 14.dp).background(Look.soft).padding(16.dp)) {
-                    Text("Remove $name?", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("This deletes its files from this PC. You can add it again later.", color = Look.quiet, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    Text(
+                        when (m.removeScope) {
+                            RemoveScope.EVERYWHERE -> "Remove $name from all your devices?"
+                            RemoveScope.NEEDS_KUMAPIE -> OPEN_KUMAPIE
+                            RemoveScope.HERE -> "Remove $name?"
+                        },
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    )
+                    Text(
+                        when (m.removeScope) {
+                            RemoveScope.EVERYWHERE -> "This deletes its files from this PC, and from your tablet and phone at their next sync. You can add it again later."
+                            RemoveScope.NEEDS_KUMAPIE -> "kumapie on this PC tells your other devices about the removal, and it is not running."
+                            RemoveScope.HERE -> "This deletes its files from this PC. You can add it again later."
+                        },
+                        color = Look.quiet, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("Remove", primary = true, enabled = !m.busy) { sc.launch { m.remove(name) } }
+                        if (m.removeScope != RemoveScope.NEEDS_KUMAPIE) Button("Remove", primary = true, enabled = !m.busy) { sc.launch { m.remove(name) } }
                         Button("Keep") { m.confirm = null }
                     }
                 }
@@ -271,7 +311,7 @@ fun DictionariesScreen(m: DictionariesModel) {
                             Text(if (e.missing) "Files missing. Remove it and add it again." else e.types.joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                         }
                         if (!e.missing) Switch(e.enabled, enabled = !m.busy && !(e.enabled && m.entries.count { it.enabled && !it.missing } == 1)) { sc.launch { m.toggle(e.name) } }
-                        Box(Modifier.size(ROW).alpha(if (m.busy) 0.4f else 1f).clickable(enabled = !m.busy) { m.confirm = e.name }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
+                        Box(Modifier.size(ROW).alpha(if (m.busy) 0.4f else 1f).clickable(enabled = !m.busy) { sc.launch { m.askRemove(e.name) } }, contentAlignment = Alignment.Center) { Icon(Phosphor["trash"], null, Modifier.size(20.dp), tint = Look.quiet) }
                     }
                 }
             }

@@ -36,6 +36,22 @@ class FakeKumapie(dir: File, val token: String = "a".repeat(64), val answer: (St
 }
 
 class KumapieCardsTest {
+    @Test fun dictionaryRemovalGoesThroughKumapieWhenItSaysItCan(@TempDir dir: File) {
+        FakeKumapie(dir) { path, _ -> 200 to if (path == "/version") """{"dictRemove":true}""" else """{"title":"Tiny","id":"x","deleted":true}""" }.use { k ->
+            assertEquals(true, k.cards.removesDictionaries())
+            assertTrue(k.cards.removeDictionary("Tiny"))
+            val call = k.calls.last()
+            assertEquals("/dict-remove", call.first)
+            assertEquals("Tiny", call.second.getString("title"))
+        }
+        FakeKumapie(dir) { _, _ -> 200 to "{}" }.use { k -> assertEquals(false, k.cards.removesDictionaries()) }
+        FakeKumapie(dir) { path, _ -> if (path == "/version") 200 to """{"dictRemove":true}""" else 500 to "{}" }.use { k -> assertEquals(false, k.cards.removeDictionary("Tiny")) }
+        val gone = FakeKumapie(dir).also { it.close() }
+        assertEquals(null, gone.cards.removesDictionaries())
+        assertEquals(false, gone.cards.removeDictionary("Tiny"))
+        assertEquals(false, KumapieCards(File(dir, "no-token")).removesDictionaries())
+    }
+
     @Test fun aNewCardCarriesThePagePictureAsMediaAndContext(@TempDir dir: File): Unit = FakeKumapie(dir) { path, _ ->
         when (path) {
             "/state" -> 200 to """{"exists":false}"""
