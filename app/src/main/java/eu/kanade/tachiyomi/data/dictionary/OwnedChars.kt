@@ -15,6 +15,7 @@ import java.util.zip.ZipOutputStream
 object OwnedChars {
     const val OWNER = "app.kumahon"
     private const val HIDDEN = "kumapie series characters · al:"
+    private const val BUILT = "built"
 
     @Volatile var sink: (warn: Boolean, line: String) -> Unit = { warn, line -> if (warn) Log.w("kumahon", line) else Log.i("kumahon", line) }
 
@@ -57,7 +58,18 @@ object OwnedChars {
             .onFailure { sink(true, "chardict owned refresh failed: ${it.message ?: it}") }
     }
 
-    private fun saveInstalled(context: Context) { prefs(context).edit().putStringSet("installed", installedKeys.toSet()).apply() }
+    class Built(@Volatile var keys: Set<String>? = null)
+
+    private val own = Built()
+
+    @Synchronized
+    private fun loadBuilt(context: Context) {
+        if (own.keys == null) own.keys = prefs(context).getStringSet(BUILT, null)?.toSet()
+    }
+
+    private fun saveInstalled(context: Context) {
+        prefs(context).edit().putStringSet("installed", installedKeys.toSet()).apply { own.keys?.let { putStringSet(BUILT, it) } }.apply()
+    }
 
     fun key(work: String) = "chars:" + CharacterEntry.workKey(work)
 
@@ -81,17 +93,17 @@ object OwnedChars {
 
     data class Plan(val missing: List<String>, val stale: List<String>)
 
-    fun plan(keys: List<String>, works: List<String>): Plan {
+    fun plan(keys: List<String>, works: List<String>, built: Set<String> = keys.toSet()): Plan {
         val wanted = works.associateBy(::key)
-        return Plan(wanted.filterKeys { it !in keys }.values.toList(), keys.filter { it !in wanted })
+        return Plan(wanted.filterKeys { it !in keys }.values.toList(), keys.filter { it !in wanted && it in built })
     }
 
-    fun importOne(store: Store, zip: File, work: String): Boolean {
+    fun importOne(store: Store, zip: File, work: String, built: Built = Built()): Boolean {
         val key = key(work)
         return try {
             val report = store.import(zip, key)
             if (report.optBoolean("success")) {
-                synchronized(this) { installedKeys = installedKeys + key }
+                synchronized(this) { installedKeys = installedKeys + key; built.keys = built.keys?.plus(key) }
                 changed = true
                 sink(false, "chardict owned import $key ok")
                 true
@@ -105,10 +117,10 @@ object OwnedChars {
         }
     }
 
-    fun removeOne(store: Store, key: String): Boolean = try {
+    fun removeOne(store: Store, key: String, built: Built = Built()): Boolean = try {
         store.remove(key).also {
             if (it) {
-                synchronized(this) { installedKeys = installedKeys - key }
+                synchronized(this) { installedKeys = installedKeys - key; built.keys = built.keys?.minus(key) }
                 changed = true
             }
             sink(!it, "chardict owned remove $key ${if (it) "ok" else "failed: not removed"}")
@@ -120,20 +132,21 @@ object OwnedChars {
 
     data class Outcome(val rebuild: List<String>, val failed: Boolean)
 
-    fun sync(store: Store, works: List<String>, zipOf: (String) -> File?): Outcome {
+    fun sync(store: Store, works: List<String>, built: Built = Built(), zipOf: (String) -> File?): Outcome {
         val keys = store.keys()
-        synchronized(this) {
+        val mine = synchronized(this) {
             installedKeys = keys.toSet()
             loaded = true
+            (built.keys ?: keys.toSet()).intersect(keys.toSet()).also { built.keys = it }
         }
         syncedThisRun = true
-        val plan = plan(keys, works)
+        val plan = plan(keys, works, mine)
         var failed = false
-        plan.stale.forEach { if (!removeOne(store, it)) failed = true }
+        plan.stale.forEach { if (!removeOne(store, it, built)) failed = true }
         val rebuild = ArrayList<String>()
         for (work in plan.missing) {
             val zip = zipOf(work)
-            if (zip == null) rebuild += work else if (!importOne(store, zip, work)) failed = true
+            if (zip == null) rebuild += work else if (!importOne(store, zip, work, built)) failed = true
         }
         return Outcome(rebuild, failed)
     }
@@ -164,7 +177,8 @@ object OwnedChars {
     fun keepAndImport(context: Context, built: File, work: String): Boolean {
         val kept = keptZip(context, work).also { it.parentFile?.mkdirs() }
         retitle(built, title(work), kept)
-        return importOne(Hachidori(HachidoriStores.backend(context)), kept, work).also { saveInstalled(context); announce(context) }
+        loadBuilt(context)
+        return importOne(Hachidori(HachidoriStores.backend(context)), kept, work, own).also { saveInstalled(context); announce(context) }
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("kumahon_chardict_owned", Context.MODE_PRIVATE)
@@ -175,8 +189,9 @@ object OwnedChars {
 
     fun syncAll(context: Context): Outcome {
         val works = if (CharacterDictionary.enabled(context)) CharacterDictionary.works(context).filter { CharacterEntry.workKey(it).isNotEmpty() && CharacterDictionary.dirOf(context, it).isDirectory } else emptyList()
+        loadBuilt(context)
         val rebuild = try {
-            sync(Hachidori(HachidoriStores.backend(context)), works) { work -> keptZip(context, work).takeIf { it.isFile } }
+            sync(Hachidori(HachidoriStores.backend(context)), works, own) { work -> keptZip(context, work).takeIf { it.isFile } }
                 .also { saveInstalled(context); announce(context) }
         } catch (e: Exception) {
             sink(true, "chardict owned sync failed: ${e.message ?: e}")

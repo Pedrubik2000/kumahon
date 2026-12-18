@@ -94,6 +94,47 @@ class OwnedCharsTest {
     }
 
     @Test
+    fun `a dictionary copied from another device is never pruned and never rebuilt`(@TempDir dir: File) {
+        logged()
+        val mine = OwnedChars.key("Mine")
+        val copied = OwnedChars.key("Copied")
+        val store = Fake(keys = mutableListOf(mine, copied))
+        val built = OwnedChars.Built(setOf(mine))
+        val outcome = OwnedChars.sync(store, emptyList(), built) { null }
+        assertFalse(outcome.failed)
+        assertEquals(listOf(mine), store.removed)
+        assertEquals(listOf(copied), store.keys)
+        assertEquals(emptySet<String>(), built.keys)
+        val again = OwnedChars.sync(store, listOf("Copied"), built) { zip(dir, "c") }
+        assertEquals(emptyList<String>(), store.imported)
+        assertEquals(emptyList<String>(), again.rebuild)
+        assertEquals(emptySet<String>(), built.keys)
+    }
+
+    @Test
+    fun `the first run after the update takes every dictionary in the store as built here`() {
+        logged()
+        val store = Fake(keys = mutableListOf(OwnedChars.key("Old"), OwnedChars.key("Kept")))
+        val built = OwnedChars.Built()
+        OwnedChars.sync(store, listOf("Kept"), built) { null }
+        assertEquals(listOf(OwnedChars.key("Old")), store.removed)
+        assertEquals(setOf(OwnedChars.key("Kept")), built.keys)
+    }
+
+    @Test
+    fun `what this device builds is recorded, and a build the store lost is forgotten`(@TempDir dir: File) {
+        logged()
+        val store = Fake()
+        val built = OwnedChars.Built(emptySet())
+        OwnedChars.sync(store, listOf("New"), built) { zip(dir, "n") }
+        assertEquals(setOf(OwnedChars.key("New")), built.keys)
+        store.keys.clear()
+        OwnedChars.sync(store, emptyList(), built) { null }
+        assertEquals(emptySet<String>(), built.keys)
+        assertEquals(emptyList<String>(), store.removed)
+    }
+
+    @Test
     fun `the old session's copy is dropped once the series is in the store and kept until then`(@TempDir dir: File) {
         logged()
         val store = Fake()
