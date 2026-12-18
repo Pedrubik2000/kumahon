@@ -113,6 +113,8 @@ import eu.kanade.presentation.reader.glass.GlassSettingsSection
 import eu.kanade.presentation.reader.glass.GlassSheetBorder
 import eu.kanade.presentation.reader.glass.GlassVolumeList
 import eu.kanade.presentation.reader.glass.PaceBar
+import eu.kanade.presentation.reader.glass.PaceTalk
+import eu.kanade.presentation.reader.glass.rememberPaceTalk
 import eu.kanade.presentation.reader.glass.rememberPaceNow
 import chimahon.anilist.PaceLogic
 import eu.kanade.presentation.reader.glass.PaceBlock
@@ -559,7 +561,9 @@ class ReaderActivity : BaseActivity() {
 
                 paceCtx?.let { PaceBlock(it, paceUi) }
 
-                AppBars(state = state, paceBar = paceCtx?.takeIf { glassUi && it.mediaId != null }?.let { { PaceBar(it, paceUi) } })
+                val barCtx = paceCtx?.takeIf { glassUi && it.mediaId != null }
+                val paceTalk = barCtx?.let { rememberPaceTalk(it) }
+                AppBars(state = state, paceBar = barCtx?.let { { PaceBar(it, paceUi) } }, paceTalk = paceTalk?.let { { PaceTalk(it) } })
 
                 paceCtx?.let { PaceSheets(it, paceUi, state.menuVisible) }
 
@@ -1659,7 +1663,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     @Composable
-    fun AppBars(state: ReaderViewModel.State, paceBar: (@Composable () -> Unit)? = null) {
+    fun AppBars(state: ReaderViewModel.State, paceBar: (@Composable () -> Unit)? = null, paceTalk: (@Composable () -> Unit)? = null) {
         if (!ifSourcesLoaded()) {
             return
         }
@@ -1800,6 +1804,7 @@ class ReaderActivity : BaseActivity() {
             glass = glassUi,
             ocrProgress = state.ocrScanProgress?.let { "${it.completedPages}/${it.totalPages}" }, // the pill already says "OCR"
             paceBar = paceBar,
+            paceTalk = paceTalk,
         )
     }
 

@@ -133,6 +133,7 @@ fun GlassReaderAppBars(
     ocrProgress: String?,
     pagePanel: (@Composable () -> Unit)?,
     paceBar: (@Composable () -> Unit)? = null,
+    paceTalk: (@Composable () -> Unit)? = null,
 ) {
     val isRtl = viewer is R2LPagerViewer
     // The vertical seek bar modes keep the stock navigator; the bottom one is the Glass page bar.
@@ -167,6 +168,7 @@ fun GlassReaderAppBars(
                 currentPageText = currentPageText,
                 bookmarkedPages = pageBookmarks,
                 paceBar = paceBar,
+                paceTalk = paceTalk,
             )
         }
     }
@@ -256,7 +258,9 @@ fun GlassReaderAppBars(
             if (navBarType == NavBarType.Bottom) {
                 navigator(false)
             } else if (paceBar != null) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, bottom = 8.dp).background(barColor).padding(horizontal = 12.dp, vertical = 6.dp)) { paceBar() }
+                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, bottom = 8.dp).background(barColor).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { paceBar(); paceTalk?.invoke() }
+                }
             }
         }
     }

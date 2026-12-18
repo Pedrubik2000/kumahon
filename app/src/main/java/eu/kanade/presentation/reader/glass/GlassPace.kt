@@ -147,6 +147,21 @@ fun PaceBar(ctx: PaceCtx, ui: PaceUi) {
 }
 
 @Composable
+fun rememberPaceTalk(ctx: PaceCtx): ChapterTalk? = rememberTalk(ctx.mediaId, ctx.chapter(ctx.state()))
+
+@Composable
+fun PaceTalk(talk: ChapterTalk) {
+    val context = LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Reddit" to talk.reddit, "MangaDex" to talk.mangaDex).forEach { (label, url) ->
+            Box(Modifier.height(28.dp).background(Glass.soft).clickable { context.openInBrowser(url) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(label, color = Glass.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val s = ctx.state()
     val now = rememberPaceNow()

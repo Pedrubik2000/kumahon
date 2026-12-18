@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.SpanStyle
@@ -163,6 +164,7 @@ internal fun GlassPageBar(
     /** pages with a bookmark: ice flags on the track, a tap on one jumps there */
     bookmarkedPages: Set<Int> = emptySet(),
     paceBar: (@Composable () -> Unit)? = null,
+    paceTalk: (@Composable () -> Unit)? = null,
 ) {
     // Keyed on the chapter only: totalPages can change while pages load and must not reset the pill.
     var origin by remember(chapterTitle) { mutableStateOf<Int?>(null) }
@@ -181,6 +183,7 @@ internal fun GlassPageBar(
 
     val spreadText = currentPageText.takeIf { it.isNotBlank() && it != currentPage.toString() }
     val left = pagesLeft(spreadLastPage(currentPageText, currentPage), totalPages)
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             Modifier
@@ -200,7 +203,10 @@ internal fun GlassPageBar(
                 Box(Modifier.fillMaxWidth().height(28.dp)) {
                     val leftText = if (chapterLabel != null) stringResource(MR.strings.glass_rbar_left_in, left, chapterLabel) else stringResource(MR.strings.glass_rbar_left, left)
                     if (paceBar != null) {
-                        Box(Modifier.align(Alignment.CenterStart)) { paceBar() }
+                        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            paceBar()
+                            if (wide) paceTalk?.invoke()
+                        }
                     } else {
                         Text(
                             buildAnnotatedString {
@@ -256,6 +262,9 @@ internal fun GlassPageBar(
                             )
                         }
                     }
+                }
+                if (!wide && paceBar != null && paceTalk != null) {
+                    Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(28.dp)) { paceTalk() }
                 }
                 Row(Modifier.height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     SkipButton(
