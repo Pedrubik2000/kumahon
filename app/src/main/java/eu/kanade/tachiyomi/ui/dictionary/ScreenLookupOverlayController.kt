@@ -48,6 +48,7 @@ import eu.kanade.tachiyomi.data.ocr.recognizePage
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrLookupPopup
 import eu.kanade.tachiyomi.ui.reader.viewer.OcrTextBlock
 import eu.kanade.tachiyomi.ui.reader.viewer.displayText
+import eu.kanade.tachiyomi.ui.reader.viewer.toDisplayOffset
 import eu.kanade.tachiyomi.ui.reader.viewer.extractOcrLookupString
 import eu.kanade.tachiyomi.ui.reader.viewer.fullText
 import eu.kanade.tachiyomi.ui.reader.viewer.isLookupStartChar
@@ -405,7 +406,7 @@ internal fun ScreenLookupOverlay(
                     visible = true,
                     lookupString = selected.lookupString,
                     fullText = selected.sentence,
-                    charOffset = selected.sentenceOffset,
+                    charOffset = selected.block.toDisplayOffset(selected.sentenceOffset),
                     onDismiss = { selection = null },
                     repository = repository,
                     anchorX = selected.anchorX,

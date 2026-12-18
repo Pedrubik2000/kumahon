@@ -90,5 +90,29 @@ class OcrLineHitTest {
         assertEquals("話", sentence[block.toOrderedOffset(7)].toString())
         assertEquals("!", sentence[block.toOrderedOffset(block.fullText.length - 1)].toString())
         assertEquals(sentence.length, block.toOrderedOffset(block.fullText.length))
+
+        val shown = block.displayText
+        assertEquals(sentence, shown)
+        assertEquals("経過", shown.substring(block.toDisplayOffset(tapped)).take(2))
+    }
+
+    @Test
+    fun `the screen lookup popup gets the tapped word when the lines are not in reading order`() {
+        val block = OcrTextBlock(
+            xmin = 0.1f, ymin = 0.1f, xmax = 0.5f, ymax = 0.2f,
+            lines = listOf("二時間経過した", "話しかけられずに"),
+            vertical = false,
+            lineGeometries = listOf(
+                OcrLineGeometry(0.1f, 0.15f, 0.5f, 0.2f),
+                OcrLineGeometry(0.1f, 0.10f, 0.5f, 0.15f),
+            ),
+        )
+        assertEquals("二時間経過した 話しかけられずに", block.displayText)
+        assertEquals("話しかけられずに 二時間経過した", block.orderedDisplayText)
+        val tapped = block.fullText.indexOf("話")
+        assertEquals("話", block.displayText[block.toDisplayOffset(tapped)].toString())
+        assertEquals("話", block.orderedDisplayText[block.toOrderedOffset(tapped)].toString())
+        assertEquals("経", block.orderedDisplayText[block.toOrderedOffset(3)].toString())
+        assertEquals(block.displayText.length, block.toDisplayOffset(block.fullText.length))
     }
 }

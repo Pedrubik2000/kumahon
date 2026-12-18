@@ -76,7 +76,11 @@ val OcrTextBlock.orderedDisplayText: String
         return out.joinToString(" ")
     }
 
-fun OcrTextBlock.toOrderedOffset(rawOffset: Int): Int {
+fun OcrTextBlock.toOrderedOffset(rawOffset: Int): Int = shownOffset(rawOffset, orderedLineIndices())
+
+fun OcrTextBlock.toDisplayOffset(rawOffset: Int): Int = shownOffset(rawOffset, lines.indices.toList())
+
+private fun OcrTextBlock.shownOffset(rawOffset: Int, order: List<Int>): Int {
     if (lines.isEmpty()) return 0
 
     val safeRawOffset = rawOffset.coerceIn(0, fullText.length)
@@ -97,7 +101,7 @@ fun OcrTextBlock.toOrderedOffset(rawOffset: Int): Int {
 
     var shownStart = 0
     var previous: String? = null
-    for (index in orderedLineIndices()) {
+    for (index in order) {
         val shown = when {
             vertical -> lines[index]
             previous == null -> lines[index]
@@ -110,7 +114,7 @@ fun OcrTextBlock.toOrderedOffset(rawOffset: Int): Int {
         shownStart += shown.length + if (vertical) 0 else 1
         previous = shown
     }
-    return orderedDisplayText.length
+    return shownStart
 }
 
 internal fun isLookupStartChar(char: Char): Boolean {
