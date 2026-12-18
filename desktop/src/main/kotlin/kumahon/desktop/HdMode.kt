@@ -26,7 +26,6 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.IntOffset
 import java.io.File
-import org.json.JSONObject
 
 fun hdExtension(): File? = PcHost.extension(
     System.getProperty("kumahon.hdext"),
@@ -44,6 +43,8 @@ fun sceneJpeg(bytes: ByteArray, max: Int = 1280): ByteArray? = runCatching {
         s.makeImageSnapshot().encodeToData(EncodedImageFormat.JPEG, 85)?.bytes
     }
 }.getOrNull()
+
+internal val PC_ANKI_TAGS = listOf("hachidori", "kumapie::pc")
 
 class HdMode(private val data: File, private val ext: File?, private val jcef: File = File(PcStore.defaultDir().parentFile, "jcef"), private val cards: KumapieCards? = null, private val store: () -> PcBackend) {
     val pc = HachidoriPc().also { it.log = { m -> System.err.println("hachidori: $m") } }
@@ -121,11 +122,11 @@ class HdMode(private val data: File, private val ext: File?, private val jcef: F
             val p = c.ankiPreset() ?: return@Thread
             pc.appAnki = if (p.optBoolean("anki")) null else c::anki
             if (!pc.enabled) return@Thread
-            pc.flush()
-            val storage = File(data, "hachidori-pc/hachidori-storage.json")
-            val stored = if (storage.exists()) runCatching { JSONObject(storage.readText()) }.getOrNull() ?: return@Thread else null
-            val plan = ankiPresetPlan(p, stored) ?: return@Thread
-            pc.presetAnki(plan.deck, plan.model, plan.fields, plan.tags)
+            val deck = p.optString("deck")
+            val model = p.optString("model")
+            val fields = p.optJSONObject("fields") ?: return@Thread
+            if (deck.isEmpty() || model.isEmpty()) return@Thread
+            pc.presetAnki(deck, model, fields.keys().asSequence().associateWith { fields.getString(it) }, PC_ANKI_TAGS)
         } }.apply { isDaemon = true }.start()
     }
 

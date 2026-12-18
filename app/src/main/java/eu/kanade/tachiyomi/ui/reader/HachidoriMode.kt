@@ -24,6 +24,7 @@ object HachidoriMode {
         if (it.backend == null) it.backend = RemoteBackend(context.applicationContext, STORE)
         if (it.wordAudio == null) it.wordAudio = chimahon.audio.WordAudioSource.KUMAPIE_URL
         if (it.appAnki == null) it.appAnki = HachidoriAnki(context) { note -> browsed.value = note }::answer
+        it.appAnkiTemplateStaysHere = true
     }
 
     fun minesToKumahon(context: Context) = get(context).ankiTarget == AnkiTarget.APP
