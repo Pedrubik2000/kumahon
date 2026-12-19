@@ -179,6 +179,18 @@ class NearbyTest {
         val cut = File(dir, "cut.cbz").apply { writeBytes(zip.readBytes().copyOf(zip.length().toInt() / 2)) }
         assertFalse(NearbyOrder.readableZip(cut))
         assertFalse(NearbyOrder.readableZip(File(dir, "missing.cbz")))
+        val empty = File(dir, "empty.cbz").also { java.util.zip.ZipOutputStream(it.outputStream()).close() }
+        assertEquals(22L, empty.length())
+        assertFalse(NearbyOrder.readableZip(empty))
+    }
+
+    @Test fun aFolderWithNoPagesItCanReadIsNotOffered() {
+        val (root, _) = lend()
+        File(root, "Series/Vol. 05").mkdirs()
+        val lib = library(root)
+        assertNull(NearbyRoutes.locate(lib, q(5)))
+        assertFalse(NearbyRoutes.have(lib, q(5)).getBoolean("has"))
+        assertTrue(NearbyRoutes.have(lib, q(4)).getBoolean("has"))
     }
 
     @Test fun aPartNameFollowsTheSenderAndTheTag() {

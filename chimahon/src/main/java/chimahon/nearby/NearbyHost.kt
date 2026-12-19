@@ -68,7 +68,7 @@ object NearbyHost {
         worker.execute { close(app); hubStore = null; runCatching { open(app) } }
     }
 
-    fun allow(device: String) { server?.allow(device); refresh() }
+    fun allow(device: String) { server?.allow(device); repaired(device); refresh() }
 
     fun deny(device: String) { server?.deny(device); refresh() }
 

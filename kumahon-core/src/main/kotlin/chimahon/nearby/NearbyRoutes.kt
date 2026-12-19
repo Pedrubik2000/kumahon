@@ -68,7 +68,7 @@ object NearbyRoutes {
                 lib.volumeNumber(dir.name, f.name) == vol
         } ?: return null
         return if (hit.isDirectory) {
-            val files = pagesOf(hit)
+            val files = pagesOf(hit).ifEmpty { return null }
             Located(hit, hit.name + ".cbz", dir.name, files.sumOf { it.length() }, tag(hit), File(hit, OCR_FOLDER).takeIf { it.length() > 0 })
         } else {
             val name = if (hit.extension.lowercase() == "zip") hit.nameWithoutExtension + ".cbz" else hit.name
