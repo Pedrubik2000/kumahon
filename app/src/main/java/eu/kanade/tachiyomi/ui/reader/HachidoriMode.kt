@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 object HachidoriMode {
     private const val STORE = "io.github.pedrubik2000.kumapie.mobile.hstore"
     private const val ZIP = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.9/hachidori-android-0.5.9.zip"
-    private const val SHA = "c0e9a56ebaeaede205d43836744bbe7b3c263d1fb25ebcc082df70ce73ba7dad"
+    private const val SHA = "f2a0ac8e037c0a599fbf343c08417eb62010ee6350dd72df0805f7c966614485"
 
     enum class Problem { NO_KUMAPIE, DOWNLOAD }
 
