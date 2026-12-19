@@ -254,7 +254,7 @@ class GlassTitleScreenModel(
         }
         nearbyJob = screenModelScope.launch(Dispatchers.IO) {
             val app = Injekt.get<Application>()
-            chimahon.nearby.NearbyDevices.fromHub(app, 5 * 60_000L)
+            chimahon.nearby.NearbyDevices.fromHub(app, 30_000L)
             val paired = chimahon.nearby.NearbyDevices.paired(app)
             if (paired.isEmpty()) {
                 nearby.value = NearbyView(paired, emptyList(), emptyMap())

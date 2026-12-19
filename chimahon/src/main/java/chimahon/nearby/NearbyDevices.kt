@@ -90,7 +90,7 @@ object NearbyDevices {
         state
     }
 
-    fun client(context: Context): NearbyClient = NearbyClient(NearbyHost.store(context), { m -> Log.i("kumahon", m) }, NearbyHost::refused)
+    fun client(context: Context): NearbyClient = NearbyClient(NearbyHost.store(context), { m -> Log.i("kumahon", m) }, NearbyHost::refused, NearbyHost::repaired)
 
     private suspend fun scan(context: Context): List<Device> {
         val own = NearbyHost.store(context).hubName

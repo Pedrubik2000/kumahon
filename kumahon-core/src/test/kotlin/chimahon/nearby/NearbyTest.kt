@@ -217,6 +217,24 @@ class NearbyTest {
         assertEquals(listOf("Tablet"), refused)
     }
 
+    @Test fun aSignedAnswerAfterARefusalReportsThePairingWorks() {
+        val (root, _) = lend()
+        val lender = server("Tablet").also { NearbyRoutes.install(it, library(root)) }
+        val borrower = server("PC")
+        val secret = PeerSync.newSecret()
+        borrower.store.addPeer("Tablet", secret)
+        val refused = mutableListOf<String>()
+        val answered = mutableListOf<String>()
+        val client = NearbyClient(borrower.store, refused = { refused += it }, answered = { answered += it })
+        assertNull(client.have(lender.at(), "Tablet", 42, 1))
+        assertEquals(listOf("Tablet"), refused)
+        assertEquals(emptyList<String>(), answered)
+        lender.store.addPeer("PC", secret)
+        assertNotNull(client.have(lender.at(), "Tablet", 42, 1))
+        assertNull(client.have(lender.at(), "Tablet", 42, 2))
+        assertEquals(listOf("Tablet", "Tablet"), answered)
+    }
+
     @Test fun anUnpairedDeviceGetsNothing() {
         val (root, _) = lend()
         val lender = server("Tablet").also { NearbyRoutes.install(it, library(root)) }

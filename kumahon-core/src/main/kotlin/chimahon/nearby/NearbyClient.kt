@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-class NearbyClient(private val me: HubStore, private val log: (String) -> Unit = {}, private val refused: (device: String) -> Unit = {}) {
+class NearbyClient(private val me: HubStore, private val log: (String) -> Unit = {}, private val refused: (device: String) -> Unit = {}, private val answered: (device: String) -> Unit = {}) {
     class Have(val size: Long, val name: String, val tag: String, val ocr: Boolean, val chardict: Boolean, val work: String)
 
     private fun secret(device: String) = me.secretsOf(device).firstOrNull()
@@ -24,6 +24,7 @@ class NearbyClient(private val me: HubStore, private val log: (String) -> Unit =
         if (c.responseCode != 200) return null
         val body = c.inputStream.readBytes()
         if (!PeerSync.verify(s, body, c.getHeaderField("X-Sig"))) { denied(device, 200); return null }
+        answered(device)
         return try {
             JSONObject(String(body)).takeIf { it.optBoolean("has") }?.let {
                 Have(it.getLong("size"), it.getString("name"), it.optString("tag"), it.optBoolean("ocr"), it.optBoolean("chardict"), it.optString("work"))
