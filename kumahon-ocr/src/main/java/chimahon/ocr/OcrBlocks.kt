@@ -1,13 +1,13 @@
 package chimahon.ocr
 
-fun List<OcrResult>.toTextBlocks(language: String = ""): List<OcrTextBlock> = mapNotNull { r ->
+fun List<OcrResult>.toTextBlocks(language: String = ""): List<OcrTextBlock> = flatMap { r ->
     val bbox = r.tightBoundingBox
     val xmin = bbox.x.toFloat().coerceIn(0f, 1f)
     val ymin = bbox.y.toFloat().coerceIn(0f, 1f)
     val xmax = (bbox.x + bbox.width).toFloat().coerceIn(0f, 1f)
     val ymax = (bbox.y + bbox.height).toFloat().coerceIn(0f, 1f)
     if (xmax <= xmin || ymax <= ymin) {
-        null
+        emptyList()
     } else {
         OcrTextBlock(
             xmin = xmin,
@@ -26,6 +26,6 @@ fun List<OcrResult>.toTextBlocks(language: String = ""): List<OcrTextBlock> = ma
                 )
             },
             language = language,
-        ).withoutCrossLines()
+        ).withoutCrossLines().splitApart()
     }
 }

@@ -30,7 +30,7 @@ class OcrFile(
         if (text.isNullOrBlank()) return EMPTY
         return try {
             json.decodeFromString<OcrFileData>(text).let { data ->
-                data.copy(pages = data.pages.filterValues { it.engine !in OLD_HAYAI_ENGINES })
+                data.copy(pages = data.pages.filterValues { page -> page.engine !in OLD_HAYAI_ENGINES && page.blocks.none { it.splitsApart() } })
             }
         } catch (e: Exception) {
             null
