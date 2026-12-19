@@ -119,6 +119,7 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
         if (open) {
             Column(Modifier.padding(start = 36.dp, end = 16.dp, bottom = 10.dp)) {
                 if (rows.isEmpty()) Text(stringResource(MR.strings.nearby_none), Modifier.padding(vertical = 10.dp), color = Glass.secondary, fontSize = Glass.body)
+                val viaHub = remember(rev, rows) { NearbyDevices.viaHub(context) }
                 rows.forEach { d ->
                     val code = codes[d.name]
                     val isBroken = d.paired && d.name in broken
@@ -129,7 +130,7 @@ internal fun NearbyRow(rank: Int, on: Boolean, onToggle: (Boolean) -> Unit) {
                         d.paired && d.here -> stringResource(MR.strings.nearby_status_here)
                         d.paired -> stringResource(MR.strings.nearby_status_gone)
                         else -> stringResource(MR.strings.nearby_status_found)
-                    }
+                    } + if (d.paired && d.name in viaHub) " · " + stringResource(MR.strings.nearby_via_hub) else ""
                     val lit = code != null || (d.paired && d.here && !isBroken)
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         GlassIcon(deviceIcon(d.name), size = 22.dp, tint = Glass.secondary)

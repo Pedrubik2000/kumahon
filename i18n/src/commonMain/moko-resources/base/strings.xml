@@ -1852,6 +1852,7 @@
     <string name="nearby_close">Hide Nearby devices</string>
     <string name="nearby_status_here">Paired · here now</string>
     <string name="nearby_status_gone">Paired · not found now</string>
+    <string name="nearby_via_hub">through your hub</string>
     <string name="nearby_status_found">Found · not paired</string>
     <string name="nearby_status_code">Code %1$s · tap Allow on it</string>
     <string name="nearby_status_failed">Could not pair: %1$s</string>

@@ -110,6 +110,7 @@ object Cards {
         (KumapieCards.of(context)?.let { k -> FollowHub.sync(peer(context), AndroidPeerPrefs(context.applicationContext), k::mainHub, k::sibling) } ?: peer(context).sync()).also {
             chimahon.ocr.KumapieColours.clear() // new known words, marks and reviews: page colours change
             Log.i("KumahonTiming", "sync with kumapie (ok=$it): ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            if (it) chimahon.nearby.NearbyDevices.fromHub(context, 10 * 60_000L)
         }
     }
 

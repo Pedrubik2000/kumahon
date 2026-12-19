@@ -17,12 +17,46 @@ object NearbyDevices {
     data class Device(val name: String, val address: String, val paired: Boolean)
 
     private const val SCAN_MS = 3_000L
+    private const val VIA_HUB = "via_hub"
+    private const val HIDDEN = "hidden"
     private const val REFRESH_MS = 10_000L
     private val secrets = ConcurrentHashMap<String, String>()
 
     fun paired(context: Context): List<String> = NearbyHost.store(context).peers().sorted()
 
-    fun unpair(context: Context, name: String) { NearbyHost.store(context).removePeer(name) }
+    fun unpair(context: Context, name: String) {
+        if (name in viaHub(context)) hubPrefs(context).edit().putStringSet(VIA_HUB, viaHub(context) - name).putStringSet(HIDDEN, hidden(context) + name).apply()
+        NearbyHost.store(context).removePeer(name)
+    }
+
+    fun viaHub(context: Context): Set<String> = hubPrefs(context).getStringSet(VIA_HUB, null).orEmpty()
+
+    private fun hidden(context: Context): Set<String> = hubPrefs(context).getStringSet(HIDDEN, null).orEmpty()
+
+    private fun hubPrefs(context: Context) = context.applicationContext.getSharedPreferences("kumahon_nearby_hub", Context.MODE_PRIVATE)
+
+    @Volatile private var hubAskedAt = 0L
+
+    fun fromHub(context: Context, minGapMs: Long = 0L) {
+        val now = System.currentTimeMillis()
+        if (now - hubAskedAt < minGapMs) return
+        hubAskedAt = now
+        val app = context.applicationContext
+        val peer = chimahon.srs.Cards.peer(app)
+        val secret = chimahon.srs.AndroidPeerPrefs(app).get(kumahub.srs.PeerSync.SECRET)
+        if (!peer.paired() || secret.isNullOrBlank()) return
+        val got = try {
+            kumahub.srs.NearbyPeers.ask(peer.hub(), peer.deviceName(), secret, NearbyHost.name(app))
+        } catch (e: Exception) {
+            Log.i("kumahon", "Nearby: hub did not give devices: $e")
+            return
+        } ?: return
+        synchronized(this) {
+            val via = NearbyFromHub.apply(NearbyHost.store(app), got, viaHub(app), hidden(app))
+            hubPrefs(app).edit().putStringSet(VIA_HUB, via).apply()
+            Log.i("kumahon", "Nearby: ${via.size} device(s) from the hub: ${via.joinToString()}")
+        }
+    }
 
     fun found(context: Context, loop: Boolean): Flow<List<Device>> = flow {
         do {
@@ -39,7 +73,11 @@ object NearbyDevices {
         val store = NearbyHost.store(context)
         if (device.name in NearbyHost.broken.value) store.removePeer(device.name)
         val state = PeerSync.pairPeer(device.address, store, secrets.getOrPut(device.address) { PeerSync.newSecret() })
-        if (state is PeerSync.PairState.Paired) { secrets.remove(device.address); NearbyHost.repaired(device.name) }
+        if (state is PeerSync.PairState.Paired) {
+            secrets.remove(device.address)
+            NearbyHost.repaired(device.name)
+            hubPrefs(context).edit().putStringSet(HIDDEN, hidden(context) - device.name).putStringSet(VIA_HUB, viaHub(context) - device.name).apply()
+        }
         Log.i("kumahon", "Nearby: pairing ${device.name} at ${device.address}: ${state::class.simpleName}")
         if (state is PeerSync.PairState.Failed && "this hub's" in state.why) {
             NearbyHost.rename(context)
