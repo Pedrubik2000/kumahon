@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.data.sync
 import chimahon.anki.AnkiProfile
 import chimahon.anki.AnkiProfileStore
 import chimahon.settings.KumahonSettings
-import chimahon.settings.SharedHome
 import kumahub.settings.DictProfiles
 import kumahub.settings.SettingsSync
 import chimahon.srs.Cards
@@ -66,15 +65,16 @@ object AppSettings {
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
         HomeShare.me = { Cards.peer(app).deviceName() }
+        HomeShare.state(File(app.filesDir, "kumasync/settings.json"))
         fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + mapOf(
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
             "rd_sources_order" to dl.realDebridSourceOrder().ifSet(),
             "rd_sources_off" to dl.realDebridSourcesOff().ifSet(),
-            SharedHome.KEY to settings.recorded(SharedHome.KEY).let { SharedHome.withMine(it, HomeShare.me(), HomeShare.mine(it)) },
-        )
+        ) + HomeShare.values()
         val seen = AtomicReference<String>()
-        fun out() = settings.outgoing(values()).also { seen.set(values().toString()) }
+        val state = File(app.filesDir, "kumasync/settings.json")
+        fun out() = settings.outgoing(values()).also { HomeShare.load(state); seen.set(values().toString()) }
         fun take(part: JSONObject?) = settings.incoming(part, values()) { changes ->
             val failed = mutableSetOf<String>()
             for ((k, v) in changes) {
@@ -84,7 +84,6 @@ object AppSettings {
                         "rd_sources_order" -> longs(v)?.let { dl.realDebridSourceOrder().set(it) } ?: dl.realDebridSourceOrder().delete()
                         "rd_sources_off" -> longs(v)?.let { dl.realDebridSourcesOff().set(it) } ?: dl.realDebridSourcesOff().delete()
                         "anilist_token" -> runBlocking { if (v is String) al.adopt(v) else al.logout() }
-                        SharedHome.KEY -> Unit
                     }
                 }.onFailure { failed += k }
             }
@@ -94,12 +93,12 @@ object AppSettings {
                 runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
             }
             failed
-        }.also { HomeShare.value.value = settings.recorded(SharedHome.KEY); seen.set(values().toString()) }
+        }.also { HomeShare.load(state); seen.set(values().toString()) }
         Cards.settingsOut = { req -> req.put(SettingsSync.PART, out()) }
         Cards.settingsIn = { answer -> take(answer.optJSONObject(SettingsSync.PART)) }
         Cards.settingsPart = Cards.SettingsPart(::out) { take(it) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            HomeShare.value.value = settings.recorded(SharedHome.KEY)
+            HomeShare.load(state)
             val tokens = Injekt.get<TrackPreferences>()
             val dict = Injekt.get<DictionaryPreferences>()
             merge(

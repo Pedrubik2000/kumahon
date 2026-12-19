@@ -8,8 +8,19 @@ object KumahonSettings {
     val ANDROID = SHARED.keys + ANKI + setOf("rd_sources_order", "rd_sources_off", SharedHome.KEY)
     val DESKTOP = SHARED.keys
 
+    private const val APP = "kumahon."
+
     fun sync(keys: Set<String>, state: File, device: () -> String, now: () -> Long = System::currentTimeMillis, defaults: Map<String, Any?> = emptyMap()): kumahub.settings.SettingsSync {
-        val (name, key) = kumahub.settings.SettingsSync.names(keys, SHARED, "kumahon.")
+        val (fixedName, fixedKey) = kumahub.settings.SettingsSync.names(keys, SHARED, APP)
+        val perDevice = SharedHome.KEY in keys
+        val name = { k: String -> if (perDevice && k.startsWith(SharedHome.PREFIX)) APP + k else fixedName(k) }
+        val key = { n: String -> if (perDevice && n.startsWith(APP + SharedHome.PREFIX)) n.removePrefix(APP) else fixedKey(n) }
         return kumahub.settings.SettingsSync(state, device, name, key, now, defaults)
     }
+
+    fun recordedHome(state: File): Map<String, String> = runCatching {
+        val o = org.json.JSONObject(state.readText())
+        o.keys().asSequence().filter { it.startsWith(APP + SharedHome.PREFIX) }
+            .mapNotNull { n -> (o.optJSONObject(n)?.opt("v") as? String)?.let { n.removePrefix(APP) to it } }.toMap()
+    }.getOrDefault(emptyMap())
 }
