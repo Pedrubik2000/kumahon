@@ -34,6 +34,7 @@ data class GlassTitle(
     val readElsewhere: Long? = null,
     val doneElsewhere: Boolean = false,
     val unreadElsewhere: Boolean = false,
+    val totalElsewhere: Int? = null,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -43,7 +44,7 @@ data class GlassTitle(
      * a floor, never a total by itself.
      */
     val total: Int?
-        get() = entry.volumes?.takeIf { it > 0 } ?: countSoFar?.takeIf { it > 0 }?.coerceAtLeast(volumesHere)
+        get() = entry.volumes?.takeIf { it > 0 } ?: listOfNotNull(countSoFar?.takeIf { it > 0 }?.coerceAtLeast(volumesHere), totalElsewhere).maxOrNull()
 
     /** volumes read ÷ [total]; null when the volume count is unknown. */
     val readFraction: Float?

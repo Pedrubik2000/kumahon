@@ -279,4 +279,14 @@ class GlassTitlesTest {
         (GlassTitles.waitingFor(phone) != null) shouldBe true
         GlassTitles.waitingFor(phone.copy(unreadElsewhere = true)) shouldBe null
     }
+
+    @Test
+    fun `a releasing title the other device has more volumes of is not caught up on a phone`() {
+        val phone = GlassTitle(entry(1, "CURRENT"), volumesRead = 3, countSoFar = 3)
+        val other = GlassTitle(entry(2, "CURRENT", volumes = 5, updatedAt = 1), volumesRead = 3)
+        ids(GlassTitles.reading(listOf(phone, other), HomeSort.CATCH_UP)) shouldBe listOf(2L, 1L)
+        ids(GlassTitles.reading(listOf(phone.copy(totalElsewhere = 4), other), HomeSort.CATCH_UP)) shouldBe listOf(1L, 2L)
+        phone.copy(countSoFar = null, totalElsewhere = 4).total shouldBe 4
+        phone.copy(totalElsewhere = 2).total shouldBe 3
+    }
 }

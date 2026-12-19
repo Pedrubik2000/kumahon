@@ -22,7 +22,9 @@ object HomeShare {
 
     @Volatile var me: () -> String = { "" }
 
-    @Volatile private var titles: Pair<Set<Long>, Set<Long>>? = null
+    private data class Titles(val done: Set<Long>, val unread: Set<Long>, val total: Map<Long, Int>)
+
+    @Volatile private var titles: Titles? = null
 
     private fun myKey() = SharedHome.key(me())
 
@@ -52,8 +54,8 @@ object HomeShare {
         val now = System.currentTimeMillis()
         val locks = Pace.all.value.filter { (key, state) -> key > 0 && state.locked(now) }.mapValues { it.value.lockUntil }
         val max = runCatching { Injekt.get<SourceCoverage>().freshMaxVolumes() }.getOrDefault(emptyMap())
-        val (done, unread) = titles ?: (before.done to before.unread)
-        return SharedHome.Part(locks, max, done, unread)
+        val t = titles ?: Titles(before.done, before.unread, before.total)
+        return SharedHome.Part(locks, max, t.done, t.unread, t.total)
     }
 
     fun withOthers(own: Map<Long, PaceState>, all: Map<String, String>, now: Long): Map<Long, PaceState> {
@@ -70,18 +72,22 @@ object HomeShare {
 
     fun withElsewhere(list: List<GlassTitle>): List<GlassTitle> {
         val reading = list.filter { ListFilter.READING.matches(it) && it.localMangaId != null && it.volumesHere > 0 }
-        val own = reading.filter { GlassTitles.isCaughtUp(it) }.mapTo(HashSet()) { it.mediaId } to
-            reading.filter { GlassTitles.hasUnreadHere(it) }.mapTo(HashSet()) { it.mediaId }
+        val own = Titles(
+            reading.filter { GlassTitles.isCaughtUp(it) }.mapTo(HashSet()) { it.mediaId },
+            reading.filter { GlassTitles.hasUnreadHere(it) }.mapTo(HashSet()) { it.mediaId },
+            reading.filter { (it.entry.volumes ?: 0) <= 0 }.mapNotNull { t -> t.total?.let { t.mediaId to it } }.toMap(),
+        )
         if (own != titles) {
             titles = own
             val sent = SharedHome.decode(recorded.value[myKey()])
-            if (sent == null || sent.done != own.first || sent.unread != own.second) SyncTrigger.quick(Injekt.get<Application>(), "home titles changed")
+            if (sent == null || sent.done != own.done || sent.unread != own.unread || sent.total != own.total) SyncTrigger.quick(Injekt.get<Application>(), "home titles changed")
         }
         val parts = others()
         val done = SharedHome.done(parts)
         val unread = SharedHome.unread(parts)
-        if (done.isEmpty() && unread.isEmpty()) return list
-        return list.map { t -> t.copy(doneElsewhere = t.mediaId in done, unreadElsewhere = t.mediaId in unread) }
+        val total = SharedHome.total(parts)
+        if (done.isEmpty() && unread.isEmpty() && total.isEmpty()) return list
+        return list.map { t -> t.copy(doneElsewhere = t.mediaId in done, unreadElsewhere = t.mediaId in unread, totalElsewhere = total[t.mediaId]) }
     }
 
     val pace: Flow<Map<Long, PaceState>> = combine(Pace.all, recorded, Pace.now) { own, all, now -> withOthers(own, all, now) }

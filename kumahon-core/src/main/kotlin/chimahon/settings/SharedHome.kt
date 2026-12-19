@@ -12,11 +12,12 @@ object SharedHome {
         val max: Map<Long, Int> = emptyMap(),
         val done: Set<Long> = emptySet(),
         val unread: Set<Long> = emptySet(),
+        val total: Map<Long, Int> = emptyMap(),
     )
 
     fun key(device: String) = PREFIX + device
 
-    fun encode(p: Part): String = "{\"locks\":${numbers(p.locks)},\"max\":${numbers(p.max)},\"done\":${ids(p.done)},\"unread\":${ids(p.unread)}}"
+    fun encode(p: Part): String = "{\"locks\":${numbers(p.locks)},\"max\":${numbers(p.max)},\"done\":${ids(p.done)},\"unread\":${ids(p.unread)},\"total\":${numbers(p.total)}}"
 
     fun decode(value: Any?): Part? = runCatching {
         val p = JSONObject(value as String)
@@ -25,6 +26,7 @@ object SharedHome {
             p.optJSONObject("max").longs().mapValues { it.value.toInt() },
             p.optJSONArray("done").ids(),
             p.optJSONArray("unread").ids(),
+            p.optJSONObject("total").longs().mapValues { it.value.toInt() },
         )
     }.getOrNull()
 
@@ -33,6 +35,9 @@ object SharedHome {
 
     fun max(parts: Collection<Part>): Map<Long, Int> =
         parts.flatMap { it.max.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.max() }
+
+    fun total(parts: Collection<Part>): Map<Long, Int> =
+        parts.flatMap { it.total.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.max() }
 
     fun done(parts: Collection<Part>): Set<Long> = parts.flatMapTo(HashSet()) { it.done }
 

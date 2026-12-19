@@ -8,7 +8,7 @@ import java.io.File
 
 class SharedHomeTest {
     private val now = 1_800_000_000_000L
-    private val tablet = SharedHome.Part(locks = mapOf(1L to now + 1000, 2L to now - 1000), max = mapOf(30L to 15), done = setOf(40L), unread = setOf(41L, 42L))
+    private val tablet = SharedHome.Part(locks = mapOf(1L to now + 1000, 2L to now - 1000), max = mapOf(30L to 15), done = setOf(40L), unread = setOf(41L, 42L), total = mapOf(50L to 7))
     private val phone = SharedHome.Part(max = mapOf(30L to 16, 31L to 4))
 
     @Test fun `a part survives its text`() {
@@ -23,6 +23,8 @@ class SharedHomeTest {
         assertEquals(mapOf(30L to 16, 31L to 4), SharedHome.max(listOf(tablet, phone)))
         assertEquals(setOf(40L), SharedHome.done(listOf(tablet, phone)))
         assertEquals(setOf(41L, 42L), SharedHome.unread(listOf(tablet)))
+        assertEquals(mapOf(50L to 7), SharedHome.total(listOf(tablet, phone.copy(total = mapOf(50L to 6)))))
+        assertEquals(SharedHome.Part(), SharedHome.decode("{\"locks\":{},\"max\":{},\"done\":[],\"unread\":[]}"))
     }
 
     private class Device(dir: File, val name: String, var part: SharedHome.Part, clock: () -> Long) {
