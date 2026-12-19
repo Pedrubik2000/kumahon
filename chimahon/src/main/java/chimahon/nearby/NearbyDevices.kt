@@ -102,7 +102,7 @@ object NearbyDevices {
 
     fun library(
         context: Context,
-        titleDir: (Long) -> File?,
+        titleDir: (Long) -> LendNode?,
         volumeNumber: (String, String) -> Int?,
         titles: (Long) -> List<String>,
     ): NearbyLibrary {

@@ -33,7 +33,7 @@ class NearbyTest {
         val series = File(root, "Series")
         val chars = File(root, "chars/series-1")
         return NearbyLibrary(
-            titleDir = { if (it == 42L) series else null },
+            titleDir = { if (it == 42L) FileNode(series) else null },
             volumeNumber = { _, name -> number.find(name)?.value?.toInt() },
             chardict = { if (it == 42L && chars.isDirectory) "Series" to chars else null },
             chardictOf = { if (it == "Series") chars else null },
@@ -182,6 +182,69 @@ class NearbyTest {
         val empty = File(dir, "empty.cbz").also { java.util.zip.ZipOutputStream(it.outputStream()).close() }
         assertEquals(22L, empty.length())
         assertFalse(NearbyOrder.readableZip(empty))
+    }
+
+    private class Mem(override val name: String, val bytes: ByteArray? = null, val kids: List<Mem> = emptyList(), override val lastModified: Long = 1L) : LendNode {
+        var opened = 0
+        override val isDirectory get() = bytes == null
+        override val length get() = bytes?.size?.toLong() ?: 0L
+        override fun children(): List<LendNode> = kids
+        override fun open(): java.io.InputStream { opened++; return bytes!!.inputStream() }
+    }
+
+    private fun memLibrary(series: Mem, cache: File) = NearbyLibrary(
+        titleDir = { if (it == 42L) series else null },
+        volumeNumber = { _, name -> number.find(name)?.value?.toInt() },
+        chardict = { null },
+        chardictOf = { null },
+        cache = cache,
+    )
+
+    @Test fun aDocumentTreeIsListedAndZippedWithoutFiles() {
+        val p1 = ByteArray(300) { 1 }
+        val p2 = ByteArray(200) { 2 }
+        val p10 = ByteArray(100) { 3 }
+        val vol1 = Mem("第01巻", kids = listOf(Mem("10.jpg", p10), Mem("2.jpg", p2), Mem("1.jpg", p1), Mem(".ocr_cache.json", "{}".toByteArray()), Mem(".nomedia", ByteArray(0))))
+        val rar = Mem("第02巻.rar", ByteArray(5000) { (it % 7).toByte() })
+        val cbz = Mem("第03巻.cbz", ByteArray(4000) { 9 })
+        val ocr = Mem("第03巻.cbz.ocr.json", "{\"pages\":{}}".toByteArray())
+        val series = Mem("Tower Dungeon", kids = listOf(rar, vol1, cbz, ocr, Mem("cover.jpg", ByteArray(10)), Mem("第04巻", kids = emptyList())))
+        val lib = memLibrary(series, File(dir, "memcache"))
+
+        val one = NearbyRoutes.locate(lib, q(1))!!
+        assertEquals("第01巻.cbz", one.name); assertEquals(600L, one.size); assertNotNull(one.ocr)
+        assertEquals(listOf("1.jpg", "2.jpg", "10.jpg"), one.pages.map { it.path })
+        ZipFile(NearbyRoutes.fileOf(lib, 42, 1, one)).use { z ->
+            assertEquals(listOf("1.jpg", "2.jpg", "10.jpg"), z.entries().toList().map { it.name })
+            assertArrayEquals(p2, z.getInputStream(z.getEntry("2.jpg")).readBytes())
+        }
+        assertEquals(one.tag, NearbyRoutes.locate(lib, q(1))!!.tag)
+
+        val two = NearbyRoutes.locate(lib, q(2))!!
+        assertEquals("第02巻.rar", two.name); assertEquals(5000L, two.size); assertNull(two.ocr)
+        assertArrayEquals(rar.bytes, NearbyRoutes.fileOf(lib, 42, 2, two).readBytes())
+        NearbyRoutes.fileOf(lib, 42, 2, NearbyRoutes.locate(lib, q(2))!!)
+        assertEquals(1, rar.opened)
+
+        val three = NearbyRoutes.locate(lib, q(3))!!
+        assertEquals(ocr, three.ocr)
+        assertNull(NearbyRoutes.locate(lib, q(4)))
+        assertFalse(NearbyRoutes.have(lib, q(4)).getBoolean("has"))
+    }
+
+    @Test fun twoDevicesLendFromADocumentTree() {
+        val pages = (1..3).map { i -> Mem("$i.jpg", ByteArray(1000 * i) { i.toByte() }) }
+        val series = Mem("Series", kids = listOf(Mem("Vol. 01", kids = pages)))
+        val lender = server("Tablet").also { NearbyRoutes.install(it, memLibrary(series, File(dir, "lendcache"))) }
+        val borrower = server("PC")
+        pair(lender, borrower)
+        val client = NearbyClient(borrower.store)
+        val have = client.have(lender.at(), "Tablet", 42, 1)!!
+        assertEquals(6000L, have.size)
+        val part = File(dir, "tree.part")
+        assertTrue(client.fetch(lender.at(), "Tablet", "/vol?anilist=42&vol=1", part))
+        assertTrue(NearbyOrder.readableZip(part))
+        ZipFile(part).use { z -> assertArrayEquals(pages[2].bytes, z.getInputStream(z.getEntry("3.jpg")).readBytes()) }
     }
 
     @Test fun aFolderWithNoPagesItCanReadIsNotOffered() {
