@@ -27,7 +27,17 @@ fun HubPairDialog() {
     val nearby = nearbyAsk != null
     val device = ask.device
     // allow / deny write the pairing file: never on the main thread
-    val allow = { Cards.later { if (nearby) NearbyHost.allow(device) else HubHost.allow(device) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val allow = {
+        Cards.later {
+            if (nearby) {
+                chimahon.nearby.NearbyDevices.pairingByHand(context, device)
+                NearbyHost.allow(device)
+            } else {
+                HubHost.allow(device)
+            }
+        }
+    }
     val deny = { Cards.later { if (nearby) NearbyHost.deny(device) else HubHost.deny(device) } }
     AlertDialog(
         onDismissRequest = { deny() },

@@ -24,9 +24,14 @@ object NearbyDevices {
 
     fun paired(context: Context): List<String> = NearbyHost.store(context).peers().sorted()
 
-    fun unpair(context: Context, name: String) {
-        if (name in viaHub(context)) hubPrefs(context).edit().putStringSet(VIA_HUB, viaHub(context) - name).putStringSet(HIDDEN, hidden(context) + name).apply()
+    fun unpair(context: Context, name: String) = synchronized(hubLock) {
+        hubPrefs(context).edit().putStringSet(VIA_HUB, viaHub(context) - name).putStringSet(HIDDEN, hidden(context) + name).commit()
         NearbyHost.store(context).removePeer(name)
+    }
+
+    fun pairingByHand(context: Context, name: String) = synchronized(hubLock) {
+        if (name in viaHub(context)) NearbyHost.store(context).removePeer(name)
+        hubPrefs(context).edit().putStringSet(VIA_HUB, viaHub(context) - name).putStringSet(HIDDEN, hidden(context) - name).commit()
     }
 
     fun viaHub(context: Context): Set<String> = hubPrefs(context).getStringSet(VIA_HUB, null).orEmpty()
@@ -35,9 +40,10 @@ object NearbyDevices {
 
     private fun hubPrefs(context: Context) = context.applicationContext.getSharedPreferences("kumahon_nearby_hub", Context.MODE_PRIVATE)
 
-    @Volatile private var hubAskedAt = 0L
+    private val hubLock = Any()
+    private var hubAskedAt = 0L
 
-    fun fromHub(context: Context, minGapMs: Long = 0L) {
+    fun fromHub(context: Context, minGapMs: Long = 0L): Unit = synchronized(hubLock) {
         val now = System.currentTimeMillis()
         if (now - hubAskedAt < minGapMs) return
         hubAskedAt = now
@@ -51,11 +57,9 @@ object NearbyDevices {
             Log.i("kumahon", "Nearby: hub did not give devices: $e")
             return
         } ?: return
-        synchronized(this) {
-            val via = NearbyFromHub.apply(NearbyHost.store(app), got, viaHub(app), hidden(app))
-            hubPrefs(app).edit().putStringSet(VIA_HUB, via).apply()
-            Log.i("kumahon", "Nearby: ${via.size} device(s) from the hub: ${via.joinToString()}")
-        }
+        val via = NearbyFromHub.apply(NearbyHost.store(app), got, viaHub(app), hidden(app))
+        hubPrefs(app).edit().putStringSet(VIA_HUB, via).commit()
+        Log.i("kumahon", "Nearby: ${via.size} device(s) from the hub: ${via.joinToString()}")
     }
 
     fun found(context: Context, loop: Boolean): Flow<List<Device>> = flow {
@@ -72,11 +76,11 @@ object NearbyDevices {
     suspend fun pair(context: Context, device: Device): PeerSync.PairState = withContext(Dispatchers.IO) {
         val store = NearbyHost.store(context)
         if (device.name in NearbyHost.broken.value) store.removePeer(device.name)
+        pairingByHand(context, device.name)
         val state = PeerSync.pairPeer(device.address, store, secrets.getOrPut(device.address) { PeerSync.newSecret() })
         if (state is PeerSync.PairState.Paired) {
             secrets.remove(device.address)
             NearbyHost.repaired(device.name)
-            hubPrefs(context).edit().putStringSet(HIDDEN, hidden(context) - device.name).putStringSet(VIA_HUB, viaHub(context) - device.name).apply()
         }
         Log.i("kumahon", "Nearby: pairing ${device.name} at ${device.address}: ${state::class.simpleName}")
         if (state is PeerSync.PairState.Failed && "this hub's" in state.why) {
