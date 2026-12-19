@@ -127,6 +127,7 @@ object GlassHomeScreen : Screen() {
             }
         }
         if (page == "home") eu.kanade.tachiyomi.util.TimeToReady("Home", titlesLoaded)
+        LaunchedEffect(page) { if (page == "home") model.refreshIfStale() }
         // "What's new" lives under Settings > About: the gear stays lit and Back returns there
         val railPage = if (page == "whatsnew") "settings" else page
         val whatsNew: @Composable () -> Unit = {

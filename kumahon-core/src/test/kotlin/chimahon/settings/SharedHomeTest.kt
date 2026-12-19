@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 
 class SharedHomeTest {
     private val now = 1_800_000_000_000L
-    private val tablet = SharedHome.Part(locks = mapOf(1L to now + 1000, 2L to now - 1000), max = mapOf(30L to 15))
+    private val tablet = SharedHome.Part(locks = mapOf(1L to now + 1000, 2L to now - 1000), max = mapOf(30L to 15), done = setOf(40L), unread = setOf(41L, 42L))
     private val phone = SharedHome.Part(max = mapOf(30L to 16, 31L to 4))
 
     @Test fun `each device keeps its own part and reads the others'`() {
@@ -17,6 +17,9 @@ class SharedHomeTest {
         assertEquals(emptyMap<Long, Long>(), SharedHome.othersLocks(both, "SM-T970", now))
         assertEquals(mapOf(30L to 15), SharedHome.othersMax(both, "Pixel 8a"))
         assertEquals(mapOf(30L to 16, 31L to 4), SharedHome.othersMax(both, "SM-T970"))
+        assertEquals(setOf(40L), SharedHome.othersDone(both, "Pixel 8a"))
+        assertEquals(setOf(41L, 42L), SharedHome.othersUnread(both, "Pixel 8a"))
+        assertEquals(emptySet<Long>(), SharedHome.othersDone(both, "SM-T970"))
     }
 
     @Test fun `the same parts give the same text, so an unchanged part sends nothing`() {

@@ -66,7 +66,6 @@ object AppSettings {
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
         HomeShare.me = { Cards.peer(app).deviceName() }
-        HomeShare.value.value = settings.recorded(SharedHome.KEY)
         fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + mapOf(
             "rd_token" to dl.realDebridToken().ifSet(),
             "anilist_token" to al.loadOAuth()?.accessToken,
@@ -100,6 +99,7 @@ object AppSettings {
         Cards.settingsIn = { answer -> take(answer.optJSONObject(SettingsSync.PART)) }
         Cards.settingsPart = Cards.SettingsPart(::out) { take(it) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            HomeShare.value.value = settings.recorded(SharedHome.KEY)
             val tokens = Injekt.get<TrackPreferences>()
             val dict = Injekt.get<DictionaryPreferences>()
             merge(

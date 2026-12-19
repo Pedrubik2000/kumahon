@@ -260,4 +260,23 @@ class GlassTitlesTest {
         ids(GlassTitles.planning(plans, HomeSort.RATED)) shouldBe listOf(8L, 7L, 9L)
         HomeSort.of("nonsense", HomeSort.ADDED) shouldBe HomeSort.ADDED
     }
+
+    @Test
+    fun `a phone with no volumes orders Reading like the tablet from what the tablet shares`() {
+        val tabletCaught = GlassTitle(entry(6, "CURRENT", volumes = 3, updatedAt = 5), 16, 3, 3, lastRead = 9_000)
+        val tabletOpen = GlassTitle(entry(1, "CURRENT", volumes = 6, updatedAt = 9), 11, 6, 2, lastRead = 1_000)
+        val phoneCaught = GlassTitle(entry(6, "CURRENT", volumes = 3, updatedAt = 5), volumesRead = 3, readElsewhere = 9_000, doneElsewhere = true)
+        val phoneOpen = GlassTitle(entry(1, "CURRENT", volumes = 6, updatedAt = 9), volumesRead = 2, readElsewhere = 1_000)
+        ids(GlassTitles.reading(listOf(tabletCaught, tabletOpen))) shouldBe listOf(1L, 6L)
+        ids(GlassTitles.reading(listOf(phoneCaught, phoneOpen))) shouldBe listOf(1L, 6L)
+        phoneOpen.lastTouched shouldBe 1_000L
+        phoneOpen.copy(readElsewhere = null).lastTouched shouldBe 9_000L
+    }
+
+    @Test
+    fun `an unread volume on the other device keeps a title out of waiting for a source`() {
+        val phone = GlassTitle(entry(1, "CURRENT", volumes = 6), volumesRead = 4, cachedMax = 4)
+        (GlassTitles.waitingFor(phone) != null) shouldBe true
+        GlassTitles.waitingFor(phone.copy(unreadElsewhere = true)) shouldBe null
+    }
 }

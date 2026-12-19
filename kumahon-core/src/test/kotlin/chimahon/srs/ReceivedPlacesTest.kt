@@ -82,4 +82,13 @@ class ReceivedPlacesTest {
         assertEquals(1, logged.size)
         assertEquals(7, p.of("t:x")!!.getInt("page"))
     }
+
+    @Test fun `a place with no page count still gives the time it was read`(@TempDir dir: File): Unit {
+        val file = File(dir, "kumasync/hub_places.json")
+        ReceivedPlaces(file).take(answer(part("Tab", "al:7", 12, null, t), part("PC", "al:7", 3, null, t - 5000)), "Phone")
+        val again = ReceivedPlaces(file)
+        assertNull(again.of("al:7"))
+        assertEquals(t, again.readAt("al:7"))
+        assertNull(again.readAt("al:8"))
+    }
 }

@@ -32,6 +32,8 @@ data class GlassTitle(
     /** the highest volume any cached source coverage has (any age); null = no cache for it ([SourceWaiting]) */
     val cachedMax: Int? = null,
     val readElsewhere: Long? = null,
+    val doneElsewhere: Boolean = false,
+    val unreadElsewhere: Boolean = false,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -234,7 +236,7 @@ object GlassTitles {
         val (hold, reading) = list.filter { ListFilter.READING.matches(it) }.partition(paused)
         val held = hold.sortedByDescending { it.lastTouched }
         if (sort != HomeSort.CATCH_UP) {
-            val (open, done) = reading.partition { unreadHere(it) > 0 }
+            val (open, done) = reading.partition { unreadHere(it) > 0 && !(it.volumesHere == 0 && it.doneElsewhere) }
             return open.sortedByDescending { it.lastTouched } + held + done.sortedByDescending { it.lastTouched }
         }
         // fewest volumes left to the newest one out; unknown counts after them; caught up at the end
@@ -259,9 +261,12 @@ object GlassTitles {
         SourceWaiting.waitingFor(
             left(t), SourceWaiting.nextToRead(t.localNumbers, t.localReadFlags.orEmpty(), t.entry.progressVolumes, t.volumesRead),
             // an unread volume here (past the read count) can be read now; without the file list, more here than read
-            t.localNumbers?.let { SourceWaiting.hasUnreadHere(it, t.localReadFlags.orEmpty(), t.volumesRead) } ?: (t.volumesHere > t.volumesRead),
+            hasUnreadHere(t) || t.unreadElsewhere,
             t.cachedMax,
         )
+
+    fun hasUnreadHere(t: GlassTitle): Boolean =
+        t.localNumbers?.let { SourceWaiting.hasUnreadHere(it, t.localReadFlags.orEmpty(), t.volumesRead) } ?: (t.volumesHere > t.volumesRead)
 
     /** Volumes out ([GlassTitle.total]) not read yet; null when the count is unknown. */
     fun left(t: GlassTitle): Int? = t.total?.let { (it - t.volumesRead).coerceAtLeast(0) }
