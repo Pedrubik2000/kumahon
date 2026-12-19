@@ -82,7 +82,7 @@ fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: e
     val planningSortPref = remember { prefs.glassHomePlanningSort() }
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
-    val pace by Pace.all.collectAsStateWithLifecycle()
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
     val now = rememberPaceNow()
     val held = remember(pace, now) { pace.filterValues { it.locked(now) }.keys }
     val reading = remember(list, readingSort, held) {
@@ -257,7 +257,7 @@ private fun Shelf(
             return@Column
         }
         SortTabs(sorts, sort, onSort, Modifier.padding(top = 0.dp))
-        val pace by Pace.all.collectAsStateWithLifecycle()
+        val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
         val now = rememberPaceNow()
         val locked = { t: GlassTitle -> pace[t.mediaId]?.locked(now) == true }
         val catchUp = sort == HomeSort.CATCH_UP
@@ -305,13 +305,13 @@ private fun Shelf(
 
 @Composable
 internal fun isPaused(t: GlassTitle): Boolean {
-    val pace by Pace.all.collectAsStateWithLifecycle()
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
     return pace[t.mediaId]?.locked(rememberPaceNow()) == true
 }
 
 @Composable
 internal fun ReadCaption(t: GlassTitle) {
-    val pace by Pace.all.collectAsStateWithLifecycle()
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
     val s = pace[t.mediaId]
     if (s != null && s.locked(rememberPaceNow())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

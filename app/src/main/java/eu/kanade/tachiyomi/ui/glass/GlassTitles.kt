@@ -31,6 +31,7 @@ data class GlassTitle(
     val localReadFlags: List<Boolean>? = null,
     /** the highest volume any cached source coverage has (any age); null = no cache for it ([SourceWaiting]) */
     val cachedMax: Int? = null,
+    val readElsewhere: Long? = null,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -46,8 +47,7 @@ data class GlassTitle(
     val readFraction: Float?
         get() = total?.let { (volumesRead.toFloat() / it).coerceIn(0f, 1f) }
 
-    /** Last read on the tablet, else the AniList entry's last update (both millis). */
-    val lastTouched: Long get() = lastRead ?: (entry.updatedAt * 1000)
+    val lastTouched: Long get() = maxOf(lastRead ?: 0L, readElsewhere ?: 0L).takeIf { it > 0 } ?: (entry.updatedAt * 1000)
 }
 
 /** Library ANILIST row. */

@@ -62,13 +62,14 @@ class GlassTitlesModel(
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
         // what the cached source coverage has, read once per Home load (files: off the main thread, as the flow is)
-        flow { volumeCounts.resetOnce(); emit(sourceCoverage.freshMaxVolumes()) }, // once, before the first grid (the shelf must not reorder under the reader's eyes)
+        flow { volumeCounts.resetOnce(); emit(eu.kanade.tachiyomi.data.sync.HomeShare.maxVolumes(sourceCoverage.freshMaxVolumes())) }, // once, before the first grid (the shelf must not reorder under the reader's eyes)
     ) { list, counts, cached -> GlassTitles.withCounts(list, counts, cached) }
         .flowOn(Dispatchers.IO)
         // stops 5 s after the UI stops collecting (reader open), so page turns don't re-run this
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
+        screenModelScope.launch(Dispatchers.IO) { if (System.currentTimeMillis() - aniList.refreshedAt.value > STALE_MS) aniList.refresh() }
         eu.kanade.tachiyomi.util.KumahonTiming.since("app start: Home model made", android.os.Process.getStartElapsedRealtime())
         // volume counts AniList doesn't give (releasing titles), from MangaDex; once per app run, ends with this model
         screenModelScope.launch(Dispatchers.IO) {
@@ -122,7 +123,11 @@ class GlassTitlesModel(
                 }
             }
         step("volumes of ${linked.size} linked titles read")
-        val list = GlassTitles.build(entries, linked)
+        val elsewhere = chimahon.srs.Cards.received(Injekt.get<android.app.Application>())
+        val list = GlassTitles.build(entries, linked).map { t ->
+            val at = elsewhere.of(kumahub.srs.SyncProtocol.itemKey(t.mediaId, t.name))?.optLong("at")?.takeIf { it > 0 }
+            if (at == null) t else t.copy(readElsewhere = kumahub.srs.SyncProtocol.toMs(at))
+        }
 
         // ponytail: the next volume is read for the first 5 candidates (the phone Home's pager; the tablet hero is
         // the first), one chapter query each; per title if a screen needs it
@@ -153,5 +158,8 @@ class GlassTitlesModel(
             if (next.size == 5) break
         }
         return if (next.isEmpty()) list else list.map { t -> next[t.mediaId]?.let { t.copy(next = it) } ?: t }
+    }
+    companion object {
+        private const val STALE_MS = 15 * 60 * 1000L
     }
 }

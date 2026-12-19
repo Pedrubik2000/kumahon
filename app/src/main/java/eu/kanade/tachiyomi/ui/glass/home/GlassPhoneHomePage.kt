@@ -92,7 +92,7 @@ fun GlassPhoneHomePage(
     val planningSortPref = remember { prefs.glassHomePlanningSort() }
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
-    val pace by Pace.all.collectAsStateWithLifecycle()
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
     val now = rememberPaceNow()
     val held = remember(pace, now) { pace.filterValues { it.locked(now) }.keys }
     val reading = remember(list, readingSort, held) {
