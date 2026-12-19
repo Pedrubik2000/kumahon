@@ -81,6 +81,7 @@ internal fun VolumeTile(
     onDevice: Boolean = false,
     /** NONE and no source has it: dashed like "not asked for", but a cross instead of the plus, fainter. */
     unavailable: Boolean = false,
+    nearby: String? = null,
     colours: StatusColours = StatusPalette.current(),
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -97,7 +98,8 @@ internal fun VolumeTile(
         val label = stringResource(
             if (unavailable) MR.strings.glass_legend_unavailable else STATES.first { s -> s.first == state }.second,
         )
-        if (onDevice) "Vol $it, $label, ${stringResource(MR.strings.glass_legend_here)}" else "Vol $it, $label"
+        val on = nearby?.let { d -> ", " + stringResource(MR.strings.glass_title_nearby_on, d) }.orEmpty()
+        (if (onDevice) "Vol $it, $label, ${stringResource(MR.strings.glass_legend_here)}" else "Vol $it, $label") + on
     }
     Box(
         modifier
@@ -162,6 +164,19 @@ internal fun VolumeTile(
                 contentAlignment = Alignment.Center,
             ) {
                 GlassIcon(here.glyph, size = if (mini) 5.dp else 10.dp, tint = here.ink)
+            }
+        }
+        if (nearby != null && !mini) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(4.dp)
+                    .size(22.dp)
+                    .clip(RectangleShape)
+                    .background(Glass.imageScrim),
+                contentAlignment = Alignment.Center,
+            ) {
+                GlassIcon(eu.kanade.tachiyomi.ui.glass.settings.deviceIcon(nearby), size = 14.dp, tint = Glass.onImage)
             }
         }
         if (state == VolState.DOWNLOADING) {

@@ -230,7 +230,7 @@ private fun NearbyAction(text: String, solid: Boolean = false, enabled: Boolean 
     }
 }
 
-private fun deviceIcon(name: String): String = name.lowercase().let {
+internal fun deviceIcon(name: String): String = name.lowercase().let {
     when {
         "tab" in it -> "tablet"
         "pc" in it || "desktop" in it || "windows" in it -> "desktop"

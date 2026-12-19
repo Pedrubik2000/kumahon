@@ -163,6 +163,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val covers by model.covers.collectAsStateWithLifecycle()
         val localCovers by model.localCovers.collectAsStateWithLifecycle()
         val message by model.message.collectAsStateWithLifecycle()
+        val nearbyView by model.nearby.collectAsStateWithLifecycle()
         val volumeSave by model.volumeSave.collectAsStateWithLifecycle()
         val savedVolumes by model.savedVolumes.collectAsStateWithLifecycle()
         val fillGapsPref = remember { model.downloadPreferences.realDebridFillGaps() }
@@ -181,6 +182,9 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val order = GlassTitleState.fetchOrder(inOrder, chosen, fillGaps)
         val missing = GlassTitleState.missing(count, volumes, active)
         val fetchable = GlassTitleState.fetchable(missing, order)
+        LaunchedEffect(localReady, missing) { if (localReady) model.askNearby(missing.toSet()) }
+        val nearbyHas = nearbyView?.volumes.orEmpty().filterKeys { it in missing }
+        val nearbyFor = { sourceId: Long, v: Int -> nearbyHas[v]?.takeIf { model.nearbyFirst(sourceId) } }
         // only volumes 1..AniList's total can be resumed (cells and counts keep every file)
         val primary = GlassTitleState.primary(
             GlassTitleState.inRange(volumes, entry?.volumes ?: 0),
@@ -486,9 +490,9 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             if (entry != null && note != null) {
                 SourceBar(
                     note = note,
-                    from = chosen?.let(sourceName)?.takeIf { it.isNotEmpty() && missing.isNotEmpty() },
-                    // a source with nothing ("not on this source") is not shown
-                    rows = sources.filter { coverage[it.id]?.state != Coverage.State.NOT_FOUND }.map { s ->
+                    from = (NearbyLines.allFromDevice(fetchable, GlassTitleState.plan(fetchable, order), nearbyFor) ?: chosen?.let(sourceName))
+                        ?.takeIf { it.isNotEmpty() && missing.isNotEmpty() },
+                    rows = sources.filter { coverage[it.id]?.state != Coverage.State.NOT_FOUND }.let { shown -> shown.map { s ->
                         val c = coverage[s.id]
                         val found = GlassTitleState.showBoxes(c)
                         SourceRow(
@@ -502,7 +506,10 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                                 }
                             },
                         )
-                    },
+                    }.let { web ->
+                        val at = NearbyLines.rank(model.downloadPreferences.realDebridSourceOrder().get(), shown.map { it.id }).coerceIn(0, web.size)
+                        web.take(at) + nearbySourceRows(nearbyView, nearbyHas, count) + web.drop(at)
+                    } },
                     noSources = sources.isEmpty(),
                     fillGaps = fillGaps,
                     onFillGaps = { fillGapsPref.set(it) },
@@ -550,6 +557,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 VolumeCellView(
                     modifier = localAlpha,
                     cell = cell,
+                    nearby = nearbyHas[cell.number],
                     localCover = localCovers[cell.number],
                     // a cover shows once the volume is read or started
                     hidden = hideUnread && cell.state != VolState.READ &&
@@ -612,7 +620,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 here = here,
                 active = active.keys,
                 colours = colours,
-                unavailable = GlassTitleState.unavailable(coverage, sources.map { it.id }, count),
+                unavailable = GlassTitleState.unavailable(coverage, sources.map { it.id }, count) - nearbyHas.keys,
+                nearby = nearbyHas,
                 topRow = topRow,
                 // the dock (~88 dp) and the navigation bar cover the end of the list while it shows
                 bottomPadding = if (selecting && pickedNow.isNotEmpty()) 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
@@ -753,8 +762,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         confirm?.let { vols ->
             FetchDialog(
-                packs = GlassTitleState.plan(vols, order),
-                here = here,
+                lines = NearbyLines.lines(GlassTitleState.plan(vols, order), here, nearbyFor),
                 sourceName = sourceName,
                 onConfirm = {
                     if (!model.fetch(vols, order)) {
@@ -995,6 +1003,17 @@ private fun AniListPanel(
 
 private class SourceRow(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
+@Composable
+private fun nearbySourceRows(view: NearbyView?, has: Map<Int, String>, count: Int): List<SourceRow> = when {
+    view == null -> emptyList()
+    view.paired.isEmpty() -> listOf(SourceRow(stringResource(MR.strings.glass_title_nearby_none_paired), false) {})
+    view.reachable.isEmpty() -> listOf(SourceRow(stringResource(MR.strings.glass_title_nearby_not_open, view.paired.joinToString()), false) {})
+    has.isEmpty() -> listOf(SourceRow(stringResource(MR.strings.glass_title_nearby_has_none, view.reachable.joinToString()), false) {})
+    else -> has.entries.groupBy({ it.value }, { it.key }).map { (device, vols) ->
+        SourceRow("$device · ${GlassTitleState.haveRanges(vols.toSet(), count)}", false) {}
+    }
+}
+
 /**
  * The bar's right end, only while volumes are not on the device: "Vol. 20–21 not on this device" and a "From X3DL" button.
  * The button opens the old Sources panel's actions: pick the source, open one that needs a visit, fill gaps, check again.
@@ -1175,6 +1194,7 @@ internal fun FailedRow(r: RealDebridQueue.Row, here: Set<Int>, active: Set<Int>,
 @Composable
 private fun VolumeCellView(
     cell: VolumeCell,
+    nearby: String?,
     localCover: File?,
     hidden: Boolean,
     cover: String?,
@@ -1203,6 +1223,7 @@ private fun VolumeCellView(
             standIn = localCover == null && cover == null,
             blurred = hidden,
             onDevice = cell.state == VolState.READ && local != null,
+            nearby = nearby,
             colours = colours,
             current = current || select?.picked == true,
             modifier = Modifier
@@ -1235,8 +1256,7 @@ private fun VolumeCellView(
 
 @Composable
 private fun FetchDialog(
-    packs: List<Pack>,
-    here: Set<Int>,
+    lines: List<FetchLine>,
     sourceName: (Long) -> String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -1251,7 +1271,7 @@ private fun FetchDialog(
         textContentColor = Glass.ink,
         title = {
             // what the jobs add: a pack's volumes already on the tablet are skipped by the import
-            val adds = packs.flatMap { p -> p.volumes.filter { it !in here } }
+            val adds = lines.flatMap { l -> if (l is FetchLine.Device) l.volumes else (l as FetchLine.FromPack).adds }.sorted()
             Text(stringResource(MR.strings.glass_title_fetch_confirm, CoverageMatch.ranges(adds)), fontSize = Glass.heading)
         },
         text = {
@@ -1259,23 +1279,30 @@ private fun FetchDialog(
                 Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                packs.forEach { p ->
-                    val (already, adds) = p.volumes.partition { it in here }
+                lines.forEach { l ->
                     Text(
-                        if (already.isNotEmpty()) {
-                            stringResource(
-                                MR.strings.glass_title_pack_here,
-                                CoverageMatch.ranges(p.volumes),
-                                sourceName(p.sourceId),
-                                CoverageMatch.ranges(adds),
-                                CoverageMatch.ranges(already),
-                            )
-                        } else {
-                            stringResource(
-                                if (p.volumes.size > 1) MR.strings.glass_title_pack else MR.strings.glass_title_single,
-                                CoverageMatch.ranges(p.volumes),
-                                sourceName(p.sourceId),
-                            )
+                        when (l) {
+                            is FetchLine.Device -> stringResource(MR.strings.glass_title_from_device, CoverageMatch.ranges(l.volumes), l.name)
+                            is FetchLine.FromPack -> when {
+                                l.rest -> stringResource(
+                                    MR.strings.glass_title_pack_rest,
+                                    CoverageMatch.ranges(l.adds),
+                                    CoverageMatch.ranges(l.pack.volumes),
+                                    sourceName(l.pack.sourceId),
+                                )
+                                l.already.isNotEmpty() -> stringResource(
+                                    MR.strings.glass_title_pack_here,
+                                    CoverageMatch.ranges(l.pack.volumes),
+                                    sourceName(l.pack.sourceId),
+                                    CoverageMatch.ranges(l.adds),
+                                    CoverageMatch.ranges(l.already),
+                                )
+                                else -> stringResource(
+                                    if (l.pack.volumes.size > 1) MR.strings.glass_title_pack else MR.strings.glass_title_single,
+                                    CoverageMatch.ranges(l.pack.volumes),
+                                    sourceName(l.pack.sourceId),
+                                )
+                            }
                         },
                         fontSize = Glass.body,
                     )

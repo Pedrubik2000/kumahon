@@ -234,6 +234,47 @@ class GlassTitleScreenModel(
     /** The last failed AniList edit or fetch, shown quietly; null when none. */
     val message = MutableStateFlow<String?>(null)
 
+    val nearby = MutableStateFlow<NearbyView?>(null)
+    private var nearbyAsked: Set<Int>? = null
+    private var nearbyJob: Job? = null
+
+    fun nearbyFirst(sourceId: Long): Boolean = chimahon.nearby.NearbyOrder.triedFirst(
+        downloadPreferences.realDebridSourceOrder().get(),
+        downloadPreferences.realDebridSourcesOff().get().toSet(),
+        sourceId,
+    )
+
+    fun askNearby(wanted: Set<Int>, again: Boolean = false) {
+        if (!again && wanted == nearbyAsked) return
+        nearbyAsked = wanted
+        nearbyJob?.cancel()
+        if (wanted.isEmpty() || chimahon.nearby.NearbyOrder.NEARBY in downloadPreferences.realDebridSourcesOff().get()) {
+            nearby.value = null
+            return
+        }
+        nearbyJob = screenModelScope.launch(Dispatchers.IO) {
+            val app = Injekt.get<Application>()
+            val paired = chimahon.nearby.NearbyDevices.paired(app)
+            if (paired.isEmpty()) {
+                nearby.value = NearbyView(paired, emptyList(), emptyMap())
+                return@launch
+            }
+            val reachable = chimahon.nearby.NearbyDevices.reachable(app)
+            val client = chimahon.nearby.NearbyDevices.client(app)
+            val has = mutableMapOf<Int, String>()
+            reachable.forEach { d ->
+                try {
+                    wanted.sorted().filter { it !in has }.forEach { v -> client.have(d.address, d.name, mediaId, v)?.let { has[v] = d.name } }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN) { "Nearby: ${d.name} did not answer /have: $e" }
+                }
+            }
+            nearby.value = NearbyView(paired, reachable.map { it.name }, has)
+        }
+    }
+
     private var coverageJob: Job? = null
 
     init {
@@ -360,6 +401,7 @@ class GlassTitleScreenModel(
         screenModelScope.launch(Dispatchers.IO) {
             _sources.value = coverageService.sources()
             loadCoverage(e, force = true)
+            nearbyAsked?.let { askNearby(it, again = true) }
         }
     }
 

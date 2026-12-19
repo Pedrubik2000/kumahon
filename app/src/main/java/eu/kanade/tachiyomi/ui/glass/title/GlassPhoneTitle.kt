@@ -80,6 +80,7 @@ internal fun GlassPhoneTitle(
     active: Set<Int>,
     colours: StatusColours,
     unavailable: Set<Int>,
+    nearby: Map<Int, String>,
     topRow: @Composable () -> Unit,
     /** "N volumes" with Delete read / Select / Fetch, or Select mode's bar. */
     volumesHeader: @Composable () -> Unit,
@@ -187,6 +188,7 @@ internal fun GlassPhoneTitle(
                                 cell.local?.let { it.read || it.lastPageRead > 0 } != true,
                             current = cell.number == current,
                             unavailable = cell.number in unavailable && cell.state == VolState.NONE,
+                            nearby = nearby[cell.number],
                             colours = colours,
                             onOpen = onOpen,
                             onFetch = { onFetch(listOf(cell.number)) },
@@ -245,6 +247,7 @@ private fun PhoneCell(
     hidden: Boolean,
     current: Boolean,
     unavailable: Boolean,
+    nearby: String?,
     colours: StatusColours,
     onOpen: (LocalVolume) -> Unit,
     onFetch: () -> Unit,
@@ -267,6 +270,7 @@ private fun PhoneCell(
             current = current || select?.picked == true,
             onDevice = cell.state == VolState.READ && local != null,
             unavailable = unavailable,
+            nearby = nearby,
             colours = colours,
             overlay = { CellOverlay(select, local?.bookmark == true) },
             modifier = Modifier

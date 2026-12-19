@@ -926,6 +926,12 @@
     <string name="glass_title_pack">Vol. %1$s comes as one pack · %2$s</string>
     <string name="glass_title_pack_here">Pack of vol. %1$s · %2$s: adds %3$s, %4$s already here</string>
     <string name="glass_title_single">Vol. %1$s · %2$s</string>
+    <string name="glass_title_from_device">Vol. %1$s from %2$s</string>
+    <string name="glass_title_pack_rest">Vol. %1$s from the pack of vol. %2$s · %3$s</string>
+    <string name="glass_title_nearby_none_paired">Nearby · no paired device: pair one in Settings > Nearby</string>
+    <string name="glass_title_nearby_not_open">Nearby · %1$s not found: open kumahon on it, same Wi-Fi</string>
+    <string name="glass_title_nearby_has_none">%1$s · none of the missing volumes</string>
+    <string name="glass_title_nearby_on">On %1$s</string>
     <string name="glass_title_fetch">Fetch</string>
     <string name="glass_title_failed">Vol. %1$s failed: %2$s</string>
     <string name="glass_title_failed_bare">Vol. %1$s failed</string>

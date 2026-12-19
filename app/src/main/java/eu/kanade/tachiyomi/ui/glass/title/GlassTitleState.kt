@@ -26,6 +26,39 @@ data class VolumeCell(val number: Int, val state: VolState, val local: LocalVolu
 /** What one queued job (one link) brings: a single volume or a pack. */
 data class Pack(val sourceId: Long, val volumes: List<Int>)
 
+data class NearbyView(val paired: List<String>, val reachable: List<String>, val volumes: Map<Int, String>)
+
+sealed interface FetchLine {
+    data class Device(val name: String, val volumes: List<Int>) : FetchLine
+    data class FromPack(val pack: Pack, val adds: List<Int>, val already: List<Int>, val rest: Boolean) : FetchLine
+}
+
+object NearbyLines {
+    fun lines(packs: List<Pack>, here: Set<Int>, device: (sourceId: Long, vol: Int) -> String?): List<FetchLine> {
+        val given = linkedMapOf<String, MutableList<Int>>()
+        val rest = packs.mapNotNull { p ->
+            val adds = p.volumes.filter { it !in here }
+            val (fromDevice, fromPack) = adds.partition { device(p.sourceId, it) != null }
+            fromDevice.forEach { v -> given.getOrPut(device(p.sourceId, v)!!) { mutableListOf() } += v }
+            when {
+                fromPack.isEmpty() && fromDevice.isNotEmpty() -> null
+                fromDevice.isNotEmpty() -> FetchLine.FromPack(p, fromPack, emptyList(), rest = true)
+                else -> FetchLine.FromPack(p, adds, p.volumes.filter { it in here }, rest = false)
+            }
+        }
+        return given.map { (name, vols) -> FetchLine.Device(name, vols.sorted()) } + rest
+    }
+
+    fun rank(order: List<Long>, rowIds: List<Long>): Int =
+        chimahon.nearby.NearbyOrder.merge(order, rowIds).indexOf(chimahon.nearby.NearbyOrder.NEARBY)
+
+    fun allFromDevice(fetchable: List<Int>, packs: List<Pack>, device: (Long, Int) -> String?): String? {
+        if (fetchable.isEmpty()) return null
+        val names = packs.flatMap { p -> p.volumes.filter { it in fetchable }.map { device(p.sourceId, it) } }
+        return names.distinct().singleOrNull()
+    }
+}
+
 sealed interface Primary {
     data class Resume(val volume: LocalVolume) : Primary
     data class Fetch(val volume: Int) : Primary
