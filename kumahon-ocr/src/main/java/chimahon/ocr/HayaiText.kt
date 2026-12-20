@@ -14,8 +14,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
-const val HAYAI_ENGINE = "hayai3"
-val OLD_HAYAI_ENGINES = setOf("hayai", "hayai2")
+const val HAYAI_ENGINE = "hayai4"
+val OLD_HAYAI_ENGINES = setOf("hayai", "hayai2", "hayai3")
 
 private val dotRuns = Regex("\\.\\.\\.|・・・|･･･|．．．")
 
@@ -41,6 +41,7 @@ fun OcrTextBlock.withHayaiText(text: String): OcrTextBlock {
     if (joined.isEmpty() || lines.isEmpty()) return block
     val order = block.orderedLineIndices()
     val lens = order.joinToString("") { lines[it] }.codePoints().toArray()
+    if (joined.codePointCount(0, joined.length) * 2 < lens.size) return block
     val hayai = withoutDoubledKanji(lens, joined.codePoints().toArray())
     if (lines.size == 1) return block.withHayaiLines(listOf(String(hayai, 0, hayai.size)))
     val (before, after) = alignLensToHayai(lens, hayai).let { it.before to it.after }
@@ -111,8 +112,29 @@ private fun alignLensToHayai(lens: IntArray, hayai: IntArray): Alignment {
     return Alignment(before, after, lensOf)
 }
 
-fun withHayaiTexts(blocks: List<OcrTextBlock>, texts: List<String>): List<OcrTextBlock> =
-    blocks.mapIndexed { i, block -> block.withHayaiText(texts.getOrElse(i) { "" }) }
+private const val LONG_LINE = 13
+
+private fun OcrTextBlock.byLine(): List<OcrTextBlock>? {
+    val block = withoutCrossLines()
+    val geometries = block.lineGeometries?.takeIf { it.size == block.lines.size && it.size >= 2 } ?: return null
+    if (block.lines.maxOf { it.codePointCount(0, it.length) } < LONG_LINE) return null
+    return block.orderedLineIndices().map { i ->
+        val g = geometries[i]
+        OcrTextBlock(g.xmin, g.ymin, g.xmax, g.ymax, listOf(block.lines[i]), block.vertical)
+    }
+}
+
+fun hayaiUnits(blocks: List<OcrTextBlock>): List<OcrTextBlock> = blocks.flatMap { it.byLine() ?: listOf(it) }
+
+fun withHayaiTexts(blocks: List<OcrTextBlock>, texts: List<String>): List<OcrTextBlock> {
+    var next = 0
+    return blocks.map { block ->
+        val count = block.byLine()?.size ?: 1
+        val text = (next until next + count).joinToString("") { normaliseHayai(texts.getOrElse(it) { "" }) }
+        next += count
+        block.withHayaiText(text)
+    }
+}
 
 fun hayaiBoxesJson(blocks: List<OcrTextBlock>): String = buildJsonArray {
     blocks.forEach { b -> addJsonArray { add(b.xmin); add(b.ymin); add(b.xmax); add(b.ymax) } }

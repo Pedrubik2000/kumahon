@@ -5,6 +5,27 @@ import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 
 class SplitBlocksTest {
+    @Test
+    fun `captions side by side under two portraits become two blocks`() {
+        fun row(text: String, x0: Float, y: Float, x1: Float) = text to OcrLineGeometry(x0, y, x1, y + 0.013f)
+        val merged = block(
+            row("ユーヴァ", 0.660f, 0.188f, 0.803f),
+            row("ミンサーベル", 0.367f, 0.188f, 0.582f),
+            row("イグネリアの叔母であり、近衛戦", 0.365f, 0.215f, 0.575f),
+            row("召集に応じ、近衛戦団の団員", 0.624f, 0.216f, 0.830f),
+            row("団団長。議会により王都へ帰還", 0.367f, 0.233f, 0.579f),
+            row("に任命された。とても力持ち。", 0.627f, 0.233f, 0.810f),
+            row("させられた。", 0.365f, 0.253f, 0.443f),
+        ).copy(vertical = false)
+        merged.splitsApart() shouldBe true
+        val parts = merged.splitApart()
+        parts.map { it.lines } shouldBe listOf(
+            listOf("ミンサーベル", "イグネリアの叔母であり、近衛戦", "団団長。議会により王都へ帰還", "させられた。"),
+            listOf("ユーヴァ", "召集に応じ、近衛戦団の団員", "に任命された。とても力持ち。"),
+        )
+        parts[0].xmax shouldBe 0.582f
+    }
+
     private fun block(vararg lines: Pair<String, OcrLineGeometry>) = OcrTextBlock(
         lines.minOf { it.second.xmin }, lines.minOf { it.second.ymin }, lines.maxOf { it.second.xmax }, lines.maxOf { it.second.ymax },
         lines.map { it.first },

@@ -2017,14 +2017,14 @@ class ReaderViewModel @JvmOverloads constructor(
         if (lens.any { it.language.isNotEmpty() && !it.language.startsWith("ja") }) return HayaiOutcome.DONE
         val bytes = withIOContext { page.stream?.invoke()?.use { it.readBytes() } } ?: return HayaiOutcome.LATER
         val start = SystemClock.elapsedRealtime()
-        val (where, texts) = hayaiText.read(bytes, lens, here) ?: return HayaiOutcome.NO_READER
+        val (where, texts) = hayaiText.read(bytes, chimahon.ocr.hayaiUnits(lens), here) ?: return HayaiOutcome.NO_READER
         val blocks = chimahon.ocr.withHayaiTexts(lens, texts)
         if (logText) {
             fun at(vararg v: Float) = v.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it) }
             lens.forEachIndexed { i, box ->
                 logcat.logcat("KumahonOcr", LogPriority.INFO) {
                     val lines = box.lines.mapIndexed { j, line -> box.lineGeometries?.getOrNull(j)?.let { "$line@${at(it.xmin, it.ymin, it.xmax, it.ymax)}" } ?: line }
-                    "OCR again: page ${page.index} box $i [${at(box.xmin, box.ymin, box.xmax, box.ymax)}] vertical=${box.vertical} lens=$lines hayai='${texts.getOrNull(i)}' lines=${blocks[i].lines}"
+                    "OCR again: page ${page.index} box $i [${at(box.xmin, box.ymin, box.xmax, box.ymax)}] vertical=${box.vertical} lens=$lines lines=${blocks[i].lines}"
                 }
             }
         }

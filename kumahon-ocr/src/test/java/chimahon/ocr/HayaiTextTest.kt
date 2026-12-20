@@ -44,13 +44,13 @@ class HayaiTextTest {
 
     @Test
     fun `an old Hayai page is dropped so it is read again`() {
-        var saved = """{"pages":{"1":{"blocks":[],"language":"ja","engine":"hayai"},"2":{"blocks":[],"language":"ja","engine":"hayai2"},"3":{"blocks":[],"language":"ja"},"4":{"blocks":[],"language":"ja","engine":"hayai3"}}}"""
+        var saved = """{"pages":{"1":{"blocks":[],"language":"ja","engine":"hayai"},"2":{"blocks":[],"language":"ja","engine":"hayai2"},"3":{"blocks":[],"language":"ja"},"4":{"blocks":[],"language":"ja","engine":"hayai3"},"5":{"blocks":[],"language":"ja","engine":"hayai4"}}}"""
         val storage = object : OcrFileStorage {
             override fun read() = saved
             override fun write(text: String): Boolean { saved = text; return true }
             override fun delete() {}
         }
-        OcrFile(storage, kotlinx.serialization.json.Json { ignoreUnknownKeys = true }).load()!!.pages.keys shouldBe setOf(3, 4)
+        OcrFile(storage, kotlinx.serialization.json.Json { ignoreUnknownKeys = true }).load()!!.pages.keys shouldBe setOf(3, 5)
     }
 
     @Test
@@ -63,6 +63,30 @@ class HayaiTextTest {
         val b = block("今日から")
         b.withHayaiText("  ") shouldBe b
         withHayaiTexts(listOf(b, block("ここか")), listOf("今日から!?")).map { it.lines } shouldBe listOf(listOf("今日から!?"), listOf("ここか"))
+    }
+
+    private fun row(y: Float, x0: Float, x1: Float) = OcrLineGeometry(x0, y, x1, y + 0.013f)
+
+    private val caption = OcrTextBlock(0.627f, 0.432f, 0.825f, 0.491f, listOf("エリクォ", "王国屈指の弓使い。リリセンと", "は同期。気さくな性格。"),
+        lineGeometries = listOf(OcrLineGeometry(0.663f, 0.432f, 0.802f, 0.454f), row(0.459f, 0.627f, 0.825f), row(0.477f, 0.627f, 0.773f)))
+
+    @Test
+    fun `long printed lines are read one line at a time, bubbles whole`() {
+        val bubble = block("僕はお父様", "父様の")
+        val units = hayaiUnits(listOf(bubble, caption))
+        units.size shouldBe 4
+        units[0] shouldBe bubble
+        units.drop(1).map { it.lines.single() } shouldBe caption.lines
+        units[2].ymin shouldBe 0.459f
+        val out = withHayaiTexts(listOf(bubble, caption), listOf("僕はお父様の", "エリクォ", "王国屈指の弓使い。リリセンと", "は同期。気さくな性格。"))
+        out[0].lines.joinToString("") shouldBe "僕はお父様の"
+        out[1].lines shouldBe caption.lines
+    }
+
+    @Test
+    fun `a reading that lost most of the text keeps the Lens text`() {
+        val b = block("邪悪な死霊術士が王を殺し、イ", "グネリア王女を「竜の塔」へと連")
+        b.withHayaiText("...").lines shouldBe b.withoutCrossLines().lines
     }
 
     @Test

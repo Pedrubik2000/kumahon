@@ -21,6 +21,7 @@ import chimahon.ocr.TALL_IMAGE_CHUNK_THRESHOLD
 import chimahon.ocr.WEBTOON_ASPECT_RATIO
 import chimahon.ocr.mergeRawChunks
 import chimahon.ocr.pageBlocks
+import chimahon.ocr.hayaiUnits
 import chimahon.ocr.withHayaiTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -227,7 +228,7 @@ class PageOcr(
                 for (p in todo) {
                     val lens = blocks[p] ?: continue
                     val texts = try {
-                        reread(read(p), lens)
+                        reread(read(p), hayaiUnits(lens))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
