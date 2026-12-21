@@ -83,22 +83,22 @@ fun GlassPhoneHomePage(
 ) {
     val titles by model.titles.collectAsStateWithLifecycle()
     val list = titles ?: return
-    val slides = remember(list) {
-        GlassTitles.heroes(list).map { Hero(it, resume = true) }.ifEmpty { listOfNotNull(GlassTitles.hero(list)) }
-    }
     // each row's order, kept across opens (Pedro, 2026-12-02)
     val prefs = remember { Injekt.get<UiPreferences>() }
     val readingSortPref = remember { prefs.glassHomeReadingSort() }
     val planningSortPref = remember { prefs.glassHomePlanningSort() }
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
-    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(remember { eu.kanade.tachiyomi.data.sync.HomeShare.current() })
     val now = rememberPaceNow()
     val held = remember(pace, now) { pace.filterValues { it.locked(now) }.keys }
     val reading = remember(list, readingSort, held) {
         GlassTitles.reading(list, readingSort) { t -> t.mediaId in held }
     }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
+    val slides = remember(list, held, planning) {
+        GlassTitles.heroes(list, held).map { Hero(it, resume = true) }.ifEmpty { listOfNotNull(GlassTitles.hero(list, held, planning)) }
+    }
     val pager = rememberPagerState { slides.size }
     val scope = rememberCoroutineScope()
 

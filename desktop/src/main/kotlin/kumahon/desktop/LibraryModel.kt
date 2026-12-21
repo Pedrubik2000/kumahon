@@ -64,6 +64,8 @@ class LibraryModel(
 
     val folder get() = root
 
+    val shared get() = settings.home
+
     fun scan() {
         listLibrary(root).let { if (it != series) series = it }
         readLinks(linksFile).let { if (it != links) links = it }

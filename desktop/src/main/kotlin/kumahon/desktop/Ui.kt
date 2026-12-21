@@ -102,7 +102,7 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
                 val shown = titleKey?.let { k -> lib?.titles()?.let { all -> all.find { it.key == k } ?: all.find { k.startsWith("dir:") && it.series?.name == k.removePrefix("dir:") } } }
                 if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library || tab == Tab.Downloads || tab == Tab.Releases || tab == Tab.Discover)) TitleScreen(shown, lib, covers, pace, { titleKey = null }, titleFetch) { s, v -> reading = s to v }
                 else when (tab) {
-                    Tab.Home -> lib?.let { HomeScreen(it, covers, { tab = Tab.Settings }, { t -> titleKey = t.key }) { s, v -> reading = s to v } }
+                    Tab.Home -> lib?.let { HomeScreen(it, covers, pace, { tab = Tab.Settings }, { t -> titleKey = t.key }) { s, v -> reading = s to v } }
                     Tab.Library -> lib?.let { LibraryScreen(it, covers) { t -> titleKey = t.key } }
                     Tab.Discover -> if (lib != null && discover != null) {
                         val o = outside

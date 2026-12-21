@@ -19,8 +19,10 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chimahon.settings.SharedHome
+import kotlinx.coroutines.delay
 import java.io.File
 
 fun heroLine(t: PcTitle, next: Cell?): String {
@@ -40,11 +44,23 @@ fun heroLine(t: PcTitle, next: Cell?): String {
 }
 
 @Composable
-fun HomeScreen(lib: LibraryModel, covers: CoverCache?, goSettings: () -> Unit, openTitle: (PcTitle) -> Unit, read: (Series, File) -> Unit) {
+fun HomeScreen(lib: LibraryModel, covers: CoverCache?, pace: PcPace?, goSettings: () -> Unit, openTitle: (PcTitle) -> Unit, read: (Series, File) -> Unit) {
     val titles = lib.titles()
     var reading by remember { mutableStateOf(Sort.RECENT) }
     var planning by remember { mutableStateOf(Sort.ADDED) }
-    val hero = Titles.hero(titles)
+    val own = pace?.engine?.all?.collectAsState()?.value.orEmpty()
+    val shared = lib.shared
+    val now by produceState(System.currentTimeMillis(), own, shared) {
+        while (true) {
+            value = System.currentTimeMillis()
+            val next = (own.values.filter { it.on }.map { it.lockUntil } + SharedHome.locks(shared, value).values).filter { it > value }.minOrNull() ?: break
+            delay((next - value + 100).coerceAtMost(60_000))
+        }
+    }
+    val held = own.filterValues { it.locked(now) }.keys + SharedHome.locks(shared, now).keys
+    val totals = SharedHome.total(shared)
+    val planned = Titles.planning(titles, planning)
+    val hero = Titles.hero(titles, held, planned, totals)
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             if (hero != null) Hero(hero, covers, openTitle, read)
@@ -58,8 +74,8 @@ fun HomeScreen(lib: LibraryModel, covers: CoverCache?, goSettings: () -> Unit, o
                 if (lib.refreshing) Text("Refreshing…", color = Look.quiet)
                 else if (lib.offline) Text("Can't reach AniList: showing the last list.", color = Look.quiet)
                 if (lib.entries.isEmpty() && !lib.refreshing) Text("Your AniList list isn't here yet: log in to AniList, then refresh.", color = Look.quiet)
-                ShelfRow("Reading", Titles.reading(titles, reading), Sort.READING, reading, { reading = it }, covers, openTitle)
-                ShelfRow("Plan to read", Titles.planning(titles, planning), Sort.PLANNING, planning, { planning = it }, covers, openTitle)
+                ShelfRow("Reading", Titles.reading(titles, reading, totals), Sort.READING, reading, { reading = it }, covers, openTitle)
+                ShelfRow("Plan to read", planned, Sort.PLANNING, planning, { planning = it }, covers, openTitle)
             }
         }
     }
@@ -71,7 +87,7 @@ private fun Hero(t: PcTitle, covers: CoverCache?, openTitle: (PcTitle) -> Unit, 
     Row(Modifier.fillMaxWidth().background(Look.raised).padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Cover(covers, t.entry?.cover, Modifier.size(150.dp, 215.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Caps("Continue reading")
+            Caps(if (t.place != null && t.unreadHere) "Continue reading" else if (t.entry?.status in Shelf.PLANNING.statuses) "Plan to read" else "Reading")
             Text(t.name, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(heroLine(t, next), color = Look.quiet)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

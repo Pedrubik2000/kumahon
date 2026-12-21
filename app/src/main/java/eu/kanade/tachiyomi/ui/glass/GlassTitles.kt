@@ -237,8 +237,9 @@ object GlassTitles {
         val (hold, reading) = list.filter { ListFilter.READING.matches(it) }.partition(paused)
         val held = hold.sortedByDescending { it.lastTouched }
         if (sort != HomeSort.CATCH_UP) {
-            val (open, done) = reading.partition { unreadHere(it) > 0 && !(it.volumesHere == 0 && it.doneElsewhere) }
-            return open.sortedByDescending { it.lastTouched } + held + done.sortedByDescending { it.lastTouched }
+            val (finished, rest) = reading.partition { left(it) == 0 }
+            val (open, done) = rest.partition { unreadHere(it) > 0 && !(it.volumesHere == 0 && it.doneElsewhere) }
+            return open.sortedByDescending { it.lastTouched } + held + done.sortedByDescending { it.lastTouched } + finished.sortedByDescending { it.lastTouched }
         }
         // fewest volumes left to the newest one out; unknown counts after them; caught up at the end
         val (open, done) = reading.partition { (left(it) ?: 1) > 0 }
@@ -272,30 +273,25 @@ object GlassTitles {
     /** Volumes out ([GlassTitle.total]) not read yet; null when the count is unknown. */
     fun left(t: GlassTitle): Int? = t.total?.let { (it - t.volumesRead).coerceAtLeast(0) }
 
-    /**
-     * The title with a next volume here ([heroCandidates] gives it to one); else the most recently updated Reading
-     * title (no Resume).
-     */
-    fun hero(list: List<GlassTitle>): Hero? {
-        heroes(list).firstOrNull()?.let { return Hero(it, resume = true) }
-        // never a caught-up series while another still has something to read
-        val reading = list.filter { ListFilter.READING.matches(it) }
-        return reading.filterNot(::isCaughtUp).ifEmpty { reading }
-            .maxByOrNull { it.entry.updatedAt }
-            ?.let { Hero(it, resume = false) }
+    fun hero(list: List<GlassTitle>, held: Set<Long> = emptySet(), planning: List<GlassTitle> = planning(list)): Hero? {
+        heroes(list, held).firstOrNull()?.let { return Hero(it, resume = true) }
+        val reading = list.filter { ListFilter.READING.matches(it) && it.mediaId !in held }.sortedByDescending { it.entry.updatedAt }
+        val title = reading.firstOrNull { !isCaughtUp(it) && left(it) != 0 }
+            ?: planning.firstOrNull { it.mediaId !in held }
+            ?: reading.firstOrNull()
+        return title?.let { Hero(it, resume = false) }
     }
 
-    /** Titles with a next volume here, last read first: the hero, and the phone Home's pager. */
-    fun heroes(list: List<GlassTitle>): List<GlassTitle> =
-        list.filter { it.localMangaId != null && it.next != null }
+    fun heroes(list: List<GlassTitle>, held: Set<Long> = emptySet()): List<GlassTitle> =
+        list.filter { it.localMangaId != null && it.next != null && it.mediaId !in held }
             .sortedWith(compareByDescending<GlassTitle> { it.lastRead ?: 0L }.thenByDescending { it.entry.updatedAt })
 
     /**
      * Hero candidates in order: titles here with unread volumes left that were read here, latest first; then
      * (nothing read here yet, a fresh install) Reading titles here, most recently updated on AniList first.
      */
-    fun heroCandidates(list: List<GlassTitle>, unread: (GlassTitle) -> Boolean): List<GlassTitle> =
-        list.filter { it.localMangaId != null && (it.lastRead != null || ListFilter.READING.matches(it)) && unread(it) }
+    fun heroCandidates(list: List<GlassTitle>, held: Set<Long> = emptySet(), unread: (GlassTitle) -> Boolean): List<GlassTitle> =
+        list.filter { it.localMangaId != null && it.mediaId !in held && (it.lastRead != null || ListFilter.READING.matches(it)) && unread(it) }
             .sortedWith(compareByDescending<GlassTitle> { it.lastRead ?: 0L }.thenByDescending { it.entry.updatedAt })
 
     /**

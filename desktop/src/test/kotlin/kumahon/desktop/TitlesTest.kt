@@ -88,7 +88,34 @@ class TitlesTest {
         val old = PcTitle(entry(1), series("A", 1), Place(1.0, 0, 5))
         val new = PcTitle(entry(2), series("B", 1), Place(1.0, 3, 9))
         assertEquals("al:2", Titles.hero(listOf(old, new, PcTitle(entry(3), series("C", 1), null)))?.key)
-        assertNull(Titles.hero(listOf(PcTitle(entry(3), series("C", 1), null))))
+        assertEquals("al:3", Titles.hero(listOf(PcTitle(entry(3), series("C", 1), null)))?.key)
+        assertNull(Titles.hero(emptyList()))
+    }
+
+    @Test fun heroSkipsPausedThenReadingThenPlanToRead() {
+        val held = PcTitle(entry(1, read = 2, volumes = 9), series("A", 3), Place(3.0, 46, 99))
+        val open = PcTitle(entry(2, volumes = 5), series("B", 1), Place(1.0, 3, 9))
+        val nothingHere = PcTitle(entry(3, volumes = 5), null, null)
+        val finished = PcTitle(entry(4, read = 3, volumes = 3), series("D", 3), Place(3.0, 90, 200))
+        val long = PcTitle(entry(5, "PLANNING", volumes = 12), null, null)
+        val short = PcTitle(entry(6, "PLANNING", volumes = 1), null, null)
+        fun hero(vararg t: PcTitle, sort: Sort = Sort.ADDED) = Titles.hero(t.toList(), setOf(1L), Titles.planning(t.toList(), sort))?.key
+        assertEquals("al:1", Titles.hero(listOf(held, open))?.key)
+        assertEquals("al:2", hero(finished, held, nothingHere, open, long))
+        assertEquals("al:3", hero(finished, held, nothingHere, long))
+        assertEquals("al:5", hero(finished, held, long, short))
+        assertEquals("al:6", hero(finished, held, long, short, sort = Sort.SHORTEST))
+        assertNull(hero(held))
+    }
+
+    @Test fun fullyReadTitlesAreLastInBothOrders() {
+        val done = PcTitle(entry(1, read = 3, volumes = 3), null, Place(3.0, 1, 900))
+        val releasing = PcTitle(entry(2, read = 4), null, Place(4.0, 1, 800))
+        val open = PcTitle(entry(3, read = 1, volumes = 5), null, Place(1.0, 1, 100))
+        for (sort in Sort.READING) {
+            assertEquals(listOf(3L, 1L, 2L), Titles.reading(listOf(done, releasing, open), sort, mapOf(2L to 4)).map { it.entry!!.mediaId })
+        }
+        assertEquals(listOf(2L, 3L, 1L), Titles.reading(listOf(done, releasing, open), Sort.RECENT).map { it.entry!!.mediaId })
     }
 
     @Test fun shelvesSort() {

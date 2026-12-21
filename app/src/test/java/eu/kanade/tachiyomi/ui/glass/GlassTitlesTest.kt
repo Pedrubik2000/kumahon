@@ -57,7 +57,53 @@ class GlassTitlesTest {
         GlassTitles.heroes(listOf(list[0], later)) shouldBe listOf(later, list[0])
         // nothing to resume → the most recently updated Reading title, no Resume
         GlassTitles.hero(list.map { it.copy(next = null) }) shouldBe Hero(list[4], resume = false)
-        GlassTitles.hero(list.filter { it.entry.status == "PLANNING" }) shouldBe null
+        GlassTitles.hero(list.filter { it.entry.status == "PLANNING" }) shouldBe Hero(list[2], resume = false)
+        GlassTitles.hero(list.filter { it.entry.status == "COMPLETED" }) shouldBe null
+    }
+
+    @Test
+    fun `a paused title is not the banner until its lock ends`() {
+        val held = GlassTitle(entry(20, "CURRENT", volumes = 9), 120, 3, 2, lastRead = 9_000, next = next)
+        GlassTitles.hero(list + held) shouldBe Hero(held, resume = true)
+        GlassTitles.hero(list + held, setOf(20L)) shouldBe Hero(list[0], resume = true)
+        ids(GlassTitles.heroes(list + held, setOf(20L))) shouldBe listOf(1L)
+        GlassTitles.hero(listOf(held, list[2], list[4]), setOf(20L)) shouldBe Hero(list[4], resume = false)
+        GlassTitles.hero(listOf(held), setOf(20L)) shouldBe null
+    }
+
+    @Test
+    fun `with nothing to read in Reading the banner is the first of Plan to read in its order`() {
+        val held = GlassTitle(entry(20, "CURRENT", volumes = 9), 120, 3, 2, lastRead = 9_000, next = next)
+        val finished = GlassTitle(entry(21, "CURRENT", volumes = 3, updatedAt = 9_999), volumesRead = 3)
+        val long = GlassTitle(entry(22, "PLANNING", volumes = 12, updatedAt = 50))
+        val short = GlassTitle(entry(23, "PLANNING", volumes = 1, updatedAt = 10))
+        val all = listOf(held, finished, long, short)
+        fun banner(sort: HomeSort) = GlassTitles.hero(all, setOf(20L), GlassTitles.planning(all, sort))
+        banner(HomeSort.ADDED) shouldBe Hero(long, resume = false)
+        banner(HomeSort.SHORTEST) shouldBe Hero(short, resume = false)
+        GlassTitles.hero(listOf(held, finished), setOf(20L)) shouldBe Hero(finished, resume = false)
+    }
+
+    @Test
+    fun `paused titles do not use up the five banner places`() {
+        val held = (1L..6L).toSet()
+        val titles = (1L..12L).map { GlassTitle(entry(it, "CURRENT", volumes = 9), it, 3, 2, lastRead = 100 - it, next = next) }
+        ids(GlassTitles.heroCandidates(titles, held) { true }.take(5)) shouldBe listOf(7L, 8L, 9L, 10L, 11L)
+        ids(GlassTitles.heroCandidates(titles) { true }.take(5)) shouldBe listOf(1L, 2L, 3L, 4L, 5L)
+    }
+
+    @Test
+    fun `a title with every published volume read is last in both orders, also with its volumes deleted`() {
+        val deleted = GlassTitle(entry(6, "CURRENT", volumes = 3), localMangaId = 16, volumesRead = 3, lastRead = 9_000)
+        val releasing = GlassTitle(entry(7, "CURRENT"), volumesRead = 4, countSoFar = 4, readElsewhere = 8_000)
+        val hereRead = GlassTitle(entry(8, "CURRENT", volumes = 9), 18, 3, 3, lastRead = 2_000)
+        val open = GlassTitle(entry(1, "CURRENT", volumes = 6), 11, 6, 2, lastRead = 1_000)
+        val held = GlassTitle(entry(2, "CURRENT", volumes = 6), 12, 6, 2, lastRead = 8_500)
+        val all = listOf(deleted, releasing, hereRead, held, open)
+        val paused = { t: GlassTitle -> t.mediaId == 2L }
+        ids(GlassTitles.reading(all, HomeSort.RECENT, paused)) shouldBe listOf(1L, 2L, 8L, 6L, 7L)
+        ids(GlassTitles.reading(all, HomeSort.CATCH_UP, paused)).takeLast(3) shouldBe listOf(2L, 6L, 7L)
+        ids(GlassTitles.reading(listOf(releasing.copy(countSoFar = 5), open))) shouldBe listOf(7L, 1L)
     }
 
     @Test

@@ -35,6 +35,7 @@ class PcTitle(val entry: AniListLibraryEntry?, val series: Series?, val place: P
     val here: Int get() = if (series == null) 0 else LocalVolumes.here(numbers.distinct(), total)
     val read: Int get() = entry?.progressVolumes ?: 0
     val left: Int? get() = total?.let { (it - read).coerceAtLeast(0) }
+    val unreadHere: Boolean get() = cells().any { it.state == Tile.HERE }
     val lastTouched: Long get() = place?.at ?: ((entry?.updatedAt ?: 0) * 1000)
 
     fun others(): List<File> {
@@ -86,10 +87,11 @@ object Titles {
     fun library(all: List<PcTitle>, f: Filters): List<PcTitle> =
         all.filter { matches(it, f) }.sortedByDescending { it.lastTouched }
 
-    fun reading(all: List<PcTitle>, sort: Sort): List<PcTitle> {
-        val list = all.filter { it.entry?.status in Shelf.READING.statuses }
-        return if (sort == Sort.CATCH_UP) list.sortedWith(compareBy<PcTitle> { it.left ?: Int.MAX_VALUE }.thenByDescending { it.lastTouched })
-        else list.sortedByDescending { it.lastTouched }
+    fun left(t: PcTitle, totals: Map<Long, Int>): Int? = t.left ?: totals[t.entry?.mediaId]?.let { (it - t.read).coerceAtLeast(0) }
+
+    fun reading(all: List<PcTitle>, sort: Sort, totals: Map<Long, Int> = emptyMap()): List<PcTitle> {
+        val (done, open) = all.filter { it.entry?.status in Shelf.READING.statuses }.sortedByDescending { it.lastTouched }.partition { left(it, totals) == 0 }
+        return (if (sort == Sort.CATCH_UP) open.sortedBy { left(it, totals) ?: Int.MAX_VALUE } else open) + done
     }
 
     fun planning(all: List<PcTitle>, sort: Sort): List<PcTitle> {
@@ -101,7 +103,15 @@ object Titles {
         }
     }
 
-    fun hero(all: List<PcTitle>): PcTitle? = all.filter { it.series != null && it.place != null }.maxByOrNull { it.place!!.at }
+    fun hero(all: List<PcTitle>, held: Set<Long> = emptySet(), planning: List<PcTitle> = planning(all, Sort.ADDED), totals: Map<Long, Int> = emptyMap()): PcTitle? {
+        val free = all.filter { it.entry?.mediaId !in held }
+        val reading = free.filter { it.entry?.status in Shelf.READING.statuses }.sortedByDescending { it.entry!!.updatedAt }
+        return free.filter { it.place != null && it.unreadHere }.maxByOrNull { it.place!!.at }
+            ?: reading.firstOrNull { it.unreadHere }
+            ?: reading.firstOrNull { it.series == null && left(it, totals) != 0 }
+            ?: planning.firstOrNull { it.entry?.mediaId !in held }
+            ?: reading.firstOrNull()
+    }
 
     fun genres(all: List<PcTitle>): List<String> = all.flatMap { it.entry?.genres.orEmpty() }.groupingBy { it }.eachCount()
         .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }

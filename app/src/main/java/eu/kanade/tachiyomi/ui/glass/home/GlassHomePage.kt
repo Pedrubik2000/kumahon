@@ -75,20 +75,20 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun GlassHomePage(model: GlassTitlesModel, navigator: Navigator, historyModel: eu.kanade.tachiyomi.ui.history.HistoryScreenModel) {
     val titles by model.titles.collectAsStateWithLifecycle()
     val list = titles ?: return
-    val hero = remember(list) { GlassTitles.hero(list) }
     // each row's order, kept across opens (Pedro, 2026-12-02)
     val prefs = remember { Injekt.get<UiPreferences>() }
     val readingSortPref = remember { prefs.glassHomeReadingSort() }
     val planningSortPref = remember { prefs.glassHomePlanningSort() }
     val readingSort = HomeSort.of(readingSortPref.collectAsState().value, HomeSort.RECENT)
     val planningSort = HomeSort.of(planningSortPref.collectAsState().value, HomeSort.ADDED)
-    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(Pace.all.value)
+    val pace by eu.kanade.tachiyomi.data.sync.HomeShare.pace.collectAsStateWithLifecycle(remember { eu.kanade.tachiyomi.data.sync.HomeShare.current() })
     val now = rememberPaceNow()
     val held = remember(pace, now) { pace.filterValues { it.locked(now) }.keys }
     val reading = remember(list, readingSort, held) {
         GlassTitles.reading(list, readingSort) { t -> t.mediaId in held }
     }
     val planning = remember(list, planningSort) { GlassTitles.planning(list, planningSort) }
+    val hero = remember(list, held, planning) { GlassTitles.hero(list, held, planning) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(470.dp)) {

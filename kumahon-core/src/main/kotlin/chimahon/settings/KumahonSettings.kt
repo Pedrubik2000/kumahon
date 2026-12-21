@@ -18,9 +18,11 @@ object KumahonSettings {
         return kumahub.settings.SettingsSync(state, device, name, key, now, defaults)
     }
 
+    fun homeParts(part: org.json.JSONObject?): Map<String, String> = part?.keys()?.asSequence().orEmpty()
+        .filter { it.startsWith(APP + SharedHome.PREFIX) }
+        .mapNotNull { n -> (part?.optJSONObject(n)?.opt("v") as? String)?.let { n.removePrefix(APP) to it } }.toMap()
+
     fun recordedHome(state: File): Map<String, String> = runCatching {
-        val o = org.json.JSONObject(state.readText())
-        o.keys().asSequence().filter { it.startsWith(APP + SharedHome.PREFIX) }
-            .mapNotNull { n -> (o.optJSONObject(n)?.opt("v") as? String)?.let { n.removePrefix(APP) to it } }.toMap()
+        homeParts(org.json.JSONObject(state.readText()))
     }.getOrDefault(emptyMap())
 }

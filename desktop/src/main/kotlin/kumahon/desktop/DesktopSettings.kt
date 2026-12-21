@@ -1,7 +1,11 @@
 package kumahon.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import chimahon.anilist.SeriesLinker
 import chimahon.settings.KumahonSettings
+import chimahon.settings.SharedHome
 import kumahub.settings.SettingsSync
 import org.json.JSONObject
 import java.io.File
@@ -15,6 +19,19 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
 
     @Synchronized fun values(): Map<String, Any?>? = if (!file.exists()) emptyMap() else
         runCatching { JSONObject(file.readText()).let { o -> o.keys().asSequence().associateWith { o.get(it) } } }.getOrNull()
+
+    private val homeFile = File(dir, "home-shared.json")
+    private var homeRaw: Map<String, String> = runCatching { JSONObject(homeFile.readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
+    var home by mutableStateOf(homeRaw.values.mapNotNull(SharedHome::decode))
+        private set
+
+    private fun takeHome(part: JSONObject?) {
+        val next = homeRaw + KumahonSettings.homeParts(part)
+        if (next == homeRaw) return
+        homeRaw = next
+        home = next.values.mapNotNull(SharedHome::decode)
+        runCatching { replace(homeFile, JSONObject(next).toString()) }.onFailure { System.err.println("shared home save: $it") }
+    }
 
     private val loggedOut get() = File(dir, "anilist-logged-out")
 
@@ -30,6 +47,7 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     fun take(answer: JSONObject): Set<String> = takePart(answer.optJSONObject(SettingsSync.PART))
 
     @Synchronized fun takePart(part: JSONObject?): Set<String> {
+        takeHome(part)
         val have = values() ?: return emptySet()
         return sync.incoming(part, have) { changes ->
             write(have, changes)
@@ -51,9 +69,13 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     private fun write(have: Map<String, Any?>, changes: Map<String, Any?>) {
         val o = JSONObject(have)
         for ((k, v) in changes) { if (v == null) o.remove(k) else o.put(k, v) }
-        val part = File(file.path + ".part")
-        part.writeText(o.toString())
-        Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        replace(file, o.toString())
+    }
+
+    private fun replace(to: File, text: String) {
+        val part = File(to.path + ".part")
+        part.writeText(text)
+        Files.move(part.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 }
 

@@ -45,6 +45,18 @@ class DesktopSettingsTest {
         assertEquals(0, req.getJSONObject("settings").length())
     }
 
+    @Test fun aPauseSetOnTheTabletReachesThePcWhichNeverSendsIt(): Unit {
+        val s = DesktopSettings(dir, { "pc" })
+        val part = chimahon.settings.SharedHome.encode(chimahon.settings.SharedHome.Part(locks = mapOf(7L to 900L), total = mapOf(8L to 4)))
+        s.take(answer("kumahon.home_shared.tab" to entry(part, 5)))
+        assertEquals(mapOf(7L to 900L), chimahon.settings.SharedHome.locks(s.home, 100))
+        assertEquals(emptyMap<Long, Long>(), chimahon.settings.SharedHome.locks(s.home, 900))
+        assertEquals(mapOf(7L to 900L), chimahon.settings.SharedHome.locks(DesktopSettings(dir, { "pc" }).home, 100))
+        s.take(answer("shared.rd_token" to entry("rd", 6)))
+        assertEquals(mapOf(8L to 4), chimahon.settings.SharedHome.total(s.home))
+        assertEquals(setOf("shared.rd_token"), s.part().keySet())
+    }
+
     @Test fun anOlderValueDoesNotOverwriteAndANullKeepsTheToken(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         s.take(answer("shared.anilist_token" to entry("new", 9)))

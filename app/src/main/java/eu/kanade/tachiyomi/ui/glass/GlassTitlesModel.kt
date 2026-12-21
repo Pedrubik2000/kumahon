@@ -58,7 +58,8 @@ class GlassTitlesModel(
             flow { emitAll(aniList.entries) }.onEach { step("AniList list read") }, // first access reads the cache file: keep it off the main thread
             trackRepository.getTracksAsFlow().onEach { step("tracks read") },
             getLibraryManga.subscribe().onEach { step("library read") },
-        ) { entries, tracks, library -> step("AniList list + tracks + library read"); load(entries, tracks, library).also { step("titles built"); firstLoad = false } },
+            flow { eu.kanade.tachiyomi.data.pace.Pace.loaded.await(); emitAll(eu.kanade.tachiyomi.data.sync.HomeShare.held) },
+        ) { entries, tracks, library, held -> step("AniList list + tracks + library read"); load(entries, tracks, library, held).also { step("titles built"); firstLoad = false } },
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
         // what the cached source coverage has, read once per Home load (files: off the main thread, as the flow is)
@@ -111,6 +112,7 @@ class GlassTitlesModel(
         entries: List<AniListLibraryEntry>,
         tracks: List<Track>,
         library: List<LibraryManga>,
+        held: Set<Long>,
     ): List<GlassTitle> {
         val local = library.filter { it.manga.source == LocalSource.ID }.associateBy { it.id }
         val linked = tracks
@@ -132,12 +134,10 @@ class GlassTitlesModel(
             if (at == null) t else t.copy(readElsewhere = at)
         }
 
-        // ponytail: the next volume is read for the first 5 candidates (the phone Home's pager; the tablet hero is
-        // the first), one chapter query each; per title if a screen needs it
         val next = mutableMapOf<Long, NextVolume>()
         val markedUnread = Injekt.get<tachiyomi.core.common.preference.PreferenceStore>()
             .getStringSet("glass_marked_unread", emptySet()).get().mapNotNullTo(mutableSetOf()) { it.toLongOrNull() }
-        val candidates = GlassTitles.heroCandidates(list) { t ->
+        val candidates = GlassTitles.heroCandidates(list, held) { t ->
             t.localMangaId?.let { local[it] }?.let { it.readCount < it.totalChapters } == true
         }
         // five at a time side by side (a query + a folder listing each, ~40 ms): 200 ms one after another at start

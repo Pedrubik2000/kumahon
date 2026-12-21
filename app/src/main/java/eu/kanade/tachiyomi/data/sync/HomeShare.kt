@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.ui.glass.ListFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -90,5 +91,9 @@ object HomeShare {
         return list.map { t -> t.copy(doneElsewhere = t.mediaId in done, unreadElsewhere = t.mediaId in unread, totalElsewhere = total[t.mediaId]) }
     }
 
+    fun current(now: Long = System.currentTimeMillis()): Map<Long, PaceState> = withOthers(Pace.all.value, recorded.value, now)
+
     val pace: Flow<Map<Long, PaceState>> = combine(Pace.all, recorded, Pace.now) { own, all, now -> withOthers(own, all, now) }
+
+    val held: Flow<Set<Long>> = combine(pace, Pace.now) { all, now -> all.filterValues { it.locked(now) }.keys }.distinctUntilChanged()
 }
