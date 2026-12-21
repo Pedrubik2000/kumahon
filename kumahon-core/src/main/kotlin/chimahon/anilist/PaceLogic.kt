@@ -18,8 +18,14 @@ enum class Speed(val label: String) {
 }
 
 @Serializable
-data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0) {
+data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0, val day2: Int = 0) {
     val ready: Boolean get() = speed != Speed.BIWEEKLY || anchor != 0L
+
+    val twice: Boolean get() = speed == Speed.MONTHLY && day2 in 1..31 && day2 != day
+
+    val label: String get() = if (twice) TWICE_LABEL else speed.label
+
+    val days: List<Int> get() = if (twice) listOf(safeDay, day2).sorted() else listOf(safeDay)
 
     val safeDay: Int get() = day.coerceIn(1, if (speed == Speed.MONTHLY) 31 else 7)
 
@@ -29,8 +35,14 @@ data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0) {
         get() = when (speed) {
             Speed.WEEKLY -> "every $weekday"
             Speed.BIWEEKLY -> "every other $weekday"
-            Speed.MONTHLY -> "every month on the $safeDay" + (if (safeDay in 11..13) "th" else when (safeDay % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" })
+            Speed.MONTHLY -> if (twice) "twice a month, on the ${ordinal(days[0])} and ${ordinal(days[1])}" else "every month on the ${ordinal(safeDay)}"
         }
+
+    companion object {
+        const val TWICE_LABEL = "Twice a month"
+
+        fun ordinal(d: Int) = "$d" + (if (d in 11..13) "th" else when (d % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" })
+    }
 }
 
 @Serializable
@@ -55,6 +67,7 @@ data class PaceState(
     val pendingForce: Boolean = false,
     val notes: List<PaceNote> = emptyList(),
     val complete: Boolean = false,
+    val guessDay: Int = 0,
 ) {
     fun locked(now: Long) = on && lockUntil > now
 
@@ -81,7 +94,7 @@ object PaceLogic {
             val release = when (c.speed) {
                 Speed.WEEKLY -> d.dayOfWeek.value == weekday
                 Speed.BIWEEKLY -> d.dayOfWeek.value == weekday && Math.floorMod(d.toEpochDay() - base.toEpochDay(), 14L) == 0L
-                Speed.MONTHLY -> d.dayOfMonth == min(day, d.lengthOfMonth())
+                Speed.MONTHLY -> c.days.any { d.dayOfMonth == min(it, d.lengthOfMonth()) }
             }
             val at = d.atTime(4, 0).atZone(now.zone)
             if (release && at.isAfter(now)) return at
@@ -104,14 +117,17 @@ object PaceLogic {
         }
     }
 
+    fun guessDay(dates: List<LocalDate>): Int? =
+        dates.distinct().takeIf { it.isNotEmpty() }?.groupingBy { it.dayOfWeek.value }?.eachCount()?.maxBy { it.value }?.key
+
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()
 
-    fun cadenceFor(old: Cadence?, speed: Speed, day: Int, second: Boolean, today: LocalDate): Cadence {
+    fun cadenceFor(old: Cadence?, speed: Speed, day: Int, second: Boolean, today: LocalDate, day2: Int = 0): Cadence {
         val keep = old != null && old.speed == speed && old.day == day && old.anchor != 0L
         val first = LocalDate.ofEpochDay(anchorFor(today, day))
         val anchor = if (speed == Speed.BIWEEKLY) (if (keep) old!!.anchor else (if (second) first.plusDays(7) else first).toEpochDay()) else old?.anchor ?: 0
-        return Cadence(speed, day, anchor)
+        return Cadence(speed, day, anchor, if (speed == Speed.MONTHLY && day2 != day) day2.coerceIn(0, 31) else 0)
     }
 
     fun until(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE d MMM, H:mm", Locale.ENGLISH))
@@ -154,7 +170,7 @@ object PaceLogic {
 
 object Magazines {
 
-    private class Row(val key: String, val name: String, val cadence: Cadence, val exact: Boolean = false)
+    private class Row(val key: String, val name: String, val cadence: Cadence, val exact: Boolean = false, val fallback: Boolean = false)
 
     private val table = listOf(
         Row("weekly shonen jump", "Weekly Shōnen Jump", Cadence(Speed.WEEKLY, 1)),
@@ -195,9 +211,18 @@ object Magazines {
         Row("comic zero-sum", "Monthly Comic Zero-Sum", Cadence(Speed.MONTHLY, 28)),
         Row("dengeki daioh", "Dengeki Daioh", Cadence(Speed.MONTHLY, 27)),
         Row("gangan joker", "Gangan Joker", Cadence(Speed.MONTHLY, 22)),
+        Row("young magazine", "Weekly Young Magazine", Cadence(Speed.WEEKLY, 1), exact = true, fallback = true),
+        Row("dengeki maoh", "Dengeki Maoh", Cadence(Speed.MONTHLY, 27)),
+        Row("comic yuri hime", "Comic Yuri Hime", Cadence(Speed.MONTHLY, 18)),
+        Row("bessatsu shonen magazine", "Bessatsu Shōnen Magazine", Cadence(Speed.MONTHLY, 9)),
+        Row("shonen sirius", "Monthly Shōnen Sirius", Cadence(Speed.MONTHLY, 26)),
+        Row("dessert", "Dessert", Cadence(Speed.MONTHLY, 24), exact = true),
+        Row("bessatsu margaret", "Bessatsu Margaret", Cadence(Speed.MONTHLY, 13)),
+        Row("hana to yume", "Hana to Yume", Cadence(Speed.MONTHLY, 5, day2 = 20), exact = true),
+        Row("comic hu", "Comic Hu", Cadence(Speed.MONTHLY, 4, day2 = 19), exact = true),
     )
 
-    private val folded by lazy { table.map { Row(key(it.key), it.name, it.cadence, it.exact) } }
+    private val folded by lazy { table.map { Row(key(it.key), it.name, it.cadence, it.exact, it.fallback) } }
 
     private val period = Regex("""\((weekly|monthly|bi-?weekly)\)""")
     private val bracket = Regex("""\([^)]*\)""")
@@ -214,7 +239,10 @@ object Magazines {
     }
 
     fun find(names: List<String>): Pair<String, Cadence>? =
-        names.firstNotNullOfOrNull { n -> key(n).let { k -> folded.firstOrNull { if (it.exact) it.key == k else it.key in k } }?.let { it.name to it.cadence } }
+        (find(names, false) ?: find(names, true))?.let { it.name to it.cadence }
+
+    private fun find(names: List<String>, fallback: Boolean): Row? =
+        names.firstNotNullOfOrNull { n -> key(n).let { k -> folded.firstOrNull { it.fallback == fallback && if (it.exact) it.key == k else it.key in k } } }
 
     fun lookup(names: List<String>): Cadence? = find(names)?.second
 

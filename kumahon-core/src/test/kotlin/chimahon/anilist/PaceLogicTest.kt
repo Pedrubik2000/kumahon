@@ -289,4 +289,73 @@ class PaceLogicTest {
         PaceLogic.day(at(2026, 12, 18, 15), at(2026, 12, 21, 4)) shouldBe "Mon"
         PaceLogic.day(at(2026, 12, 18, 15), at(2027, 1, 19, 4)) shouldBe "19 Jan"
     }
+
+    @Test
+    fun `twice a month opens on both days`() {
+        val c = Cadence(Speed.MONTHLY, 4, day2 = 19)
+        c.twice shouldBe true
+        c.label shouldBe "Twice a month"
+        c.phrase shouldBe "twice a month, on the 4th and 19th"
+        PaceLogic.unlockAt(at(2026, 12, 5, 10), c) shouldBe at(2026, 12, 19, 4)
+        PaceLogic.unlockAt(at(2026, 12, 19, 5), c) shouldBe at(2027, 1, 4, 4)
+        PaceLogic.unlockAt(at(2027, 1, 2, 5), c) shouldBe at(2027, 1, 4, 4)
+        Cadence(Speed.MONTHLY, 15, day2 = 31).let { PaceLogic.unlockAt(at(2027, 2, 16, 5), it) shouldBe at(2027, 2, 28, 4) }
+    }
+
+    @Test
+    fun `plain cadences are not twice a month`() {
+        Cadence(Speed.MONTHLY, 25).twice shouldBe false
+        Cadence(Speed.MONTHLY, 25, day2 = 25).twice shouldBe false
+        Cadence(Speed.WEEKLY, 1, day2 = 3).twice shouldBe false
+        Cadence(Speed.MONTHLY, 25).label shouldBe "Monthly"
+        Cadence(Speed.MONTHLY, 1).phrase shouldBe "every month on the 1st"
+        val today = LocalDate.of(2026, 12, 20)
+        PaceLogic.cadenceFor(null, Speed.MONTHLY, 4, false, today, 19) shouldBe Cadence(Speed.MONTHLY, 4, 0, 19)
+        PaceLogic.cadenceFor(null, Speed.MONTHLY, 4, false, today, 4).twice shouldBe false
+        PaceLogic.cadenceFor(Cadence(Speed.MONTHLY, 4, 0, 19), Speed.WEEKLY, 2, false, today, 19).day2 shouldBe 0
+    }
+
+    @kotlinx.serialization.Serializable
+    private enum class OldSpeed { WEEKLY, BIWEEKLY, MONTHLY }
+
+    @kotlinx.serialization.Serializable
+    private data class OldCadence(val speed: OldSpeed, val day: Int, val anchor: Long = 0)
+
+    @kotlinx.serialization.Serializable
+    private data class OldState(val on: Boolean = false, val cadence: OldCadence? = null, val magazine: String? = null)
+
+    @Test
+    fun `an older version reads a twice a month state as monthly on the first day`() {
+        val writer = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val text = writer.encodeToString(PaceState.serializer(), PaceState(cadence = Cadence(Speed.MONTHLY, 4, day2 = 19), magazine = "Comic Hu", guessDay = 3))
+        writer.decodeFromString(OldState.serializer(), text) shouldBe OldState(cadence = OldCadence(OldSpeed.MONTHLY, 4), magazine = "Comic Hu")
+        writer.decodeFromString(PaceState.serializer(), """{"cadence":{"speed":"MONTHLY","day":25}}""").cadence shouldBe Cadence(Speed.MONTHLY, 25)
+    }
+
+    @Test
+    fun `magazine names as MangaUpdates writes them`() {
+        Magazines.lookup(listOf("Comic Hu")) shouldBe Cadence(Speed.MONTHLY, 4, day2 = 19)
+        Magazines.lookup(listOf("Hana to Yume")) shouldBe Cadence(Speed.MONTHLY, 5, day2 = 20)
+        Magazines.lookup(listOf("Young Magazine")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.name(listOf("Young Magazine")) shouldBe "Weekly Young Magazine"
+        Magazines.lookup(listOf("Young Magazine Web")) shouldBe null
+        Magazines.lookup(listOf("Monthly Young Magazine")) shouldBe Cadence(Speed.MONTHLY, 20)
+        Magazines.lookup(listOf("Weekly Young Magazine")) shouldBe Cadence(Speed.WEEKLY, 1)
+        Magazines.lookup(listOf("Comic Yuri Hime")) shouldBe Cadence(Speed.MONTHLY, 18)
+        Magazines.lookup(listOf("Comic Yuri hime")) shouldBe Cadence(Speed.MONTHLY, 18)
+        Magazines.lookup(listOf("Dengeki Maoh")) shouldBe Cadence(Speed.MONTHLY, 27)
+        Magazines.lookup(listOf("Dengeki Daioh")) shouldBe Cadence(Speed.MONTHLY, 27)
+        Magazines.lookup(listOf("Bessatsu Shounen Magazine")) shouldBe Cadence(Speed.MONTHLY, 9)
+        Magazines.lookup(listOf("Shounen Sirius")) shouldBe Cadence(Speed.MONTHLY, 26)
+        Magazines.lookup(listOf("Dessert")) shouldBe Cadence(Speed.MONTHLY, 24)
+        Magazines.lookup(listOf("Bessatsu Margaret")) shouldBe Cadence(Speed.MONTHLY, 13)
+        listOf("Ura Sunday", "Manga One", "Comiplex", "Magazine Pocket", "Sunday Web Every", "Tonari no Young Jump", "Young Ace", "Manga Action", "Wings", "YOU", "Comic Blade", "Comic Ride")
+            .filter { Magazines.lookup(listOf(it)) != null } shouldBe emptyList()
+    }
+
+    @Test
+    fun `the weekday guess is the most common release weekday`() {
+        PaceLogic.guessDay(emptyList()) shouldBe null
+        PaceLogic.guessDay(listOf(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 7))) shouldBe 5
+    }
 }

@@ -104,16 +104,21 @@ object Pace {
         }
         val series = found.getOrNull()
         val names = series?.magazines.orEmpty()
-        val match = Magazines.find(names)?.second ?: series?.let { mu ->
-            runCatching { PaceLogic.fromDates(MangaUpdates().releaseDates(mu.candidate.seriesId)) }
+        val table = Magazines.find(names)?.second
+        val dates = if (table != null || series == null) {
+            emptyList()
+        } else {
+            runCatching { MangaUpdates().releaseDates(series.candidate.seriesId) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }
-                .getOrNull()
+                .getOrNull().orEmpty()
         }
+        val match = table ?: PaceLogic.fromDates(dates)
         update(key) {
             it.copy(
                 looked = true,
                 magazine = Magazines.name(names),
                 cadence = it.cadence ?: match,
+                guessDay = PaceLogic.guessDay(dates) ?: it.guessDay,
             )
         }
     }

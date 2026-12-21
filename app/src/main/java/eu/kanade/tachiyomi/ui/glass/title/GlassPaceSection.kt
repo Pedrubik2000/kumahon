@@ -68,7 +68,7 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
                     Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(listOfNotNull(c.speed.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
+                        Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
                         if (!locked) Text("Change", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -95,21 +95,36 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
     if (notes) Dialog({ notes = false }, DialogProperties(usePlatformDefaultWidth = false)) { PaceNotes(key, entry.mediaId) { notes = false } }
     if (change) {
         var speed by remember { mutableStateOf(c?.speed ?: Speed.WEEKLY) }
-        var day by remember { mutableIntStateOf(c?.day ?: 1) }
+        var twice by remember { mutableStateOf(c?.twice == true) }
+        var day by remember { mutableIntStateOf(c?.day ?: s.guessDay.takeIf { it in 1..7 } ?: 1) }
+        var day2 by remember { mutableIntStateOf(c?.day2?.takeIf { it in 1..31 } ?: ((c?.day ?: 1) + 14).let { if (it > 28) it - 28 else it }) }
         var second by remember { mutableStateOf(false) }
         val today = LocalDate.now()
         val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
         val dates = listOf(first, first.plusDays(7))
         Dialog({ change = false }) {
             Column(Modifier.widthIn(max = 420.dp).background(Glass.raised).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Speed.entries.forEach { sp -> Pill(sp.label, { speed = sp; day = day.coerceIn(1, if (sp == Speed.MONTHLY) 31 else 7) }, primary = sp == speed, small = true, onRaised = true) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (Speed.entries.map { it to false } + (Speed.MONTHLY to true)).chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (sp, tw) ->
+                                Pill(if (tw) Cadence.TWICE_LABEL else sp.label, { speed = sp; twice = tw; day = day.coerceIn(1, if (sp == Speed.MONTHLY) 31 else 7) }, primary = sp == speed && tw == twice, small = true, onRaised = true)
+                            }
+                        }
+                    }
                 }
                 if (speed == Speed.MONTHLY) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Pill("-", { day = (day - 1).coerceAtLeast(1) }, small = true, onRaised = true)
                         Text("Day $day", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
                         Pill("+", { day = (day + 1).coerceAtMost(31) }, small = true, onRaised = true)
+                    }
+                    if (twice) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Pill("-", { day2 = (day2 - 1).coerceAtLeast(1) }, small = true, onRaised = true)
+                            Text("Day $day2", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.Bold)
+                            Pill("+", { day2 = (day2 + 1).coerceAtMost(31) }, small = true, onRaised = true)
+                        }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +145,7 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pill("Save", {
-                        Pace.setCadence(key, PaceLogic.cadenceFor(c, speed, day, second, today))
+                        Pace.setCadence(key, PaceLogic.cadenceFor(c, speed, day, second, today, if (twice) day2 else 0))
                         change = false
                     }, Modifier.weight(1f), primary = true, centered = true)
                     Pill("Cancel", { change = false }, Modifier.weight(1f), onRaised = true, centered = true)

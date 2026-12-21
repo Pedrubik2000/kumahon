@@ -113,8 +113,8 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
             lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
             if (linking && t.series != null) LinkDialog(lib, t.series) { linking = false }
             if (cadence && t.entry != null && pace != null) {
-                val c = pace.engine.of(t.entry.mediaId).cadence
-                CadenceDialog(c, { pace.engine.setCadence(t.entry.mediaId, it) }) { cadence = false }
+                val st = pace.engine.of(t.entry.mediaId)
+                CadenceDialog(st.cadence, st.guessDay, { pace.engine.setCadence(t.entry.mediaId, it) }) { cadence = false }
             }
         }
     }
@@ -180,7 +180,7 @@ private fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit
                 Text("Magazine pace", fontWeight = FontWeight.Bold)
                 if (c == null) Text("Not set · Set it", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp)
                 else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(listOfNotNull(c.speed.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
+                    Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                     if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -199,26 +199,35 @@ private fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CadenceDialog(old: Cadence?, apply: (Cadence) -> Unit, close: () -> Unit) {
+internal fun CadenceDialog(old: Cadence?, guess: Int, apply: (Cadence) -> Unit, close: () -> Unit) {
     var speed by remember { mutableStateOf(old?.speed ?: Speed.WEEKLY) }
-    var day by remember { mutableStateOf(old?.day ?: 1) }
+    var twice by remember { mutableStateOf(old?.twice == true) }
+    var day by remember { mutableStateOf(old?.day ?: guess.takeIf { it in 1..7 } ?: 1) }
+    var day2 by remember { mutableStateOf(old?.day2?.takeIf { it in 1..31 } ?: ((old?.day ?: 1) + 14).let { if (it > 28) it - 28 else it }) }
     var second by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
     Overlay(close) {
         Column(Modifier.widthIn(max = 460.dp).background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            FlowRow { Speed.entries.forEach { sp -> Opt(sp.label, sp == speed) { speed = sp; day = day.coerceIn(1, if (sp == Speed.MONTHLY) 31 else 7) } } }
-            if (speed == Speed.MONTHLY) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Btn("−", Modifier.size(48.dp)) { day = (day - 1).coerceAtLeast(1) }
-                Text("Day $day", fontWeight = FontWeight.Bold)
-                Btn("+", Modifier.size(48.dp)) { day = (day + 1).coerceAtMost(31) }
+            FlowRow { (Speed.entries.map { it to false } + (Speed.MONTHLY to true)).forEach { (sp, tw) -> Opt(if (tw) Cadence.TWICE_LABEL else sp.label, sp == speed && tw == twice) { speed = sp; twice = tw; day = day.coerceIn(1, if (sp == Speed.MONTHLY) 31 else 7) } } }
+            if (speed == Speed.MONTHLY) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Btn("−", Modifier.size(48.dp)) { day = (day - 1).coerceAtLeast(1) }
+                    Text("Day $day", fontWeight = FontWeight.Bold)
+                    Btn("+", Modifier.size(48.dp)) { day = (day + 1).coerceAtMost(31) }
+                }
+                if (twice) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Btn("−", Modifier.size(48.dp)) { day2 = (day2 - 1).coerceAtLeast(1) }
+                    Text("Day $day2", fontWeight = FontWeight.Bold)
+                    Btn("+", Modifier.size(48.dp)) { day2 = (day2 + 1).coerceAtMost(31) }
+                }
             } else FlowRow { (1..7).forEach { d -> Opt(DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, Locale.ENGLISH), d == day) { day = d } } }
             if (speed == Speed.BIWEEKLY) {
                 Text("Next release on", color = Look.quiet, fontSize = 13.sp)
                 FlowRow { listOf(first, first.plusDays(7)).forEachIndexed { i, d -> Opt(d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)), second == (i == 1)) { second = i == 1 } } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Btn("Save", Modifier.weight(1f), primary = true) { apply(PaceLogic.cadenceFor(old, speed, day, second, today)); close() }
+                Btn("Save", Modifier.weight(1f), primary = true) { apply(PaceLogic.cadenceFor(old, speed, day, second, today, if (twice) day2 else 0)); close() }
                 Btn("Cancel", Modifier.weight(1f), onClick = close)
             }
         }
