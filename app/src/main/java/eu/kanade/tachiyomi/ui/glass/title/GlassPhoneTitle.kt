@@ -96,6 +96,7 @@ internal fun GlassPhoneTitle(
     onToggle: (Int) -> Unit,
     /** The slim bar: AniList controls + the source summary, above the volumes. */
     bar: @Composable () -> Unit,
+    links: @Composable () -> Unit,
     /** Extra room under the list (the Select dock). */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
@@ -234,6 +235,7 @@ internal fun GlassPhoneTitle(
                     }
                 }
             }
+            item { Box(Modifier.padding(start = 16.dp)) { links() } }
         }
     }
 }

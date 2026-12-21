@@ -234,7 +234,7 @@ private fun NearEnd(state: LazyGridState, count: Int, more: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OutsideTitleScreen(first: AniListLibraryEntry, m: DiscoverModel, covers: CoverCache?, back: () -> Unit) {
+fun OutsideTitleScreen(first: AniListLibraryEntry, m: DiscoverModel, covers: CoverCache?, opener: LinkOpener? = null, back: () -> Unit) {
     var details by remember(first.mediaId) { mutableStateOf<MangaDetails?>(null) }
     LaunchedEffect(first.mediaId) { details = m.details(first.mediaId) }
     val e = details?.entry ?: first
@@ -258,6 +258,7 @@ fun OutsideTitleScreen(first: AniListLibraryEntry, m: DiscoverModel, covers: Cov
                     description?.let { Text(it, fontSize = 15.sp, lineHeight = 22.sp) }
                 }
             }
+            opener?.let { TitleLinksSection(e.mediaId, m, covers, it) }
         }
     }
 }

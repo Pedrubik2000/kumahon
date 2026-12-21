@@ -882,6 +882,12 @@
     <string name="glass_phone_title_by_hand">By hand</string>
     <string name="glass_title_fetch_n">Fetch %1$d</string>
     <string name="glass_title_select">Select</string>
+    <string name="glass_title_relations">Relations</string>
+    <string name="glass_title_staff">Staff</string>
+    <string name="glass_title_show_all">Show all (%1$s)</string>
+    <string name="glass_staff_manga">Manga · %1$d</string>
+    <string name="glass_staff_anime">Anime · %1$d</string>
+    <string name="glass_staff_offline">AniList did not answer</string>
     <string name="glass_title_n_selected">%1$d selected</string>
     <string name="glass_title_reading">Reading</string>
     <string name="glass_title_note_missing_one">Vol. %1$s is not on the tablet.</string>

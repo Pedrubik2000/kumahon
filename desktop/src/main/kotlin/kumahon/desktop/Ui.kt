@@ -90,6 +90,21 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     var reading by remember { mutableStateOf<Pair<Series, File>?>(null) }
     var titleKey by remember { mutableStateOf<String?>(null) }
     var outside by remember { mutableStateOf<chimahon.anilist.AniListLibraryEntry?>(null) }
+    var staffOf by remember { mutableStateOf<Pair<eu.kanade.tachiyomi.ui.glass.discover.StaffPerson, Boolean>?>(null) }
+    val opener = remember(lib) {
+        LinkOpener(
+            manga = { e ->
+                staffOf = null
+                if (lib?.entries?.any { it.mediaId == e.mediaId } == true) {
+                    outside = null
+                    titleKey = "al:${e.mediaId}"
+                } else {
+                    outside = e
+                }
+            },
+            staff = { p, adult -> staffOf = p to adult },
+        )
+    }
     LaunchedEffect(lib) { lib?.refresh() }
     val appScope = rememberCoroutineScope()
     val dicts = remember(kit) { kit?.let { DictionariesModel(it.dict, appScope, switched = { it.active?.pushed() }, changed = { it.hd?.pc?.dictionariesChanged() }).also { m -> m.everywhere = RemoveEverywhere(it.cards::removesDictionaries, it.cards::removeDictionary) } } }
@@ -97,17 +112,19 @@ fun App(review: ReviewModel, sync: PeerSync, syncNow: suspend () -> Boolean, ini
     reading?.let { (s, v) -> ReaderScreen(s.name, v, cache, { if (isFullscreen()) onFullscreen(); reading = null }, onFullscreen, places, placed, kit, pace, readerPrefs = readerPrefs, readingLog = readingLog) { if (isFullscreen()) onFullscreen(); reading = null; tab = Tab.Dictionaries; dicts?.refreshLater() }; return }
     ProvideTextStyle(TextStyle(fontFamily = jp, color = Color.White, fontSize = 16.sp)) {
         Row(Modifier.fillMaxSize().background(K.page)) {
-            Rail(tab, review.session.queue.size, dicts != null, releases?.badge() ?: -1, discover != null, readingLog != null, fetch?.let { it.tick; it.queue.jobs() }?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null; outside = null }
+            Rail(tab, review.session.queue.size, dicts != null, releases?.badge() ?: -1, discover != null, readingLog != null, fetch?.let { it.tick; it.queue.jobs() }?.count { it.state == chimahon.fetch.FetchJob.State.RUNNING || it.state == chimahon.fetch.FetchJob.State.QUEUED } ?: -1) { tab = it; titleKey = null; outside = null; staffOf = null }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val shown = titleKey?.let { k -> lib?.titles()?.let { all -> all.find { it.key == k } ?: all.find { k.startsWith("dir:") && it.series?.name == k.removePrefix("dir:") } } }
-                if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library || tab == Tab.Downloads || tab == Tab.Releases || tab == Tab.Discover)) TitleScreen(shown, lib, covers, pace, { titleKey = null }, titleFetch) { s, v -> reading = s to v }
+                val so = staffOf
+                val o = outside
+                if (so != null && discover != null) StaffWorksScreen(so.first, so.second, discover, covers, opener) { staffOf = null }
+                else if (o != null && discover != null) OutsideTitleScreen(o, discover, covers, opener) { outside = null }
+                else if (lib != null && shown != null && (tab == Tab.Home || tab == Tab.Library || tab == Tab.Downloads || tab == Tab.Releases || tab == Tab.Discover)) TitleScreen(shown, lib, covers, pace, { titleKey = null }, titleFetch, discover?.let { d -> { id: Long -> TitleLinksSection(id, d, covers, opener) } }) { s, v -> reading = s to v }
                 else when (tab) {
                     Tab.Home -> lib?.let { HomeScreen(it, covers, pace, { tab = Tab.Settings }, { t -> titleKey = t.key }) { s, v -> reading = s to v } }
                     Tab.Library -> lib?.let { LibraryScreen(it, covers) { t -> titleKey = t.key } }
                     Tab.Discover -> if (lib != null && discover != null) {
-                        val o = outside
-                        if (o != null) OutsideTitleScreen(o, discover, covers) { outside = null }
-                        else DiscoverScreen(discover, lib, covers) { e -> if (lib.entries.any { it.mediaId == e.mediaId }) titleKey = "al:${e.mediaId}" else outside = e }
+                        DiscoverScreen(discover, lib, covers) { e -> if (lib.entries.any { it.mediaId == e.mediaId }) titleKey = "al:${e.mediaId}" else outside = e }
                     }
                     Tab.Releases -> if (lib != null && releases != null) { LaunchedEffect(Unit) { releases.markSeen() }; ReleasesScreen(releases, lib, covers) { id -> titleKey = "al:$id" } }
                     Tab.Downloads -> if (lib != null && fetch != null) DownloadsScreen(fetch, lib, libraryDir) { t -> titleKey = t.key }

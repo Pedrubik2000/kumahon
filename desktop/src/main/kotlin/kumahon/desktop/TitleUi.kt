@@ -50,7 +50,7 @@ fun pretty(s: String?): String? = s?.lowercase()?.replace('_', ' ')?.replaceFirs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, fetch: TitleFetch? = null, read: (Series, File) -> Unit) {
+fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace?, back: () -> Unit, fetch: TitleFetch? = null, links: (@Composable (Long) -> Unit)? = null, read: (Series, File) -> Unit) {
     val next = t.next()
     val onSources = t.entry?.let { e -> fetch?.sources?.of(e.mediaId) }.orEmpty()
         .filter { it.state == Coverage.State.FOUND }.maxOfOrNull { it.volumes.keys.maxOrNull() ?: 0 } ?: 0
@@ -109,6 +109,7 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                         others.forEach { f -> Text(volumeLabel(f), Modifier.fillMaxWidth().clickable { read(t.series, f) }.padding(vertical = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
+                t.entry?.let { e -> links?.invoke(e.mediaId) }
             }
             lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
             if (linking && t.series != null) LinkDialog(lib, t.series) { linking = false }

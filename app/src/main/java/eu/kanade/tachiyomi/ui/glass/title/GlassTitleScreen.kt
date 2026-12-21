@@ -150,6 +150,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
         val model = rememberScreenModel { GlassTitleScreenModel(mediaId) }
+        val linksModel = rememberScreenModel(tag = "links") { TitleLinksModel(mediaId) }
+        val links by linksModel.links.collectAsStateWithLifecycle()
 
         val entry by model.entry.collectAsStateWithLifecycle()
         val load by model.load.collectAsStateWithLifecycle()
@@ -548,6 +550,17 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             fullSpan { aniListBlock() }
         }
 
+        val linksRows: @Composable (eu.kanade.tachiyomi.ui.glass.discover.TitleLinks, Boolean) -> Unit = { l, onPhone ->
+            TitleLinksRows(
+                links = l,
+                phone = onPhone,
+                onTitle = { openLinked(context, navigator, it) },
+                onStaff = { navigator.push(GlassStaffScreen(it.id, it.name, it.image, l.adultAllowed)) },
+                onMoreStaff = linksModel::moreStaff,
+                modifier = Modifier.padding(top = 28.dp),
+            )
+        }
+
         val volumeGrid: LazyGridScope.() -> Unit = {
             fullSpan { volumesHeader(false) }
             if (localReady) failed.forEach { r ->
@@ -586,6 +599,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 ).joinToString(" ")
                 if (note.isNotEmpty()) Text(note, color = Glass.secondary, fontSize = Glass.caption)
             }
+            links?.takeUnless { it.isEmpty }?.let { l -> fullSpan { linksRows(l, false) } }
         }
 
         GlassPage {
@@ -636,6 +650,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 select = selectOf,
                 onToggle = toggle,
                 bar = aniListBlock,
+                links = { links?.let { linksRows(it, true) } },
             ) else BoxWithConstraints(
                 Modifier.fillMaxSize().padding(start = if (phone) 16.dp else 108.dp, end = if (phone) 16.dp else 32.dp),
             ) {

@@ -291,6 +291,48 @@ class AniListClient(
         buildJsonObject { put("id", mediaId) },
     )
 
+    suspend fun titleLinks(mediaId: Long, staffPage: Int): String = rawQuery(
+        $$"""
+        |query ($id: Int, $page: Int, $first: Boolean!) {
+            |Media(id: $id) {
+                |relations @include(if: $first) { edges { relationType(version: 2) node { $$LINK_MEDIA } } }
+                |staff(sort: [RELEVANCE, ID], page: $page, perPage: 50) {
+                    |pageInfo { hasNextPage }
+                    |edges { role node { id name { full native } image { large } } }
+                |}
+            |}
+            |Viewer @include(if: $first) { options { displayAdultContent } }
+        |}
+        |
+        """.trimMargin(),
+        buildJsonObject {
+            put("id", mediaId)
+            put("page", staffPage)
+            put("first", staffPage == 1)
+        },
+    )
+
+    suspend fun staffWorks(staffId: Long, type: String, page: Int): String = rawQuery(
+        $$"""
+        |query ($id: Int, $type: MediaType, $page: Int) {
+            |Staff(id: $id) {
+                |name { full native }
+                |image { large }
+                |staffMedia(type: $type, sort: [POPULARITY_DESC], page: $page, perPage: 50) {
+                    |pageInfo { hasNextPage }
+                    |edges { staffRole node { $$LINK_MEDIA } }
+                |}
+            |}
+        |}
+        |
+        """.trimMargin(),
+        buildJsonObject {
+            put("id", staffId)
+            put("type", type)
+            put("page", page)
+        },
+    )
+
     suspend fun savePlanning(mediaId: Long) {
         rawQuery(
             $$"""
@@ -661,6 +703,10 @@ class AniListClient(
         private const val DISCOVER_MEDIA = "id title { native romaji english } coverImage { large extraLarge } " +
             "bannerImage volumes chapters status(version: 2) format genres tags { name rank isMediaSpoiler isGeneralSpoiler } " +
             "averageScore popularity startDate { year } isAdult mediaListEntry { status }"
+
+        private const val LINK_MEDIA = "id type format status(version: 2) title { native romaji english } " +
+            "coverImage { large extraLarge } bannerImage volumes chapters genres averageScore popularity startDate { year } " +
+            "isAdult mediaListEntry { status }"
 
         fun mangaUrl(mediaId: Long): String = BASE_MANGA_URL + mediaId
     }

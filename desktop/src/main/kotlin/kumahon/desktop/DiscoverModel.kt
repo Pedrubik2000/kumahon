@@ -17,6 +17,9 @@ import eu.kanade.tachiyomi.ui.glass.discover.NextVolumeRanking
 import eu.kanade.tachiyomi.ui.glass.discover.Pick
 import eu.kanade.tachiyomi.ui.glass.discover.Reason
 import eu.kanade.tachiyomi.ui.glass.discover.Recs
+import eu.kanade.tachiyomi.ui.glass.discover.StaffWorks
+import eu.kanade.tachiyomi.ui.glass.discover.TitleLinks
+import eu.kanade.tachiyomi.ui.glass.discover.TitleLinksParse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,6 +211,29 @@ class DiscoverModel(private val lib: LibraryModel, private val client: AniListCl
         throw e
     } catch (e: Exception) {
         error = e.message ?: e.javaClass.simpleName
+        null
+    }
+
+    private val linksCache = SyncLru<Long, TitleLinks>(30)
+
+    fun cachedLinks(id: Long): TitleLinks? = linksCache.get(id)
+
+    suspend fun links(id: Long): TitleLinks? =
+        ask { TitleLinksParse.page(null, client.titleLinks(id, 1)) }?.also { linksCache.put(id, it) }
+
+    suspend fun moreStaff(id: Long, old: TitleLinks): TitleLinks? =
+        ask { TitleLinksParse.page(old, client.titleLinks(id, old.staffPage + 1)) }?.also { linksCache.put(id, it) }
+
+    suspend fun works(staffId: Long, old: StaffWorks, adultAllowed: Boolean): StaffWorks? {
+        val type = old.nextType ?: return null
+        return ask { TitleLinksParse.works(old, type, client.staffWorks(staffId, type, old.nextPage), adultAllowed) }
+    }
+
+    private suspend fun <T> ask(block: suspend () -> T): T? = if (!loggedIn) null else try {
+        withContext(Dispatchers.IO) { gate.withLock { block() } }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         null
     }
 
