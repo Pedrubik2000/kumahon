@@ -53,6 +53,31 @@ class OfficialPaceTest {
     }
 
     @Test
+    fun `Manga One states every 2 weeks and the next date`() {
+        val answers = saved("manga-one.txt").trim().split("\n\n")
+        fun find(link: String, answer: String, asked: MutableList<String> = mutableListOf()) =
+            runBlocking { OfficialPace.find(listOf(link), today) { asked += it; answer } }
+        val asked = mutableListOf<String>()
+        find("https://urasunday.com/title/2275", answers[0], asked) shouldBe
+            OfficialPace.Found("Manga One", Cadence(Speed.BIWEEKLY, 1, LocalDate.of(2027, 1, 4).toEpochDay()), 1)
+        find("https://urasunday.com/title/1927/174472", answers[1], asked)!!.cadence shouldBe
+            Cadence(Speed.BIWEEKLY, 6, LocalDate.of(2026, 12, 26).toEpochDay())
+        find("https://manga-one.com/manga/26821/chapter/286378", answers[2], asked)!!.cadence shouldBe
+            Cadence(Speed.BIWEEKLY, 7, LocalDate.of(2027, 1, 3).toEpochDay())
+        asked shouldBe listOf(2275, 1927, 26821).map { "https://manga-one.com/api/client?rq=title/list&title_ids=$it" }
+    }
+
+    @Test
+    fun `Manga One weekly, and no speed without a rhythm or a next date`() {
+        OfficialPace.mangaOne("毎週月曜日更新 最終更新 12/21 (月) 次回は 12/28 (月) に更新", today) shouldBe Cadence(Speed.WEEKLY, 1)
+        listOf("隔週火曜日更新 最終更新 11/24 (火)", "毎週水曜日更新", "完結", "最終更新 11/30 (月) 次回は 12/30 (水) に更新", "隔週月曜日更新 次回は 13/40 (月) に更新", "")
+            .forEach { OfficialPace.mangaOne(it, today) shouldBe null }
+        listOf("https://manga-one.com/titles/rensai", "https://urasunday.com/").forEach { link ->
+            runBlocking { OfficialPace.find(listOf(link), today) { error("read $it") } } shouldBe null
+        }
+    }
+
+    @Test
     fun `other sites are never read`() {
         val links = listOf("https://comicride.jp/a", "https://takecomic.jp/series/1", "https://heros-web.com/episode/1", "http://comic-action.com/episode/1", "not a url", "https://comic-action.com.example.org/")
         OfficialPace.pageOf(links) shouldBe null
