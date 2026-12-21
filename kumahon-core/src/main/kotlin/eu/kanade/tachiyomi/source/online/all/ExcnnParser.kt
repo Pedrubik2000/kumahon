@@ -13,7 +13,7 @@ object ExcnnParser {
 
     private val postUrl = Regex("""^https?://(?:www\.)?excnn\.com/manga-raw/\d+-[^/]*\.html$""")
 
-    private val range = Regex("""\s+\d+[a-z]?(?:\s*-\s*\d+[a-z]?)?$""", RegexOption.IGNORE_CASE)
+    private val range = Regex("""\s+${VolumeLabels.ITEM}(?:${VolumeLabels.SEP}${VolumeLabels.ITEM})*$""", RegexOption.IGNORE_CASE)
 
     private val labelLine = Regex("""(\S+)\s*=\s*([\w.-]+)$""")
 

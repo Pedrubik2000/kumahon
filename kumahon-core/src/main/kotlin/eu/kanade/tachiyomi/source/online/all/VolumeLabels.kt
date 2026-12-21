@@ -3,12 +3,19 @@ package eu.kanade.tachiyomi.source.online.all
 object VolumeLabels {
     private const val MAX_SPAN = 200
 
+    const val ITEM = """\d+[a-z]?(?:\s*-\s*\d+[a-z]?)?"""
+    const val SEP = """\s*[、,，+＋&＆・]\s*"""
+    const val LIST = """$ITEM(?:$SEP$ITEM)+"""
+
     private val noise = Regex(
         """\([^)]*\)|（[^）]*）|【[^】]*】|\.(?:rar|zip|7z|cbz|cbr|cb7|pdf|epub)(?:\.html)?\b|[\d.]+\s*[KMGT]i?B\b""",
         RegexOption.IGNORE_CASE,
     )
     private const val DASH = """\s*[-~～〜]\s*"""
     private val complete = Regex("""全\s*(\d{1,3})\s*巻""")
+    private val listItem = Regex("""(\d{1,3})[a-z]?(?:$DASH(\d{1,3})[a-z]?)?""", RegexOption.IGNORE_CASE)
+    private val japaneseList = Regex("""(?<!\d)($LIST)\s*巻""", RegexOption.IGNORE_CASE)
+    private val listSep = Regex(SEP)
     private val japanese = Regex("""(?<!\d)(\d{1,3})(?:$DASH(\d{1,3}))?\s*巻""")
     private val marked = Regex(
         """(?<![a-z])(?:v|vol\.?|volume)\s*(\d{1,3})(?:$DASH(?:v|vol\.?)?\s*(\d{1,3}))?(?!\d)""",
@@ -39,11 +46,16 @@ object VolumeLabels {
     fun volumes(label: String): Set<Int> {
         val s = noise.replace(halfWidthDigits(label), " ")
         complete.find(s)?.let { return span(1, it.groupValues[1]) }
+        val listed = japaneseList.findAll(s).flatMap { m -> listItem.findAll(m.groupValues[1]).flatMap { range(it) } }.toSet()
+        if (listed.isNotEmpty()) return listed
         val jp = japanese.findAll(s).flatMap { range(it) }.toSet()
         if (jp.isNotEmpty()) return jp
         val vol = marked.findAll(s).flatMap { range(it) }.toSet()
         if (vol.isNotEmpty()) return vol
-        return s.split(separators).mapNotNull { bare.matchEntire(it) }.flatMap { range(it) }.toSet()
+        return s.split(separators).flatMap { token ->
+            val parts = token.split(listSep).filter { it.isNotEmpty() }.map { bare.matchEntire(it) }
+            if (parts.isEmpty() || parts.any { it == null }) emptyList() else parts.flatMap { range(it!!) }
+        }.toSet()
     }
 
     private fun range(m: MatchResult): Set<Int> {

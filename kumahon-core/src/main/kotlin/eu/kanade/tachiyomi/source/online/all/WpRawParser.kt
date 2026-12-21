@@ -38,7 +38,7 @@ object WpRawParser {
 
     private val alias = Regex("""\s*\[[^\]]*]$""")
     private val range = Regex(
-        """\s*(?:第\s*\d+(?:\s*-\s*\d+)?\s*巻|全\s*\d+\s*巻|v(?:ol\.?)?\s*\d+(?:\s*-\s*\d+)?|\d+\s*-\s*\d+|0\d+)$""",
+        """\s*(?:(?:第\s*${VolumeLabels.ITEM}(?:${VolumeLabels.SEP}${VolumeLabels.ITEM})*|(?<!\d)${VolumeLabels.LIST})\s*巻[a-z]?\+?|全\s*\d+\s*巻|v(?:ol\.?)?\s*\d+(?:\s*-\s*\d+)?|\d+\s*-\s*\d+|0\d+|(?<=\s)${VolumeLabels.LIST})$""",
         RegexOption.IGNORE_CASE,
     )
     private val raw = Regex("""\s+raw$""", RegexOption.IGNORE_CASE)

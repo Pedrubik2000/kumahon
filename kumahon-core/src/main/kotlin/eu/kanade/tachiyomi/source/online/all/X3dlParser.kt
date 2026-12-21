@@ -13,7 +13,7 @@ object X3dlParser {
 
     data class Details(val title: String, val cover: String?, val volumes: List<Volume>)
 
-    private val range = Regex("""\s*(?:第\s*\d+(?:\s*-\s*\d+)?|全\s*\d+)\s*巻$""")
+    private val range = Regex("""\s*(?:第\s*${VolumeLabels.ITEM}(?:${VolumeLabels.SEP}${VolumeLabels.ITEM})*|(?<!\d)${VolumeLabels.LIST}|全\s*\d+)\s*巻$""", RegexOption.IGNORE_CASE)
 
     private val labelLine = Regex("""^第\s*([\d\s-]+?)\s*巻\s*(.*)$""")
     private val size = Regex("""\s*\([^)]*\)$""")
