@@ -94,8 +94,10 @@ class OfficialPaceTest {
     }
 
     @Test
-    fun `a title without a speed says Finished only when AniList says so`() {
+    fun `a title without a speed says ended, paused or cancelled when AniList says so`() {
         PaceLogic.unset("FINISHED", "Speed not found") shouldBe "Finished · Set it"
-        listOf("RELEASING", "HIATUS", "CANCELLED", null).forEach { PaceLogic.unset(it, "Not set") shouldBe "Not set · Set it" }
+        PaceLogic.unset("HIATUS", "Speed not found") shouldBe "On hiatus · Set it"
+        PaceLogic.unset("CANCELLED", "Not set") shouldBe "Cancelled · Set it"
+        listOf("RELEASING", "NOT_YET_RELEASED", null).forEach { PaceLogic.unset(it, "Not set") shouldBe "Not set · Set it" }
     }
 }

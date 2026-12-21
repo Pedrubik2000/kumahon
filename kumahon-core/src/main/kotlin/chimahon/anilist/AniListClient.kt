@@ -203,7 +203,7 @@ class AniListClient(
                                 |id
                                 |title { native romaji english }
                                 |coverImage { large extraLarge }
-                                |bannerImage volumes chapters status format genres
+                                |bannerImage volumes chapters status(version: 2) format genres
                                 |tags { name rank isMediaSpoiler isGeneralSpoiler }
                                 |averageScore popularity
                                 |startDate { year }
@@ -659,7 +659,7 @@ class AniListClient(
         private val CACHE_CONTROL = CacheControl.Builder().maxAge(10, TimeUnit.MINUTES).build()
 
         private const val DISCOVER_MEDIA = "id title { native romaji english } coverImage { large extraLarge } " +
-            "bannerImage volumes chapters status format genres tags { name rank isMediaSpoiler isGeneralSpoiler } " +
+            "bannerImage volumes chapters status(version: 2) format genres tags { name rank isMediaSpoiler isGeneralSpoiler } " +
             "averageScore popularity startDate { year } isAdult mediaListEntry { status }"
 
         fun mangaUrl(mediaId: Long): String = BASE_MANGA_URL + mediaId

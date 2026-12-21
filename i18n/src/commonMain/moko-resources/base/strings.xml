@@ -477,6 +477,7 @@
     <string name="glass_discover_status">STATUS</string>
     <string name="glass_discover_finished">Finished</string>
     <string name="glass_discover_releasing">Releasing</string>
+    <string name="glass_discover_hiatus">On hiatus</string>
     <string name="glass_discover_length">LENGTH</string>
     <string name="glass_discover_len_short">1–5 vols</string>
     <string name="glass_discover_len_medium">6–15</string>

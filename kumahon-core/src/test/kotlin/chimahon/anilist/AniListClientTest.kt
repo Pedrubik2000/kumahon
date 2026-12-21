@@ -113,6 +113,19 @@ class AniListClientTest {
     }
 
     @Test
+    fun `the list and Discover ask for the status that knows a hiatus`(): Unit = runBlocking {
+        reply = """{"data":{"MediaListCollection":{"lists":[{"isCustomList":false,"entries":[{"status":"CURRENT",
+            |"media":{"id":99924,"title":{"native":"バイオレンスアクション"},"status":"HIATUS","format":"MANGA"}}]}]}}}""".trimMargin()
+        val entry = AniListLibraryEntry.parseList(client().getMangaListCollection(3)).single()
+        entry.mediaStatus shouldBe "HIATUS"
+        entry.published shouldBe "RELEASING"
+        client().mangaById(99924)
+        client().mangaDetails(99924)
+        seen.size shouldBe 3
+        seen.forEach { it.body.contains("status(version: 2)") shouldBe true }
+    }
+
+    @Test
     fun `an entry of the user is found with its volumes`(): Unit = runBlocking {
         reply = """{"data":{"Page":{"mediaList":[{"id":8,"status":"CURRENT","scoreRaw":80,"progress":5,"progressVolumes":2,
             |"startedAt":{"year":2026,"month":1,"day":2},"completedAt":{"year":null,"month":null,"day":null},"private":false,

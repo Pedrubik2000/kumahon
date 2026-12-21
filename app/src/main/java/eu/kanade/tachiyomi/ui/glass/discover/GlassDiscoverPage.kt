@@ -163,6 +163,7 @@ internal fun metaLine(e: AniListLibraryEntry): String = listOfNotNull(
     when (e.mediaStatus) {
         "FINISHED" -> stringResource(MR.strings.glass_discover_finished)
         "RELEASING" -> stringResource(MR.strings.glass_discover_releasing)
+        "HIATUS" -> stringResource(MR.strings.glass_discover_hiatus)
         else -> null
     },
 ).joinToString(" · ")

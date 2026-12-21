@@ -93,7 +93,7 @@ class VolumeCounts(private val app: Application) {
             }
             val now = System.currentTimeMillis()
             fun askMu(e: AniListLibraryEntry) =
-                VolumeCountsLogic.askMangaUpdates(known.value[e.mediaId], e.mediaStatus == "RELEASING", now)
+                VolumeCountsLogic.askMangaUpdates(known.value[e.mediaId], e.ongoing, now)
             val todo = entries
                 .filter { (it.volumes ?: 0) <= 0 }
                 .filter { askMu(it) || VolumeCountsLogic.shouldAsk(known.value[it.mediaId], now) }

@@ -162,7 +162,7 @@ object GlassTitles {
         return (skip == Facet.STATUS || f.status.matches(t)) &&
             (skip == Facet.HERE || f.here == null || here(t) == f.here) &&
             (skip == Facet.GENRES || e.genres.containsAll(f.genres)) &&
-            (skip == Facet.PUBLISHED || f.published == null || e.mediaStatus == f.published) &&
+            (skip == Facet.PUBLISHED || f.published == null || e.published == f.published) &&
             (skip == Facet.LENGTH || f.length == null || inLength(t.total, f.length)) &&
             (skip == Facet.TAGS || (f.tagsIn.isEmpty() && f.tagsOut.isEmpty()) ||
                 tagNames(t).let { n -> n.containsAll(f.tagsIn) && f.tagsOut.none { it in n } })
@@ -192,7 +192,7 @@ object GlassTitles {
             statusCounts = ListFilter.entries.associateWith { s -> byStatus.count { s.matches(it) } },
             hereCounts = without(Facet.HERE).groupingBy { here(it) }.eachCount(),
             genres = genres.map { it to (genreCounts[it] ?: 0) },
-            publishedCounts = without(Facet.PUBLISHED).groupingBy { it.entry.mediaStatus }.eachCount(),
+            publishedCounts = without(Facet.PUBLISHED).groupingBy { it.entry.published }.eachCount(),
             lengthCounts = Length.entries.associateWith { l -> byLength.count { inLength(it.total, l) } },
             tags = chosen.map { it to (tagCounts[it] ?: 0) } + top.map { it.key to it.value },
         )

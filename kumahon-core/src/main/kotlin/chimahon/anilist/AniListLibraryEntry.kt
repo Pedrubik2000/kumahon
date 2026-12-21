@@ -31,6 +31,10 @@ data class AniListLibraryEntry(
     val popularity: Int? = null,
     val year: Int? = null,
 ) {
+    val ongoing: Boolean get() = mediaStatus == "RELEASING" || mediaStatus == "HIATUS"
+
+    val published: String? get() = if (ongoing) "RELEASING" else mediaStatus
+
     val titles: List<String> get() = listOfNotNull(native, romaji, english)
 
     companion object {

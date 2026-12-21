@@ -113,6 +113,8 @@ class GlassTitlesTest {
     fun `publishing status`() {
         shown(TitleFilters(published = "FINISHED")) shouldBe listOf(1L, 5L)
         shown(TitleFilters(published = "RELEASING")) shouldBe listOf(2L, 3L)
+        val paused = facets.map { if (it.entry.mediaId == 2L) it.copy(entry = it.entry.copy(mediaStatus = "HIATUS")) else it }
+        ids(GlassTitles.filter(paused, "", TitleFilters(published = "RELEASING"))) shouldBe listOf(2L, 3L)
     }
 
     @Test
