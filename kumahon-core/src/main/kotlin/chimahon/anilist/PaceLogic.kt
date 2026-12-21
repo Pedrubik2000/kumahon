@@ -165,6 +165,8 @@ object PaceLogic {
 
     fun lookAgain(s: PaceState, seenThisRun: Boolean): Boolean = !seenThisRun && !(s.looked && s.cadence != null)
 
+    fun unset(mediaStatus: String?, other: String): String = (if (mediaStatus == "FINISHED") "Finished" else other) + " · Set it"
+
     fun base(cached: Int, pending: Int?, live: Int?): Int = maxOf(cached, pending ?: 0, live ?: 0)
 }
 

@@ -132,6 +132,8 @@ class AniListLibrary(private val app: Application) {
         false
     }
 
+    suspend fun officialLinks(mediaId: Long): List<String> = trackerManager.aniList.core.officialLinks(mediaId)
+
     suspend fun liveProgress(mediaId: Long): Int? = try {
         trackerManager.aniList.core.progressOf(mediaId)
     } catch (e: CancellationException) {

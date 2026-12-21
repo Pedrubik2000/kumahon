@@ -65,7 +65,7 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
                 if (c == null) {
-                    Text("Speed not found · Set it", Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
+                    Text(PaceLogic.unset(entry.mediaStatus, "Speed not found"), Modifier.clickable { change = true }, color = Glass.ice, fontSize = Glass.caption)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)

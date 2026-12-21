@@ -5,22 +5,34 @@ import android.content.Context
 import chimahon.anilist.AniListLibraryEntry
 import chimahon.anilist.Cadence
 import chimahon.anilist.Magazines
+import chimahon.anilist.OfficialPace
 import chimahon.anilist.PaceEngine
 import chimahon.anilist.PaceLogic
 import chimahon.anilist.PaceRemote
 import chimahon.anilist.PaceState
 import chimahon.anilist.PaceStorage
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
+import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.data.mangaupdates.MangaUpdates
+import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.LocalDate
 
 object Pace {
 
@@ -29,6 +41,12 @@ object Pace {
     private val prefs by lazy { Injekt.get<Application>().getSharedPreferences("kumahon_pace_v2", Context.MODE_PRIVATE) }
 
     private val lookedRun = HashSet<Long>()
+
+    private val reads = Mutex()
+
+    private val site by lazy {
+        Injekt.get<NetworkHelper>().client.newBuilder().apply { interceptors().removeAll { it is CloudflareInterceptor } }.build()
+    }
 
     private val library get() = Injekt.get<AniListLibrary>()
 
@@ -113,15 +131,33 @@ object Pace {
                 .getOrNull().orEmpty()
         }
         val match = table ?: PaceLogic.fromDates(dates)
+        val official = if (match == null && of(key).cadence == null && entry.mediaStatus != "FINISHED") official(key, entry.mediaId) else null
         update(key) {
             it.copy(
                 looked = true,
-                magazine = Magazines.name(names),
-                cadence = it.cadence ?: match,
-                guessDay = PaceLogic.guessDay(dates) ?: it.guessDay,
+                magazine = official?.site ?: Magazines.name(names),
+                cadence = it.cadence ?: match ?: official?.cadence,
+                guessDay = official?.guessDay ?: PaceLogic.guessDay(dates) ?: it.guessDay,
             )
         }
     }
+
+    private suspend fun official(key: Long, mediaId: Long): OfficialPace.Found? = try {
+        reads.withLock { OfficialPace.find(library.officialLinks(mediaId), LocalDate.now(), ::read) }
+    } catch (e: CancellationException) {
+        synchronized(lookedRun) { lookedRun.remove(key) }
+        throw e
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "Official page of $mediaId not read" }
+        null
+    }
+
+    private suspend fun read(url: String): String {
+        delay(READ_GAP_MS)
+        return site.newCall(GET(url).newBuilder().header("User-Agent", VolumeCovers.USER_AGENT).build()).awaitSuccess().use { withIOContext { it.body.string() } }
+    }
+
+    private const val READ_GAP_MS = 1_000L
 
     fun completeIf(key: Long, finished: Boolean) = engine.completeIf(key, finished)
 }

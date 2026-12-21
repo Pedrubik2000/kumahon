@@ -313,6 +313,18 @@ class AniListClient(
             ?.get("mediaListEntry")?.takeIf { it !is JsonNull }?.jsonObject?.get("progress")?.jsonPrimitive?.intOrNull
     }
 
+    suspend fun officialLinks(mediaId: Long): List<String> {
+        val body = rawQuery(
+            $$"""
+            |query ($id: Int) { Media(id: $id, type: MANGA) { externalLinks { url } } }
+            |
+            """.trimMargin(),
+            buildJsonObject { put("id", mediaId) },
+        )
+        val links = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("Media")?.jsonObject?.get("externalLinks")
+        return (links as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("url")?.jsonPrimitive?.contentOrNull }
+    }
+
     suspend fun volumeEntry(mediaId: Long): ALVolumeEntry? {
         val body = rawQuery(
             $$"""

@@ -166,7 +166,7 @@ private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, 
 }
 
 @Composable
-private fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit) {
+internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit) {
     val all by pace.engine.all.collectAsState()
     val now by pace.engine.now.collectAsState()
     val s = all[e.mediaId] ?: PaceState()
@@ -178,7 +178,7 @@ private fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", fontWeight = FontWeight.Bold)
-                if (c == null) Text("Not set · Set it", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp)
+                if (c == null) Text(PaceLogic.unset(e.mediaStatus, "Not set"), Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp)
                 else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                     if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
