@@ -91,6 +91,18 @@ fun moveInto(from: File, to: File) {
     Files.move(part.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
 }
 
+private val KEPT = PackNames.IMAGES + PackNames.CHAPTERS + PackNames.BUNDLES
+
+fun hasEmptyPage(files: List<Pair<String, File>>) = files.any { (name, file) ->
+    name.substringAfterLast('.').lowercase() in KEPT && file.inputStream().use(PackNames::isBlank)
+}
+
+fun extractPages(bundle: File, nextDir: () -> File): Extracted {
+    fun extract() = LibArchive.extract(bundle, nextDir().also { it.mkdirs() }) { _, _ -> true }
+    val first = extract()
+    return if (hasEmptyPage(first.files)) extract() else first
+}
+
 fun folderBytes(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
 class FetchService(
@@ -342,10 +354,8 @@ class FetchService(
         private fun unpack(bundle: File) {
             job.step = "unpacking"
             bump()
-            fun extract() = LibArchive.extract(bundle, unpackDir(tmp, unpacked++).also { it.mkdirs() }) { _, _ -> true }
-            fun blank(e: Extracted) = e.files.any { (_, f) -> f.inputStream().use(PackNames::isBlank) }
             val ex = try {
-                extract().let { if (blank(it)) extract() else it }
+                extractPages(bundle) { unpackDir(tmp, unpacked++) }
             } catch (e: IllegalStateException) {
                 throw Stop(if (bundle.extension.equals("7z", true)) "7z archives are not supported on this PC yet" else "Could not open ${bundle.name}: ${e.message}")
             } catch (e: UnsatisfiedLinkError) {
@@ -353,7 +363,7 @@ class FetchService(
             }
             if (ex.tooBig) throw Stop("${bundle.name} is too big to unpack here")
             if (ex.cut || ex.failed.isNotEmpty()) throw IllegalStateException("${bundle.name}: the archive is damaged")
-            if (blank(ex)) throw IllegalStateException("${bundle.name} came out with empty pages twice")
+            if (hasEmptyPage(ex.files)) throw IllegalStateException("${bundle.name} came out with empty pages twice")
             val names = ex.files.map { it.first }
             if (wanted.isNotEmpty() && VolumeLabels.areChapters(names)) throw Stop(chaptersText)
             val seen = shelf.numberedSeen

@@ -40,6 +40,39 @@ class FetcherTest {
         assertFalse(File(dir, "Vol. 03.cbz.kumahon.part").exists())
     }
 
+    private fun pack(dir: File, vararg files: Pair<String, ByteArray>) = File(dir, "pack.zip").apply {
+        java.util.zip.ZipOutputStream(outputStream()).use { z ->
+            files.forEach { (name, bytes) ->
+                val e = java.util.zip.ZipEntry(name).apply {
+                    method = java.util.zip.ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    crc = java.util.zip.CRC32().apply { update(bytes) }.value
+                }
+                z.putNextEntry(e); z.write(bytes); z.closeEntry()
+            }
+        }
+    }
+
+    @Test
+    fun `a pack with good pages and empty files that are no pages is accepted at once`(@TempDir dir: File) {
+        val page = ByteArray(100) { 1 }
+        val pack = pack(dir, "v01/001.jpg" to page, "v01/002.jpg" to page, "v01/note.txt" to ByteArray(0), "v01/Thumbs.db" to ByteArray(100))
+        var runs = 0
+        val ex = extractPages(pack) { unpackDir(dir, runs++) }
+        assertEquals(1, runs)
+        assertEquals(4, ex.files.size)
+        assertFalse(hasEmptyPage(ex.files))
+    }
+
+    @Test
+    fun `a pack with an empty page is unpacked twice and still told as empty`(@TempDir dir: File) {
+        val pack = pack(dir, "v01/001.jpg" to ByteArray(100) { 1 }, "v01/002.jpg" to ByteArray(100))
+        var runs = 0
+        val ex = extractPages(pack) { unpackDir(dir, runs++) }
+        assertEquals(2, runs)
+        assertEquals(true, hasEmptyPage(ex.files))
+    }
+
     @Test
     fun `a name taken by another linked title gets the media id`() {
         assertEquals("Berserk", freeFolder("Berserk", 5, mapOf("Berserk" to 5L)))
