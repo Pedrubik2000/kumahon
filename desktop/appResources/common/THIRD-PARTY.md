@@ -19,6 +19,7 @@ libraries below, each under its own licence. Full licence texts that are not GPL
 | xxHash | hashing in hoshidicts | BSD 2-clause | https://github.com/Cyan4973/xxHash |
 | Zstandard | compression in hoshidicts | BSD 3-clause | https://github.com/facebook/zstd |
 | libarchive | opening .cbz / .zip / .rar volumes (archive.dll) | BSD 2-clause (licences\libarchive-COPYING.txt) | https://www.libarchive.org |
+| zlib | reading compressed .zip volumes (inside archive.dll) | zlib licence (licences\zlib-LICENSE.txt) | https://zlib.net |
 | KumaHub | cards, sync, word splitter | GPL v3 | https://github.com/Pedrubik2000/kumahub |
 | JNA | native calls | Apache 2.0 (or LGPL 2.1) (licences\jna-*.txt) | https://github.com/java-native-access/jna |
 | Sudachi, jdartsclone | Japanese word splitting | Apache 2.0 | https://github.com/WorksApplications/Sudachi |

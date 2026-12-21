@@ -65,6 +65,20 @@ class FetcherTest {
     }
 
     @Test
+    fun `a compressed zip pack unpacks byte for byte`(@TempDir dir: File) {
+        val page = ByteArray(200_000) { (it / 7).toByte() }
+        val pack = File(dir, "pack.zip")
+        java.util.zip.ZipOutputStream(pack.outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("v01/001.jpg")); z.write(page); z.closeEntry()
+        }
+        assertEquals(true, pack.length() < page.size / 2)
+        val ex = extractPages(pack) { unpackDir(dir, 0) }
+        assertEquals(emptyList<Int>(), ex.failed)
+        assertFalse(ex.cut)
+        assertEquals(true, page.contentEquals(ex.files.single().second.readBytes()))
+    }
+
+    @Test
     fun `a pack with an empty page is unpacked twice and still told as empty`(@TempDir dir: File) {
         val pack = pack(dir, "v01/001.jpg" to ByteArray(100) { 1 }, "v01/002.jpg" to ByteArray(100))
         var runs = 0
