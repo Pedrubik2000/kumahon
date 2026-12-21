@@ -30,6 +30,23 @@ class PageUpscalerTest {
     }
 
     @Test
+    fun `a saved page is upscaled past the reading limits`() {
+        assertTrue(PageUpscaler.canExport(1350, 1920))
+        assertTrue(PageUpscaler.canExport(2000, 2800))
+        assertTrue(PageUpscaler.canExport(2800, 4000))
+        assertFalse(PageUpscaler.canExport(4000, 5600))
+        assertFalse(PageUpscaler.canExport(800, 5))
+        assertFalse(PageUpscaler.canExport(-1, -1))
+    }
+
+    @Test
+    fun `a big saved page gets more time than a page being read`() {
+        assertEquals(45, PageUpscaler.exportSeconds(1125, 1600))
+        assertEquals(90, PageUpscaler.exportSeconds(1403, 2048))
+        assertEquals(270, PageUpscaler.exportSeconds(2800, 4000))
+    }
+
+    @Test
     fun `a page the PC did not answer for is not done`() {
         val step = PageUpscaler::volumeStep
         assertEquals(PageUpscaler.Step.DONE, step(false, false, true)) // nothing to redraw

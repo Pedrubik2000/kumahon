@@ -1516,12 +1516,29 @@ class ReaderViewModel @JvmOverloads constructor(
     }
     // KMK <--
 
-    /** Save / share / copy give the sharp copy when Sharper pages is on and made one. Call off the main thread. */
-    private fun shownStream(page: ReaderPage): () -> java.io.InputStream {
-        val stream = page.stream!!
-        if (!readerPreferences.sharperPages().get()) return stream
-        val sharp = PageUpscaler.sharpCopy(Injekt.get<Application>(), stream().use { it.readBytes() })
-        return if (sharp != null) ({ sharp.inputStream() }) else stream
+    private class PageFile(val open: () -> java.io.InputStream, val upscaled: Pair<Int, Int>?) {
+        val size get() = upscaled?.let { (w, h) -> "$w × $h" }
+    }
+
+    private suspend fun sharpFile(page: ReaderPage): PageFile {
+        val bytes = page.stream!!().use { it.readBytes() }
+        val sharp = PageUpscaler.export(Injekt.get<Application>(), okio.Buffer().write(bytes))
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        sharp?.let { android.graphics.BitmapFactory.decodeFile(it.path, bounds) }
+        return if (sharp != null && bounds.outWidth > 0) {
+            PageFile({ sharp.inputStream() }, bounds.outWidth to bounds.outHeight)
+        } else {
+            PageFile({ bytes.inputStream() }, null)
+        }
+    }
+
+    private suspend fun <T> making(block: suspend () -> T): T {
+        mutableState.update { it.copy(makingPages = it.makingPages + 1) }
+        try {
+            return block()
+        } finally {
+            mutableState.update { it.copy(makingPages = it.makingPages - 1) }
+        }
     }
 
     fun saveImage(useExtraPage: Boolean) {
@@ -1551,16 +1568,19 @@ class ReaderViewModel @JvmOverloads constructor(
         // Copy file in background.
         viewModelScope.launchNonCancellable {
             try {
-                val uri = imageSaver.save(
-                    image = Image.Page(
-                        inputStream = shownStream(page),
-                        name = filename,
-                        location = Location.Pictures.create(relativePath),
-                    ),
-                )
+                val (uri, size) = making {
+                    val file = sharpFile(page)
+                    imageSaver.save(
+                        image = Image.Page(
+                            inputStream = file.open,
+                            name = filename,
+                            location = Location.Pictures.create(relativePath),
+                        ),
+                    ) to file.size
+                }
                 withUIContext {
-                    notifier.onComplete(uri)
-                    eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri)))
+                    notifier.onComplete(uri, savedText(context, size))
+                    eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri, size)))
                 }
             } catch (e: Throwable) {
                 notifier.onError(e.message)
@@ -1589,15 +1609,17 @@ class ReaderViewModel @JvmOverloads constructor(
         // Copy file in background.
         viewModelScope.launchNonCancellable {
             try {
-                val uri = saveImages(
-                    page1 = firstPage,
-                    page2 = secondPage,
-                    isLTR = isLTR,
-                    bg = bg,
-                    location = Location.Pictures.create(DiskUtil.buildValidFilename(manga.title)),
-                    manga = manga,
-                )
-                eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri)))
+                val (uri, size) = making {
+                    saveImages(
+                        page1 = firstPage,
+                        page2 = secondPage,
+                        isLTR = isLTR,
+                        bg = bg,
+                        location = Location.Pictures.create(DiskUtil.buildValidFilename(manga.title)),
+                        manga = manga,
+                    )
+                }
+                eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri, size)))
             } catch (e: Throwable) {
                 notifier.onError(e.message)
                 eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
@@ -1605,37 +1627,40 @@ class ReaderViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun saveImages(
+    private suspend fun saveImages(
         page1: ReaderPage,
         page2: ReaderPage,
         isLTR: Boolean,
         @ColorInt bg: Int,
         location: Location,
         manga: Manga,
-    ): Uri {
-        val stream1 = shownStream(page1)
-        ImageUtil.findImageType(stream1) ?: throw Exception("Not an image")
-        val stream2 = shownStream(page2)
-        ImageUtil.findImageType(stream2) ?: throw Exception("Not an image")
-        val imageBitmap = ImageDecoder.newInstance(stream1())?.decode()!!
-        val imageBitmap2 = ImageDecoder.newInstance(stream2())?.decode()!!
+    ): Pair<Uri, String?> {
+        val sharp = listOf(sharpFile(page1), sharpFile(page2))
+        val files = if (sharp.all { it.upscaled != null }) sharp else listOf(page1, page2).map { PageFile(it.stream!!, null) }
+        files.forEach { ImageUtil.findImageType(it.open) ?: throw Exception("Not an image") }
+        val imageBitmap = ImageDecoder.newInstance(files[0].open())?.decode()!!
+        val imageBitmap2 = ImageDecoder.newInstance(files[1].open())?.decode()!!
+        val size = if (files === sharp) "${imageBitmap.width + imageBitmap2.width} × ${maxOf(imageBitmap.height, imageBitmap2.height)}" else null
 
         val chapter = page1.chapter.chapter
 
         // Build destination file.
-        val filenameSuffix = " - ${page1.number}-${page2.number}.jpg"
+        val filenameSuffix = " - ${page1.number}-${page2.number}"
         val filename = DiskUtil.buildValidFilename(
             "${manga.title} - ${chapter.name}",
             MAX_FILE_NAME_BYTES - filenameSuffix.byteSize(),
         ) + filenameSuffix
 
+        val merged = ImageUtil.mergeBitmaps(imageBitmap, imageBitmap2, isLTR, 0, bg, format = android.graphics.Bitmap.CompressFormat.PNG)
+        imageBitmap.recycle()
+        imageBitmap2.recycle()
         return imageSaver.save(
             image = Image.Page(
-                inputStream = { ImageUtil.mergeBitmaps(imageBitmap, imageBitmap2, isLTR, 0, bg).inputStream() },
+                inputStream = { merged.peek().inputStream() },
                 name = filename,
                 location = location,
             ),
-        )
+        ) to size
     }
     // SY <--
 
@@ -1667,20 +1692,24 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val filename = generateFilename(manga, page)
 
-        try {
-            viewModelScope.launchNonCancellable {
-                destDir.deleteRecursively()
-                val uri = imageSaver.save(
-                    image = Image.Page(
-                        inputStream = shownStream(page),
-                        name = filename,
-                        location = Location.Cache,
-                    ),
-                )
-                eventChannel.send(if (copyToClipboard) Event.CopyImage(uri) else Event.ShareImage(uri, page))
+        viewModelScope.launchNonCancellable {
+            try {
+                val (uri, size) = making {
+                    val file = sharpFile(page)
+                    destDir.deleteRecursively()
+                    imageSaver.save(
+                        image = Image.Page(
+                            inputStream = file.open,
+                            name = filename,
+                            location = Location.Cache,
+                        ),
+                    ) to file.size
+                }
+                eventChannel.send(if (copyToClipboard) Event.CopyImage(uri, size) else Event.ShareImage(uri, page, size = size))
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e)
+                eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
             }
-        } catch (e: Throwable) {
-            logcat(LogPriority.ERROR, e)
         }
     }
 
@@ -1699,21 +1728,24 @@ class ReaderViewModel @JvmOverloads constructor(
         val context = Injekt.get<Application>()
         val destDir = context.cacheImageDir
 
-        try {
-            viewModelScope.launchNonCancellable {
+        viewModelScope.launchNonCancellable {
+            try {
                 destDir.deleteRecursively()
-                val uri = saveImages(
-                    page1 = firstPage,
-                    page2 = secondPage,
-                    isLTR = isLTR,
-                    bg = bg,
-                    location = Location.Cache,
-                    manga = manga,
-                )
-                eventChannel.send(if (copyToClipboard) Event.CopyImage(uri) else Event.ShareImage(uri, firstPage, secondPage))
+                val (uri, size) = making {
+                    saveImages(
+                        page1 = firstPage,
+                        page2 = secondPage,
+                        isLTR = isLTR,
+                        bg = bg,
+                        location = Location.Cache,
+                        manga = manga,
+                    )
+                }
+                eventChannel.send(if (copyToClipboard) Event.CopyImage(uri, size) else Event.ShareImage(uri, firstPage, secondPage, size))
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e)
+                eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
             }
-        } catch (e: Throwable) {
-            logcat(LogPriority.ERROR, e)
         }
     }
     // SY <--
@@ -1755,7 +1787,7 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     sealed interface SaveImageResult {
-        class Success(val uri: Uri) : SaveImageResult
+        class Success(val uri: Uri, val upscaled: String?) : SaveImageResult
         class Error(val error: Throwable) : SaveImageResult
     }
 
@@ -2186,6 +2218,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val menuVisible: Boolean = false,
         @field:IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
         val ocrScanProgress: OcrScanProgress? = null,
+        val makingPages: Int = 0,
         val ocrSource: ReaderOcrSource = ReaderOcrSource.AUTOMATIC,
 
         // SY -->
@@ -2263,8 +2296,9 @@ class ReaderViewModel @JvmOverloads constructor(
             // SY -->
             val secondPage: ReaderPage? = null,
             // SY <--
+            val size: String? = null,
         ) : Event
-        data class CopyImage(val uri: Uri) : Event
+        data class CopyImage(val uri: Uri, val size: String?) : Event
     }
 
     private fun trackMangaStats(newPage: ReaderPage?) {

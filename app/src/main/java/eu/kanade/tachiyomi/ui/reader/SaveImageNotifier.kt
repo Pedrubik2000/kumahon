@@ -21,6 +21,9 @@ import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 
+internal fun savedText(context: Context, upscaled: String?): String =
+    upscaled?.let { context.stringResource(MR.strings.reader_page_saved_upscaled, it) } ?: context.stringResource(MR.strings.reader_page_saved_original)
+
 /**
  * Class used to show BigPictureStyle notifications
  */
@@ -36,13 +39,13 @@ class SaveImageNotifier(private val context: Context) {
      *
      * @param uri image file containing downloaded page image.
      */
-    fun onComplete(uri: Uri) {
+    fun onComplete(uri: Uri, title: String) {
         val request = ImageRequest.Builder(context)
             .data(uri)
             .memoryCachePolicy(CachePolicy.DISABLED)
             .size(720, 1280)
             .target(
-                onSuccess = { showCompleteNotification(uri, it.asDrawable(context.resources).getBitmapOrNull()) },
+                onSuccess = { showCompleteNotification(uri, title, it.asDrawable(context.resources).getBitmapOrNull()) },
                 onError = { onError(null) },
             )
             .build()
@@ -82,16 +85,16 @@ class SaveImageNotifier(private val context: Context) {
         updateNotification()
     }
 
-    private fun showCompleteNotification(uri: Uri, image: Bitmap?) {
+    private fun showCompleteNotification(uri: Uri, title: String, image: Bitmap?) {
         with(notificationBuilder) {
-            setContentTitle(context.stringResource(MR.strings.picture_saved))
+            setContentTitle(title)
             setSmallIcon(R.drawable.ic_photo_24dp)
             image?.let {
                 setStyle(
                     NotificationCompat.BigPictureStyle()
                         // KMK -->
                         .bigLargeIcon(notificationBitmap)
-                        .setBigContentTitle(context.stringResource(MR.strings.picture_saved))
+                        .setBigContentTitle(title)
                         // KMK <--
                         .bigPicture(it),
                 )

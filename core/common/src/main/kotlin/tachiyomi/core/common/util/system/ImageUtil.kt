@@ -716,6 +716,7 @@ object ImageUtil {
         centerMargin: Int,
         @ColorInt background: Int = Color.WHITE,
         jpegQuality: Int = 100,
+        format: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG,
         progressCallback: ((Int) -> Unit)? = null,
     ): BufferedSource {
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -750,7 +751,7 @@ object ImageUtil {
 
         val t1 = android.os.SystemClock.elapsedRealtime()
         val output = Buffer()
-        result.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output.outputStream())
+        result.compress(format, jpegQuality, output.outputStream())
         android.util.Log.d("KumahonLag", "mergeBitmaps draw=${t1 - t0}ms encode(q$jpegQuality)=${android.os.SystemClock.elapsedRealtime() - t1}ms bytes=${output.size}")
         result.recycle()
         progressCallback?.invoke(100)

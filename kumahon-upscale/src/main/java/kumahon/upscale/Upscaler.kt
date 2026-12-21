@@ -45,7 +45,7 @@ object Upscaler {
      * [src] must be an ARGB_8888 bitmap that is not a hardware bitmap.
      */
     @Synchronized
-    fun upscale(context: Context, src: Bitmap, model: Model): Bitmap? {
+    fun upscale(context: Context, src: Bitmap, model: Model, seconds: Int = 45): Bitmap? {
         val loaded = nativeLoad(
             context.assets, model.asset.hashCode(), model.asset + ".param", model.asset + ".bin",
             model.input, model.output, model.pad, model.selfCrop,
@@ -53,7 +53,7 @@ object Upscaler {
         if (loaded < 0) return null.also { Log.w("KumahonUpscale", "model ${model.asset} not loaded") }
         onGpu = loaded == 1
         val dst = Bitmap.createBitmap(src.width * 2, src.height * 2, Bitmap.Config.ARGB_8888)
-        val code = nativeProcess(src, dst)
+        val code = nativeProcess(src, dst, seconds)
         if (code != 0) {
             Log.w("KumahonUpscale", "redraw failed with code $code")
             dst.recycle()
@@ -73,7 +73,7 @@ object Upscaler {
         selfCrop: Boolean,
     ): Int
 
-    private external fun nativeProcess(src: Bitmap, dst: Bitmap): Int
+    private external fun nativeProcess(src: Bitmap, dst: Bitmap, seconds: Int): Int
 
     /** Whether pages are redrawn on a real GPU. Call it on the thread that calls [upscale]. */
     val hasGpu: Boolean by lazy { nativeHasGpu() }

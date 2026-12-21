@@ -118,7 +118,7 @@ Java_kumahon_upscale_Upscaler_nativeLoad(JNIEnv* env, jobject, jobject assetMana
 
 // src and dst are ARGB_8888 bitmaps, dst exactly twice the size of src. Returns 0 on success.
 JNIEXPORT jint JNICALL
-Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBitmap, jobject dstBitmap) {
+Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBitmap, jobject dstBitmap, jint seconds) {
     std::lock_guard<std::mutex> guard(g_lock);
     if (!g_net) return -1;
 
@@ -132,7 +132,7 @@ Java_kumahon_upscale_Upscaler_nativeProcess(JNIEnv* env, jobject, jobject srcBit
     const int PREPADDING = g_pad;
     // A page that is not done after this long is given up (seen: minutes without an end when the GPU was
     // not available to the app). Checked between tiles.
-    auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(tuning("debug.kumahon.upscale.seconds", 45));
+    auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(tuning("debug.kumahon.upscale.seconds", seconds));
     const int xtiles = (w + TILE - 1) / TILE;
     const int ytiles = (h + TILE - 1) / TILE;
 

@@ -1274,6 +1274,14 @@
 
     <!-- Image notifier -->
     <string name="picture_saved">Picture saved</string>
+    <string name="reader_page_making">Making the upscaled page…</string>
+    <string name="reader_page_saved_upscaled">Saved upscaled, %1$s</string>
+    <string name="reader_page_saved_original">Saved original</string>
+    <string name="reader_page_shared_upscaled">Upscaled page, %1$s</string>
+    <string name="reader_page_shared_original">Original page</string>
+    <string name="reader_page_copied_upscaled">Copied upscaled, %1$s</string>
+    <string name="reader_page_copied_original">Copied original</string>
+    <string name="reader_page_not_made">Could not make the picture</string>
     <string name="error_saving_picture">Error saving picture</string>
 
     <!-- Reader activity -->

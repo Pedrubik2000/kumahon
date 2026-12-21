@@ -33,6 +33,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -485,9 +486,11 @@ class ReaderActivity : BaseActivity() {
                     }
                     is ReaderViewModel.Event.ShareImage -> {
                         onShareImageResult(event.uri, event.page /* SY --> */, event.secondPage /* SY <-- */)
+                        toast(event.size?.let { stringResource(MR.strings.reader_page_shared_upscaled, it) } ?: stringResource(MR.strings.reader_page_shared_original))
                     }
                     is ReaderViewModel.Event.CopyImage -> {
                         onCopyImageResult(event.uri)
+                        toast(event.size?.let { stringResource(MR.strings.reader_page_copied_upscaled, it) } ?: stringResource(MR.strings.reader_page_copied_original))
                     }
                     is ReaderViewModel.Event.SetCoverResult -> {
                         onSetAsCoverResult(event.result)
@@ -571,6 +574,20 @@ class ReaderActivity : BaseActivity() {
                     visible = state.menuVisible && !glassUi, // glass: the badge is in the A3 header
                     progress = state.ocrScanProgress,
                 )
+
+                if (state.makingPages > 0) {
+                    androidx.compose.material3.Text(
+                        stringResource(MR.strings.reader_page_making),
+                        color = eu.kanade.presentation.glass.Glass.ink,
+                        fontSize = eu.kanade.presentation.glass.Glass.body,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = if (state.menuVisible) 72.dp else 16.dp)
+                            .background(eu.kanade.presentation.glass.Glass.panel)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
 
                 lookup.panel?.let { selectionState ->
                     OcrSelectionPanel(
@@ -2318,10 +2335,11 @@ class ReaderActivity : BaseActivity() {
     private fun onSaveImageResult(result: ReaderViewModel.SaveImageResult) {
         when (result) {
             is ReaderViewModel.SaveImageResult.Success -> {
-                toast(MR.strings.picture_saved)
+                toast(savedText(this, result.upscaled))
             }
             is ReaderViewModel.SaveImageResult.Error -> {
                 logcat(LogPriority.ERROR, result.error)
+                toast(MR.strings.reader_page_not_made)
             }
         }
     }

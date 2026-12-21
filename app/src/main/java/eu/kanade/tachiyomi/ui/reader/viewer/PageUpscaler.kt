@@ -14,6 +14,8 @@ import android.os.SystemClock
 import android.util.Log
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kumahon.upscale.Upscaler
 import okhttp3.OkHttpClient
@@ -24,6 +26,7 @@ import tachiyomi.core.common.util.system.ImageUtil
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.io.OutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -71,12 +74,92 @@ object PageUpscaler {
 
     private val prefs: ReaderPreferences by lazy { Injekt.get() }
 
-    /** The sharp copy of these page bytes in the cache (any model, newest first), or null. */
-    fun sharpCopy(context: Context, page: ByteArray): File? {
-        val hash = Buffer().write(page).sha256().hex()
-        return File(context.cacheDir, "sharper_pages")
-            .listFiles { f -> f.name.startsWith("$hash-") && f.name.endsWith(".jpg") && f.length() > 0 }
-            ?.maxByOrNull { it.lastModified() }
+    private const val MAX_EXPORT_PIXELS = 12_000_000
+
+    private const val KEEP_EXPORTS = 4
+
+    private class Export(val image: Buffer, val model: Upscaler.Model) {
+        val done = CompletableDeferred<Bitmap?>()
+    }
+
+    private val exports = ArrayDeque<Export>()
+
+    fun exportSeconds(width: Int, height: Int): Int =
+        45 * ((width.toLong() * height + 1_999_999) / 2_000_000).toInt().coerceIn(1, 6)
+
+    fun canExport(width: Int, height: Int): Boolean =
+        minOf(width, height) >= MIN_SHORT_SIDE && width.toLong() * height <= MAX_EXPORT_PIXELS
+
+    suspend fun export(context: Context, image: Buffer): File? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(image.peek().inputStream(), null, bounds)
+        if (!canExport(bounds.outWidth, bounds.outHeight) || ImageUtil.isAnimatedAndSupported(image.peek())) {
+            null
+        } else {
+            val dir = File(context.cacheDir, "sharper_export").apply { mkdirs() }
+            val hash = image.sha256().hex()
+            val picked = modelName(prefs.sharperPagesModel().get())
+            (if (pc().isNotEmpty()) exportOnPc(image, picked, File(dir, "$hash-pc-$picked.png")) else null)
+                ?: exportHere(context.applicationContext, image, tabletModel(picked), dir, hash)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Log.w(TAG, "page exported as it is", e)
+        null
+    }
+
+    private fun exportOnPc(image: Buffer, picked: String, file: File): File? {
+        if (file.length() > 0) return file
+        val start = SystemClock.elapsedRealtime()
+        return try {
+            pcClient.newCall(pcRequest(image, picked, "&format=png&priority=1")).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "export: the PC answered ${response.code} ${response.body.string().take(120)}")
+                    return null
+                }
+                val bytes = response.body.bytes()
+                if (ImageUtil.findImageType(bytes.inputStream()) == ImageUtil.ImageType.PNG) {
+                    keepExport(file) { it.write(bytes) }
+                } else {
+                    val page = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+                    keepPng(file, page)
+                }
+            }.also { Log.i(TAG, "export pc/$picked ${SystemClock.elapsedRealtime() - start} ms") }
+        } catch (e: Exception) {
+            Log.w(TAG, "export: no page from the PC: ${e.message}")
+            null
+        }
+    }
+
+    private suspend fun exportHere(context: Context, image: Buffer, model: Upscaler.Model, dir: File, hash: String): File? {
+        val file = File(dir, "$hash-${model.asset.substringAfterLast('/')}.png")
+        if (file.length() > 0) return file
+        val export = Export(image.clone(), model)
+        synchronized(lock) {
+            exports.add(export)
+            if (worker == null) worker = thread(name = "sharper-pages", isDaemon = true) { work(context) }
+            lock.notifyAll()
+        }
+        return export.done.await()?.let { keepPng(file, it) }
+    }
+
+    private fun keepPng(file: File, page: Bitmap): File? = try {
+        keepExport(file) { page.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    } finally {
+        page.recycle()
+    }
+
+    private fun keepExport(file: File, write: (OutputStream) -> Unit): File? {
+        val tmp = File.createTempFile("export", ".tmp", file.parentFile)
+        try {
+            tmp.outputStream().use(write)
+            if (!tmp.renameTo(file)) return null
+        } finally {
+            tmp.delete()
+        }
+        file.parentFile?.listFiles { f -> f.name.endsWith(".png") }?.sortedByDescending { it.lastModified() }?.drop(KEEP_EXPORTS)?.forEach { it.delete() }
+        return file
     }
 
     /**
@@ -305,16 +388,17 @@ object PageUpscaler {
             .build()
     }
 
+    private fun pcRequest(image: Buffer, model: String, more: String = ""): Request = Request.Builder()
+        .url("http://${pc()}/sharpen?model=$model$more")
+        .header("X-Token", prefs.sharperPagesPcToken().get().trim())
+        .post(image.clone().readByteArray().toRequestBody())
+        .build()
+
     /** The page as it is on disk goes to the PC, the 2x page comes back as a JPEG. */
     private fun redrawOnPc(job: Job): Boolean {
         val start = SystemClock.elapsedRealtime()
-        val request = Request.Builder()
-            .url("http://${pc()}/sharpen?model=${job.model.asset.removePrefix("pc/")}")
-            .header("X-Token", prefs.sharperPagesPcToken().get().trim())
-            .post(job.image.clone().readByteArray().toRequestBody())
-            .build()
         val response = try {
-            pcClient.newCall(request).execute()
+            pcClient.newCall(pcRequest(job.image, job.model.asset.removePrefix("pc/"))).execute()
         } catch (e: java.io.IOException) {
             // refused, connect timeout, no route, unknown host: nobody answered. A read timeout = a busy PC, not an off one.
             pcSilent = e is java.net.ConnectException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException ||
@@ -506,9 +590,17 @@ object PageUpscaler {
     val paused: String? get() = pausedFor
 
     private fun workOnce(context: Context) {
-        val job = synchronized(lock) {
+        val export = synchronized(lock) {
             working = null
-            while (waiting.isEmpty()) lock.wait()
+            while (waiting.isEmpty() && exports.isEmpty()) lock.wait()
+            exports.removeFirstOrNull()
+        }
+        if (export != null) {
+            export.done.complete(runCatching { draw(context, export.image, export.model, forExport = true) }.onFailure { Log.w(TAG, "export failed", it) }.getOrNull())
+            return
+        }
+        val job = synchronized(lock) {
+            if (waiting.isEmpty()) return
             val why = mayWork(context, here = pc().isEmpty())
             if (why != null) {
                 // Pages a page view waits for are kept (that view will not ask again); pages prepared ahead go.
@@ -516,7 +608,7 @@ object PageUpscaler {
                 asked.clear()
                 if (why != pausedFor) Log.i(TAG, "paused, $why: ${waiting.size} pages wait")
                 pausedFor = why
-                if (waiting.isNotEmpty()) lock.wait(10_000)
+                if (waiting.isNotEmpty() && exports.isEmpty()) lock.wait(10_000)
                 null
             } else {
                 pausedFor = null
@@ -603,11 +695,11 @@ object PageUpscaler {
         }
     }
 
-    private fun redraw(context: Context, job: Job, asked: Upscaler.Model): Boolean {
+    private fun draw(context: Context, image: Buffer, asked: Upscaler.Model, forExport: Boolean = false): Bitmap? {
         val start = SystemClock.elapsedRealtime()
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val src = BitmapFactory.decodeStream(job.image.inputStream(), null, options)
-            ?: return false.also { Log.w(TAG, "page could not be decoded") }
+        val src = BitmapFactory.decodeStream(image.inputStream(), null, options)
+            ?: return null.also { Log.w(TAG, "page could not be decoded") }
         // The model knows no transparency: a see-through page is put on white, as paper.
         val page = if (src.config == Bitmap.Config.ARGB_8888 && !src.hasAlpha()) {
             src
@@ -618,7 +710,7 @@ object PageUpscaler {
             }
         }
         val size = "${page.width}x${page.height}"
-        val out = try {
+        return try {
             // Without a real GPU Real-CUGAN needs about a minute a page on the CPU: the light model does the work.
             // ponytail: the result is kept under the asked model's name; fine while a device's GPU cannot change.
             val model = when {
@@ -627,18 +719,24 @@ object PageUpscaler {
                 asked == Upscaler.CUGAN_DENOISE -> Upscaler.FAST_DENOISE
                 else -> asked
             }
-            Upscaler.upscale(context, page, model)
+            Upscaler.upscale(context, page, model, if (forExport) exportSeconds(page.width, page.height) else 45)
         } finally {
             page.recycle()
-        } ?: return false.also { Log.w(TAG, "$size: the model gave nothing") }
+        }.also { out ->
+            if (out == null) Log.w(TAG, "$size: the model gave nothing")
+            else Log.i(TAG, "$size ${asked.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
+        }
+    }
 
+    private fun redraw(context: Context, job: Job, asked: Upscaler.Model): Boolean {
+        val out = draw(context, job.image, asked) ?: return false
         val dir = job.file.parentFile!!
         dir.mkdirs()
         val tmp = File(dir, job.file.name + ".tmp")
         tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         out.recycle()
-        if (!tmp.renameTo(job.file)) return false.also { Log.w(TAG, "$size: could not be saved") }
-        Log.i(TAG, "page ${job.index} $size ${asked.asset} gpu=${Upscaler.onGpu} ${SystemClock.elapsedRealtime() - start} ms")
+        if (!tmp.renameTo(job.file)) return false.also { Log.w(TAG, "page ${job.index}: could not be saved") }
+        Log.i(TAG, "page ${job.index} done")
         trim(dir)
         return true
     }
