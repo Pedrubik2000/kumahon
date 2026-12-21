@@ -53,6 +53,10 @@ class Shelf(
 
     fun hasNumber(name: String) = MangaImportUtil.volumeNumber(seriesTitle, name) != null
 
+    fun drop(chapter: String) {
+        written.values.removeAll { it == chapter }
+    }
+
     private fun loneName(styled: String, source: String): String {
         val vol = lone ?: return styled
         if (loneSource != null && loneSource != source) return styled

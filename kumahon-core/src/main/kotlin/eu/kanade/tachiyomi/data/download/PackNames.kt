@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.download
 
 import eu.kanade.tachiyomi.ui.browse.source.MangaImportUtil
+import java.io.InputStream
 
 object PackNames {
     val IMAGES = setOf("jpg", "jpeg", "png", "webp", "avif", "gif", "jxl", "heif")
@@ -33,6 +34,17 @@ object PackNames {
         val first = if (own.trim().lowercase() in coverFolders) "000_" else ""
         return parent to first + MangaImportUtil.getSafeFolderName(own) + "_"
     }
+
+    fun isBlank(data: InputStream): Boolean {
+        repeat(64) {
+            val b = data.read()
+            if (b < 0) return true
+            if (b != 0) return false
+        }
+        return true
+    }
+
+    fun blankReason(chapters: Collection<String>) = "${chapters.joinToString()} came out with empty pages twice: not added"
 
     fun missingVolumes(promised: Set<Int>, written: Set<Int>, skipped: Set<Int>, present: Set<Int>): Set<Int> =
         promised - written - skipped - present

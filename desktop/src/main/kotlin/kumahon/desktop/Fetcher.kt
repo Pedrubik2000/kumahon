@@ -342,9 +342,10 @@ class FetchService(
         private fun unpack(bundle: File) {
             job.step = "unpacking"
             bump()
-            val out = unpackDir(tmp, unpacked++).also { it.mkdirs() }
+            fun extract() = LibArchive.extract(bundle, unpackDir(tmp, unpacked++).also { it.mkdirs() }) { _, _ -> true }
+            fun blank(e: Extracted) = e.files.any { (_, f) -> f.inputStream().use(PackNames::isBlank) }
             val ex = try {
-                LibArchive.extract(bundle, out) { _, _ -> true }
+                extract().let { if (blank(it)) extract() else it }
             } catch (e: IllegalStateException) {
                 throw Stop(if (bundle.extension.equals("7z", true)) "7z archives are not supported on this PC yet" else "Could not open ${bundle.name}: ${e.message}")
             } catch (e: UnsatisfiedLinkError) {
@@ -352,6 +353,7 @@ class FetchService(
             }
             if (ex.tooBig) throw Stop("${bundle.name} is too big to unpack here")
             if (ex.cut || ex.failed.isNotEmpty()) throw IllegalStateException("${bundle.name}: the archive is damaged")
+            if (blank(ex)) throw IllegalStateException("${bundle.name} came out with empty pages twice")
             val names = ex.files.map { it.first }
             if (wanted.isNotEmpty() && VolumeLabels.areChapters(names)) throw Stop(chaptersText)
             val seen = shelf.numberedSeen

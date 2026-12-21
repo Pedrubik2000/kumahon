@@ -18,6 +18,7 @@ internal class ChaptersException : Exception("It holds chapters, not volumes: no
 internal class PackWriter(private val checkCancelled: () -> Unit) {
     var shelf = Shelf()
     val created = mutableListOf<UniFile>()
+    val blank = sortedSetOf<String>()
     private val partFiles = mutableListOf<Pair<UniFile, String>>()
     private val createdDirs = mutableListOf<UniFile>()
 
@@ -66,14 +67,37 @@ internal class PackWriter(private val checkCancelled: () -> Unit) {
         }
         val seenBefore = shelf.numberedSeen
         val unnumbered = mutableListOf<String>()
-        val truncated = archive.entries { entry, data ->
+        val saved = mutableMapOf<String, MutableList<UniFile>>()
+        val empty = sortedSetOf<String>()
+        fun pass() = archive.entries { entry, data ->
             checkCancelled()
             val (dir, name) = target(mangaDir, entry, stem, inBundle = true) ?: return@entries
             val volumeFile = dir === mangaDir
             val hasNumber = shelf.hasNumber(name)
-            save(dir, name) { copyCancellable(data, it) } ?: return@entries
+            val file = save(dir, name) { copyCancellable(data, it) } ?: return@entries
+            val chapter = if (volumeFile) name.substringBeforeLast('.') else dir.name.orEmpty()
+            if (file.openInputStream().use(PackNames::isBlank)) {
+                empty += chapter
+                created -= file
+                file.delete()
+                return@entries
+            }
+            saved.getOrPut(chapter) { mutableListOf() } += file
             if (volumeFile && !hasNumber) unnumbered += name
         }
+        var truncated = pass()
+        if (empty.isNotEmpty()) {
+            logcat(LogPriority.WARN) { "Real-Debrid import: ${bundle.name} gave empty pages in $empty, unpacking again" }
+            empty.clear()
+            truncated = pass()
+        }
+        empty.forEach { chapter ->
+            logcat(LogPriority.WARN) { "Real-Debrid import: $chapter still has empty pages, not kept" }
+            saved[chapter].orEmpty().forEach { created -= it; it.delete() }
+            createdDirs.filter { it.name == chapter && it.exists() && it.listFiles().isNullOrEmpty() }.forEach { it.delete() }
+            shelf.drop(chapter)
+        }
+        blank += empty
         if (truncated) logcat(LogPriority.WARN) { "Real-Debrid import: ${bundle.name} is cut short; kept what it has" }
         val numbered = shelf.numberedSeen > seenBefore
         unnumbered.forEach { name ->

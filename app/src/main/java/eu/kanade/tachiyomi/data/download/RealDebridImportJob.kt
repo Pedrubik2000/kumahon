@@ -347,9 +347,14 @@ class RealDebridImportJob(context: Context, params: WorkerParameters) : Coroutin
                 missingNow = { missingVolumes(remaining, shelf.written.keys, shelf.skipped, volumesIn(mangaDir)) },
             )
             checkCancelled() // chimahon: a cancel during the fetch ends as cancelled, not as "Vol. n missing"
-            val reason = if (missing.isEmpty()) null else missingReason(missing, tried.distinct().map(::sourceName), deadSources(), local)
+            val blank = writer.blank - shelf.written.values.toSet()
+            val notHeld = missing - MangaImportUtil.volumeNumbers(folder, blank.toList())
+            val reason = listOfNotNull(
+                notHeld.takeIf { it.isNotEmpty() }?.let { missingReason(it, tried.distinct().map(::sourceName), deadSources(), local) },
+                blank.takeIf { it.isNotEmpty() }?.let(PackNames::blankReason),
+            ).joinToString("; ").ifEmpty { null }
             // a series folder this job made and nothing landed in: gone, and not added to the library
-            if (wanted.isNotEmpty() && createdSeries != null && mangaDir.listFiles().isNullOrEmpty()) {
+            if ((wanted.isNotEmpty() || blank.isNotEmpty()) && createdSeries != null && mangaDir.listFiles().isNullOrEmpty()) {
                 mangaDir.delete()
                 done("$folder: ${reason ?: "nothing added"}", error = true)
                 return Result.success(output(reason ?: "Nothing added", delivered = wanted - missing, missing = missing))
