@@ -315,6 +315,28 @@ class PaceLogicTest {
         PaceLogic.cadenceFor(Cadence(Speed.MONTHLY, 4, 0, 19), Speed.WEEKLY, 2, false, today, 19).day2 shouldBe 0
     }
 
+    @Test
+    fun `every 2 weeks starts on the saved next date and keeps the other one when picked`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val saved = Cadence(Speed.BIWEEKLY, 5, LocalDate.of(2026, 12, 18).toEpochDay())
+        val now = at(2026, 12, 20, 12)
+        PaceLogic.startsSecond(saved, 5, today) shouldBe true
+        PaceLogic.unlockAt(now, saved) shouldBe at(2027, 1, 1, 4)
+        PaceLogic.unlockAt(now, PaceLogic.cadenceFor(saved, Speed.BIWEEKLY, 5, true, today)) shouldBe at(2027, 1, 1, 4)
+        val moved = PaceLogic.cadenceFor(saved, Speed.BIWEEKLY, 5, false, today)
+        PaceLogic.unlockAt(now, moved) shouldBe at(2026, 12, 25, 4)
+        PaceLogic.startsSecond(moved, 5, today) shouldBe false
+        for (n in 0L..40L) {
+            val d = today.plusDays(n)
+            val again = PaceLogic.cadenceFor(saved, Speed.BIWEEKLY, 5, PaceLogic.startsSecond(saved, 5, d), d)
+            val noon = d.atTime(12, 0).atZone(zone)
+            PaceLogic.unlockAt(noon, again) shouldBe PaceLogic.unlockAt(noon, saved)
+        }
+        PaceLogic.startsSecond(saved, 3, today) shouldBe false
+        PaceLogic.startsSecond(null, 5, today) shouldBe false
+        PaceLogic.startsSecond(Cadence(Speed.BIWEEKLY, 5), 5, today) shouldBe false
+    }
+
     @kotlinx.serialization.Serializable
     private enum class OldSpeed { WEEKLY, BIWEEKLY, MONTHLY }
 

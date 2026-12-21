@@ -98,8 +98,8 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
         var twice by remember { mutableStateOf(c?.twice == true) }
         var day by remember { mutableIntStateOf(c?.day ?: s.guessDay.takeIf { it in 1..7 } ?: 1) }
         var day2 by remember { mutableIntStateOf(c?.day2?.takeIf { it in 1..31 } ?: ((c?.day ?: 1) + 14).let { if (it > 28) it - 28 else it }) }
-        var second by remember { mutableStateOf(false) }
         val today = LocalDate.now()
+        var second by remember(day) { mutableStateOf(PaceLogic.startsSecond(c, day, today)) }
         val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
         val dates = listOf(first, first.plusDays(7))
         Dialog({ change = false }) {

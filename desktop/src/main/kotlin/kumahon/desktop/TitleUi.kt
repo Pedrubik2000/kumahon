@@ -204,8 +204,8 @@ internal fun CadenceDialog(old: Cadence?, guess: Int, apply: (Cadence) -> Unit, 
     var twice by remember { mutableStateOf(old?.twice == true) }
     var day by remember { mutableStateOf(old?.day ?: guess.takeIf { it in 1..7 } ?: 1) }
     var day2 by remember { mutableStateOf(old?.day2?.takeIf { it in 1..31 } ?: ((old?.day ?: 1) + 14).let { if (it > 28) it - 28 else it }) }
-    var second by remember { mutableStateOf(false) }
     val today = LocalDate.now()
+    var second by remember(day) { mutableStateOf(PaceLogic.startsSecond(old, day, today)) }
     val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
     Overlay(close) {
         Column(Modifier.widthIn(max = 460.dp).background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

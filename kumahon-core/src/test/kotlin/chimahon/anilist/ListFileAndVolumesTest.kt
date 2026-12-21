@@ -42,7 +42,6 @@ class ListFileAndVolumesTest {
         val first = PaceLogic.cadenceFor(null, Speed.BIWEEKLY, 3, false, today)
         first.anchor shouldBe PaceLogic.anchorFor(today, 3)
         PaceLogic.cadenceFor(null, Speed.BIWEEKLY, 3, true, today).anchor shouldBe PaceLogic.anchorFor(today, 3) + 7
-        PaceLogic.cadenceFor(first, Speed.BIWEEKLY, 3, true, today.plusDays(2)) shouldBe first
         PaceLogic.cadenceFor(first, Speed.WEEKLY, 3, false, today).anchor shouldBe first.anchor
     }
 }

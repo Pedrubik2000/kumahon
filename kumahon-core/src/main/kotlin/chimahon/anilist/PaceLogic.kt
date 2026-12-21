@@ -123,10 +123,12 @@ object PaceLogic {
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()
 
+    fun startsSecond(old: Cadence?, day: Int, today: LocalDate): Boolean =
+        old != null && old.speed == Speed.BIWEEKLY && old.anchor != 0L && old.day == day &&
+            Math.floorMod(anchorFor(today, day) - anchorFor(LocalDate.ofEpochDay(old.anchor), day), 14L) != 0L
+
     fun cadenceFor(old: Cadence?, speed: Speed, day: Int, second: Boolean, today: LocalDate, day2: Int = 0): Cadence {
-        val keep = old != null && old.speed == speed && old.day == day && old.anchor != 0L
-        val first = LocalDate.ofEpochDay(anchorFor(today, day))
-        val anchor = if (speed == Speed.BIWEEKLY) (if (keep) old!!.anchor else (if (second) first.plusDays(7) else first).toEpochDay()) else old?.anchor ?: 0
+        val anchor = if (speed == Speed.BIWEEKLY) anchorFor(today, day) + (if (second) 7 else 0) else old?.anchor ?: 0
         return Cadence(speed, day, anchor, if (speed == Speed.MONTHLY && day2 != day) day2.coerceIn(0, 31) else 0)
     }
 
