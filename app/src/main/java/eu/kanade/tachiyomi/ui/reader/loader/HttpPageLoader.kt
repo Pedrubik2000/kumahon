@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.online.all.ChapterSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -83,14 +84,16 @@ internal class HttpPageLoader(
      * otherwise fallbacks to network.
      */
     override suspend fun getPages(): List<ReaderPage> {
-        val pages = try {
-            chapterCache.getPageListFromCache(chapter.chapter.toDomainChapter()!!)
-        } catch (e: Throwable) {
-            if (e is CancellationException) {
-                throw e
-            }
-            source.getPageList(chapter.chapter)
-        }
+        val pages = strip(
+            try {
+                chapterCache.getPageListFromCache(chapter.chapter.toDomainChapter()!!)
+            } catch (e: Throwable) {
+                if (e is CancellationException) {
+                    throw e
+                }
+                source.getPageList(chapter.chapter)
+            },
+        )
         // SY -->
         val rp = pages.mapIndexed { index, page ->
             // Don't trust sources and use our own indexing
@@ -107,6 +110,21 @@ internal class HttpPageLoader(
         // SY <--
     }
 
+    private suspend fun strip(pages: List<Page>): List<Page> {
+        val page = pages.singleOrNull()?.takeIf { source is ChapterSource } ?: return pages
+        return try {
+            if (page.imageUrl.isNullOrEmpty()) page.imageUrl = source.getImageUrl(page)
+            val image = page.imageUrl!!
+            if (!chapterCache.isImageInCache(image)) chapterCache.putImageToCache(image, source.getImage(page, dataSaver))
+            val count = Strips.count(chapterCache.getImageFile(image))
+            if (count == 1) pages else List(count) { Page(it, page.url, Strips.url(image, it, count)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            pages
+        }
+    }
+
     /**
      * Loads a page through the queue. Handles re-enqueueing pages if they were evicted from the cache.
      */
@@ -114,7 +132,7 @@ internal class HttpPageLoader(
         val imageUrl = page.imageUrl
 
         // Check if the image has been deleted
-        if (page.status == Page.State.Ready && imageUrl != null && !chapterCache.isImageInCache(imageUrl)) {
+        if (page.status == Page.State.Ready && imageUrl != null && !chapterCache.isImageInCache(Strips.image(imageUrl))) {
             page.status = Page.State.Queue
         }
 
@@ -215,15 +233,22 @@ internal class HttpPageLoader(
                 page.status = Page.State.LoadPage
                 page.imageUrl = source.getImageUrl(page)
             }
-            val imageUrl = page.imageUrl!!
+            val shown = page.imageUrl!!
+            val imageUrl = Strips.image(shown)
 
             if (!chapterCache.isImageInCache(imageUrl)) {
                 page.status = Page.State.DownloadImage
-                val imageResponse = source.getImage(page, dataSaver)
+                val whole = if (shown == imageUrl) page else ReaderPage(page.index, page.url, imageUrl)
+                val imageResponse = source.getImage(whole, dataSaver)
                 chapterCache.putImageToCache(imageUrl, imageResponse)
             }
 
-            page.stream = { chapterCache.getImageFile(imageUrl).inputStream() }
+            if (shown == imageUrl) {
+                page.stream = { chapterCache.getImageFile(imageUrl).inputStream() }
+            } else {
+                val slice = Strips.slice(chapterCache.getImageFile(imageUrl), shown)
+                page.stream = { slice.inputStream() }
+            }
             page.status = Page.State.Ready
         } catch (e: Throwable) {
             page.status = Page.State.Error(e)

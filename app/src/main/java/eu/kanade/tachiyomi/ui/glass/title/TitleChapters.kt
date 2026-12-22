@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import eu.kanade.presentation.glass.Pill
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -78,6 +82,7 @@ internal fun chapterLines(
     val state by shelf.collectAsState(ChapterShelf.Loading)
     var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptySet<Int>()) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val automatic = stringResource(MR.strings.glass_chapters_automatic)
     val shown = when (val current = state) {
         is ChapterShelf.Ready -> current.source
@@ -174,7 +179,12 @@ internal fun chapterLines(
                     if (expanded) chapters.forEach { chapter ->
                         val kept = current.kept[chapter.id] ?: Kept.NO
                         add(ChapterLine("chapter:${chapter.id}") {
-                            ChapterItem(chapter, kept, { keepChapter(current.manga, chapter, kept) }) {
+                            ChapterItem(
+                                chapter,
+                                kept,
+                                { keepChapter(current.manga, chapter, kept) },
+                                { scope.launch { markChapter(entry.mediaId, chapter, !chapter.read) } },
+                            ) {
                                 context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
                             }
                         })
@@ -229,10 +239,11 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterItem(chapter: Chapter, kept: Kept, keep: () -> Unit, open: () -> Unit) {
+private fun ChapterItem(chapter: Chapter, kept: Kept, keep: () -> Unit, mark: () -> Unit, open: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 44.dp).padding(start = 16.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = open, onLongClick = mark).heightIn(min = 44.dp).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

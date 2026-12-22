@@ -147,6 +147,16 @@ private suspend fun adopt(mediaId: Long, titles: List<String>, hit: Lookup.Hit<H
     return manga
 }
 
+internal suspend fun markChapter(mediaId: Long, chapter: Chapter, read: Boolean) = withIOContext {
+    val repository = Injekt.get<ChapterRepository>()
+    val copies = Injekt.get<UiPreferences>().chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() } + chapter.mangaId
+    repository.updateAll(
+        copies.distinct().flatMap { repository.getChapterByMangaId(it) }
+            .filter { it.id == chapter.id || (chapter.chapterNumber >= 0 && it.number == chapter.number) }
+            .map { ChapterUpdate(it.id, read = read, lastPageRead = 0) },
+    )
+}
+
 internal data class Switched(val mangaId: Long, val chapterId: Long)
 
 internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: String): Switched? = withIOContext {
