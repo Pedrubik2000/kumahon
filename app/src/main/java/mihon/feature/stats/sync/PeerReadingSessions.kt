@@ -115,7 +115,7 @@ object PeerReadingSessions {
         for (id in rows.mapNotNullTo(HashSet()) { it.chapterId }) {
             names[id] = id.toLongOrNull()?.let { chapters.getChapterById(it)?.name }?.trim()?.take(VOLUME_LABEL_MAX).orEmpty()
         }
-        return wire(device, rows, { id -> id?.let(names::get).orEmpty() }, { id -> id?.let(anilist::get) })
+        return wire(device, rows, { id -> id?.let(names::get).orEmpty() }, { id -> id?.let { anilist[it] ?: eu.kanade.tachiyomi.ui.glass.title.chapterMedia(it) } })
     }
 
     suspend fun take(app: Application, sessions: List<Session>): Int {

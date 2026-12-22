@@ -2,6 +2,8 @@ package mihon.feature.stats.capture
 
 import android.app.Application
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.ui.glass.title.StatsHome
+import eu.kanade.tachiyomi.ui.glass.title.statsHome
 import eu.kanade.tachiyomi.ui.stats.normalizeStatsReaderIdleTimeoutSeconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,14 @@ object ReadingRecorder {
         get() = normalizeStatsReaderIdleTimeoutSeconds(
             Injekt.get<ImmersionStatsPreferences>().readerIdleTimeoutSeconds().get(),
         ) * 1000L
+
+    private val homes = HashMap<Long, StatsHome>()
+
+    private suspend fun atHome(page: Viewed): Viewed {
+        val home = homes.getOrPut(page.mangaId) { statsHome(page.mangaId, page.mangaTitle) }
+        if (home.mangaId == page.mangaId) return page
+        return Viewed(home.mangaId, home.title, page.chapterId, page.pageIndex, page.text, page.since)
+    }
 
     private suspend fun onPage(next: Viewed) {
         val current = viewed
@@ -207,7 +217,7 @@ object ReadingRecorder {
             for (command in commands) {
                 try {
                     when (command) {
-                        is Command.Page -> onPage(command.page)
+                        is Command.Page -> onPage(atHome(command.page))
                         is Command.Pause -> onPause(command.at)
                     }
                 } catch (e: Exception) {

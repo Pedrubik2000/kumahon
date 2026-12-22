@@ -136,7 +136,13 @@ class GlassTitlesModel(
             val at = elsewhere.readAt(kumahub.srs.SyncProtocol.itemKey(t.mediaId, t.name))?.takeIf { it > 0 }
             val streamed = chapterRead[t.mediaId]?.takeIf { it > (t.lastRead ?: 0L) }
             (if (at == null) t else t.copy(readElsewhere = at)).let { if (streamed == null) it else it.copy(lastRead = streamed) }
-                .let { if (t.mediaId in chapterOpen) it.copy(chaptersOpen = true) else it }
+                .let {
+                    if (t.mediaId in chapterOpen) {
+                        it.copy(chaptersOpen = true, chapter = eu.kanade.tachiyomi.ui.glass.title.chapterResume(t.mediaId, t.localMangaId))
+                    } else {
+                        it
+                    }
+                }
         }
 
         val next = mutableMapOf<Long, NextVolume>()

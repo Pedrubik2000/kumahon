@@ -165,9 +165,9 @@ internal fun chapterLines(
                 }
             }
             is ChapterShelf.Ready -> {
-                val firstVolume = current.volumes.keys.firstOrNull { it > 0 }
+                val open = remember(current.manga.id, current.volumes.keys) { openGroup(current.volumes) }
                 for ((volume, chapters) in current.volumes) {
-                    val expanded = (volume == 0 || volume == firstVolume) xor (volume in toggled)
+                    val expanded = (volume == open) xor (volume in toggled)
                     add(ChapterLine("volume:$volume") {
                         ChapterHeading(
                             volume, chapters, expanded,
@@ -207,10 +207,15 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
             AsyncImage(cover, null, Modifier.size(28.dp, 40.dp), contentScale = ContentScale.Crop)
         }
         Text(
-            if (volume == 0) {
-                stringResource(MR.strings.glass_chapters_no_volume)
-            } else {
-                stringResource(MR.strings.glass_chapters_volume, volume)
+            when {
+                volume > 0 -> stringResource(MR.strings.glass_chapters_volume, volume)
+                volume == 0 -> stringResource(MR.strings.glass_chapters_no_volume)
+                chapters.size == 1 -> stringResource(MR.strings.glass_chapters_chapter, chapters.first().numberText())
+                else -> stringResource(
+                    MR.strings.glass_chapters_block,
+                    chapters.last().numberText(),
+                    chapters.first().numberText(),
+                )
             },
             fontWeight = FontWeight.Bold,
             fontSize = Glass.label,
@@ -221,7 +226,7 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
             stringResource(MR.strings.glass_chapters_unread, unread)
         }
         Text(
-            if (volume == 0 || chapters.size == 1) {
+            if (volume <= 0 || chapters.size == 1) {
                 count
             } else {
                 stringResource(

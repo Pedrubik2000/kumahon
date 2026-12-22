@@ -194,10 +194,19 @@ private fun HeroText(hero: Hero, navigator: Navigator) {
         Text(heroLine(hero), color = Glass.secondary, fontSize = Glass.label, modifier = Modifier.padding(top = 8.dp))
         t.readFraction?.let { Meter(it, Modifier.padding(top = 14.dp).width(380.dp), color = Glass.ice) }
         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (hero.resume && next != null) {
+            val chapter = t.chapter
+            if (hero.resume && (chapter != null || next != null)) {
                 Pill(
                     stringResource(MR.strings.glass_resume),
-                    onClick = { context.startActivity(ReaderActivity.newIntent(context, t.localMangaId, next.chapterId)) },
+                    onClick = {
+                        context.startActivity(
+                            if (chapter != null) {
+                                ReaderActivity.newIntent(context, chapter.mangaId, chapter.chapterId)
+                            } else {
+                                ReaderActivity.newIntent(context, t.localMangaId, next!!.chapterId)
+                            },
+                        )
+                    },
                     primary = true,
                     icon = "play",
                 )
@@ -213,7 +222,9 @@ internal fun heroLine(hero: Hero): String {
     val t = hero.title
     val next = t.next
     val total = t.total
+    val chapter = t.chapter
     val where = when {
+        hero.resume && chapter != null -> stringResource(MR.strings.glass_chapters_resume, chapter.number, chapter.page)
         hero.resume && next != null && next.lastPageRead > 0 ->
             stringResource(MR.strings.glass_hero_vol_page, GlassTitles.volumeLabel(next), next.lastPageRead + 1)
         hero.resume && next != null -> stringResource(MR.strings.glass_hero_vol, GlassTitles.volumeLabel(next))
@@ -221,7 +232,7 @@ internal fun heroLine(hero: Hero): String {
         else -> statusLabel(t.entry.status)
     }
     // the bar below is volume progress, not page progress: the resume line says so
-    val read = if (hero.resume && next != null && total != null) {
+    val read = if (hero.resume && chapter == null && next != null && total != null) {
         " · " + stringResource(MR.strings.glass_hero_volumes_read, t.volumesRead.coerceAtMost(total), total)
     } else {
         ""

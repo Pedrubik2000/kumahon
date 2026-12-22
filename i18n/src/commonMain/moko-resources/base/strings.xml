@@ -962,6 +962,7 @@
     <string name="glass_chapters_choose">Choose the series on %1$s</string>
     <string name="glass_chapters_no_volume">Not in a volume yet</string>
     <string name="glass_chapters_volume">Vol. %1$d</string>
+    <string name="glass_chapters_block">Ch. %1$s–%2$s</string>
     <string name="glass_chapters_range">Ch. %1$s–%2$s · %3$s</string>
     <string name="glass_chapters_read">Read</string>
     <string name="glass_chapters_unread">%1$d unread</string>

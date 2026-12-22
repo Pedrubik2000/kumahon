@@ -89,8 +89,24 @@ internal sealed interface Lookup<out S> {
 
 internal fun chapterGroups(chapters: List<Chapter>, volumes: Map<Double, Int>): Map<Int, List<Chapter>> =
     chapters.sortedByDescending { it.chapterNumber }
-        .groupBy { volumes[it.number] ?: 0 }
-        .toSortedMap(compareByDescending<Int> { it == 0 }.thenByDescending { it })
+        .groupBy { volumes[it.number] ?: chapterBlock(it.chapterNumber) }
+        .toSortedMap(compareByDescending<Int> { it <= 0 }.thenByDescending { Math.abs(it) })
+
+internal const val CHAPTER_BLOCK = 10
+
+internal fun chapterBlock(number: Double): Int =
+    if (number < 0) 0 else -(((Math.floor(number).toInt() - 1).coerceAtLeast(0) / CHAPTER_BLOCK) + 1)
+
+internal fun openGroup(groups: Map<Int, List<Chapter>>): Int? {
+    val numbered = groups.flatMap { (group, chapters) -> chapters.filter { it.chapterNumber >= 0 }.map { group to it } }
+    val last = numbered.filter { it.second.read || it.second.lastPageRead > 0 }.maxOfOrNull { it.second.number }
+    val next = if (last == null) {
+        null
+    } else {
+        numbered.filter { !it.second.read && it.second.number >= last }.minByOrNull { it.second.number }
+    }
+    return next?.first ?: groups.keys.firstOrNull()
+}
 
 private fun matchTitle(title: String) = Normalizer.normalize(title, Normalizer.Form.NFKC)
     .filterNot { it.isWhitespace() }.lowercase()
@@ -280,7 +296,7 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
     )
 }.flowOn(Dispatchers.IO)
 
-internal data class ChapterResume(val mangaId: Long, val chapterId: Long, val number: String, val page: Int)
+data class ChapterResume(val mangaId: Long, val chapterId: Long, val number: String, val page: Int)
 
 internal val Chapter.number: Double get() = Math.round(chapterNumber * 1000) / 1000.0
 

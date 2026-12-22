@@ -36,6 +36,7 @@ data class GlassTitle(
     val unreadElsewhere: Boolean = false,
     val totalElsewhere: Int? = null,
     val chaptersOpen: Boolean = false,
+    val chapter: eu.kanade.tachiyomi.ui.glass.title.ChapterResume? = null,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -284,7 +285,7 @@ object GlassTitles {
     }
 
     fun heroes(list: List<GlassTitle>, held: Set<Long> = emptySet()): List<GlassTitle> =
-        list.filter { it.localMangaId != null && it.next != null && it.mediaId !in held }
+        list.filter { ((it.localMangaId != null && it.next != null) || it.chapter != null) && it.mediaId !in held }
             .sortedWith(compareByDescending<GlassTitle> { it.lastRead ?: 0L }.thenByDescending { it.entry.updatedAt })
 
     /**

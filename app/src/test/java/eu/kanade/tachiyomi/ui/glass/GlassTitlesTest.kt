@@ -55,6 +55,8 @@ class GlassTitlesTest {
         // the phone pager: every title with a next volume, last read first
         val later = list[1].copy(next = list[0].next)
         GlassTitles.heroes(listOf(list[0], later)) shouldBe listOf(later, list[0])
+        val streamed = list[4].copy(next = null, lastRead = Long.MAX_VALUE, chapter = eu.kanade.tachiyomi.ui.glass.title.ChapterResume(9, 90, "228", 3))
+        GlassTitles.hero(list.dropLast(1) + streamed) shouldBe Hero(streamed, resume = true)
         // nothing to resume → the most recently updated Reading title, no Resume
         GlassTitles.hero(list.map { it.copy(next = null) }) shouldBe Hero(list[4], resume = false)
         GlassTitles.hero(list.filter { it.entry.status == "PLANNING" }) shouldBe Hero(list[2], resume = false)

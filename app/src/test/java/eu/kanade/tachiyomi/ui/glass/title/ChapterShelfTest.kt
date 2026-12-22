@@ -21,10 +21,32 @@ class ChapterShelfTest {
         )
         val chapters = listOf(1.0, 2.0, 2.5, 3.0, 4.0).map { Chapter.create().copy(chapterNumber = it) }
         val groups = chapterGroups(chapters, mapping)
-        groups.keys.toList() shouldBe listOf(0, 2, 1)
-        groups.getValue(0).map { it.chapterNumber } shouldBe listOf(4.0, 2.0)
+        groups.keys.toList() shouldBe listOf(-1, 2, 1)
+        groups.getValue(-1).map { it.chapterNumber } shouldBe listOf(4.0, 2.0)
         groups.getValue(2).map { it.chapterNumber } shouldBe listOf(3.0, 2.5)
         groups.values.flatten().size shouldBe chapters.size
+    }
+
+    @Test
+    fun `chapters without a volume fold in blocks of ten and the block to read next is the open one`() {
+        fun chapter(number: Double, read: Boolean = false, page: Long = 0) =
+            Chapter.create().copy(chapterNumber = number, read = read, lastPageRead = page)
+        val chapters = (1..25).map { chapter(it.toDouble(), read = it <= 10) } + chapter(10.5) + chapter(-1.0) + chapter(0.0)
+        val groups = chapterGroups(chapters, mapOf(1.0 to 1, 2.0 to 1))
+        groups.keys.toList() shouldBe listOf(-3, -2, -1, 0, 1)
+        groups.getValue(-3).map { it.chapterNumber } shouldBe listOf(25.0, 24.0, 23.0, 22.0, 21.0)
+        groups.getValue(-2).first().chapterNumber shouldBe 20.0
+        groups.getValue(-2).last().chapterNumber shouldBe 11.0
+        groups.getValue(-1).first().chapterNumber shouldBe 10.5
+        groups.getValue(-1).last().chapterNumber shouldBe 0.0
+        groups.getValue(0).single().chapterNumber shouldBe -1.0
+        openGroup(groups) shouldBe -1
+        openGroup(chapterGroups((1..25).map { chapter(it.toDouble()) }, emptyMap())) shouldBe -3
+        openGroup(chapterGroups((1..25).map { chapter(it.toDouble(), read = true) }, emptyMap())) shouldBe -3
+        openGroup(chapterGroups((1..25).map { chapter(it.toDouble(), page = if (it == 4) 6 else 0) }, emptyMap())) shouldBe -1
+        statsHomeId(7, 3, listOf(9, 7)) shouldBe 3L
+        statsHomeId(9, null, listOf(9, 7)) shouldBe 7L
+        statsHomeId(9, null, emptyList()) shouldBe 9L
     }
 
     private fun series(name: String) = SManga.create().apply {

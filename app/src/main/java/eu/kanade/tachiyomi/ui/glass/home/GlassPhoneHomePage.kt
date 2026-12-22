@@ -236,10 +236,20 @@ private fun Slide(hero: Hero, first: Boolean, navigator: Navigator) {
             )
             t.readFraction?.let { Meter(it, Modifier.padding(top = 10.dp).fillMaxWidth(), color = Glass.ice) }
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hero.resume && next != null) {
+                val chapter = t.chapter
+                if (hero.resume && (chapter != null || next != null)) {
+                    val started = if (chapter != null) chapter.page > 1 else next!!.lastPageRead > 0
                     Pill(
-                        stringResource(if (next.lastPageRead > 0) MR.strings.glass_resume else MR.strings.glass_phone_start),
-                        onClick = { context.startActivity(ReaderActivity.newIntent(context, t.localMangaId, next.chapterId)) },
+                        stringResource(if (started) MR.strings.glass_resume else MR.strings.glass_phone_start),
+                        onClick = {
+                            context.startActivity(
+                                if (chapter != null) {
+                                    ReaderActivity.newIntent(context, chapter.mangaId, chapter.chapterId)
+                                } else {
+                                    ReaderActivity.newIntent(context, t.localMangaId, next!!.chapterId)
+                                },
+                            )
+                        },
                         primary = true,
                         icon = "play",
                     )
