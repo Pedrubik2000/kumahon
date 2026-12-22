@@ -13,6 +13,7 @@ import androidx.annotation.ColorInt
 import androidx.core.view.isVisible
 import chimahon.DictionaryRepository
 import chimahon.MediaInfo
+import chimahon.ocr.overlayBlocks
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
@@ -847,8 +848,8 @@ class PagerPageHolder(
             val ep = extraPage
             if (ep != null && mergedPage1W > 0 && !page.fullPage && !page.isolatedPage) {
                 logcat { "OCR merge-mode: page=${page.index} extra=${ep.index}" }
-                val rawBlocks1 = viewModel.getOcrBlocks(page).let { b -> mergedCrop1?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
-                val rawBlocks2 = viewModel.getOcrBlocks(ep).let { b -> mergedCrop2?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
+                val rawBlocks1 = viewModel.getOcrBlocks(page).overlayBlocks().let { b -> mergedCrop1?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
+                val rawBlocks2 = viewModel.getOcrBlocks(ep).overlayBlocks().let { b -> mergedCrop2?.let { OcrCoordinateMapper.remapToCrop(b, it) } ?: b }
                 var merged = OcrCoordinateMapper.mapToMerged(
                     blocks1 = rawBlocks1,
                     page1W = mergedPage1W,
@@ -873,7 +874,7 @@ class PagerPageHolder(
 
             // ── Case 2 (+ 3, 4, 5): Split / Rotate / Center-margin / single page ────────
             logcat { "OCR request start: chapter=${page.chapter.chapter.id} page=${page.index}" }
-            var blocks = viewModel.getOcrBlocks(page)
+            var blocks = viewModel.getOcrBlocks(page).overlayBlocks()
 
             // ── Case 2: Rotation remap (dualPageRotateToFit) ─────────────────────────────
             if (viewer.config.dualPageRotateToFit) {

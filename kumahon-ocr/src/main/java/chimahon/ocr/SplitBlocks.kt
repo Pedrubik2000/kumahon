@@ -59,18 +59,44 @@ fun OcrTextBlock.splitsApart(): Boolean = groups().size > 1
 fun OcrTextBlock.splitApart(): List<OcrTextBlock> {
     val groups = groups()
     if (groups.size == 1) return listOf(this)
-    val geometries = lineGeometries!!
+    return groups.map { keepingLines(it) }
+}
+
+private fun OcrTextBlock.keepingLines(group: List<Int>): OcrTextBlock {
+    val part = group.map { lineGeometries!![it] }
     val lens = lensLines?.takeIf { it.size == lines.size }
-    return groups.map { group ->
-        val part = group.map { geometries[it] }
-        copy(
-            xmin = part.minOf { it.xmin },
-            ymin = part.minOf { it.ymin },
-            xmax = part.maxOf { it.xmax },
-            ymax = part.maxOf { it.ymax },
-            lines = group.map { lines[it] },
-            lineGeometries = part,
-            lensLines = lens?.let { l -> group.map { l[it] } },
-        )
+    return copy(
+        xmin = part.minOf { it.xmin },
+        ymin = part.minOf { it.ymin },
+        xmax = part.maxOf { it.xmax },
+        ymax = part.maxOf { it.ymax },
+        lines = group.map { lines[it] },
+        lineGeometries = part,
+        lensLines = lens?.let { l -> group.map { l[it] } },
+    )
+}
+
+private val OcrLineGeometry.area get() = (xmax - xmin) * (ymax - ymin)
+
+private fun OcrLineGeometry.obscuresText(page: List<OcrLineGeometry>): Boolean =
+    area >= 0.08f && page.count {
+        it.area > 0f && it.area < area / 8 &&
+            (it.xmin + it.xmax) / 2 in xmin..xmax && (it.ymin + it.ymax) / 2 in ymin..ymax
+    } >= 2
+
+fun List<OcrTextBlock>.overlayBlocks(): List<OcrTextBlock> {
+    fun OcrTextBlock.boxes() = lineGeometries?.takeIf { it.size == lines.size }
+        ?: listOf(OcrLineGeometry(xmin, ymin, xmax, ymax))
+
+    val page = flatMap { it.boxes() }
+    return mapNotNull { block ->
+        val boxes = block.boxes()
+        if (boxes.size != block.lines.size) return@mapNotNull block
+        val kept = boxes.indices.filterNot { boxes[it].obscuresText(page) }
+        when {
+            kept.size == boxes.size -> block
+            kept.isEmpty() -> null
+            else -> block.keepingLines(kept)
+        }
     }
 }
