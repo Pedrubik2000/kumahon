@@ -211,7 +211,7 @@ private fun HeroText(hero: Hero, navigator: Navigator) {
                     icon = "play",
                 )
             }
-            Pill(stringResource(MR.strings.glass_volumes), onClick = { openTitle(navigator, t) }, primary = !hero.resume)
+            Pill(stringResource(if (t.chapterMode) MR.strings.glass_chapters_tab_chapters else MR.strings.glass_volumes), onClick = { openTitle(navigator, t) }, primary = !hero.resume)
         }
     }
 }

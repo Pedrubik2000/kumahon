@@ -397,6 +397,10 @@ internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterR
     val repository = Injekt.get<ChapterRepository>()
     val all = ids.flatMap { repository.getChapterByMangaId(it) }
     val latest = last?.let { pair -> all.firstOrNull { it.id == pair.second.chapterId } }
+    val store = eu.kanade.tachiyomi.data.pace.Pace.reading
+    if (latest != null && store.title(mediaId).position == null) {
+        store.position(mediaId, "Ch. ${latest.numberText()} · p. ${latest.lastPageRead + 1}", seed = true)
+    }
     val progress = Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().get(mediaId)?.progress ?: 0
     val open = continueChapter(all, latest, progress) ?: return@withIOContext null
     val pick = ChapterPick.read(prefs.chapterPick(mediaId).get())

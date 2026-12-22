@@ -534,8 +534,12 @@ class ReaderActivity : BaseActivity() {
             val paceAll by Pace.all.collectAsState()
             val paceNow = rememberPaceNow()
             val active = state.paceKey?.let { paceAll[it] }
-            LaunchedEffect(active, paceNow) {
-                state.viewerChapters?.let { state.viewer?.setChapters(it) }
+            val limits = active?.pauses?.filter { it.until > paceNow }.orEmpty()
+            LaunchedEffect(active?.on, active?.cadence, active?.locked(paceNow), limits) {
+                viewModel.recheckLimit()
+            }
+            LaunchedEffect(state.currentChapter, limits) {
+                if (limits.isNotEmpty()) state.currentChapter?.let { viewModel.watchEdition(it) }
             }
 
             Box(modifier = Modifier.fillMaxSize()) {

@@ -114,11 +114,11 @@ object Look {
 @Composable
 fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, onFullscreen: () -> Unit, places: PlaceStore? = null, placed: () -> Unit = {}, kit: OcrKit? = null, pace: PcPace? = null, readerPrefs: ReaderPrefs? = null, readingLog: ReadingLog? = null, onDictionaries: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
-    val opened by produceState<Result<Pages?>?>(null, volume) {
+    val opened by androidx.compose.runtime.key(volume) { produceState<Result<Pages?>?>(null, volume) {
         val r = withContext(NonCancellable + Dispatchers.IO) { runCatching { openVolume(volume, cache) } }
         value = r
         try { awaitCancellation() } finally { r.getOrNull()?.close() }
-    }
+    } }
     val r = opened
     val pages = r?.getOrNull()
     if (pages != null && pages.count > 0) {
@@ -143,7 +143,7 @@ fun ReaderScreen(series: String, volume: File, cache: File, onBack: () -> Unit, 
         val recorder = remember(pages) { readingLog?.open(series, label) }
         val chars: (Int) -> Int = { i -> ocr?.blocks?.get(i)?.sumOf { b -> b.lines.sumOf { it.length } } ?: 0 }
         DisposableEffect(recorder) { onDispose { recorder?.close(chars) } }
-        ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs, sharpen = sharpen, onView = { recorder?.view(it, chars) }) { current = it }
+        androidx.compose.runtime.key(pages) { ReaderView(pages, series, label, onBack, onFullscreen, start, ocr, host, kit?.hd, kit?.cards?.takeIf { kit.outline?.on == true }, link, kit?.cards, readerPrefs, sharpen = sharpen, onView = { recorder?.view(it, chars) }) { current = it } }
     } else {
         ProvideTextStyle(Look.base) {
             Column(Modifier.fillMaxSize().background(Look.page).padding(32.dp).clickable(onClick = onBack)) {
@@ -191,10 +191,13 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
             }
         }
     }
-    LaunchedEffect(view, list) {
+    LaunchedEffect(view, list, count) {
         if (view != SCROLL) return@LaunchedEffect
+        list.scrollToItem(page.coerceIn(0, count - 1))
         snapshotFlow { list.layoutInfo.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to list.layoutInfo.viewportEndOffset }
-            .collect { (items, end) -> pageAt(items, end / 3)?.let { if (it != page) page = it } }
+            .collect { (items, end) ->
+                if (list.isScrollInProgress) pageAt(items, end / 3)?.let { if (it != page) page = it }
+            }
     }
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) { lookup?.close(); hd?.hide() } }
     fun goTo(p: Int) {
@@ -225,8 +228,8 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     when (k) {
                         ReaderKey.Forward -> list.animateScrollBy(boxSize.height * 0.9f)
                         ReaderKey.Back -> list.animateScrollBy(-boxSize.height * 0.9f)
-                        ReaderKey.First -> list.scrollToItem(0)
-                        else -> list.scrollToItem(count - 1)
+                        ReaderKey.First -> goTo(0)
+                        else -> goTo(count - 1)
                     }
                 }
             }

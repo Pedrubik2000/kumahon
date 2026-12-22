@@ -255,7 +255,7 @@ private fun Slide(hero: Hero, first: Boolean, navigator: Navigator) {
                     )
                 }
                 Pill(
-                    stringResource(MR.strings.glass_volumes),
+                    stringResource(if (t.chapterMode) MR.strings.glass_chapters_tab_chapters else MR.strings.glass_volumes),
                     onClick = { openTitle(navigator, t) },
                     primary = !hero.resume,
                     icon = "list",

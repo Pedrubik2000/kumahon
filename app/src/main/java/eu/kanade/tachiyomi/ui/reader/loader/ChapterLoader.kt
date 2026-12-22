@@ -146,7 +146,7 @@ class ChapterLoader(
                         if (format.file.length() == 0L) error(EMPTY_VOLUME)
                         val archive = format.file.archiveReader(context)
                         eu.kanade.tachiyomi.util.KumahonTiming.readerStep("archive opened")
-                        ArchivePageLoader(archive)
+                        ArchivePageLoader(archive, format.file)
                     }
                     is Format.Epub -> {
                         if (format.file.length() == 0L) error(EMPTY_VOLUME)

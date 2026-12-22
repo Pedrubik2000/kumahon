@@ -15,6 +15,26 @@ import kotlinx.serialization.json.Json
 import org.json.JSONObject
 
 object Edition {
+    fun local(source: String, order: String, original: () -> java.io.InputStream): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(source.toByteArray())
+        digest.update(0.toByte())
+        digest.update(order.toByteArray())
+        digest.update(0.toByte())
+        original().use { input ->
+            val bytes = ByteArray(65536)
+            var total = 0L
+            while (true) {
+                val count = input.read(bytes)
+                if (count < 0) break
+                digest.update(bytes, 0, count)
+                total += count
+            }
+            check(total > 0)
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
     fun prefix(n: Int, count: Int, original: (Int) -> ByteArray): String? {
         if (n !in 1..count) return null
         val hash = MessageDigest.getInstance("SHA-256")
@@ -72,6 +92,7 @@ class ReadingStore(private val file: File, private val clock: () -> Long = Syste
     private val json = Json { ignoreUnknownKeys = true }
     private val saved = if (file.isFile) JSONObject(file.readText()) else JSONObject()
     private val writer = saved.optString("writer").ifBlank { UUID.randomUUID().toString() }
+    private var anchors = saved.optJSONObject("anchors") ?: JSONObject()
     private var records = saved.optJSONObject("records") ?: JSONObject()
     val titles = MutableStateFlow(decode(records))
     @Volatile var changed: () -> Unit = {}
@@ -100,12 +121,19 @@ class ReadingStore(private val file: File, private val clock: () -> Long = Syste
     }
 
     @Synchronized
-    private fun save(next: JSONObject) {
+    fun hasAnchor(pause: ReadingPause) = anchors.has(pause.id)
+
+    fun original(pause: ReadingPause, anchor: String?) =
+        anchor != null && synchronized(this) { anchors.optString(pause.id) == anchor }
+
+    @Synchronized
+    private fun save(next: JSONObject, local: JSONObject = anchors) {
         val decoded = decode(next)
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(JSONObject().put("writer", writer).put("records", next).toString())
+        tmp.writeText(JSONObject().put("writer", writer).put("records", next).put("anchors", local).toString())
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        anchors = local
         records = next
         titles.value = decoded
     }
@@ -133,13 +161,14 @@ class ReadingStore(private val file: File, private val clock: () -> Long = Syste
         next?.let(::save)
     }
 
-    private fun put(id: Long, name: String, value: String, seed: Boolean = false, time: Long = clock()) {
+    private fun put(id: Long, name: String, value: String, seed: Boolean = false, time: Long = clock(), anchor: String? = null) {
         synchronized(this) {
             val k = "$root$id.$name"
             val old = records.optJSONObject(k)
             if (seed && old != null) return
             val t = if (seed) -1L else maxOf(time, (old?.optLong("t") ?: 0L) + 1)
-            save(JSONObject(records.toString()).put(k, JSONObject().put("v", value).put("t", t).put("by", writer)))
+            val local = if (anchor == null) anchors else JSONObject(anchors.toString()).put(name.removePrefix("pause."), anchor)
+            save(JSONObject(records.toString()).put(k, JSONObject().put("v", value).put("t", t).put("by", writer)), local)
         }
         changed()
     }
@@ -147,13 +176,13 @@ class ReadingStore(private val file: File, private val clock: () -> Long = Syste
     fun mode(id: Long, chapters: Boolean, seed: Boolean = false) = put(id, "mode", if (chapters) "chapters" else "volumes", seed)
     fun enabled(id: Long, on: Boolean, seed: Boolean = false) = put(id, "enabled", on.toString(), seed)
     fun cadence(id: Long, c: Cadence, seed: Boolean = false) = put(id, "cadence", json.encodeToString(c), seed)
-    fun position(id: Long, label: String) = put(id, "position", label)
+    fun position(id: Long, label: String, seed: Boolean = false) = put(id, "position", label, seed)
 
-    fun pause(id: Long, limit: Boundary, cadence: Cadence, zone: ZoneId = ZoneId.systemDefault(), at: Long = clock()): ReadingPause {
+    fun pause(id: Long, limit: Boundary, cadence: Cadence, zone: ZoneId = ZoneId.systemDefault(), at: Long = clock(), anchor: String? = null): ReadingPause {
         require(cadence.ready)
         val until = PaceLogic.unlockAt(Instant.ofEpochMilli(at).atZone(zone), cadence).toInstant().toEpochMilli()
         val pause = ReadingPause(UUID.randomUUID().toString(), at, until, limit)
-        put(id, "pause." + pause.id, json.encodeToString(pause), time = at)
+        put(id, "pause." + pause.id, json.encodeToString(pause), time = at, anchor = anchor)
         return pause
     }
 

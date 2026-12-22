@@ -7,9 +7,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal fun Pages.proof(n: Int): String? {
+    if (!unchanged()) return null
     if (damaged != null && (damaged.substringAfter("damaged page ", "").toIntOrNull() ?: 0) <= n) return null
     if (names.take(n).any { name -> names.count { it == name } != 1 }) return null
     return runCatching { Edition.prefix(n, count, ::bytes) }.getOrNull()
+}
+
+internal fun Pages.localAnchor(n: Int): String? {
+    val file = source?.takeIf { it.isFile && unchanged() } ?: return null
+    val order = names.take(n).joinToString("\u0000")
+    return Edition.local(file.canonicalPath, order, file::inputStream)
+}
+
+internal fun Pages.allowedCount(v: Int?, store: chimahon.anilist.ReadingStore, active: List<chimahon.anilist.ReadingPause>): Int {
+    if (!unchanged()) return 0
+    val limits = active.map { pause ->
+        val b = pause.limit
+        val proof = if (v == b.volume && b.prefix != null) proof(b.page) else null
+        val original = v == b.volume && b.chapter == null && b.prefix == null && store.hasAnchor(pause) && store.original(pause, localAnchor(b.page))
+        when {
+            !b.allowsVolume(v, 1, proof, original) -> 0
+            v == b.volume -> b.page
+            else -> count
+        }
+    }
+    return if (unchanged()) minOf(count, limits.minOrNull() ?: count) else 0
 }
 
 @Composable
@@ -29,16 +51,10 @@ internal fun readingLimit(link: PaceLink?, pages: Pages): Int {
     if (active.isEmpty()) return legacy
     return key(pages, active, v) {
         val limit by produceState(-1) {
-            value = withContext(Dispatchers.IO) {
-                active.minOf { pause ->
-                    val b = pause.limit
-                    val proof = if (v == b.volume && b.prefix != null) pages.proof(b.page) else null
-                    when {
-                        !b.allowsVolume(v, 1, proof) -> 0
-                        v == b.volume -> b.page
-                        else -> pages.count
-                    }
-                }
+            value = withContext(Dispatchers.IO) { pages.allowedCount(v, link.pace.reading, active) }
+            while (value > 0) {
+                kotlinx.coroutines.delay(1000)
+                if (!withContext(Dispatchers.IO) { pages.unchanged() }) value = 0
             }
         }
         minOf(limit, legacy)
@@ -50,5 +66,6 @@ internal fun PaceLink.pause(pages: Pages, n: Int) {
     val v = volume ?: return
     val at = System.currentTimeMillis()
     val proof = pages.proof(n)
-    pace.reading.pause(mediaId, Boundary(v, n, proof), c, at = at)
+    val anchor = if (proof == null) pages.localAnchor(n) else null
+    pace.reading.pause(mediaId, Boundary(v, n, proof), c, at = at, anchor = anchor)
 }

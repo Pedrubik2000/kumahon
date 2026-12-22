@@ -141,7 +141,7 @@ class GlassTitlesModel(
             (if (at == null) t else t.copy(readElsewhere = at)).let { if (streamed == null) it else it.copy(lastRead = streamed) }
                 .let {
                     if (reading.title(t.mediaId).chapters == true) {
-                        it.copy(chaptersOpen = t.mediaId in chapterOpen, chapter = eu.kanade.tachiyomi.ui.glass.title.chapterResume(t.mediaId, t.localMangaId))
+                        it.copy(chapterMode = true, chaptersOpen = t.mediaId in chapterOpen, chapter = eu.kanade.tachiyomi.ui.glass.title.chapterResume(t.mediaId, t.localMangaId))
                     } else {
                         it
                     }

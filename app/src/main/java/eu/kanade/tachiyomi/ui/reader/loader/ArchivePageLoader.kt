@@ -21,11 +21,21 @@ import java.io.File
 /**
  * Loader used to load a chapter from an archive file.
  */
-internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader() {
+internal class ArchivePageLoader(private val reader: ArchiveReader, private val source: UniFile) : PageLoader() {
+    private val readerPreferences: ReaderPreferences by injectLazy()
+    private val mode = readerPreferences.archiveReaderMode().get()
+    private val sourceSize = source.length()
+    private val modified = source.lastModified()
+
+    fun unchanged() = sourceSize == source.length() && modified == source.lastModified() && mode == readerPreferences.archiveReaderMode().get()
+
+    fun localAnchor(order: String): String? {
+        if (!unchanged()) return null
+        return chimahon.anilist.Edition.local(source.uri.toString(), "$mode:$order") { source.openInputStream() }
+    }
     // SY -->
     private val mutex = Mutex()
     private val context: Application by injectLazy()
-    private val readerPreferences: ReaderPreferences by injectLazy()
     private val tmpDir = File(context.externalCacheDir, "reader_${reader.archiveHashCode}").also {
         it.deleteRecursively()
     }

@@ -36,6 +36,7 @@ data class GlassTitle(
     val unreadElsewhere: Boolean = false,
     val totalElsewhere: Int? = null,
     val chaptersOpen: Boolean = false,
+    val chapterMode: Boolean = false,
     val chapter: eu.kanade.tachiyomi.ui.glass.title.ChapterResume? = null,
 ) {
     val mediaId: Long get() = entry.mediaId

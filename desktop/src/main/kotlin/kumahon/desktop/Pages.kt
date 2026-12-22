@@ -7,7 +7,13 @@ import java.nio.charset.Charset
 import java.nio.file.Files
 import java.util.zip.ZipFile
 
-class Pages(val names: List<String>, private val read: (Int) -> ByteArray, val damaged: String? = null, private val onClose: () -> Unit = {}) : VolumePages {
+class Pages(val names: List<String>, private val read: (Int) -> ByteArray, val damaged: String? = null, private val onClose: () -> Unit = {}, val source: File? = null) : VolumePages {
+    private fun revision() = source?.let { f ->
+        if (f.isDirectory) names.map { File(f, it).let { child -> child.length() to child.lastModified() } }
+        else listOf(f.length() to f.lastModified())
+    }
+    private val opened = revision()
+    fun unchanged() = opened == revision()
     override val count get() = names.size
     override fun bytes(n: Int) = read(n)
     override fun close() = onClose()
@@ -40,7 +46,7 @@ private fun folderPages(dir: File): Pages {
     val files = PageNames.order(
         dir.listFiles().orEmpty().filter { it.isFile && PageNames.isPage(it.name) { it.inputStream().use { s -> s.readNBytes(HEAD) } } },
     ) { it.name }
-    return Pages(files.map { it.name }, { files[it].readBytes() })
+    return Pages(files.map { it.name }, { files[it].readBytes() }, source = dir)
 }
 
 private fun openZip(f: File): ZipFile = try {
@@ -55,7 +61,7 @@ private fun zipPages(f: File): Pages {
         val entries = PageNames.order(
             zip.entries().asSequence().filter { e -> !e.isDirectory && PageNames.isPage(e.name) { zip.getInputStream(e).use { it.readNBytes(HEAD) } } }.toList(),
         ) { it.name }
-        Pages(entries.map { it.name }, { n -> zip.getInputStream(entries[n]).use { it.readBytes() } }, onClose = zip::close)
+        Pages(entries.map { it.name }, { n -> zip.getInputStream(entries[n]).use { it.readBytes() } }, onClose = zip::close, source = f)
     } catch (e: Throwable) {
         zip.close()
         throw e
@@ -74,7 +80,7 @@ private fun rarPages(f: File, cache: File): Pages {
             got.failed.isNotEmpty() -> "damaged page ${order.indexOf(got.failed.first()) + 1}"
             else -> null
         }
-        return Pages(order.map { got.files[it].first }, { got.files[order[it]].second.readBytes() }, damaged, { dir.deleteRecursively() })
+        return Pages(order.map { got.files[it].first }, { got.files[order[it]].second.readBytes() }, damaged, { dir.deleteRecursively() }, f)
     } catch (e: Throwable) {
         dir.deleteRecursively()
         throw e

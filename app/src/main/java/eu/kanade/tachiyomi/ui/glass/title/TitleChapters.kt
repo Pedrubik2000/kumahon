@@ -176,7 +176,10 @@ internal fun chapterLines(
                 val open = openGroup(current.volumes)
                 val regular = current.volumes.filterKeys { it != EXTRAS }.values.flatten().filter { it.number > 0 }
                 val done = regular.filter { it.read }.maxByOrNull { it.number }
-                val partial = regular.filter { !it.read && it.lastPageRead > 0 }.maxByOrNull { it.number }
+                val times = eu.kanade.tachiyomi.data.sync.ChapterSync.readTimes(prefs.chapterTimes(entry.mediaId).get())
+                val partial = regular.filter {
+                    !it.read && (it.lastPageRead > 0 || times[it.number]?.page == 0)
+                }.maxByOrNull { it.number }
                 val expected = (done?.number?.toInt() ?: entry.progress) + 1
                 if (expected > 1 && regular.none { it.number == expected.toDouble() } && regular.any { it.number > expected }) {
                     add(ChapterLine("gap") {

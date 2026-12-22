@@ -867,21 +867,21 @@ class ReaderViewModel @JvmOverloads constructor(
         private set
     private var volumeMap = emptyMap<Double, Int>()
     private val proofs = java.util.WeakHashMap<ReaderPage, MutableMap<Int, String?>>()
-    private val anchors = java.util.WeakHashMap<ReaderPage, String>()
     private var pendingProof: ReaderPage? = null
     private val answered = mutableSetOf<Long>()
     private val newReads = mutableSetOf<Long>()
     private val pace get() = eu.kanade.tachiyomi.data.pace.Pace
 
-    private fun verify(chapter: ReaderChapter, n: Int): String? {
+    private fun verify(chapter: ReaderChapter, n: Int, local: Boolean): String? {
         val first = chapter.pages?.firstOrNull() ?: return null
         val cache = proofs.getOrPut(first) { mutableMapOf() }
-        if (!cache.containsKey(n)) {
-            cache[n] = null
+        val index = if (local) -n else n
+        if (!cache.containsKey(index)) {
+            cache[index] = null
             viewModelScope.launch {
-                val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
-                if (hash != null && chapter.pages?.firstOrNull() === first) {
-                    cache[n] = hash
+                val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n, local) }
+                if (hash != null && chapter.pages?.firstOrNull() === first && proofs[first] === cache) {
+                    cache[index] = hash
                     val current = state.value
                     current.viewerChapters?.let { current.viewer?.setChapters(it) }
                     val target = pendingProof
@@ -893,7 +893,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
             }
         }
-        return cache[n]
+        return cache[index]
     }
 
     fun pauseVolume(id: Long, volume: Int, n: Int) {
@@ -908,8 +908,9 @@ class ReaderViewModel @JvmOverloads constructor(
             val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
             if (chapter.pages?.firstOrNull() !== first) return@launch
             if (hash != null) proofs.getOrPut(first) { mutableMapOf() }[n] = hash
-            val pause = pace.reading.pause(key, chimahon.anilist.Boundary(volume, n, hash), c, at = at)
-            if (hash == null) anchors[first] = pause.id
+            val anchor = if (hash == null) kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n, local = true) } else null
+            if (anchor != null) proofs.getOrPut(first) { mutableMapOf() }[-n] = anchor
+            pace.reading.pause(key, chimahon.anilist.Boundary(volume, n, hash), c, at = at, anchor = anchor)
         }
     }
 
@@ -944,19 +945,44 @@ class ReaderViewModel @JvmOverloads constructor(
         val volume = chapter.toDomainChapter()?.let { eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(it) }
         val id = chapter.id ?: -1L
         val now = System.currentTimeMillis()
-        for (pause in pace.reading.title(key).active(now)) {
+        val reading = pace.reading
+        for (pause in reading.title(key).active(now)) {
             val b = pause.limit
             val allowed = if (isChapterSource) {
                 val ch = chapter.toDomainChapter() ?: return true
                 val number = Math.round(ch.chapterNumber * 1000) / 1000.0
                 b.allowsChapter(number.toString(), volumeMap[number], ch.extra(volumeMap))
             } else {
-                val hash = if (volume == b.volume && b.prefix != null) verify(page.chapter, b.page) else null
-                b.allowsVolume(volume, page.number, hash, anchors[page.chapter.pages?.firstOrNull()] == pause.id)
+                val local = b.prefix == null
+                if (local && volume == b.volume && !pace.reading.hasAnchor(pause)) return true
+                val hash = if (volume == b.volume && b.chapter == null && b.page > 0) verify(page.chapter, b.page, local) else null
+                b.allowsVolume(volume, page.number, hash, local && pace.reading.original(pause, hash))
             }
             if (!allowed) return true
         }
         return chimahon.anilist.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), id, volume, paceOrderOf(id), state.value.manga?.id ?: 0L, page.number)
+    }
+
+    fun recheckLimit() {
+        val current = state.value
+        val chapters = current.viewerChapters ?: return
+        val target = chapters.currChapter.pages?.getOrNull((current.currentPage - 1).coerceAtLeast(0))
+        val stop = target != null && paceBlocks(target)
+        pendingProof = target?.takeIf { stop }
+        mutableState.update { it.copy(paceStop = stop) }
+        current.viewer?.setChapters(chapters)
+    }
+
+    suspend fun watchEdition(chapter: ReaderChapter) {
+        val archive = chapter.pageLoader as? eu.kanade.tachiyomi.ui.reader.loader.ArchivePageLoader ?: return
+        while (state.value.currentChapter === chapter) {
+            kotlinx.coroutines.delay(2000)
+            if (!kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { archive.unchanged() }.getOrDefault(false) }) {
+                chapter.pages?.firstOrNull()?.let { proofs.remove(it) }
+                recheckLimit()
+                return
+            }
+        }
     }
 
     fun paceTarget(): Pair<Long, Int?>? {
@@ -1049,6 +1075,11 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun recordReadingResume() {
         lastReadingPage?.let(::recordReadingPage)
+        val key = state.value.paceKey ?: return
+        if (!isChapterSource && pace.reading.title(key).active(System.currentTimeMillis()).isNotEmpty()) {
+            proofs.clear()
+            recheckLimit()
+        }
     }
 
     fun recordReadingPause() {

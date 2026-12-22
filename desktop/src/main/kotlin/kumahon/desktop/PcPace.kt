@@ -160,6 +160,7 @@ class PcPace(dir: File, private val client: AniListClient, private val token: ()
 
     suspend fun open(mediaId: Long) {
         engine.loaded.await()
+        if (token() == null) return
         remote.live(mediaId)
         engine.flush(mediaId, mediaId)
         outbox.flush()
