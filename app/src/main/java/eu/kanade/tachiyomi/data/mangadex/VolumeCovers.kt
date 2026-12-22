@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -67,7 +69,34 @@ class VolumeCovers(private val app: Application) {
         get(entry)
         val id = json.decodeFromString<Saved>(file(entry.mediaId).readText()).mangaDexId
             ?: return@withIOContext emptyMap()
-        parseChapterVolumes(text(GET("$API/manga/$id/aggregate")))
+        val known = parseChapterVolumes(text(GET("$API/manga/$id/aggregate")))
+        if (known.values.distinct().size < 2) return@withIOContext known
+        ChapterLists.fill(known, chapterList(entry))
+    }
+
+    private suspend fun chapterList(entry: AniListLibraryEntry): Map<Int, Int> {
+        val cache = File(app.cacheDir, "chapter-list-${entry.mediaId}.json")
+        val saved = runCatching { json.decodeFromString<Map<Int, Int>>(cache.readText()) }.getOrNull()
+        val lifetime = if (saved.isNullOrEmpty()) 1.days else 7.days
+        if (saved != null && System.currentTimeMillis() - cache.lastModified() < lifetime.inWholeMilliseconds) return saved
+        val listed = withTimeoutOrNull(5000) {
+            for (title in listOfNotNull(entry.romaji, entry.english).filter { it.isNotBlank() }.distinct()) {
+                val url = "https://en.wikipedia.org/wiki/".toHttpUrl().newBuilder()
+                    .addPathSegment("List_of_${title.replace(' ', '_')}_chapters").build()
+                val parsed = try {
+                    ChapterLists.parse(text(GET(url)), title)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    continue
+                }
+                if (parsed.isNotEmpty()) return@withTimeoutOrNull parsed
+            }
+            null
+        }
+        val result = listed ?: saved.orEmpty()
+        runCatching { cache.writeText(json.encodeToString(result)) }
+        return result
     }
 
     private suspend fun fetch(entry: AniListLibraryEntry): Saved {
@@ -101,7 +130,7 @@ class VolumeCovers(private val app: Application) {
     private suspend fun text(request: Request) = network.client
         .newCall(
             request.newBuilder()
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", if (request.url.host == "en.wikipedia.org") "kumahon/${BuildConfig.VERSION_NAME} (https://github.com/Pedrubik2000/kumahon)" else USER_AGENT)
                 .build(),
         )
         .awaitSuccess().use { it.body.string() }
