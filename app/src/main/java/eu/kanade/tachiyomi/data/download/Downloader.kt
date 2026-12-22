@@ -616,10 +616,12 @@ class Downloader(
     }
 
     private fun splitStrip(page: Page, tmpDir: UniFile) {
+        val prefix = "%03d".format(Locale.ENGLISH, page.number)
         try {
-            val prefix = "%03d".format(Locale.ENGLISH, page.number)
-            val image = tmpDir.listFiles()?.firstOrNull { it.name.orEmpty().startsWith(prefix) } ?: return
-            if (image.name.orEmpty().startsWith("${prefix}__")) return
+            val image = tmpDir.listFiles()?.firstOrNull {
+                val name = it.name.orEmpty()
+                name.startsWith(prefix) && !name.startsWith("${prefix}__")
+            } ?: return
             val count = Strips.pages({ image.openInputStream() }) { index, bitmap ->
                 val name = "${prefix}__${"%03d".format(Locale.ENGLISH, index + 1)}.jpg"
                 tmpDir.findFile(name)?.delete()
@@ -629,6 +631,7 @@ class Downloader(
             }
             if (count > 1) image.delete()
         } catch (e: Exception) {
+            tmpDir.listFiles()?.filter { it.name.orEmpty().startsWith("${prefix}__") }?.forEach { it.delete() }
             logcat(LogPriority.ERROR, e) { "Failed to split downloaded image" }
         }
     }

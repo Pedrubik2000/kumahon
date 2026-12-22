@@ -35,6 +35,7 @@ data class GlassTitle(
     val doneElsewhere: Boolean = false,
     val unreadElsewhere: Boolean = false,
     val totalElsewhere: Int? = null,
+    val chaptersOpen: Boolean = false,
 ) {
     val mediaId: Long get() = entry.mediaId
     val name: String get() = entry.native ?: entry.romaji ?: entry.english ?: ""
@@ -237,8 +238,8 @@ object GlassTitles {
         val (hold, reading) = list.filter { ListFilter.READING.matches(it) }.partition(paused)
         val held = hold.sortedByDescending { it.lastTouched }
         if (sort != HomeSort.CATCH_UP) {
-            val (finished, rest) = reading.partition { left(it) == 0 }
-            val (open, done) = rest.partition { unreadHere(it) > 0 && !(it.volumesHere == 0 && it.doneElsewhere) }
+            val (finished, rest) = reading.partition { left(it) == 0 && !it.chaptersOpen }
+            val (open, done) = rest.partition { it.chaptersOpen || (unreadHere(it) > 0 && !(it.volumesHere == 0 && it.doneElsewhere)) }
             return open.sortedByDescending { it.lastTouched } + held + done.sortedByDescending { it.lastTouched } + finished.sortedByDescending { it.lastTouched }
         }
         // fewest volumes left to the newest one out; unknown counts after them; caught up at the end

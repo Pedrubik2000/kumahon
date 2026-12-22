@@ -1,13 +1,18 @@
 package chimahon.settings
 
 import org.json.JSONObject
+import kotlin.math.abs
 
 object SharedChapters {
+    data class Page(val page: Int, val at: Long)
+
     data class Title(
         val read: String = "",
-        val pages: Map<Double, Int> = emptyMap(),
+        val pages: Map<Double, Page> = emptyMap(),
         val pick: String = "",
         val pickedAt: Long = 0,
+        val marks: Map<Double, Long> = emptyMap(),
+        val since: Long = 0,
     )
 
     fun ranges(numbers: Collection<Double>): String {
@@ -43,25 +48,42 @@ object SharedChapters {
     }
 
     fun encode(titles: Map<Long, Title>): String = titles.toSortedMap().entries.joinToString(",", "{", "}") { (id, t) ->
-        val pages = t.pages.toSortedMap().entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
-        "\"$id\":{\"r\":${JSONObject.quote(t.read)},\"p\":$pages,\"k\":${JSONObject.quote(t.pick)},\"t\":${t.pickedAt}}"
+        val pages = t.pages.toSortedMap().entries.joinToString(",", "{", "}") { "\"${it.key}\":[${it.value.page},${it.value.at}]" }
+        val marks = t.marks.toSortedMap().entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
+        "\"$id\":{\"r\":${JSONObject.quote(t.read)},\"p\":$pages,\"k\":${JSONObject.quote(t.pick)},\"t\":${t.pickedAt},\"m\":$marks,\"s\":${t.since}}"
     }
 
     fun decode(value: JSONObject?): Map<Long, Title> = value?.keys()?.asSequence()?.mapNotNull { key ->
         val id = key.toLongOrNull() ?: return@mapNotNull null
         val t = value.optJSONObject(key) ?: return@mapNotNull null
         val pages = t.optJSONObject("p")?.let { p ->
-            p.keys().asSequence().mapNotNull { n -> n.toDoubleOrNull()?.let { it to p.optInt(n) } }.toMap()
+            p.keys().asSequence().mapNotNull { n ->
+                val number = n.toDoubleOrNull() ?: return@mapNotNull null
+                val page = p.optJSONArray(n)?.let { Page(it.optInt(0), it.optLong(1)) } ?: Page(p.optInt(n), 0)
+                number to page
+            }.toMap()
         }.orEmpty()
-        id to Title(t.optString("r"), pages, t.optString("k"), t.optLong("t"))
+        val marks = t.optJSONObject("m")?.let { m ->
+            m.keys().asSequence().mapNotNull { n -> n.toDoubleOrNull()?.let { it to m.optLong(n) } }.toMap()
+        }.orEmpty()
+        id to Title(t.optString("r"), pages, t.optString("k"), t.optLong("t"), marks, t.optLong("s"))
     }?.toMap().orEmpty()
 
     fun merged(parts: Collection<Map<Long, Title>>): Map<Long, List<Title>> =
         parts.flatMap { it.entries }.groupBy({ it.key }, { it.value })
 
-    fun isRead(titles: List<Title>, number: Double) = titles.any { has(it.read, number) }
+    fun current(titles: List<Title>, since: Long): List<Title> {
+        val newest = maxOf(since, titles.maxOfOrNull { it.since } ?: 0)
+        return titles.filter { it.since == newest }
+    }
 
-    fun page(titles: List<Title>, number: Double) = titles.maxOfOrNull { it.pages[number] ?: 0 } ?: 0
+    fun verdict(titles: List<Title>, number: Double, own: Long? = null): Long? =
+        (titles.mapNotNull { it.marks[number] } + listOfNotNull(own)).maxByOrNull { abs(it) }
+
+    fun isRead(titles: List<Title>, number: Double) =
+        verdict(titles, number)?.let { it > 0 } ?: titles.any { has(it.read, number) }
+
+    fun page(titles: List<Title>, number: Double): Page? = titles.mapNotNull { it.pages[number] }.maxByOrNull { it.at }
 
     fun pick(titles: List<Title>): Title? = titles.filter { it.pickedAt > 0 }.maxByOrNull { it.pickedAt }
 }

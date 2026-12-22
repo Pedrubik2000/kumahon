@@ -57,6 +57,13 @@ internal fun savePick(mediaId: Long, pick: ChapterPick?) {
     ChapterSync.changed()
 }
 
+internal fun resetSeries(mediaId: Long) {
+    val prefs = Injekt.get<UiPreferences>()
+    prefs.chapterMangas(mediaId).delete()
+    prefs.chapterMarks(mediaId).delete()
+    prefs.chapterSince(mediaId).set(System.currentTimeMillis())
+}
+
 internal enum class Kept { NO, SAVING, YES }
 
 internal sealed interface ChapterShelf {
@@ -165,6 +172,7 @@ internal suspend fun markChapter(mediaId: Long, chapter: Chapter, read: Boolean)
             .filter { it.id == chapter.id || (chapter.chapterNumber >= 0 && it.number == chapter.number) }
             .map { ChapterUpdate(it.id, read = read, lastPageRead = 0) },
     )
+    if (chapter.chapterNumber >= 0) ChapterSync.marked(mediaId, chapter.number, read)
 }
 
 internal data class Switched(val mangaId: Long, val chapterId: Long)
@@ -285,7 +293,7 @@ internal fun resumeAt(chapters: List<Chapter>, lastId: Long): Chapter? {
 
 internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterResume? = withIOContext {
     val history = Injekt.get<HistoryRepository>()
-    suspend fun newest(mangaId: Long) = history.getHistoryByMangaId(mangaId).filter { it.readAt != null }.maxByOrNull { it.readAt!! }
+    suspend fun newest(mangaId: Long) = history.getHistoryByMangaId(mangaId).filter { (it.readAt?.time ?: 0) > 0 }.maxByOrNull { it.readAt!! }
     val last = Injekt.get<UiPreferences>().chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
         .mapNotNull { id -> newest(id)?.let { id to it } }
         .maxByOrNull { it.second.readAt!! } ?: return@withIOContext null
@@ -304,6 +312,20 @@ internal suspend fun chaptersLastRead(): Map<Long, Long> {
             .flatMap { history.getHistoryByMangaId(it) }
             .mapNotNull { it.readAt?.time }.maxOrNull()?.takeIf { it > 0 }?.let { mediaId to it }
     }.toMap()
+}
+
+internal fun chaptersLeft(chapters: List<Chapter>): Boolean {
+    val numbered = chapters.filter { it.chapterNumber >= 0 }
+    val last = numbered.filter { it.read || it.lastPageRead > 0 }.maxOfOrNull { it.number } ?: return false
+    return numbered.any { !it.read && it.number >= last }
+}
+
+internal suspend fun chaptersOpen(): Set<Long> {
+    val prefs = Injekt.get<UiPreferences>()
+    val repository = Injekt.get<ChapterRepository>()
+    return prefs.chapterTitles().get().mapNotNull { it.toLongOrNull() }.filter { mediaId ->
+        chaptersLeft(prefs.chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }.flatMap { repository.getChapterByMangaId(it) })
+    }.toSet()
 }
 
 internal fun saveVolumes(mapping: Map<Double, Int>) = mapping.entries.joinToString(";") { "${it.key}=${it.value}" }

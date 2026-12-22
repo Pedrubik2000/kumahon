@@ -15,14 +15,15 @@ class SharedChaptersTest {
     }
 
     @Test fun `titles survive their text and devices add up`() {
-        val tablet = mapOf(5L to SharedChapters.Title("1-219", mapOf(220.0 to 4), "Klmanga\t/manga-raw/d/\tダンダダン \"x\"", 2000))
-        val phone = mapOf(5L to SharedChapters.Title("1-220", mapOf(221.0 to 2), "", 3000), 6L to SharedChapters.Title("1"))
+        val tablet = mapOf(5L to SharedChapters.Title("1-219", mapOf(220.0 to SharedChapters.Page(4, 77)), "Klmanga\t/manga-raw/d/\tダンダダン \"x\"", 2000, mapOf(218.0 to -5L, 370.2 to 6L), 1500))
+        val phone = mapOf(5L to SharedChapters.Title("1-220", mapOf(221.0 to SharedChapters.Page(2, 88)), "", 3000), 6L to SharedChapters.Title("1"))
         assertEquals(tablet, SharedChapters.decode(JSONObject(SharedChapters.encode(tablet))))
         val all = SharedChapters.merged(listOf(tablet, phone))
         assertEquals(true, SharedChapters.isRead(all.getValue(5), 220.0))
         assertEquals(false, SharedChapters.isRead(all.getValue(5), 221.0))
-        assertEquals(2, SharedChapters.page(all.getValue(5), 221.0))
-        assertEquals(0, SharedChapters.page(all.getValue(5), 300.0))
+        assertEquals(false, SharedChapters.isRead(all.getValue(5), 218.0))
+        assertEquals(2, SharedChapters.page(all.getValue(5), 221.0)?.page)
+        assertEquals(null, SharedChapters.page(all.getValue(5), 300.0))
         assertEquals("", SharedChapters.pick(all.getValue(5))?.pick)
         assertEquals(null, SharedChapters.pick(all.getValue(6)))
         assertEquals(emptyMap<Long, SharedChapters.Title>(), SharedChapters.decode(null))
@@ -31,7 +32,7 @@ class SharedChaptersTest {
     @Test fun `a home part without chapters keeps its old text and one with chapters survives`() {
         val plain = SharedHome.Part(max = mapOf(30L to 15))
         assertEquals("{\"locks\":{},\"max\":{\"30\":15},\"done\":[],\"unread\":[],\"total\":{}}", SharedHome.encode(plain))
-        val part = plain.copy(chapters = mapOf(5L to SharedChapters.Title("1-3", mapOf(4.0 to 7), "Klmanga\t/a/\tb", 9)))
+        val part = plain.copy(chapters = mapOf(5L to SharedChapters.Title("1-3", mapOf(4.0 to SharedChapters.Page(7, 3)), "Klmanga\t/a/\tb", 9)))
         assertEquals(part, SharedHome.decode(SharedHome.encode(part)))
     }
 }

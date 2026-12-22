@@ -69,6 +69,10 @@ class UiPreferences(
 
     fun chapterMangas(mediaId: Long) = preferenceStore.getStringSet("pref_chapter_mangas_$mediaId", emptySet())
 
+    fun chapterMarks(mediaId: Long) = preferenceStore.getString("pref_chapter_marks_$mediaId", "")
+
+    fun chapterSince(mediaId: Long) = preferenceStore.getLong("pref_chapter_since_$mediaId", 0L)
+
     fun chapterTitle(mangaId: Long) = preferenceStore.getString("pref_chapter_title_$mangaId", "")
 
     fun chapterVolumes(mediaId: Long) = preferenceStore.getString("pref_chapter_volumes_$mediaId", "")

@@ -118,7 +118,7 @@ internal fun chapterLines(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Pill(automatic, {
-                    if (pick != null) prefs.chapterMangas(entry.mediaId).delete()
+                    if (pick?.url?.isNotEmpty() == true) resetSeries(entry.mediaId)
                     savePick(entry.mediaId, null)
                     ask = null
                     menu = false
@@ -157,7 +157,7 @@ internal fun chapterLines(
                 current.series.forEach { series ->
                     add(ChapterLine("series:${series.url}") {
                         Pill(series.title, {
-                            prefs.chapterMangas(entry.mediaId).delete()
+                            resetSeries(entry.mediaId)
                             savePick(entry.mediaId, ChapterPick(current.source, series.url, series.title))
                             ask = null
                         }, modifier = Modifier.fillMaxWidth())

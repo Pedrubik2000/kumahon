@@ -48,6 +48,8 @@ internal object ChapterNews {
             Injekt.get<SourceManager>().isInitialized.first { it }
             val repository = Injekt.get<ChapterRepository>()
             val ordered = orderedChapterSources(prefs.chapterSourceOrder().get())
+            var tried = 0
+            var answered = 0
             for (mediaId in titles()) {
                 try {
                     val started = prefs.chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
@@ -56,7 +58,10 @@ internal object ChapterNews {
                     val pick = ChapterPick.read(prefs.chapterPick(mediaId).get())
                     val (source, series) = ordered.filter { pick == null || it.name == pick.source }
                         .firstNotNullOfOrNull { source -> knownSeries(mediaId, source)?.let { source to it } } ?: continue
-                    val highest = sourceChapters(source, series).maxOfOrNull { it.chapter_number.toDouble() } ?: continue
+                    tried++
+                    val list = sourceChapters(source, series)
+                    answered++
+                    val highest = list.maxOfOrNull { it.chapter_number.toDouble() } ?: continue
                     prefs.chapterLatest(mediaId).set((Math.round(highest * 1000) / 1000.0).toString())
                     delay(1500)
                 } catch (e: CancellationException) {
@@ -64,7 +69,7 @@ internal object ChapterNews {
                 } catch (_: Exception) {
                 }
             }
-            checkedAt.set(now)
+            if (tried == 0 || answered > 0) checkedAt.set(now)
             load()
         } finally {
             running.set(false)

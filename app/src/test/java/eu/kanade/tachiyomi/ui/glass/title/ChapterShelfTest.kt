@@ -149,4 +149,14 @@ class ChapterShelfTest {
         ChapterNews.isNew("", "221.0") shouldBe false
         ChapterNews.isNew("220.0", "") shouldBe false
     }
+
+    @Test
+    fun `a title has chapters left while one after the last opened is unread`() {
+        fun chapter(number: Double, read: Boolean = false, page: Long = 0) =
+            Chapter.create().copy(chapterNumber = number, read = read, lastPageRead = page)
+        chaptersLeft(listOf(chapter(1.0, true), chapter(2.0, true), chapter(3.0))) shouldBe true
+        chaptersLeft(listOf(chapter(1.0), chapter(2.0, true), chapter(3.0, true))) shouldBe false
+        chaptersLeft(listOf(chapter(1.0), chapter(2.0, page = 4))) shouldBe true
+        chaptersLeft(listOf(chapter(1.0), chapter(2.0))) shouldBe false
+    }
 }

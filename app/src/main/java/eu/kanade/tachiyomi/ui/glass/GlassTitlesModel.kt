@@ -131,10 +131,12 @@ class GlassTitlesModel(
         step("volumes of ${linked.size} linked titles read")
         val elsewhere = chimahon.srs.Cards.received(Injekt.get<android.app.Application>())
         val chapterRead = eu.kanade.tachiyomi.ui.glass.title.chaptersLastRead()
+        val chapterOpen = eu.kanade.tachiyomi.ui.glass.title.chaptersOpen()
         val list = GlassTitles.build(entries, linked).map { t ->
             val at = elsewhere.readAt(kumahub.srs.SyncProtocol.itemKey(t.mediaId, t.name))?.takeIf { it > 0 }
             val streamed = chapterRead[t.mediaId]?.takeIf { it > (t.lastRead ?: 0L) }
             (if (at == null) t else t.copy(readElsewhere = at)).let { if (streamed == null) it else it.copy(lastRead = streamed) }
+                .let { if (t.mediaId in chapterOpen) it.copy(chaptersOpen = true) else it }
         }
 
         val next = mutableMapOf<Long, NextVolume>()
