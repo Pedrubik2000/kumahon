@@ -13,11 +13,12 @@ object SharedHome {
         val done: Set<Long> = emptySet(),
         val unread: Set<Long> = emptySet(),
         val total: Map<Long, Int> = emptyMap(),
+        val chapters: Map<Long, SharedChapters.Title> = emptyMap(),
     )
 
     fun key(device: String) = PREFIX + device
 
-    fun encode(p: Part): String = "{\"locks\":${numbers(p.locks)},\"max\":${numbers(p.max)},\"done\":${ids(p.done)},\"unread\":${ids(p.unread)},\"total\":${numbers(p.total)}}"
+    fun encode(p: Part): String = "{\"locks\":${numbers(p.locks)},\"max\":${numbers(p.max)},\"done\":${ids(p.done)},\"unread\":${ids(p.unread)},\"total\":${numbers(p.total)}${if (p.chapters.isEmpty()) "" else ",\"chapters\":" + SharedChapters.encode(p.chapters)}}"
 
     fun decode(value: Any?): Part? = runCatching {
         val p = JSONObject(value as String)
@@ -27,6 +28,7 @@ object SharedHome {
             p.optJSONArray("done").ids(),
             p.optJSONArray("unread").ids(),
             p.optJSONObject("total").longs().mapValues { it.value.toInt() },
+            SharedChapters.decode(p.optJSONObject("chapters")),
         )
     }.getOrNull()
 

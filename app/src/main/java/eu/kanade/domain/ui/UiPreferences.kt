@@ -65,6 +65,8 @@ class UiPreferences(
 
     fun chapterPick(mediaId: Long) = preferenceStore.getString("pref_chapter_pick_$mediaId", "")
 
+    fun chapterPickedAt(mediaId: Long) = preferenceStore.getLong("pref_chapter_picked_at_$mediaId", 0L)
+
     fun chapterMangas(mediaId: Long) = preferenceStore.getStringSet("pref_chapter_mangas_$mediaId", emptySet())
 
     fun chapterTitle(mangaId: Long) = preferenceStore.getString("pref_chapter_title_$mangaId", "")

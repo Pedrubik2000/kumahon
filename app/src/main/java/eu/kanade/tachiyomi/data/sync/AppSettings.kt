@@ -97,6 +97,7 @@ object AppSettings {
         Cards.settingsOut = { req -> req.put(SettingsSync.PART, out()) }
         Cards.settingsIn = { answer -> take(answer.optJSONObject(SettingsSync.PART)) }
         Cards.settingsPart = Cards.SettingsPart(::out) { take(it) }
+        ChapterSync.start()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             HomeShare.load(state)
             val tokens = Injekt.get<TrackPreferences>()

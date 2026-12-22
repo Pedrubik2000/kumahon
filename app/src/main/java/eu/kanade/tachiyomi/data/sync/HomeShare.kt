@@ -32,6 +32,8 @@ object HomeShare {
     private fun others(all: Map<String, String> = recorded.value) =
         all.filterKeys { it != myKey() }.values.mapNotNull(SharedHome::decode)
 
+    fun chapterParts() = others().map { it.chapters }
+
     @Volatile private var state: File? = null
 
     fun state(file: File) {
@@ -56,7 +58,7 @@ object HomeShare {
         val locks = Pace.all.value.filter { (key, state) -> key > 0 && state.locked(now) }.mapValues { it.value.lockUntil }
         val max = runCatching { Injekt.get<SourceCoverage>().freshMaxVolumes() }.getOrDefault(emptyMap())
         val t = titles ?: Titles(before.done, before.unread, before.total)
-        return SharedHome.Part(locks, max, t.done, t.unread, t.total)
+        return SharedHome.Part(locks, max, t.done, t.unread, t.total, ChapterSync.mine ?: before.chapters)
     }
 
     fun withOthers(own: Map<Long, PaceState>, all: Map<String, String>, now: Long): Map<Long, PaceState> {

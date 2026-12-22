@@ -119,13 +119,13 @@ internal fun chapterLines(
             ) {
                 Pill(automatic, {
                     if (pick != null) prefs.chapterMangas(entry.mediaId).delete()
-                    pickPref.delete()
+                    savePick(entry.mediaId, null)
                     ask = null
                     menu = false
                 }, primary = pick == null, small = true)
                 orderedChapterSources(order).forEach { source ->
                     Pill(source.name, {
-                        if (pick?.source != source.name) pickPref.set(ChapterPick(source.name).save())
+                        if (pick?.source != source.name) savePick(entry.mediaId, ChapterPick(source.name))
                         ask = null
                         menu = false
                     }, primary = pick?.source == source.name, small = true)
@@ -158,7 +158,7 @@ internal fun chapterLines(
                     add(ChapterLine("series:${series.url}") {
                         Pill(series.title, {
                             prefs.chapterMangas(entry.mediaId).delete()
-                            pickPref.set(ChapterPick(current.source, series.url, series.title).save())
+                            savePick(entry.mediaId, ChapterPick(current.source, series.url, series.title))
                             ask = null
                         }, modifier = Modifier.fillMaxWidth())
                     })

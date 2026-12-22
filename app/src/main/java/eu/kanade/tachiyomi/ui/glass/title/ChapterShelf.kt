@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
+import eu.kanade.tachiyomi.data.sync.ChapterSync
+import eu.kanade.tachiyomi.data.sync.HomeShare
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
@@ -46,6 +48,13 @@ internal data class ChapterPick(val source: String, val url: String = "", val ti
             return if (parts.size == 3 && parts[0].isNotBlank()) ChapterPick(parts[0], parts[1], parts[2]) else null
         }
     }
+}
+
+internal fun savePick(mediaId: Long, pick: ChapterPick?) {
+    val prefs = Injekt.get<UiPreferences>()
+    if (pick == null) prefs.chapterPick(mediaId).delete() else prefs.chapterPick(mediaId).set(pick.save())
+    prefs.chapterPickedAt(mediaId).set(System.currentTimeMillis())
+    ChapterSync.changed()
 }
 
 internal enum class Kept { NO, SAVING, YES }
@@ -142,6 +151,7 @@ private suspend fun adopt(mediaId: Long, titles: List<String>, hit: Lookup.Hit<H
         .flatMap { repository.getChapterByMangaId(it) }
     repository.updateAll(mergedMarks(repository.getChapterByMangaId(manga.id), others))
     known.set(known.get() + manga.id.toString())
+    ChapterSync.take(HomeShare.chapterParts(), mediaId)
     prefs.chapterTitle(manga.id).set((listOf(mediaId.toString()) + titles).joinToString("\n"))
     ChapterNews.seen(mediaId, hit.chapters.maxOf { it.chapter_number.toDouble() })
     return manga
@@ -175,7 +185,7 @@ internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: S
         val target = adopt(mediaId, saved.drop(1), hit)
         val same = Injekt.get<ChapterRepository>().getChapterByMangaId(target.id)
             .firstOrNull { it.number == chapter.number } ?: return@withIOContext null
-        prefs.chapterPick(mediaId).set(ChapterPick(name, hit.series.url, hit.series.title).save())
+        savePick(mediaId, ChapterPick(name, hit.series.url, hit.series.title))
         Switched(target.id, same.id)
     } catch (e: CancellationException) {
         throw e
@@ -255,6 +265,7 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
                     else -> Kept.NO
                 }
             }
+            ChapterSync.changed()
             ChapterShelf.Ready(source.name, manga, chapterGroups(list, mapping), kept)
         },
     )
