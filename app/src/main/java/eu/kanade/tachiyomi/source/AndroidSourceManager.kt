@@ -6,7 +6,7 @@ import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.Excnn
-import eu.kanade.tachiyomi.source.online.all.Klmanga
+import eu.kanade.tachiyomi.source.online.all.chapterSources
 import eu.kanade.tachiyomi.source.online.all.Nyaa
 import eu.kanade.tachiyomi.source.online.all.WpRaw
 import eu.kanade.tachiyomi.source.online.all.X3dl
@@ -71,7 +71,7 @@ class AndroidSourceManager(
                 ),
             ).apply {
                 Excnn().let { put(it.id, it) }
-                Klmanga().let { put(it.id, it) }
+                chapterSources.forEach { put(it.id, it) }
                 X3dl().let { put(it.id, it) }
                 WpRaw.all().forEach { put(it.id, it) }
                 Nyaa().let { put(it.id, it) }

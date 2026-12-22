@@ -1,8 +1,12 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import kotlinx.coroutines.runBlocking
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import tachiyomi.domain.chapter.model.Chapter
 
 class ChapterShelfTest {
@@ -21,5 +25,61 @@ class ChapterShelfTest {
         groups.getValue(0).map { it.chapterNumber } shouldBe listOf(4.0, 2.0)
         groups.getValue(2).map { it.chapterNumber } shouldBe listOf(3.0, 2.5)
         groups.values.flatten().size shouldBe chapters.size
+    }
+
+    private fun series(name: String) = SManga.create().apply {
+        url = "/$name"
+        title = name
+    }
+
+    private val chapter = listOf(SChapter.create())
+
+    @Test
+    fun `take the first source in order that has the exact title and chapters`(): Unit = runBlocking {
+        val asked = mutableListOf<String>()
+        val hit = lookUp(
+            listOf("down", "other", "stale", "good", "never"),
+            listOf("ダンダダン", "Dandadan"),
+            false,
+            { source, title ->
+                asked += "$source:$title"
+                when (source) {
+                    "down" -> throw IOException()
+                    "other" -> listOf(series("ダンダダン 外伝"))
+                    "stale" -> if (title == "Dandadan") listOf(series("DANDADAN")) else emptyList()
+                    else -> listOf(series("ダンダダン"), series("ダンダダン カラー版"))
+                }
+            },
+            { source, _ -> if (source == "stale") emptyList() else chapter },
+        ) as Lookup.Hit
+        hit.source shouldBe "good"
+        hit.series.title shouldBe "ダンダダン"
+        asked shouldBe listOf(
+            "down:ダンダダン", "other:ダンダダン", "other:Dandadan", "stale:ダンダダン", "stale:Dandadan", "good:ダンダダン",
+        )
+    }
+
+    @Test
+    fun `ask when no title is exact and tell a dead network from no result`(): Unit = runBlocking {
+        val ask = lookUp(
+            listOf("a", "b"), listOf("x"), false,
+            { source, _ -> if (source == "a") emptyList() else listOf(series("x 2"), series("x 3")) },
+            { _, _ -> chapter },
+        ) as Lookup.Ask
+        ask.source shouldBe "b"
+        ask.series.map { it.title } shouldBe listOf("x 2", "x 3")
+        val wrong = lookUp(listOf("a"), listOf("x"), true, { _, _ -> listOf(series("x")) }, { _, _ -> chapter })
+        (wrong as Lookup.Ask).series.single().title shouldBe "x"
+        lookUp(listOf("a"), listOf("x"), false, { _, _ -> emptyList() }, { _, _ -> chapter }) shouldBe Lookup.Nothing
+        lookUp(listOf("a"), listOf("x"), false, { _, _ -> throw IOException() }, { _, _ -> chapter }) shouldBe Lookup.Down
+    }
+
+    @Test
+    fun `a saved pick reads back and a broken one is ignored`() {
+        val pick = ChapterPick("Klmanga", "/manga-raw/d/", "ダンダダン")
+        ChapterPick.read(pick.save()) shouldBe pick
+        ChapterPick.read(ChapterPick("Klmanga").save()) shouldBe ChapterPick("Klmanga")
+        ChapterPick.read("") shouldBe null
+        ChapterPick.read("a\tb") shouldBe null
     }
 }

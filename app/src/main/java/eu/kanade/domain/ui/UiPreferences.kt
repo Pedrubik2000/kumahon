@@ -61,6 +61,10 @@ class UiPreferences(
     fun glassHomeReadingSort() = preferenceStore.getString("pref_glass_home_reading_sort", "recent")
     fun glassHomePlanningSort() = preferenceStore.getString("pref_glass_home_planning_sort", "added")
 
+    fun chapterSourceOrder() = preferenceStore.getString("pref_chapter_source_order", "")
+
+    fun chapterPick(mediaId: Long) = preferenceStore.getString("pref_chapter_pick_$mediaId", "")
+
     /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
     fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
 

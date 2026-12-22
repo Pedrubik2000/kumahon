@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,12 +28,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import chimahon.anilist.AniListLibraryEntry
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
+import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.catch
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import java.io.File
 
 internal class ChapterLine(val key: String, val draw: @Composable () -> Unit)
@@ -44,51 +52,108 @@ internal fun ChapterTabs(chapters: Boolean, select: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Pill("Volumes", { select(false) }, primary = !chapters, small = true)
-        Pill("Chapters", { select(true) }, primary = chapters, small = true)
+        Pill(stringResource(MR.strings.glass_chapters_tab_volumes), { select(false) }, primary = !chapters, small = true)
+        Pill(stringResource(MR.strings.glass_chapters_tab_chapters), { select(true) }, primary = chapters, small = true)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun chapterLines(
     entry: AniListLibraryEntry,
     covers: Map<Int, String>,
     localCovers: Map<Int, File>,
 ): List<ChapterLine> {
-    var choice by rememberSaveable(entry.mediaId) { mutableStateOf<String?>(null) }
+    val prefs = remember { Injekt.get<UiPreferences>() }
+    val pickPref = remember(entry.mediaId) { prefs.chapterPick(entry.mediaId) }
+    val saved by pickPref.collectAsState()
+    val order by prefs.chapterSourceOrder().collectAsState()
+    val pick = ChapterPick.read(saved)
+    var ask by remember(entry.mediaId) { mutableStateOf(false) }
+    var menu by remember(entry.mediaId) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    val shelf = remember(entry.mediaId, entry.native, choice, attempt) {
-        chapterShelf(entry, choice).catch { emit(ChapterShelf.Failed) }
+    val shelf = remember(entry.mediaId, entry.native, saved, order, ask, attempt) {
+        chapterShelf(entry, pick, ask).catch { emit(ChapterShelf.Failed) }
     }
     val state by shelf.collectAsStateWithLifecycle(ChapterShelf.Loading)
-    var toggled by remember(entry.mediaId, choice) { mutableStateOf(emptySet<Int>()) }
+    var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptySet<Int>()) }
     val context = LocalContext.current
+    val automatic = stringResource(MR.strings.glass_chapters_automatic)
+    val shown = when (val current = state) {
+        is ChapterShelf.Ready -> current.source
+        is ChapterShelf.Choices -> current.source
+        else -> pick?.source ?: automatic
+    }
     return buildList {
         add(ChapterLine("source") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Source  ·  Klmanga", Modifier.weight(1f), color = Glass.secondary, fontSize = Glass.body)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    Pill(
+                        stringResource(MR.strings.glass_chapters_source, shown),
+                        { menu = !menu },
+                        small = true,
+                        trailingIcon = if (menu) "chevUp" else "chevDown",
+                    )
+                }
                 if (state is ChapterShelf.Ready) {
-                    Pill("Wrong series?", { choice = "" }, small = true)
+                    Pill(stringResource(MR.strings.glass_chapters_wrong), {
+                        if (pick == null) pickPref.set(ChapterPick(shown).save())
+                        ask = true
+                    }, small = true)
+                }
+            }
+        })
+        if (menu) add(ChapterLine("sources") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Pill(automatic, {
+                    pickPref.delete()
+                    ask = false
+                    menu = false
+                }, primary = pick == null, small = true)
+                orderedChapterSources(order).forEach { source ->
+                    Pill(source.name, {
+                        if (pick?.source != source.name) pickPref.set(ChapterPick(source.name).save())
+                        ask = false
+                        menu = false
+                    }, primary = pick?.source == source.name, small = true)
                 }
             }
         })
         when (val current = state) {
-            ChapterShelf.Loading -> add(ChapterLine("loading") { Text("Loading chapters…", color = Glass.secondary) })
+            ChapterShelf.Loading -> add(ChapterLine("loading") {
+                Text(stringResource(MR.strings.glass_chapters_loading), color = Glass.secondary)
+            })
             ChapterShelf.Empty, ChapterShelf.Failed -> add(ChapterLine("retry") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (current == ChapterShelf.Empty) "No chapters found for ${entry.native}." else "Couldn’t load chapters.",
+                        if (current == ChapterShelf.Empty) {
+                            stringResource(MR.strings.glass_chapters_none, entry.native.orEmpty())
+                        } else {
+                            stringResource(MR.strings.glass_chapters_failed)
+                        },
                         Modifier.weight(1f),
                         color = Glass.secondary,
                     )
-                    Pill("Retry", { attempt++ }, small = true)
+                    Pill(stringResource(MR.strings.glass_title_volumes_retry), { attempt++ }, small = true)
                 }
             })
             is ChapterShelf.Choices -> {
-                add(ChapterLine("choose") { Text("Choose a series", fontWeight = FontWeight.SemiBold) })
+                add(ChapterLine("choose") {
+                    Text(stringResource(MR.strings.glass_chapters_choose, current.source), fontWeight = FontWeight.SemiBold)
+                })
                 current.series.forEach { series ->
                     add(ChapterLine("series:${series.url}") {
-                        Pill(series.title, { choice = series.url }, modifier = Modifier.fillMaxWidth())
+                        Pill(series.title, {
+                            pickPref.set(ChapterPick(current.source, series.url, series.title).save())
+                            ask = false
+                        }, modifier = Modifier.fillMaxWidth())
                     })
                 }
             }
@@ -105,9 +170,10 @@ internal fun chapterLines(
                         }
                     })
                     if (expanded) chapters.forEach { chapter ->
+                        val kept = current.kept[chapter.id] ?: Kept.NO
                         add(ChapterLine("chapter:${chapter.id}") {
-                            ChapterItem(chapter) {
-                                context.startActivity(ReaderActivity.newIntent(context, current.mangaId, chapter.id))
+                            ChapterItem(chapter, kept, { keepChapter(current.manga, chapter, kept) }) {
+                                context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
                             }
                         })
                     }
@@ -131,15 +197,30 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
             AsyncImage(cover, null, Modifier.size(28.dp, 40.dp), contentScale = ContentScale.Crop)
         }
         Text(
-            if (volume == 0) "Volume unknown" else "Vol. $volume",
+            if (volume == 0) {
+                stringResource(MR.strings.glass_chapters_no_volume)
+            } else {
+                stringResource(MR.strings.glass_chapters_volume, volume)
+            },
             fontWeight = FontWeight.Bold,
             fontSize = Glass.label,
         )
-        val range = if (volume == 0 || chapters.size == 1) "" else {
-            "Ch. ${chapters.last().numberText()}–${chapters.first().numberText()} · "
+        val count = if (unread == 0) {
+            stringResource(MR.strings.glass_chapters_read)
+        } else {
+            stringResource(MR.strings.glass_chapters_unread, unread)
         }
         Text(
-            range + if (unread == 0) "Read" else "$unread unread",
+            if (volume == 0 || chapters.size == 1) {
+                count
+            } else {
+                stringResource(
+                    MR.strings.glass_chapters_range,
+                    chapters.last().numberText(),
+                    chapters.first().numberText(),
+                    count,
+                )
+            },
             Modifier.weight(1f),
             color = Glass.secondary,
             fontSize = Glass.body,
@@ -149,22 +230,38 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
 }
 
 @Composable
-private fun ChapterItem(chapter: Chapter, open: () -> Unit) {
+private fun ChapterItem(chapter: Chapter, kept: Kept, keep: () -> Unit, open: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 44.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 44.dp).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "Ch. ${chapter.numberText()}",
+            stringResource(MR.strings.glass_chapters_chapter, chapter.numberText()),
             Modifier.weight(1f),
             fontWeight = FontWeight.SemiBold,
             color = if (chapter.read) Glass.secondary else Glass.ink,
             fontSize = Glass.label,
         )
         if (chapter.lastPageRead > 0 && !chapter.read) {
-            Text("Page ${chapter.lastPageRead + 1}", fontSize = Glass.body, color = Glass.secondary)
+            Text(
+                stringResource(MR.strings.glass_chapters_page, (chapter.lastPageRead + 1).toInt()),
+                fontSize = Glass.body,
+                color = Glass.secondary,
+            )
         }
         if (!chapter.read) Box(Modifier.size(7.dp).background(Glass.ice, CircleShape))
+        Pill(
+            stringResource(
+                when (kept) {
+                    Kept.NO -> MR.strings.glass_chapters_keep
+                    Kept.SAVING -> MR.strings.glass_chapters_saving
+                    Kept.YES -> MR.strings.glass_chapters_kept
+                },
+            ),
+            keep,
+            small = true,
+            icon = if (kept == Kept.YES) "check" else "download",
+        )
     }
 }

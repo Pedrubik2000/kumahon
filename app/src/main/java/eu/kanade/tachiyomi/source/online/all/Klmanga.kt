@@ -24,7 +24,7 @@ import okhttp3.Response
 import org.jsoup.Jsoup
 import java.io.IOException
 
-open class Klmanga : HttpSource(), ResolvableSource {
+open class Klmanga : HttpSource(), ResolvableSource, ChapterSource {
     override val name = "Klmanga"
     override val lang = "ja"
     override val baseUrl = KlmangaParser.origin
