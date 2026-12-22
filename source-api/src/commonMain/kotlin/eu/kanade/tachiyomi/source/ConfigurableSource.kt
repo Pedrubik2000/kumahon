@@ -7,6 +7,8 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 interface ConfigurableSource : Source {
+    fun getSourcePreferences(): SharedPreferences = sourcePreferences()
+
 
     fun setupPreferenceScreen(screen: PreferenceScreen)
 }

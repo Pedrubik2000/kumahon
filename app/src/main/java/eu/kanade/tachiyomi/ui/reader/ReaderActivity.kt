@@ -126,6 +126,7 @@ import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.pace.Pace
 import eu.kanade.tachiyomi.source.online.all.chapterSources
+import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState
 import eu.kanade.tachiyomi.ui.glass.title.switchChapterSource
@@ -827,7 +828,7 @@ class ReaderActivity : BaseActivity() {
                         }.toImmutableList()
                     }
                     val chapterSource = remember(state.manga?.source) {
-                        chapterSources.firstOrNull { it.id == state.manga?.source }?.name
+                        chapterSources.firstOrNull { it.id == state.manga?.source }?.chapterName
                     }
                     var switching by remember { mutableStateOf<String?>(null) }
                     if (glassUi) {
@@ -836,7 +837,7 @@ class ReaderActivity : BaseActivity() {
                                 if (chapterSource == null) {
                                     emptyList()
                                 } else {
-                                    orderedChapterSources(Injekt.get<UiPreferences>().chapterSourceOrder().get()).map { it.name }
+                                    orderedChapterSources(Injekt.get<UiPreferences>().chapterSourceOrder().get()).map { it.chapterName }
                                 }
                             },
                             source = chapterSource,

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.glass.title
 
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -48,6 +49,7 @@ internal object ChapterNews {
             Injekt.get<SourceManager>().isInitialized.first { it }
             val repository = Injekt.get<ChapterRepository>()
             val ordered = orderedChapterSources(prefs.chapterSourceOrder().get())
+            if (ordered.isEmpty()) return@withIOContext
             var tried = 0
             var answered = 0
             for (mediaId in titles()) {
@@ -56,7 +58,7 @@ internal object ChapterNews {
                         .any { id -> repository.getChapterByMangaId(id).any { it.read || it.lastPageRead > 0 } }
                     if (!started) continue
                     val pick = ChapterPick.read(prefs.chapterPick(mediaId).get())
-                    val (source, series) = ordered.filter { pick == null || it.name == pick.source }
+                    val (source, series) = ordered.filter { pick == null || it.chapterName == pick.source }
                         .firstNotNullOfOrNull { source -> knownSeries(mediaId, source)?.let { source to it } } ?: continue
                     tried++
                     val list = sourceChapters(source, series)

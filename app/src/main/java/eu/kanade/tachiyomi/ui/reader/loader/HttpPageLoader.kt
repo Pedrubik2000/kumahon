@@ -5,7 +5,7 @@ import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.online.all.ChapterSource
+import eu.kanade.tachiyomi.source.online.all.chapterSources
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -111,7 +111,7 @@ internal class HttpPageLoader(
     }
 
     private suspend fun strip(pages: List<Page>): List<Page> {
-        val page = pages.singleOrNull()?.takeIf { source is ChapterSource } ?: return pages
+        val page = pages.singleOrNull()?.takeIf { source in chapterSources } ?: return pages
         return try {
             if (page.imageUrl.isNullOrEmpty()) page.imageUrl = source.getImageUrl(page)
             val image = page.imageUrl!!

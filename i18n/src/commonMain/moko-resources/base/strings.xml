@@ -587,6 +587,15 @@
     <string name="glass_settings_order">Order · tried top to bottom for each volume</string>
     <string name="glass_settings_no_sources">No Real-Debrid sources installed</string>
     <string name="glass_settings_chapter_order">Chapter sources · tried top to bottom</string>
+    <string name="chapter_extension_missing">Add a chapter extension in Settings → Sources and Real-Debrid.</string>
+    <string name="chapter_extension_add">Add extension APK</string>
+    <string name="chapter_extension_remove">Remove</string>
+    <string name="chapter_extension_cancel">Cancel</string>
+    <string name="chapter_extension_trust">Trust and add</string>
+    <string name="chapter_extension_warning">This extension runs inside kumahon and can access your data. Only add it if you trust the publisher.</string>
+    <string name="chapter_extension_error">Could not add this APK. Choose a signed Tachiyomi extension (1.4 or 1.6) with unique HTTP sources.</string>
+    <string name="chapter_extension_duplicate">Already added. Remove the previous version before importing this APK.</string>
+    <string name="chapter_extension_failed">Could not load this extension.</string>
     <string name="glass_settings_move_up">Move %1$s up</string>
     <string name="glass_settings_move_down">Move %1$s down</string>
     <string name="glass_about_copy_debug">Copy debug info</string>

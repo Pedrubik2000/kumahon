@@ -35,6 +35,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassIcon
 import eu.kanade.presentation.glass.Pill
+import eu.kanade.tachiyomi.source.online.all.ChapterExtensions
+import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.catch
@@ -76,10 +78,16 @@ internal fun chapterLines(
     var ask by remember(entry.mediaId) { mutableStateOf<String?>(null) }
     var menu by remember(entry.mediaId) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    val shelf = remember(entry.mediaId, entry.native, saved, order, ask, attempt) {
+    val extensions by ChapterExtensions.installed.collectAsState()
+    val shelf = remember(entry.mediaId, entry.native, saved, order, ask, attempt, extensions) {
         chapterShelf(entry, pick, ask).catch { emit(ChapterShelf.Failed) }
     }
     val state by shelf.collectAsState(ChapterShelf.Loading)
+    if (extensions.none { it.sources.isNotEmpty() } && state != ChapterShelf.Loading) {
+        return listOf(ChapterLine("missing") {
+            Text(stringResource(MR.strings.chapter_extension_missing), color = Glass.secondary)
+        })
+    }
     var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptyMap<Int, Boolean>()) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -124,11 +132,11 @@ internal fun chapterLines(
                     menu = false
                 }, primary = pick == null, small = true)
                 orderedChapterSources(order).forEach { source ->
-                    Pill(source.name, {
-                        if (pick?.source != source.name) savePick(entry.mediaId, ChapterPick(source.name))
+                    Pill(source.chapterName, {
+                        if (pick?.source != source.chapterName) savePick(entry.mediaId, ChapterPick(source.chapterName))
                         ask = null
                         menu = false
-                    }, primary = pick?.source == source.name, small = true)
+                    }, primary = pick?.source == source.chapterName, small = true)
                 }
             }
         })

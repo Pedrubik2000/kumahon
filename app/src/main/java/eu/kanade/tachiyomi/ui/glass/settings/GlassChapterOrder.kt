@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import eu.kanade.tachiyomi.source.online.all.ChapterExtensions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,6 +22,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.glass.Glass
 import eu.kanade.presentation.glass.GlassRoundButton
 import eu.kanade.presentation.glass.glassCard
+import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -37,11 +40,13 @@ internal fun movedName(names: List<String>, index: Int, delta: Int): String {
 internal fun ChapterSourceOrder() {
     val pref = remember { Injekt.get<UiPreferences>().chapterSourceOrder() }
     val order by pref.collectAsState()
-    val names = orderedChapterSources(order).map { it.name }
+    val extensions by ChapterExtensions.installed.collectAsState()
+    val names = orderedChapterSources(order, extensions.flatMap { it.sources }).map { it.chapterName }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        ExtensionControls(extensions)
         names.forEachIndexed { i, name ->
             Row(
                 Modifier.fillMaxWidth().height(56.dp).glassCard().padding(start = 16.dp, end = 6.dp),

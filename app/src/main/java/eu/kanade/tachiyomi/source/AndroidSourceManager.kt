@@ -6,7 +6,7 @@ import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.Excnn
-import eu.kanade.tachiyomi.source.online.all.chapterSources
+import eu.kanade.tachiyomi.source.online.all.ChapterExtensions
 import eu.kanade.tachiyomi.source.online.all.Nyaa
 import eu.kanade.tachiyomi.source.online.all.WpRaw
 import eu.kanade.tachiyomi.source.online.all.X3dl
@@ -71,10 +71,15 @@ class AndroidSourceManager(
                 ),
             ).apply {
                 Excnn().let { put(it.id, it) }
-                chapterSources.forEach { put(it.id, it) }
                 X3dl().let { put(it.id, it) }
                 WpRaw.all().forEach { put(it.id, it) }
                 Nyaa().let { put(it.id, it) }
+            }
+            val builtIns = sourcesMapFlow.value
+            ChapterExtensions.start(context, builtIns.keys) { extensions ->
+                sourcesMapFlow.value = ConcurrentHashMap(builtIns).apply {
+                    extensions.forEach { put(it.id, it) }
+                }
             }
             _isInitialized.value = true
         }

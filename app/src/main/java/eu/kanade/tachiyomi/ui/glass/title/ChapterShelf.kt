@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.chapterSources
+import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -146,10 +147,16 @@ internal suspend fun <S> lookUp(
 }
 
 private suspend fun sourceSearch(source: HttpSource, title: String) =
-    source.getSearchManga(1, title, FilterList()).mangas
+    extensionCall { source.getSearchManga(1, title, FilterList()).mangas }
 
 internal suspend fun sourceChapters(source: HttpSource, series: SManga) =
-    source.getMangaUpdate(series, emptyList(), fetchDetails = false, fetchChapters = true).chapters
+    extensionCall { source.getMangaUpdate(series, emptyList(), fetchDetails = false, fetchChapters = true).chapters }
+
+private inline fun <T> extensionCall(block: () -> T): T = try {
+    block()
+} catch (e: LinkageError) {
+    throw IllegalStateException(e)
+}
 
 internal fun mergedMarks(target: List<Chapter>, others: List<Chapter>): List<ChapterUpdate> {
     val byNumber = others.filter { it.chapterNumber >= 0 }.groupBy { it.number }
@@ -199,7 +206,7 @@ internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: S
         val prefs = Injekt.get<UiPreferences>()
         val saved = prefs.chapterTitle(manga.id).get().lines()
         val mediaId = saved.first().toLongOrNull() ?: return@withIOContext null
-        val source = chapterSources.firstOrNull { it.name == name } ?: return@withIOContext null
+        val source = chapterSources.firstOrNull { it.chapterName == name } ?: return@withIOContext null
         val known = knownSeries(mediaId, source)
         val hit = if (known != null) {
             Lookup.Hit(source, known, sourceChapters(source, known))
@@ -224,7 +231,7 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
     val manager = Injekt.get<SourceManager>()
     manager.isInitialized.first { it }
     val ordered = orderedChapterSources(Injekt.get<UiPreferences>().chapterSourceOrder().get())
-    val picked = ordered.firstOrNull { it.name == (ask ?: pick?.source) }
+    val picked = ordered.firstOrNull { it.chapterName == (ask ?: pick?.source) }
     val titles = listOfNotNull(entry.native, entry.romaji, entry.english).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     val found = try {
         val series = when {
@@ -254,7 +261,7 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
     }
     val prefs = Injekt.get<UiPreferences>()
     val (source, manga) = when (found) {
-        is Lookup.Ask -> return@flow emit(ChapterShelf.Choices(found.source.name, found.series))
+        is Lookup.Ask -> return@flow emit(ChapterShelf.Choices(found.source.chapterName, found.series))
         is Lookup.Hit -> found.source to adopt(entry.mediaId, titles, found)
         Lookup.Nothing, Lookup.Down -> {
             val saved = if (ask != null) null else savedCopy(entry.mediaId, if (picked == null) ordered else listOf(picked))
@@ -291,7 +298,7 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
                 }
             }
             ChapterSync.changed()
-            ChapterShelf.Ready(source.name, manga, chapterGroups(list, mapping), kept)
+            ChapterShelf.Ready(source.chapterName, manga, chapterGroups(list, mapping), kept)
         },
     )
 }.flowOn(Dispatchers.IO)

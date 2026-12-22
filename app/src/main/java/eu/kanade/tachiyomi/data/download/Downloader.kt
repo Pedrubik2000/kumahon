@@ -13,7 +13,7 @@ import eu.kanade.tachiyomi.data.ocr.OcrManager
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.online.all.ChapterSource
+import eu.kanade.tachiyomi.source.online.all.chapterSources
 import eu.kanade.tachiyomi.ui.reader.loader.Strips
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.storage.DiskUtil
@@ -519,7 +519,7 @@ class Downloader(
             }
 
             // When the page is ready, set page path, progress (just in case) and status
-            if (download.source is ChapterSource && download.pages?.size == 1) {
+            if (download.source in chapterSources && download.pages?.size == 1) {
                 splitStrip(page, tmpDir)
             } else {
                 splitTallImageIfNeeded(page, tmpDir)
