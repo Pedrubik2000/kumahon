@@ -61,6 +61,7 @@ internal fun resetSeries(mediaId: Long) {
     val prefs = Injekt.get<UiPreferences>()
     prefs.chapterMangas(mediaId).delete()
     prefs.chapterMarks(mediaId).delete()
+    prefs.chapterTimes(mediaId).delete()
     prefs.chapterSince(mediaId).set(System.currentTimeMillis())
 }
 

@@ -1082,8 +1082,14 @@ class ReaderViewModel @JvmOverloads constructor(
                     lastPageRead = readerChapter.chapter.last_page_read.toLong(),
                 ),
             )
-            val streamed = manga?.let { Injekt.get<eu.kanade.domain.ui.UiPreferences>().chapterTitle(it.id).get().isNotEmpty() }
-            if (streamed == true) eu.kanade.tachiyomi.data.sync.ChapterSync.changed()
+            manga?.let {
+                eu.kanade.tachiyomi.data.sync.ChapterSync.turned(
+                    it.id,
+                    readerChapter.chapter.chapter_number.toDouble(),
+                    readerChapter.chapter.last_page_read,
+                    readerChapter.chapter.read,
+                )
+            }
         }
     }
 
