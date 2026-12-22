@@ -46,7 +46,7 @@ internal fun ChapterSourceOrder() {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ExtensionControls(extensions)
+        ExtensionControls(extensions) { pref.set("") }
         names.forEachIndexed { i, name ->
             Row(
                 Modifier.fillMaxWidth().height(56.dp).glassCard().padding(start = 16.dp, end = 6.dp),

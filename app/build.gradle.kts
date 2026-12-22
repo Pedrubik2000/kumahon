@@ -275,6 +275,7 @@ dependencies {
 
     // Networking
     implementation(libs.bundles.okhttp)
+    implementation("com.android.tools.build:apksig:8.10.1")
     implementation(libs.okio)
     implementation(libs.conscrypt.android) // TLS 1.3 support for Android < 10
 

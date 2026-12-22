@@ -589,6 +589,15 @@
     <string name="glass_settings_chapter_order">Chapter sources · tried top to bottom</string>
     <string name="chapter_extension_missing">Add a chapter extension in Settings → Sources and Real-Debrid.</string>
     <string name="chapter_extension_add">Add extension APK</string>
+    <string name="catalog_all">Add all</string>
+    <string name="catalog_add">Add</string>
+    <string name="catalog_update">Update</string>
+    <string name="catalog_checking">Checking for updates…</string>
+    <string name="catalog_cached">Using the saved list. Could not check for updates.</string>
+    <string name="catalog_other_signer">Different signer. Updates disabled.</string>
+    <string name="catalog_dropped">No longer listed. Still installed.</string>
+    <string name="catalog_reset">Reset to ranking</string>
+    <string name="catalog_trust">These extensions run inside kumahon and can access your data. Trust Keiyoushi for these downloads and future updates?</string>
     <string name="chapter_extension_remove">Remove</string>
     <string name="chapter_extension_cancel">Cancel</string>
     <string name="chapter_extension_trust">Trust and add</string>

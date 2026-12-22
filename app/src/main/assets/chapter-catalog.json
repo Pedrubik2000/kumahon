@@ -1,0 +1,138 @@
+{
+  "name": "kumahon",
+  "badgeLabel": "kumahon",
+  "signingKey": "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
+  "contact": {
+    "website": "https://github.com/Pedrubik2000/kumahon-extensions"
+  },
+  "extensionList": {
+    "extensions": [
+      {
+        "name": "KissRaw",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.rawxz",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawxz-v1.6.6.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/miuraw/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawxz-v1.6.6.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106006",
+        "versionName": "1.6.6",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "7950551186567193810",
+            "name": "KissRaw",
+            "language": "ja",
+            "homeUrl": "https://kissraw.com"
+          }
+        ]
+      },
+      {
+        "name": "Manga Rw",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.mangarw",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.mangarw-v1.6.4.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/mangarw/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.mangarw-v1.6.4.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106004",
+        "versionName": "1.6.4",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "7145934117309913101",
+            "name": "Manga Rw",
+            "language": "ja",
+            "homeUrl": "https://mangarw.com"
+          }
+        ]
+      },
+      {
+        "name": "Klmanga",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.klmanga",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.klmanga-v1.6.0.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/klmanga/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.klmanga-v1.6.0.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "8259697963479062674",
+            "name": "Klmanga",
+            "language": "ja",
+            "homeUrl": "https://klmanga.show"
+          }
+        ]
+      },
+      {
+        "name": "RawLazy",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.rawlazy",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawlazy-v1.6.0.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/rawlazy/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawlazy-v1.6.0.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "688727597644760193",
+            "name": "RawLazy",
+            "language": "ja",
+            "homeUrl": "https://rawlazy.io"
+          }
+        ]
+      },
+      {
+        "name": "Rawfree",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.rawfree",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawfree-v1.6.0.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/rawfree/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.rawfree-v1.6.0.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "4472902231671437294",
+            "name": "Rawfree",
+            "language": "ja",
+            "homeUrl": "https://rawfree.news"
+          }
+        ]
+      },
+      {
+        "name": "MangaRaw",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.mangaraw",
+        "resources": {
+          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.mangaraw-v1.6.3.apk",
+          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/ja/mangaraw/res/mipmap-xxxhdpi/ic_launcher.png",
+          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/0a06b5f-2/tachiyomi-ja.mangaraw-v1.6.3.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106003",
+        "versionName": "1.6.3",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "7355525645759373300",
+            "name": "MangaRaw",
+            "language": "ja",
+            "homeUrl": "https://mangaraw.co.uk"
+          }
+        ]
+      }
+    ]
+  }
+}
