@@ -296,6 +296,16 @@ internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterR
     ChapterResume(last.first, open.id, open.numberText(), open.lastPageRead.toInt() + 1)
 }
 
+internal suspend fun chaptersLastRead(): Map<Long, Long> {
+    val prefs = Injekt.get<UiPreferences>()
+    val history = Injekt.get<HistoryRepository>()
+    return prefs.chapterTitles().get().mapNotNull { it.toLongOrNull() }.mapNotNull { mediaId ->
+        prefs.chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
+            .flatMap { history.getHistoryByMangaId(it) }
+            .mapNotNull { it.readAt?.time }.maxOrNull()?.takeIf { it > 0 }?.let { mediaId to it }
+    }.toMap()
+}
+
 internal fun saveVolumes(mapping: Map<Double, Int>) = mapping.entries.joinToString(";") { "${it.key}=${it.value}" }
 
 internal fun readVolumes(saved: String): Map<Double, Int> = saved.split(';').mapNotNull {
