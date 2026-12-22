@@ -75,6 +75,7 @@ class GlassTitlesModel(
         screenModelScope.launch(Dispatchers.IO) {
             volumeCounts.fill(GlassTitles.fillOrder(titles.filterNotNull().first()))
         }
+        screenModelScope.launch(Dispatchers.IO) { eu.kanade.tachiyomi.ui.glass.title.ChapterNews.check() }
     }
 
     val error: StateFlow<String?> get() = aniList.error

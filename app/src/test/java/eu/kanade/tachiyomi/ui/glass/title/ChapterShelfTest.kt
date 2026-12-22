@@ -139,4 +139,14 @@ class ChapterShelfTest {
         ) as Lookup.Ask
         ask.series.map { it.title } shouldBe listOf("x 2", "x 3")
     }
+
+    @Test
+    fun `a title is marked only when the source has a chapter above the last one seen`() {
+        ChapterNews.isNew("220.0", "221.0") shouldBe true
+        ChapterNews.isNew("220.0", "220.5") shouldBe true
+        ChapterNews.isNew("220.0", "220.0") shouldBe false
+        ChapterNews.isNew("221.0", "220.0") shouldBe false
+        ChapterNews.isNew("", "221.0") shouldBe false
+        ChapterNews.isNew("220.0", "") shouldBe false
+    }
 }

@@ -115,7 +115,7 @@ internal suspend fun <S> lookUp(
 private suspend fun sourceSearch(source: HttpSource, title: String) =
     source.getSearchManga(1, title, FilterList()).mangas
 
-private suspend fun sourceChapters(source: HttpSource, series: SManga) =
+internal suspend fun sourceChapters(source: HttpSource, series: SManga) =
     source.getMangaUpdate(series, emptyList(), fetchDetails = false, fetchChapters = true).chapters
 
 internal fun mergedMarks(target: List<Chapter>, others: List<Chapter>): List<ChapterUpdate> {
@@ -143,6 +143,7 @@ private suspend fun adopt(mediaId: Long, titles: List<String>, hit: Lookup.Hit<H
     repository.updateAll(mergedMarks(repository.getChapterByMangaId(manga.id), others))
     known.set(known.get() + manga.id.toString())
     prefs.chapterTitle(manga.id).set((listOf(mediaId.toString()) + titles).joinToString("\n"))
+    ChapterNews.seen(mediaId, hit.chapters.maxOf { it.chapter_number.toDouble() })
     return manga
 }
 
@@ -282,7 +283,7 @@ internal fun readVolumes(saved: String): Map<Double, Int> = saved.split(';').map
     number to volume
 }.toMap()
 
-private suspend fun knownSeries(mediaId: Long, source: HttpSource): SManga? =
+internal suspend fun knownSeries(mediaId: Long, source: HttpSource): SManga? =
     Injekt.get<UiPreferences>().chapterMangas(mediaId).get()
         .mapNotNull { id -> id.toLongOrNull()?.let { Injekt.get<GetManga>().await(it) } }
         .firstOrNull { it.source == source.id }

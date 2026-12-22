@@ -320,6 +320,17 @@ internal fun ReadCaption(t: GlassTitle) {
         }
         return
     }
+    val news by eu.kanade.tachiyomi.ui.glass.title.ChapterNews.marks.collectAsStateWithLifecycle()
+    if (t.mediaId in news) {
+        Text(
+            stringResource(MR.strings.glass_chapters_new),
+            color = Glass.ice,
+            fontSize = Glass.caption,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        return
+    }
     val text = when {
         GlassTitles.isCaughtUp(t) -> stringResource(MR.strings.glass_hist_caught_up)
         t.lastRead != null -> readTime(t.lastRead!!)

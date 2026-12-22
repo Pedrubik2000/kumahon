@@ -73,6 +73,14 @@ class UiPreferences(
 
     fun chapterTab(mediaId: Long) = preferenceStore.getBoolean("pref_chapter_tab_$mediaId", false)
 
+    fun chapterTitles() = preferenceStore.getStringSet("pref_chapter_titles", emptySet())
+
+    fun chapterSeen(mediaId: Long) = preferenceStore.getString("pref_chapter_seen_$mediaId", "")
+
+    fun chapterLatest(mediaId: Long) = preferenceStore.getString("pref_chapter_latest_$mediaId", "")
+
+    fun chapterCheckedAt() = preferenceStore.getLong(Preference.appStateKey("chapter_checked_at"), 0L)
+
     /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
     fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
 
