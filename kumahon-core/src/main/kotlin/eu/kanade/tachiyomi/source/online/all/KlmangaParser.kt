@@ -11,9 +11,9 @@ object KlmangaParser {
     data class Series(val title: String, val url: String)
     data class Chapter(val number: String, val url: String)
 
-    fun search(html: String) = Jsoup.parse(html, origin).select("h2.name a[href]").mapNotNull {
+    fun search(html: String) = Jsoup.parse(html, origin).select("h2.name a[href], a.thumb[title][href]").mapNotNull {
         val url = it.absUrl("href")
-        val title = it.text().substringBefore(" (Raw").trim()
+        val title = it.text().ifBlank { it.attr("title") }.substringBefore(" (Raw").trim()
         if (title.isNotEmpty() && url.startsWith("$origin/manga-raw/")) Series(title, url) else null
     }.distinctBy { it.url }
 
