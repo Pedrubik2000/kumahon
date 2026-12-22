@@ -133,6 +133,17 @@ class ChapterShelfTest {
     }
 
     @Test
+    fun `resume follows the chosen source only when chapter and progress match`() {
+        val last = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 220.0, lastPageRead = 9)
+        val chosen = last.copy(id = 2, mangaId = 2)
+        resumeCopy(last, listOf(chosen)) shouldBe chosen
+        resumeCopy(last, listOf(chosen.copy(chapterNumber = 221.0))) shouldBe last
+        resumeCopy(last, listOf(chosen.copy(lastPageRead = 5))) shouldBe last
+        resumeCopy(last, listOf(chosen.copy(read = true))) shouldBe last
+        resumeCopy(last, emptyList()) shouldBe last
+    }
+
+    @Test
     fun `continue opens the chapter last read, or the next one when it is finished`() {
         fun chapter(id: Long, number: Double, read: Boolean = false) =
             Chapter.create().copy(id = id, chapterNumber = number, read = read)

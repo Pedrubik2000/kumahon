@@ -993,7 +993,7 @@
     <string name="glass_chapters_resume">Ch. %1$s · p. %2$d</string>
     <string name="glass_chapters_source_cap">Source</string>
     <string name="glass_chapters_switching">%1$s…</string>
-    <string name="glass_chapters_not_there">%1$s doesn\'t have this chapter</string>
+    <string name="glass_chapters_not_there">Couldn\'t open this chapter on %1$s</string>
     <!-- Glass Home and Library (UI rebuild phase 3) -->
     <string name="glass_library">Library</string>
     <string name="glass_refresh">Refresh</string>

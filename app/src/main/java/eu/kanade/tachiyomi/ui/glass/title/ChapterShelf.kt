@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.glass.title
 import chimahon.anilist.AniListLibraryEntry
 import eu.kanade.domain.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -12,6 +13,7 @@ import eu.kanade.tachiyomi.data.sync.HomeShare
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.online.all.ChapterExtensions
 import eu.kanade.tachiyomi.source.online.all.chapterSources
 import eu.kanade.tachiyomi.source.online.all.chapterName
 import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
@@ -216,6 +218,25 @@ internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: S
         val target = adopt(mediaId, saved.drop(1), hit)
         val same = Injekt.get<ChapterRepository>().getChapterByMangaId(target.id)
             .firstOrNull { it.number == chapter.number } ?: return@withIOContext null
+        val kept = Injekt.get<DownloadManager>().isChapterDownloaded(
+            same.name, same.scanlator, same.url, target.title, target.source,
+        )
+        if (!kept) {
+            val cache = Injekt.get<ChapterCache>()
+            val cached = try {
+                cache.getPageListFromCache(same).isNotEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!cached) {
+                val remote = hit.chapters.firstOrNull { it.url == same.url } ?: return@withIOContext null
+                val pages = extensionCall { source.getPageList(remote) }
+                if (pages.isEmpty()) return@withIOContext null
+                cache.putPageListToCache(same, pages)
+            }
+        }
         savePick(mediaId, ChapterPick(name, hit.series.url, hit.series.title))
         Switched(target.id, same.id)
     } catch (e: CancellationException) {
@@ -314,6 +335,20 @@ internal fun resumeAt(chapters: List<Chapter>, lastId: Long): Chapter? {
     return chapters.filter { it.chapterNumber > last.chapterNumber }.minByOrNull { it.chapterNumber }
 }
 
+internal fun resumeCopy(open: Chapter, copies: List<Chapter>): Chapter =
+    copies.firstOrNull { open.chapterNumber >= 0 && it.number == open.number && it.lastPageRead == open.lastPageRead && it.read == open.read } ?: open
+
+internal fun chapterResumeChanges(mediaId: Long, localMangaId: Long?): Flow<ChapterResume?> {
+    val prefs = Injekt.get<UiPreferences>()
+    return combine(
+        prefs.chapterMangas(mediaId).changes(),
+        prefs.chapterPick(mediaId).changes(),
+        prefs.chapterTimes(mediaId).changes(),
+        prefs.chapterMarks(mediaId).changes(),
+        ChapterExtensions.installed,
+    ) { _, _, _, _, _ -> chapterResume(mediaId, localMangaId) }
+}
+
 internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterResume? = withIOContext {
     val history = Injekt.get<HistoryRepository>()
     suspend fun newest(mangaId: Long) = history.getHistoryByMangaId(mangaId).filter { (it.readAt?.time ?: 0) > 0 }.maxByOrNull { it.readAt!! }
@@ -322,9 +357,18 @@ internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterR
         .maxByOrNull { it.second.readAt!! } ?: return@withIOContext null
     val local = localMangaId?.let { newest(it) }
     if (local != null && local.readAt!! >= last.second.readAt!!) return@withIOContext null
-    val open = resumeAt(Injekt.get<ChapterRepository>().getChapterByMangaId(last.first), last.second.chapterId)
+    val repository = Injekt.get<ChapterRepository>()
+    val open = resumeAt(repository.getChapterByMangaId(last.first), last.second.chapterId)
         ?: return@withIOContext null
-    ChapterResume(last.first, open.id, open.numberText(), open.lastPageRead.toInt() + 1)
+    val prefs = Injekt.get<UiPreferences>()
+    val pick = ChapterPick.read(prefs.chapterPick(mediaId).get())
+    val source = pick?.let { p -> chapterSources.firstOrNull { it.chapterName == p.source } }
+    val preferred = if (source == null) null else prefs.chapterMangas(mediaId).get()
+        .mapNotNull { id -> id.toLongOrNull()?.let { Injekt.get<GetManga>().await(it) } }
+        .firstOrNull { it.source == source.id && it.url == pick?.url }
+    val selected = if (preferred == null || preferred.id == open.mangaId) open else
+        resumeCopy(open, repository.getChapterByMangaId(preferred.id))
+    ChapterResume(selected.mangaId, selected.id, selected.numberText(), selected.lastPageRead.toInt() + 1)
 }
 
 internal suspend fun chaptersLastRead(): Map<Long, Long> {

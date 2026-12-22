@@ -420,11 +420,14 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         val chapterResume by androidx.compose.runtime.produceState<ChapterResume?>(null, mediaId, local?.manga?.id) {
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-                value = chapterResume(mediaId, local?.manga?.id)
+                chapterResumeChanges(mediaId, local?.manga?.id).collect { value = it }
             }
         }
-        val openChapter = { resume: ChapterResume ->
-            context.startActivity(ReaderActivity.newIntent(context, resume.mangaId, resume.chapterId))
+        val openChapter: (ChapterResume) -> Unit = { resume ->
+            scope.launch {
+                val current = chapterResume(mediaId, local?.manga?.id) ?: resume
+                context.startActivity(ReaderActivity.newIntent(context, current.mangaId, current.chapterId))
+            }
         }
         val heroButtons: @Composable () -> Unit = {
             chapterResume?.let { resume ->

@@ -853,6 +853,7 @@ class ReaderActivity : BaseActivity() {
                                         if (to == null) {
                                             toast(stringResource(MR.strings.glass_chapters_not_there, name))
                                         } else {
+                                            finish()
                                             startActivity(
                                                 newIntent(this@ReaderActivity, to.mangaId, to.chapterId, state.currentPage - 1),
                                             )
