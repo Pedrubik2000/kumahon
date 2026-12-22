@@ -125,7 +125,10 @@ import eu.kanade.presentation.reader.glass.PaceCtx
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.pace.Pace
+import eu.kanade.tachiyomi.source.online.all.chapterSources
+import eu.kanade.tachiyomi.source.online.all.orderedChapterSources
 import eu.kanade.tachiyomi.ui.glass.title.GlassTitleState
+import eu.kanade.tachiyomi.ui.glass.title.switchChapterSource
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.reader.stats.MangaStatsSheet
 import eu.kanade.presentation.theme.TachiyomiTheme
@@ -823,8 +826,39 @@ class ReaderActivity : BaseActivity() {
                             }
                         }.toImmutableList()
                     }
+                    val chapterSource = remember(state.manga?.source) {
+                        chapterSources.firstOrNull { it.id == state.manga?.source }?.name
+                    }
+                    var switching by remember { mutableStateOf<String?>(null) }
                     if (glassUi) {
                         if (volumesLoaded) GlassVolumeList(
+                            sources = remember(chapterSource) {
+                                if (chapterSource == null) {
+                                    emptyList()
+                                } else {
+                                    orderedChapterSources(Injekt.get<UiPreferences>().chapterSourceOrder().get()).map { it.name }
+                                }
+                            },
+                            source = chapterSource,
+                            switching = switching,
+                            onSource = { name ->
+                                val manga = state.manga
+                                val chapter = state.currentChapter?.chapter?.toDomainChapter()
+                                if (manga != null && chapter != null) {
+                                    switching = name
+                                    lifecycleScope.launch {
+                                        val to = switchChapterSource(manga, chapter, name)
+                                        switching = null
+                                        if (to == null) {
+                                            toast(stringResource(MR.strings.glass_chapters_not_there, name))
+                                        } else {
+                                            startActivity(
+                                                newIntent(this@ReaderActivity, to.mangaId, to.chapterId, state.currentPage - 1),
+                                            )
+                                        }
+                                    }
+                                }
+                            },
                             chapters = chapters,
                             tablet = onTablet,
                             pageBookmarks = pageBookmarks,

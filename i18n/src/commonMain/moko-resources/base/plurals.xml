@@ -24,6 +24,10 @@
         <item quantity="other">%d days</item>
     </plurals>
 
+    <plurals name="glass_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
     <plurals name="glass_volumes">
         <item quantity="one">%1$d volume</item>
         <item quantity="other">%1$d volumes</item>

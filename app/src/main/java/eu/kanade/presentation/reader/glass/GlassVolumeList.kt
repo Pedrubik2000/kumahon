@@ -106,6 +106,10 @@ fun GlassVolumeList(
     onClickChapter: (Chapter) -> Unit,
     onBookmark: (Chapter) -> Unit,
     onClickPage: (Chapter, Int) -> Unit,
+    sources: List<String> = emptyList(),
+    source: String? = null,
+    switching: String? = null,
+    onSource: (String) -> Unit = {},
 ) {
     val pageBookmarked = pageBookmarks.keys
     var filter by remember { mutableStateOf(VolumeFilter.All) }
@@ -128,7 +132,30 @@ fun GlassVolumeList(
     val state = rememberLazyGridState(shown.indexOfFirst { it.isCurrent }.coerceAtLeast(0) / 4 * 4)
 
     GlassSidePanel(onLeft = false, onClose = onClose) {
-        GlassPanelTitle(pluralStringResource(MR.plurals.glass_volumes, chapters.size, chapters.size), onClose)
+        GlassPanelTitle(
+            if (source == null) {
+                pluralStringResource(MR.plurals.glass_volumes, chapters.size, chapters.size)
+            } else {
+                pluralStringResource(MR.plurals.glass_chapters, chapters.size, chapters.size)
+            },
+            onClose,
+        )
+        if (source != null) {
+            GlassCap(stringResource(MR.strings.glass_chapters_source_cap))
+            FlowRow(
+                Modifier.padding(top = 6.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                sources.forEach { name ->
+                    GlassChip(
+                        if (name == switching) stringResource(MR.strings.glass_chapters_switching, name) else name,
+                        selected = name == source,
+                        onClick = { if (name != source && switching == null) onSource(name) },
+                    )
+                }
+            }
+        }
         if (current != null) {
             Text(
                 if (currentPage.isNotEmpty() && totalPages > 0) {

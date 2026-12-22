@@ -82,4 +82,15 @@ class ChapterShelfTest {
         ChapterPick.read("") shouldBe null
         ChapterPick.read("a\tb") shouldBe null
     }
+
+    @Test
+    fun `read marks and the furthest page follow a chapter to another source`() {
+        fun chapter(id: Long, number: Double, read: Boolean = false, page: Long = 0) =
+            Chapter.create().copy(id = id, chapterNumber = number, read = read, lastPageRead = page)
+        val updates = mergedMarks(
+            listOf(chapter(1, 1.0), chapter(2, 2.0, page = 3), chapter(3, 3.0, read = true), chapter(4, 4.0), chapter(5, -1.0)),
+            listOf(chapter(11, 1.0, read = true, page = 18), chapter(12, 2.0, page = 7), chapter(13, 3.0, page = 2), chapter(15, -1.0, read = true)),
+        )
+        updates.map { Triple(it.id, it.read, it.lastPageRead) } shouldBe listOf(Triple(1L, true, 0L), Triple(2L, false, 7L))
+    }
 }
