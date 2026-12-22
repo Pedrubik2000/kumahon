@@ -28,6 +28,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -71,7 +72,7 @@ internal sealed interface Lookup<out S> {
 
 internal fun chapterGroups(chapters: List<Chapter>, volumes: Map<Double, Int>): Map<Int, List<Chapter>> =
     chapters.sortedByDescending { it.chapterNumber }
-        .groupBy { volumes[it.chapterNumber] ?: 0 }
+        .groupBy { volumes[it.number] ?: 0 }
         .toSortedMap(compareByDescending<Int> { it == 0 }.thenByDescending { it })
 
 private fun matchTitle(title: String) = Normalizer.normalize(title, Normalizer.Form.NFKC)
@@ -88,9 +89,10 @@ internal suspend fun <S> lookUp(
     var choices: Lookup.Ask<S>? = null
     var down = 0
     for (source in sources) {
-        try {
-            val seen = mutableListOf<SManga>()
-            for (title in titles) {
+        val seen = mutableListOf<SManga>()
+        var failed = false
+        for (title in titles) {
+            try {
                 val results = search(source, title)
                 seen += results
                 if (ask) continue
@@ -98,13 +100,14 @@ internal suspend fun <S> lookUp(
                 val list = chapters(source, series)
                 if (list.isNotEmpty()) return Lookup.Hit(source, series, list)
                 break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
             }
-            if (choices == null && seen.isNotEmpty()) choices = Lookup.Ask(source, seen.distinctBy { it.url })
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            down++
         }
+        if (choices == null && seen.isNotEmpty()) choices = Lookup.Ask(source, seen.distinctBy { it.url })
+        if (failed && seen.isEmpty()) down++
     }
     return choices ?: if (down == sources.size) Lookup.Down else Lookup.Nothing
 }
@@ -116,9 +119,9 @@ private suspend fun sourceChapters(source: HttpSource, series: SManga) =
     source.getMangaUpdate(series, emptyList(), fetchDetails = false, fetchChapters = true).chapters
 
 internal fun mergedMarks(target: List<Chapter>, others: List<Chapter>): List<ChapterUpdate> {
-    val byNumber = others.filter { it.chapterNumber >= 0 }.groupBy { it.chapterNumber }
+    val byNumber = others.filter { it.chapterNumber >= 0 }.groupBy { it.number }
     return target.mapNotNull { chapter ->
-        val same = byNumber[chapter.chapterNumber].orEmpty()
+        val same = byNumber[chapter.number].orEmpty()
         val read = chapter.read || same.any { it.read }
         val page = if (read) chapter.lastPageRead else maxOf(chapter.lastPageRead, same.maxOfOrNull { it.lastPageRead } ?: 0)
         if (read == chapter.read && page == chapter.lastPageRead) {
@@ -151,11 +154,16 @@ internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: S
         val saved = prefs.chapterTitle(manga.id).get().lines()
         val mediaId = saved.first().toLongOrNull() ?: return@withIOContext null
         val source = chapterSources.firstOrNull { it.name == name } ?: return@withIOContext null
-        val hit = lookUp(listOf(source), saved.drop(1), false, ::sourceSearch, ::sourceChapters) as? Lookup.Hit
-            ?: return@withIOContext null
+        val known = knownSeries(mediaId, source)
+        val hit = if (known != null) {
+            Lookup.Hit(source, known, sourceChapters(source, known))
+        } else {
+            lookUp(listOf(source), saved.drop(1), false, ::sourceSearch, ::sourceChapters) as? Lookup.Hit
+                ?: return@withIOContext null
+        }
         val target = adopt(mediaId, saved.drop(1), hit)
         val same = Injekt.get<ChapterRepository>().getChapterByMangaId(target.id)
-            .firstOrNull { it.chapterNumber == chapter.chapterNumber } ?: return@withIOContext null
+            .firstOrNull { it.number == chapter.number } ?: return@withIOContext null
         prefs.chapterPick(mediaId).set(ChapterPick(name, hit.series.url, hit.series.title).save())
         Switched(target.id, same.id)
     } catch (e: CancellationException) {
@@ -173,12 +181,16 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
     val picked = ordered.firstOrNull { it.name == (ask ?: pick?.source) }
     val titles = listOfNotNull(entry.native, entry.romaji, entry.english).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     val found = try {
-        if (ask == null && picked != null && pick!!.url.isNotEmpty()) {
-            val series = SManga.create().apply {
+        val series = when {
+            ask != null || picked == null -> null
+            pick!!.url.isNotEmpty() -> SManga.create().apply {
                 url = pick.url
                 title = pick.title
             }
-            val list = sourceChapters(picked, series)
+            else -> knownSeries(entry.mediaId, picked)
+        }
+        if (series != null) {
+            val list = sourceChapters(picked!!, series)
             if (list.isEmpty()) Lookup.Nothing else Lookup.Hit(picked, series, list)
         } else {
             lookUp(
@@ -218,9 +230,11 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
             downloads.queueState,
             Injekt.get<DownloadCache>().changes,
             downloads.statusFlow().map { }.onStart { emit(Unit) },
-        ) { list, queue, _, _ ->
-            val saving = queue.filter { it.status == Download.State.QUEUE || it.status == Download.State.DOWNLOADING }
-                .map { it.chapter.id }.toSet()
+            downloads.isDownloaderRunning,
+        ) { list, queue, _, _, running ->
+            val saving = queue.filter {
+                running && (it.status == Download.State.QUEUE || it.status == Download.State.DOWNLOADING)
+            }.map { it.chapter.id }.toSet()
             val kept = list.associate { chapter ->
                 chapter.id to when {
                     chapter.id in saving -> Kept.SAVING
@@ -235,6 +249,31 @@ internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: S
     )
 }.flowOn(Dispatchers.IO)
 
+internal data class ChapterResume(val mangaId: Long, val chapterId: Long, val number: String, val page: Int)
+
+internal val Chapter.number: Double get() = Math.round(chapterNumber * 1000) / 1000.0
+
+internal fun Chapter.numberText() = number.toString().removeSuffix(".0")
+
+internal fun resumeAt(chapters: List<Chapter>, lastId: Long): Chapter? {
+    val last = chapters.firstOrNull { it.id == lastId } ?: return null
+    if (!last.read) return last
+    return chapters.filter { it.chapterNumber > last.chapterNumber }.minByOrNull { it.chapterNumber }
+}
+
+internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterResume? = withIOContext {
+    val history = Injekt.get<HistoryRepository>()
+    suspend fun newest(mangaId: Long) = history.getHistoryByMangaId(mangaId).filter { it.readAt != null }.maxByOrNull { it.readAt!! }
+    val last = Injekt.get<UiPreferences>().chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
+        .mapNotNull { id -> newest(id)?.let { id to it } }
+        .maxByOrNull { it.second.readAt!! } ?: return@withIOContext null
+    val local = localMangaId?.let { newest(it) }
+    if (local != null && local.readAt!! >= last.second.readAt!!) return@withIOContext null
+    val open = resumeAt(Injekt.get<ChapterRepository>().getChapterByMangaId(last.first), last.second.chapterId)
+        ?: return@withIOContext null
+    ChapterResume(last.first, open.id, open.numberText(), open.lastPageRead.toInt() + 1)
+}
+
 internal fun saveVolumes(mapping: Map<Double, Int>) = mapping.entries.joinToString(";") { "${it.key}=${it.value}" }
 
 internal fun readVolumes(saved: String): Map<Double, Int> = saved.split(';').mapNotNull {
@@ -242,6 +281,17 @@ internal fun readVolumes(saved: String): Map<Double, Int> = saved.split(';').map
     val volume = it.substringAfter('=', "").toIntOrNull() ?: return@mapNotNull null
     number to volume
 }.toMap()
+
+private suspend fun knownSeries(mediaId: Long, source: HttpSource): SManga? =
+    Injekt.get<UiPreferences>().chapterMangas(mediaId).get()
+        .mapNotNull { id -> id.toLongOrNull()?.let { Injekt.get<GetManga>().await(it) } }
+        .firstOrNull { it.source == source.id }
+        ?.let { manga ->
+            SManga.create().apply {
+                url = manga.url
+                title = manga.title
+            }
+        }
 
 private suspend fun savedCopy(mediaId: Long, sources: List<HttpSource>): Pair<HttpSource, Manga>? {
     val repository = Injekt.get<ChapterRepository>()

@@ -55,7 +55,8 @@ class ChapterShelfTest {
         hit.source shouldBe "good"
         hit.series.title shouldBe "ダンダダン"
         asked shouldBe listOf(
-            "down:ダンダダン", "other:ダンダダン", "other:Dandadan", "stale:ダンダダン", "stale:Dandadan", "good:ダンダダン",
+            "down:ダンダダン", "down:Dandadan", "other:ダンダダン", "other:Dandadan", "stale:ダンダダン", "stale:Dandadan",
+            "good:ダンダダン",
         )
     }
 
@@ -107,5 +108,35 @@ class ChapterShelfTest {
         readVolumes(saveVolumes(mapping)) shouldBe mapping
         readVolumes("") shouldBe emptyMap()
         readVolumes("x=1;2=y;3.0=4") shouldBe mapOf(3.0 to 4)
+    }
+
+    @Test
+    fun `continue opens the chapter last read, or the next one when it is finished`() {
+        fun chapter(id: Long, number: Double, read: Boolean = false) =
+            Chapter.create().copy(id = id, chapterNumber = number, read = read)
+        val chapters = listOf(chapter(3, 220.0), chapter(2, 219.5, read = true), chapter(1, 219.0, read = true))
+        resumeAt(chapters, 3)?.id shouldBe 3L
+        resumeAt(chapters, 1)?.id shouldBe 2L
+        resumeAt(chapters, 2)?.id shouldBe 3L
+        resumeAt(listOf(chapter(1, 1.0, read = true)), 1) shouldBe null
+        resumeAt(chapters, 9) shouldBe null
+    }
+
+    @Test
+    fun `a decimal chapter kept as a float still reads 370 point 2 and finds its volume`() {
+        val chapter = Chapter.create().copy(chapterNumber = 370.2f.toDouble())
+        chapter.numberText() shouldBe "370.2"
+        chapterGroups(listOf(chapter), mapOf(370.2 to 41)).keys.single() shouldBe 41
+        Chapter.create().copy(chapterNumber = 220.0).numberText() shouldBe "220"
+    }
+
+    @Test
+    fun `a search that fails after another gave results still offers those results`(): Unit = runBlocking {
+        val ask = lookUp(
+            listOf("a"), listOf("x", "y"), false,
+            { _, title -> if (title == "x") listOf(series("x 2"), series("x 3")) else throw IOException() },
+            { _, _ -> chapter },
+        ) as Lookup.Ask
+        ask.series.map { it.title } shouldBe listOf("x 2", "x 3")
     }
 }

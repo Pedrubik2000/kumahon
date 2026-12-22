@@ -113,6 +113,7 @@ internal fun chapterLines(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Pill(automatic, {
+                    if (pick != null) prefs.chapterMangas(entry.mediaId).delete()
                     pickPref.delete()
                     ask = null
                     menu = false
@@ -183,8 +184,6 @@ internal fun chapterLines(
         }
     }
 }
-
-private fun Chapter.numberText() = chapterNumber.toString().removeSuffix(".0")
 
 @Composable
 private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boolean, cover: Any?, toggle: () -> Unit) {

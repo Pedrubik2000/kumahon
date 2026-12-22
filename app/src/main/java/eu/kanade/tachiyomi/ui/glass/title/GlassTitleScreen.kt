@@ -98,6 +98,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -416,8 +417,26 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             }
         }
 
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        val chapterResume by androidx.compose.runtime.produceState<ChapterResume?>(null, mediaId, local?.manga?.id) {
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                value = chapterResume(mediaId, local?.manga?.id)
+            }
+        }
+        val openChapter = { resume: ChapterResume ->
+            context.startActivity(ReaderActivity.newIntent(context, resume.mangaId, resume.chapterId))
+        }
         val heroButtons: @Composable () -> Unit = {
-            Box(localAlpha) { when (primary) {
+            chapterResume?.let { resume ->
+                Pill(
+                    stringResource(MR.strings.glass_chapters_resume, resume.number, resume.page),
+                    onClick = { openChapter(resume) },
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                    icon = "play",
+                    centered = true,
+                )
+            } ?: Box(localAlpha) { when (primary) {
                 is Primary.Resume -> Pill(
                     stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
                     onClick = { openVolume(primary.volume) },
@@ -468,7 +487,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val phone = !isTabletUi()
-        var showChapters by androidx.compose.runtime.saveable.rememberSaveable(mediaId) { mutableStateOf(false) }
+        val chapterTab = remember(mediaId) { Injekt.get<eu.kanade.domain.ui.UiPreferences>().chapterTab(mediaId) }
+        val showChapters by chapterTab.collectAsState()
         val canBrowse = !entry?.native.isNullOrBlank() && !selecting
         val chapterRows = if (canBrowse && showChapters) chapterLines(entry!!, covers, localCovers) else null
         val sourcePart: @Composable () -> Unit = {
@@ -549,7 +569,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 if (phone) paceBlock()
                 if (canBrowse) {
                     Spacer(Modifier.height(12.dp))
-                    ChapterTabs(showChapters) { showChapters = it }
+                    ChapterTabs(showChapters) { chapterTab.set(it) }
                 }
             }
         }
@@ -663,6 +683,8 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 onToggle = toggle,
                 bar = aniListBlock,
                 chapterRows = chapterRows,
+                chapterResume = chapterResume,
+                onChapter = openChapter,
                 links = { links?.let { linksRows(it, true) } },
             ) else BoxWithConstraints(
                 Modifier.fillMaxSize().padding(start = if (phone) 16.dp else 108.dp, end = if (phone) 16.dp else 32.dp),

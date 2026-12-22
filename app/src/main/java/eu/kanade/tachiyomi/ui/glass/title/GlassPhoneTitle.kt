@@ -97,6 +97,8 @@ internal fun GlassPhoneTitle(
     /** The slim bar: AniList controls + the source summary, above the volumes. */
     bar: @Composable () -> Unit,
     chapterRows: List<ChapterLine>?,
+    chapterResume: ChapterResume?,
+    onChapter: (ChapterResume) -> Unit,
     links: @Composable () -> Unit,
     /** Extra room under the list (the Select dock). */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
@@ -142,7 +144,14 @@ internal fun GlassPhoneTitle(
                         Text(line, color = Glass.secondary, fontSize = Glass.body, modifier = Modifier.padding(top = 4.dp))
                     }
                     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when (primary) {
+                        if (chapterResume != null) {
+                            Pill(
+                                stringResource(MR.strings.glass_chapters_resume, chapterResume.number, chapterResume.page),
+                                onClick = { onChapter(chapterResume) },
+                                primary = true,
+                                icon = "play",
+                            )
+                        } else when (primary) {
                             is Primary.Resume -> Pill(
                                 stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
                                 onClick = { onOpen(primary.volume) },
