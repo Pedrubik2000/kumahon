@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.util.lang.Hash
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.io.InputStream
 import kotlin.math.roundToInt
 
 internal object Strips {
@@ -39,6 +40,27 @@ internal object Strips {
         return count(bounds.outWidth, bounds.outHeight)
     }
 
+    fun pages(open: () -> InputStream, save: (Int, Bitmap) -> Unit): Int {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open().use { BitmapFactory.decodeStream(it, null, bounds) }
+        val count = count(bounds.outWidth, bounds.outHeight)
+        if (count == 1) return 1
+        @Suppress("DEPRECATION")
+        val decoder = requireNotNull(open().use { BitmapRegionDecoder.newInstance(it, false) })
+        try {
+            repeat(count) { index ->
+                val rows = rows(decoder.height, index, count)
+                val bitmap = decoder.decodeRegion(Rect(0, rows.first, decoder.width, rows.last + 1), null)
+                save(index, bitmap)
+                bitmap.recycle()
+            }
+        } finally {
+            decoder.recycle()
+        }
+        return count
+    }
+
+    @Synchronized
     fun slice(whole: File, url: String): File {
         val (index, count) = requireNotNull(part(url))
         val folder = File(Injekt.get<Application>().cacheDir, "chapter_strips").apply { mkdirs() }
@@ -54,7 +76,10 @@ internal object Strips {
             val part = File(folder, "${target.name}.part")
             part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
             bitmap.recycle()
-            check(part.renameTo(target))
+            if (!part.renameTo(target)) {
+                part.copyTo(target, overwrite = true)
+                part.delete()
+            }
         } finally {
             decoder.recycle()
         }

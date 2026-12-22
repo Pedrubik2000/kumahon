@@ -13,6 +13,8 @@ import eu.kanade.tachiyomi.data.ocr.OcrManager
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.online.all.ChapterSource
+import eu.kanade.tachiyomi.ui.reader.loader.Strips
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.DiskUtil.NOMEDIA_FILE
@@ -517,7 +519,11 @@ class Downloader(
             }
 
             // When the page is ready, set page path, progress (just in case) and status
-            splitTallImageIfNeeded(page, tmpDir)
+            if (download.source is ChapterSource && download.pages?.size == 1) {
+                splitStrip(page, tmpDir)
+            } else {
+                splitTallImageIfNeeded(page, tmpDir)
+            }
 
             page.uri = file.uri
             page.progress = 100
@@ -607,6 +613,24 @@ class Downloader(
     private fun getImageExtension(response: Response, file: UniFile): String {
         val mime = response.body.contentType()?.run { if (type == "image") "image/$subtype" else null }
         return ImageUtil.getExtensionFromMimeType(mime) { file.openInputStream() }
+    }
+
+    private fun splitStrip(page: Page, tmpDir: UniFile) {
+        try {
+            val prefix = "%03d".format(Locale.ENGLISH, page.number)
+            val image = tmpDir.listFiles()?.firstOrNull { it.name.orEmpty().startsWith(prefix) } ?: return
+            if (image.name.orEmpty().startsWith("${prefix}__")) return
+            val count = Strips.pages({ image.openInputStream() }) { index, bitmap ->
+                val name = "${prefix}__${"%03d".format(Locale.ENGLISH, index + 1)}.jpg"
+                tmpDir.findFile(name)?.delete()
+                tmpDir.createFile(name)!!.openOutputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it)
+                }
+            }
+            if (count > 1) image.delete()
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to split downloaded image" }
+        }
     }
 
     private fun splitTallImageIfNeeded(page: Page, tmpDir: UniFile) {
