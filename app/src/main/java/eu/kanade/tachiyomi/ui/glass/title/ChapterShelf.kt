@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.data.sync.ChapterSync
 import eu.kanade.tachiyomi.data.sync.HomeShare
-import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -146,8 +145,8 @@ internal suspend fun <S> lookUp(
     return choices ?: if (down == sources.size) Lookup.Down else Lookup.Nothing
 }
 
-private suspend fun sourceSearch(source: HttpSource, title: String) =
-    extensionCall { source.getSearchManga(1, title, FilterList()).mangas }
+internal suspend fun sourceSearch(source: HttpSource, title: String) =
+    extensionCall { source.getSearchManga(1, title, source.getFilterList()).mangas }
 
 internal suspend fun sourceChapters(source: HttpSource, series: SManga) =
     extensionCall { source.getMangaUpdate(series, emptyList(), fetchDetails = false, fetchChapters = true).chapters }
