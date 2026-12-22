@@ -93,4 +93,19 @@ class ChapterShelfTest {
         )
         updates.map { Triple(it.id, it.read, it.lastPageRead) } shouldBe listOf(Triple(1L, true, 0L), Triple(2L, false, 7L))
     }
+
+    @Test
+    fun `moving a source rewrites the saved order and the ends stay put`() {
+        val saved = eu.kanade.tachiyomi.ui.glass.settings.movedName(listOf("a", "b", "c"), 2, -1)
+        saved shouldBe "a\nc\nb"
+        eu.kanade.tachiyomi.ui.glass.settings.movedName(listOf("a", "b"), 0, -1) shouldBe "a\nb"
+    }
+
+    @Test
+    fun `the volume grouping is kept for a visit without network`() {
+        val mapping = mapOf(1.0 to 1, 2.5 to 1, 220.0 to 22)
+        readVolumes(saveVolumes(mapping)) shouldBe mapping
+        readVolumes("") shouldBe emptyMap()
+        readVolumes("x=1;2=y;3.0=4") shouldBe mapOf(3.0 to 4)
+    }
 }

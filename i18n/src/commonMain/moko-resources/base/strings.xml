@@ -586,6 +586,7 @@
     <string name="glass_settings_about_sub">Version · setup</string>
     <string name="glass_settings_order">Order · tried top to bottom for each volume</string>
     <string name="glass_settings_no_sources">No Real-Debrid sources installed</string>
+    <string name="glass_settings_chapter_order">Chapter sources · tried top to bottom</string>
     <string name="glass_settings_move_up">Move %1$s up</string>
     <string name="glass_settings_move_down">Move %1$s down</string>
     <string name="glass_about_copy_debug">Copy debug info</string>

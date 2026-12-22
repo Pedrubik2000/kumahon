@@ -69,6 +69,8 @@ class UiPreferences(
 
     fun chapterTitle(mangaId: Long) = preferenceStore.getString("pref_chapter_title_$mangaId", "")
 
+    fun chapterVolumes(mediaId: Long) = preferenceStore.getString("pref_chapter_volumes_$mediaId", "")
+
     /** The accent colour: a [eu.kanade.presentation.glass.GlassAccent] key ("ice" default). */
     fun glassAccent() = preferenceStore.getString("glass_accent", "ice")
 

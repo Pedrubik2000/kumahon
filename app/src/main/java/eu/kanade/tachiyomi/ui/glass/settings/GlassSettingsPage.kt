@@ -207,7 +207,7 @@ internal fun sectionItems(id: String, navigator: Navigator): List<Preference> = 
     }
     "sources" -> {
         val dl = splitDownloads()
-        listOfNotNull(group(stringResource(MR.strings.glass_dl_rd), dl.realDebrid), sourceOrderGroup()) +
+        listOfNotNull(group(stringResource(MR.strings.glass_dl_rd), dl.realDebrid), sourceOrderGroup(), chapterOrderGroup()) +
             SettingsBrowseScreen.getPreferences()
     }
     "downloads" -> splitDownloads().rest
@@ -295,6 +295,16 @@ private fun sourceOrderGroup(): Preference.PreferenceGroup = Preference.Preferen
     title = stringResource(MR.strings.glass_settings_order),
     preferenceItems = persistentListOf(
         Preference.PreferenceItem.CustomPreference(title = stringResource(MR.strings.glass_settings_order)) { SourceOrder() },
+    ),
+)
+
+@Composable
+private fun chapterOrderGroup(): Preference.PreferenceGroup = Preference.PreferenceGroup(
+    title = stringResource(MR.strings.glass_settings_chapter_order),
+    preferenceItems = persistentListOf(
+        Preference.PreferenceItem.CustomPreference(title = stringResource(MR.strings.glass_settings_chapter_order)) {
+            ChapterSourceOrder()
+        },
     ),
 )
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +26,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import chimahon.anilist.AniListLibraryEntry
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.UiPreferences
@@ -69,13 +69,13 @@ internal fun chapterLines(
     val saved by pickPref.collectAsState()
     val order by prefs.chapterSourceOrder().collectAsState()
     val pick = ChapterPick.read(saved)
-    var ask by remember(entry.mediaId) { mutableStateOf(false) }
+    var ask by remember(entry.mediaId) { mutableStateOf<String?>(null) }
     var menu by remember(entry.mediaId) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     val shelf = remember(entry.mediaId, entry.native, saved, order, ask, attempt) {
         chapterShelf(entry, pick, ask).catch { emit(ChapterShelf.Failed) }
     }
-    val state by shelf.collectAsStateWithLifecycle(ChapterShelf.Loading)
+    val state by shelf.collectAsState(ChapterShelf.Loading)
     var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptySet<Int>()) }
     val context = LocalContext.current
     val automatic = stringResource(MR.strings.glass_chapters_automatic)
@@ -87,7 +87,7 @@ internal fun chapterLines(
     return buildList {
         add(ChapterLine("source") {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -101,26 +101,26 @@ internal fun chapterLines(
                 }
                 if (state is ChapterShelf.Ready) {
                     Pill(stringResource(MR.strings.glass_chapters_wrong), {
-                        if (pick == null) pickPref.set(ChapterPick(shown).save())
-                        ask = true
+                        ask = shown
                     }, small = true)
                 }
             }
         })
         if (menu) add(ChapterLine("sources") {
             FlowRow(
+                Modifier.padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Pill(automatic, {
                     pickPref.delete()
-                    ask = false
+                    ask = null
                     menu = false
                 }, primary = pick == null, small = true)
                 orderedChapterSources(order).forEach { source ->
                     Pill(source.name, {
                         if (pick?.source != source.name) pickPref.set(ChapterPick(source.name).save())
-                        ask = false
+                        ask = null
                         menu = false
                     }, primary = pick?.source == source.name, small = true)
                 }
@@ -151,8 +151,9 @@ internal fun chapterLines(
                 current.series.forEach { series ->
                     add(ChapterLine("series:${series.url}") {
                         Pill(series.title, {
+                            prefs.chapterMangas(entry.mediaId).delete()
                             pickPref.set(ChapterPick(current.source, series.url, series.title).save())
-                            ask = false
+                            ask = null
                         }, modifier = Modifier.fillMaxWidth())
                     })
                 }

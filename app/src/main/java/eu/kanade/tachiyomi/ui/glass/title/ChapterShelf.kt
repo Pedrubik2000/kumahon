@@ -5,6 +5,7 @@ import eu.kanade.domain.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SChapter
@@ -20,11 +21,14 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
@@ -161,71 +165,101 @@ internal suspend fun switchChapterSource(manga: Manga, chapter: Chapter, name: S
     }
 }
 
-internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: Boolean): Flow<ChapterShelf> = flow {
+internal fun chapterShelf(entry: AniListLibraryEntry, pick: ChapterPick?, ask: String?): Flow<ChapterShelf> = flow {
     emit(ChapterShelf.Loading)
     val manager = Injekt.get<SourceManager>()
     manager.isInitialized.first { it }
     val ordered = orderedChapterSources(Injekt.get<UiPreferences>().chapterSourceOrder().get())
-    val picked = ordered.firstOrNull { it.name == pick?.source }
+    val picked = ordered.firstOrNull { it.name == (ask ?: pick?.source) }
     val titles = listOfNotNull(entry.native, entry.romaji, entry.english).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    val found = if (picked != null && pick!!.url.isNotEmpty() && !ask) {
-        val series = SManga.create().apply {
-            url = pick.url
-            title = pick.title
-        }
-        val list = sourceChapters(picked, series)
-        if (list.isEmpty()) Lookup.Nothing else Lookup.Hit(picked, series, list)
-    } else {
-        lookUp(
-            if (picked == null) ordered else listOf(picked),
-            titles,
-            ask,
-            ::sourceSearch,
-            ::sourceChapters,
-        )
-    }
-    when (found) {
-        Lookup.Nothing -> emit(ChapterShelf.Empty)
-        Lookup.Down -> emit(ChapterShelf.Failed)
-        is Lookup.Ask -> emit(ChapterShelf.Choices(found.source.name, found.series))
-        is Lookup.Hit -> {
-            val source = found.source
-            val manga = adopt(entry.mediaId, titles, found)
-            val mapping = try {
-                Injekt.get<VolumeCovers>().chapterVolumes(entry)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyMap()
+    val found = try {
+        if (ask == null && picked != null && pick!!.url.isNotEmpty()) {
+            val series = SManga.create().apply {
+                url = pick.url
+                title = pick.title
             }
-            val downloads = Injekt.get<DownloadManager>()
-            emitAll(
-                combine(
-                    Injekt.get<ChapterRepository>().getChapterByMangaIdAsFlow(manga.id),
-                    downloads.queueState,
-                    Injekt.get<DownloadCache>().changes,
-                ) { list, queue, _ ->
-                    val saving = queue.map { it.chapter.id }.toSet()
-                    val kept = list.associate { chapter ->
-                        chapter.id to when {
-                            chapter.id in saving -> Kept.SAVING
-                            downloads.isChapterDownloaded(
-                                chapter.name, chapter.scanlator, chapter.url, manga.title, manga.source,
-                            ) -> Kept.YES
-                            else -> Kept.NO
-                        }
-                    }
-                    ChapterShelf.Ready(source.name, manga, chapterGroups(list, mapping), kept)
-                },
+            val list = sourceChapters(picked, series)
+            if (list.isEmpty()) Lookup.Nothing else Lookup.Hit(picked, series, list)
+        } else {
+            lookUp(
+                if (picked == null) ordered else listOf(picked),
+                titles,
+                ask != null,
+                ::sourceSearch,
+                ::sourceChapters,
             )
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Lookup.Down
     }
+    val prefs = Injekt.get<UiPreferences>()
+    val (source, manga) = when (found) {
+        is Lookup.Ask -> return@flow emit(ChapterShelf.Choices(found.source.name, found.series))
+        is Lookup.Hit -> found.source to adopt(entry.mediaId, titles, found)
+        Lookup.Nothing, Lookup.Down -> {
+            val saved = if (ask != null) null else savedCopy(entry.mediaId, if (picked == null) ordered else listOf(picked))
+            saved ?: return@flow emit(if (found == Lookup.Down) ChapterShelf.Failed else ChapterShelf.Empty)
+        }
+    }
+    val volumesPref = prefs.chapterVolumes(entry.mediaId)
+    val mapping = try {
+        Injekt.get<VolumeCovers>().chapterVolumes(entry).also { volumesPref.set(saveVolumes(it)) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        readVolumes(volumesPref.get())
+    }
+    val downloads = Injekt.get<DownloadManager>()
+    emitAll(
+        combine(
+            Injekt.get<ChapterRepository>().getChapterByMangaIdAsFlow(manga.id),
+            downloads.queueState,
+            Injekt.get<DownloadCache>().changes,
+            downloads.statusFlow().map { }.onStart { emit(Unit) },
+        ) { list, queue, _, _ ->
+            val saving = queue.filter { it.status == Download.State.QUEUE || it.status == Download.State.DOWNLOADING }
+                .map { it.chapter.id }.toSet()
+            val kept = list.associate { chapter ->
+                chapter.id to when {
+                    chapter.id in saving -> Kept.SAVING
+                    downloads.isChapterDownloaded(
+                        chapter.name, chapter.scanlator, chapter.url, manga.title, manga.source,
+                    ) -> Kept.YES
+                    else -> Kept.NO
+                }
+            }
+            ChapterShelf.Ready(source.name, manga, chapterGroups(list, mapping), kept)
+        },
+    )
 }.flowOn(Dispatchers.IO)
+
+internal fun saveVolumes(mapping: Map<Double, Int>) = mapping.entries.joinToString(";") { "${it.key}=${it.value}" }
+
+internal fun readVolumes(saved: String): Map<Double, Int> = saved.split(';').mapNotNull {
+    val number = it.substringBefore('=').toDoubleOrNull() ?: return@mapNotNull null
+    val volume = it.substringAfter('=', "").toIntOrNull() ?: return@mapNotNull null
+    number to volume
+}.toMap()
+
+private suspend fun savedCopy(mediaId: Long, sources: List<HttpSource>): Pair<HttpSource, Manga>? {
+    val repository = Injekt.get<ChapterRepository>()
+    val mangas = Injekt.get<UiPreferences>().chapterMangas(mediaId).get()
+        .mapNotNull { id -> id.toLongOrNull()?.let { Injekt.get<GetManga>().await(it) } }
+    return sources.firstNotNullOfOrNull { source ->
+        mangas.firstOrNull { it.source == source.id && repository.getChapterByMangaId(it.id).isNotEmpty() }
+            ?.let { source to it }
+    }
+}
 
 internal fun keepChapter(manga: Manga, chapter: Chapter, state: Kept) {
     val downloads = Injekt.get<DownloadManager>()
     when (state) {
-        Kept.NO -> downloads.downloadChapters(manga, listOf(chapter))
+        Kept.NO -> {
+            downloads.getQueuedDownloadOrNull(chapter.id)?.let { downloads.cancelQueuedDownloads(listOf(it)) }
+            downloads.downloadChapters(manga, listOf(chapter))
+        }
         Kept.SAVING -> downloads.getQueuedDownloadOrNull(chapter.id)?.let { downloads.cancelQueuedDownloads(listOf(it)) }
         Kept.YES -> Injekt.get<SourceManager>().get(manga.source)?.let {
             downloads.deleteChapters(listOf(chapter), manga, it, ignoreCategoryExclusion = true)
