@@ -132,7 +132,7 @@ class VolumeOutbox(file: File, private val send: suspend (Long, Int) -> Unit) {
 
 class PaceLink(val pace: PcPace, val mediaId: Long, val volume: Int?)
 
-class PcPace(dir: File, private val client: AniListClient, private val token: () -> String?, private val mediaOf: (String) -> Long?, private val scope: CoroutineScope, private val sent: (Long, Int) -> Unit = { _, _ -> }) {
+class PcPace(dir: File, private val client: AniListClient, private val token: () -> String?, private val mediaOf: (String) -> Long?, private val scope: CoroutineScope, private val sent: (Long, Int) -> Unit = { _, _ -> }, val reading: chimahon.anilist.ReadingStore = chimahon.anilist.ReadingStore(File(dir, "read1.json"))) {
     val progress = mutableStateMapOf<Long, Int>()
 
     private val remote = object : PaceRemote {
@@ -149,12 +149,12 @@ class PcPace(dir: File, private val client: AniListClient, private val token: ()
         } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
     }
 
-    val engine = PaceEngine(scope, PaceFile(File(dir, "pace.json")), remote)
+    val engine = PaceEngine(scope, PaceFile(File(dir, "pace.json")), remote, reading)
 
     val outbox = VolumeOutbox(File(dir, "volumes-pending.json")) { id, v -> VolumeProgress.send(client, id, v); sent(id, v) }
 
     fun link(series: String, volume: String): PaceLink? {
-        val id = mediaOf(series)?.takeIf { token() != null } ?: return null
+        val id = mediaOf(series) ?: return null
         return PaceLink(this, id, volumeOf(series, volume).toInt().takeIf { it >= 1 })
     }
 

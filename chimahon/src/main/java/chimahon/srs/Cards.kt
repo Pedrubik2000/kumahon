@@ -43,7 +43,7 @@ object Cards {
             },
             answered = {
                 received(app).take(it, peer?.deviceName().orEmpty())
-                runCatching { settingsIn?.invoke(it) }.onFailure { e -> Log.w("kumahon", "settings in: $e") }
+                settingsIn?.invoke(it)
                 sessionsIn?.let { take -> runCatching { take(ReadingSessions.others(it, peer?.deviceName().orEmpty())) }.onFailure { e -> Log.w("kumahon", "sessions in: $e") } }
             }).also {
             it.places = {

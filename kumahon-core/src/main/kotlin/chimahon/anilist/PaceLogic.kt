@@ -68,8 +68,11 @@ data class PaceState(
     val notes: List<PaceNote> = emptyList(),
     val complete: Boolean = false,
     val guessDay: Int = 0,
+    @kotlinx.serialization.Transient val pauses: List<ReadingPause> = emptyList(),
 ) {
-    fun locked(now: Long) = on && lockUntil > now
+    val expiry get() = maxOf(lockUntil, pauses.maxOfOrNull { it.until } ?: 0L)
+    fun locked(now: Long) = (on && lockUntil > now) || pauses.any { it.until > now }
+    fun undoable(now: Long) = pauses.filter { it.until > now && it.undoable(now) }
 
     fun previouslyDue(now: Long) = on && lockUntil in 1..now && notes.isNotEmpty()
 }
@@ -137,7 +140,7 @@ object PaceLogic {
     fun short(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("'Locked until' d MMM", Locale.ENGLISH))
 
     fun blocked(s: PaceState, now: Long, chapterId: Long, volume: Int?, order: Int, mangaId: Long, page: Int): Boolean {
-        if (!s.locked(now)) return false
+        if (!s.on || s.lockUntil <= now) return false
         val known = volume != null && s.markVolume > 0
         if (chapterId == s.markChapter || (known && volume == s.markVolume)) return page > s.markPage
         if (order >= 0 && s.markOrder >= 0 && mangaId == s.markManga) return order > s.markOrder
@@ -145,10 +148,12 @@ object PaceLogic {
     }
 
     fun nextTick(states: Collection<PaceState>, now: Long): Long? =
-        states.filter { it.on }.flatMap { s ->
+        states.flatMap { s ->
             listOfNotNull(
-                s.lockUntil.takeIf { it > now },
-                s.plusOneAt.takeIf { it > 0 && now < it + UNDO_MS }?.let { it + ((now - it) / 60_000 + 1) * 60_000 },
+                s.lockUntil.takeIf { s.on && it > now },
+                s.pauses.map { it.until }.filter { it > now }.minOrNull(),
+                s.pauses.map { it.created + UNDO_MS + 1 }.filter { it > now }.minOrNull(),
+                s.plusOneAt.takeIf { s.on && it > 0 && now < it + UNDO_MS }?.let { it + ((now - it) / 60_000 + 1) * 60_000 },
             )
         }.minOrNull()
 

@@ -30,6 +30,9 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
         it.deleteRecursively()
     }
 
+    var ambiguous = false
+        private set
+
     init {
         reader.wrongPassword?.let { wrongPassword ->
             if (wrongPassword) {
@@ -39,10 +42,12 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
         if (readerPreferences.archiveReaderMode().get() == ReaderPreferences.ArchiveReaderMode.CACHE_TO_DISK) {
             tmpDir.mkdirs()
             reader.useEntries { entries ->
+                val seen = hashSetOf<String>()
                 entries
                     .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
                     .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
                     .forEach { entry ->
+                        if (!seen.add(entry.name.substringAfterLast("/").lowercase())) ambiguous = true
                         File(tmpDir, entry.name.substringAfterLast("/"))
                             .also { it.createNewFile() }
                             .outputStream()
@@ -65,11 +70,13 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
             return DirectoryPageLoader(UniFile.fromFile(tmpDir)!!).getPages()
         }
         // SY <--
+        val seen = hashSetOf<String>()
         entries
             .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
             .sortedWith { f1, f2 -> PageNames.compare(f1.name, f2.name) }
             .mapIndexed { i, entry ->
                 // SY -->
+                if (!seen.add(entry.name)) ambiguous = true
                 val imageBytesDeferred: Deferred<ByteArray>? =
                     when (readerPreferences.archiveReaderMode().get()) {
                         ReaderPreferences.ArchiveReaderMode.LOAD_INTO_MEMORY -> {

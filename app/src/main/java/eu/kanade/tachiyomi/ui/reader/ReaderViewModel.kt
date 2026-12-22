@@ -563,6 +563,8 @@ class ReaderViewModel @JvmOverloads constructor(
                     // SY <--
                     val paceKey = eu.kanade.tachiyomi.data.pace.Pace.keyOf(mangaId)
                     val paceChapters = getChaptersByMangaId.await(mangaId, applyFilter = false).sortedWith(getChapterSort(manga, sortDescending = false))
+                    isChapterSource = uiPreferences.chapterTitle(mangaId).get().isNotBlank()
+                    volumeMap = eu.kanade.tachiyomi.ui.glass.title.readVolumes(uiPreferences.chapterVolumes(paceKey).get())
                     paceOrder = paceChapters.mapIndexed { i, c -> c.id to i }.toMap()
                     paceVolumes = paceChapters.mapNotNull { c -> eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(c)?.let { it to c.id } }.distinctBy { it.first }.toMap()
                     mutableState.update {
@@ -695,6 +697,10 @@ class ReaderViewModel @JvmOverloads constructor(
         if (page != null) chapter.requestedPage = page
 
         val chapterPos = chapterList.indexOf(chapter)
+        withUIContext {
+            pendingProof = chapter.pages?.getOrNull(chapter.requestedPage)?.takeIf { paceBlocks(it) }
+            mutableState.update { it.copy(paceStop = pendingProof != null) }
+        }
         val newChapters = if (chapterPos >= 0) {
             ViewerChapters(chapter, chapterList.getOrNull(chapterPos - 1), chapterList.getOrNull(chapterPos + 1))
         } else {
@@ -857,16 +863,107 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun paceOrderOf(chapterId: Long): Int = paceOrder[chapterId] ?: -1
 
+    var isChapterSource = false
+        private set
+    private var volumeMap = emptyMap<Double, Int>()
+    private val proofs = java.util.WeakHashMap<ReaderPage, MutableMap<Int, String?>>()
+    private val anchors = java.util.WeakHashMap<ReaderPage, String>()
+    private var pendingProof: ReaderPage? = null
+    private val answered = mutableSetOf<Long>()
+    private val newReads = mutableSetOf<Long>()
+    private val pace get() = eu.kanade.tachiyomi.data.pace.Pace
+
+    private fun verify(chapter: ReaderChapter, n: Int): String? {
+        val first = chapter.pages?.firstOrNull() ?: return null
+        val cache = proofs.getOrPut(first) { mutableMapOf() }
+        if (!cache.containsKey(n)) {
+            cache[n] = null
+            viewModelScope.launch {
+                val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
+                if (hash != null && chapter.pages?.firstOrNull() === first) {
+                    cache[n] = hash
+                    val current = state.value
+                    current.viewerChapters?.let { current.viewer?.setChapters(it) }
+                    val target = pendingProof
+                    if (target != null && target.chapter === current.currentChapter && !paceBlocks(target)) {
+                        pendingProof = null
+                        mutableState.update { it.copy(paceStop = false) }
+                        current.viewer?.moveToPage(target)
+                    }
+                }
+            }
+        }
+        return cache[n]
+    }
+
+    fun pauseVolume(id: Long, volume: Int, n: Int) {
+        val key = state.value.paceKey ?: return
+        val c = pace.of(key).cadence ?: return
+        val chapters = state.value.viewerChapters ?: return
+        val chapter = listOfNotNull(chapters.currChapter, chapters.prevChapter, chapters.nextChapter).firstOrNull { it.chapter.id == id } ?: return
+        if (isChapterSource || n !in 1..(chapter.pages?.size ?: 0) || volume <= 0) return
+        val at = System.currentTimeMillis()
+        val first = chapter.pages?.firstOrNull() ?: return
+        viewModelScope.launch {
+            val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
+            if (chapter.pages?.firstOrNull() !== first) return@launch
+            if (hash != null) proofs.getOrPut(first) { mutableMapOf() }[n] = hash
+            val pause = pace.reading.pause(key, chimahon.anilist.Boundary(volume, n, hash), c, at = at)
+            if (hash == null) anchors[first] = pause.id
+        }
+    }
+
+    fun askAfter(chapter: ReaderChapter): Boolean {
+        if (!isChapterSource) return false
+        val id = state.value.paceKey ?: return false
+        val s = pace.of(id)
+        if (!s.on || s.cadence?.ready != true || s.locked(System.currentTimeMillis())) return false
+        val ch = chapter.chapter.toDomainChapter() ?: return false
+        val entry = Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().get(id)
+        val final = entry?.mediaStatus == "FINISHED" && entry.chapters?.toDouble() == ch.chapterNumber
+        return !final && !ch.extra(volumeMap) && ch.id !in answered && (!ch.read || ch.id in newReads)
+    }
+
+    fun endChoice(pause: Boolean, next: Boolean) {
+        val current = state.value
+        val id = current.paceKey ?: return
+        val ch = current.currentChapter?.chapter?.toDomainChapter() ?: return
+        answered.add(ch.id)
+        mutableState.update { it.copy(prompt = false) }
+        if (pause) {
+            val cadence = pace.of(id).cadence ?: return
+            pace.reading.pause(id, ch.boundary(volumeMap, current.manga?.source ?: 0L), cadence)
+        } else if (next) {
+            viewModelScope.launch { loadNextChapter() }
+        }
+    }
+
     fun paceBlocks(page: ReaderPage): Boolean {
         val key = state.value.paceKey ?: return false
         val chapter = page.chapter.chapter
         val volume = chapter.toDomainChapter()?.let { eu.kanade.tachiyomi.ui.glass.title.GlassTitleState.volumeNumber(it) }
         val id = chapter.id ?: -1L
+        val now = System.currentTimeMillis()
+        for (pause in pace.reading.title(key).active(now)) {
+            val b = pause.limit
+            val allowed = if (isChapterSource) {
+                val ch = chapter.toDomainChapter() ?: return true
+                val number = Math.round(ch.chapterNumber * 1000) / 1000.0
+                b.allowsChapter(number.toString(), volumeMap[number], ch.extra(volumeMap))
+            } else {
+                val hash = if (volume == b.volume && b.prefix != null) verify(page.chapter, b.page) else null
+                b.allowsVolume(volume, page.number, hash, anchors[page.chapter.pages?.firstOrNull()] == pause.id)
+            }
+            if (!allowed) return true
+        }
         return chimahon.anilist.PaceLogic.blocked(eu.kanade.tachiyomi.data.pace.Pace.of(key), System.currentTimeMillis(), id, volume, paceOrderOf(id), state.value.manga?.id ?: 0L, page.number)
     }
 
     fun paceTarget(): Pair<Long, Int?>? {
         val s = eu.kanade.tachiyomi.data.pace.Pace.of(state.value.paceKey ?: return null)
+        val bound = s.pauses.filter { it.until > System.currentTimeMillis() && it.limit.page > 0 }
+            .minWithOrNull(compareBy({ it.limit.volume }, { it.limit.page }))?.limit
+        if (bound != null && !isChapterSource) return paceVolumes[bound.volume]?.let { it to (bound.page - 1) }
         val byVolume = paceVolumes[s.markVolume]
         val exact = when {
             s.markChapter in paceOrder -> s.markChapter
@@ -881,7 +978,11 @@ class ReaderViewModel @JvmOverloads constructor(
         return before to null
     }
 
-    fun paceStop() = mutableState.update { it.copy(paceStop = true) }
+    fun paceStop() {
+        val chapter = state.value.currentChapter
+        if (chapter != null && askAfter(chapter)) mutableState.update { it.copy(prompt = true) }
+        else mutableState.update { it.copy(paceStop = true) }
+    }
 
     fun onPageSelected(page: ReaderPage, currentPageText: String /* SY --> */, hasExtraPage: Boolean /* SY <-- */) {
         // InsertPage doesn't change page progress
@@ -899,6 +1000,15 @@ class ReaderViewModel @JvmOverloads constructor(
         if (paceStop) return
 
         val selectedChapter = page.chapter
+        if (isChapterSource && !incognitoMode) {
+            if (!selectedChapter.chapter.read) selectedChapter.chapter.id?.let { newReads.add(it) }
+            val key = state.value.paceKey
+            val n = selectedChapter.chapter.chapter_number.toString().removeSuffix(".0")
+            val label = "Ch. $n · p. ${page.number}"
+            if (key != null && pace.reading.title(key).position != label) {
+                pace.reading.position(key, label)
+            }
+        }
         val pages = selectedChapter.pages ?: return
 
         // Save last page read and mark as read if needed
@@ -1108,7 +1218,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         // SY <--
 
-        updateTrackChapterRead(readerChapter)
+        if ((state.value.paceKey ?: 0L) <= 0L) updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead().get()
@@ -1160,6 +1270,11 @@ class ReaderViewModel @JvmOverloads constructor(
      * Called from the activity to load and set the next chapter as active.
      */
     suspend fun loadNextChapter() {
+        val current = state.value.currentChapter
+        if (current != null && askAfter(current) && (state.value.currentPage >= (current.pages?.size ?: Int.MAX_VALUE) || current.chapter.read)) {
+            paceStop()
+            return
+        }
         val nextChapter = state.value.viewerChapters?.nextChapter ?: return
         loadAdjacent(nextChapter)
     }
@@ -2235,6 +2350,7 @@ class ReaderViewModel @JvmOverloads constructor(
         /** the chapter of the page [currentPageText] is about (set with it, so a bookmark never lands in the neighbouring volume) */
         val currentPageChapterId: Long = -1L,
         val paceKey: Long? = null,
+        val prompt: Boolean = false,
         val paceStop: Boolean = false,
         val meta: RaisedSearchMetadata? = null,
         val mergedManga: Map<Long, Manga>? = null,

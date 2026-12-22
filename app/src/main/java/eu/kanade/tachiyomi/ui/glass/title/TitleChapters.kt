@@ -174,6 +174,35 @@ internal fun chapterLines(
             }
             is ChapterShelf.Ready -> {
                 val open = openGroup(current.volumes)
+                val regular = current.volumes.filterKeys { it != EXTRAS }.values.flatten().filter { it.number > 0 }
+                val done = regular.filter { it.read }.maxByOrNull { it.number }
+                val partial = regular.filter { !it.read && it.lastPageRead > 0 }.maxByOrNull { it.number }
+                val expected = (done?.number?.toInt() ?: entry.progress) + 1
+                if (expected > 1 && regular.none { it.number == expected.toDouble() } && regular.any { it.number > expected }) {
+                    add(ChapterLine("gap") {
+                        Text("Chapter $expected is missing. Choose another source or tap a later chapter to skip.",
+                            Modifier.clickable { menu = true }.padding(vertical = 12.dp), color = Glass.ice)
+                    })
+                }
+                add(ChapterLine("pause") {
+                    val pace = eu.kanade.tachiyomi.data.pace.Pace
+                    val states by pace.all.collectAsState()
+                    val now by pace.now.collectAsState()
+                    val s = states[entry.mediaId]
+                    val c = s?.cadence
+                    if (s != null && s.on && !s.locked(now) && c?.ready == true) {
+                        if (partial != null && partial.number > (done?.number ?: 0.0)) {
+                            Text("Finish ${partial.numberText()} to pause.", color = Glass.secondary)
+                        } else if (done != null && !(entry.mediaStatus == "FINISHED" && entry.chapters?.toDouble() == done.number)) {
+                            val at = java.time.ZonedDateTime.now()
+                            val day = chimahon.anilist.PaceLogic.day(at, chimahon.anilist.PaceLogic.unlockAt(at, c))
+                            Text("Pause after ${done.numberText()} until $day", Modifier.clickable {
+                                val volume = readVolumes(prefs.chapterVolumes(entry.mediaId).get())[done.number] ?: 0
+                                pace.reading.pause(entry.mediaId, chimahon.anilist.Boundary(volume, chapter = done.numberText(), source = current.manga.source.toString()), c)
+                            }.padding(vertical = 12.dp), color = Glass.ice)
+                        }
+                    }
+                })
                 for ((volume, chapters) in current.volumes) {
                     val expanded = toggled[volume] ?: (volume == open)
                     add(ChapterLine("volume:$volume") {
@@ -213,7 +242,13 @@ internal fun chapterLines(
                                     { keepChapter(current.manga, chapter, kept) },
                                     { scope.launch { markChapter(entry.mediaId, chapter, !chapter.read) } },
                                 ) {
-                                    context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
+                                    val active = eu.kanade.tachiyomi.data.pace.Pace.reading.title(entry.mediaId).active(System.currentTimeMillis())
+                                    val mapped = volume.takeIf { it > 0 }
+                                    if (active.all { it.limit.allowsChapter(chapter.numberText(), mapped, volume == EXTRAS) }) {
+                                        context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
+                                    } else {
+                                        android.widget.Toast.makeText(context, "This chapter is past the pause or its position is unknown.", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             })
                         }

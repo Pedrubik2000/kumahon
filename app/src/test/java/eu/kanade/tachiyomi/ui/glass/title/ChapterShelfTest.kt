@@ -25,6 +25,19 @@ class ChapterShelfTest {
     }
 
     @Test
+    fun `chapter mode respects gaps and keeps partial chapters`() {
+        val ch = Chapter.create().copy(id = 1, chapterNumber = 221.0)
+        val later = ch.copy(id = 2, chapterNumber = 222.0)
+        val partial = ch.copy(lastPageRead = 4)
+        continueChapter(listOf(ch), null, 0) shouldBe null
+        continueChapter(listOf(ch, later), null, 220) shouldBe ch
+        continueChapter(listOf(later), null, 220) shouldBe null
+        continueChapter(listOf(partial, later), null, 220) shouldBe partial
+        continueChapter(listOf(ch.copy(read = true), later), null, 0) shouldBe later
+        continueChapter(listOf(ch.copy(read = true), later.copy(chapterNumber = 223.0)), null, 0) shouldBe null
+    }
+
+    @Test
     fun `only the verified series gets story labels and both scans retain their own progress`() {
         fun story(n: Double) = extraStory(132029, "Manga Rw", "/manga/ダンダダン/1424", n)
         val copies = listOf(26.5, 30.5, 41.5, 61.5).mapIndexed { index, n ->

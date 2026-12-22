@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopSettings(private val dir: File, device: () -> String, now: () -> Long = System::currentTimeMillis) {
+    val reading = chimahon.anilist.ReadingStore(File(dir, "read1.json"), now).also { it.changed = { changed() } }
     private val file = File(dir, "settings.json")
     private val sync = KumahonSettings.sync(KumahonSettings.DESKTOP, File(dir, "settings-sync.json"), device, now)
 
@@ -40,13 +41,14 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
 
     @Volatile var changed: () -> Unit = {}
 
-    @Synchronized fun part(): JSONObject = sync.outgoing(checkNotNull(values()) { "settings.json is unreadable" })
+    @Synchronized fun part(): JSONObject = reading.outgoing(sync.outgoing(checkNotNull(values()) { "settings.json is unreadable" }))
 
-    @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, sync.outgoing(it)) } }
+    @Synchronized fun put(req: JSONObject) { values()?.let { req.put(SettingsSync.PART, reading.outgoing(sync.outgoing(it))) } }
 
     fun take(answer: JSONObject): Set<String> = takePart(answer.optJSONObject(SettingsSync.PART))
 
     @Synchronized fun takePart(part: JSONObject?): Set<String> {
+        reading.incoming(part)
         takeHome(part)
         val have = values() ?: return emptySet()
         return sync.incoming(part, have) { changes ->

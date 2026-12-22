@@ -1,5 +1,7 @@
 package kumahon.desktop
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,11 +82,23 @@ private fun PaceField(value: String, onChange: (String) -> Unit, placeholder: St
     }
 
 @Composable
-fun PaceBar(link: PaceLink, ui: PaceUi, lastPage: Int) {
+fun PauseUndo(pace: PcPace, id: Long) {
+    val all by pace.engine.all.collectAsState()
+    val now by pace.engine.now.collectAsState()
+    all[id]?.undoable(now)?.forEach { p ->
+        Text("Undo pause " + (p.limit.chapter?.let { "after Ch. $it" } ?: "at p. ${p.limit.page}"),
+            Modifier.clickable { pace.reading.undo(id, p) }.padding(8.dp), color = Look.accent)
+    }
+}
+
+@Composable
+fun PaceBar(link: PaceLink, ui: PaceUi, pages: Pages, lastPage: Int) {
     val s = link.state()
     val now by link.pace.engine.now.collectAsState()
     val sending by link.pace.engine.sending.collectAsState()
     val loaded by produceState(link.pace.engine.loaded.isCompleted) { link.pace.engine.loaded.await(); value = true }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    PauseUndo(link.pace, link.mediaId)
     val off = !loaded || s.locked(now) || link.mediaId in sending
     Row(Modifier.height(48.dp).clickable { ui.picker = true }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Ch ${link.chapter(s)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -94,12 +108,13 @@ fun PaceBar(link: PaceLink, ui: PaceUi, lastPage: Int) {
         Modifier.padding(start = 4.dp).height(40.dp).alpha(if (off) 0.4f else 1f).background(Look.soft)
             .clickable(enabled = !off) {
                 val id = link.mediaId
-                val v = link.volume
-                if (link.pace.engine.press(id, id, id, (v ?: -1).toLong(), v ?: 0, v ?: -1, lastPage) { it?.let { m -> ui.message = m } } && link.pace.engine.of(id).locked(System.currentTimeMillis())) ui.noting = true
+                if (s.on && s.cadence?.ready == true && link.volume != null) {
+                    scope.launch(kotlinx.coroutines.Dispatchers.IO) { link.pause(pages, lastPage) }
+                } else link.pace.engine.step(id, id, 1) { it?.let { m -> ui.message = m } }
             }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text("+1", fontWeight = FontWeight.Bold) }
+    ) { Text(if (s.on && link.volume != null) "Pause" else "+1", fontWeight = FontWeight.Bold) }
 }
 
 @Composable

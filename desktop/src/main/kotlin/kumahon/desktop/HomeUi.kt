@@ -53,7 +53,7 @@ fun HomeScreen(lib: LibraryModel, covers: CoverCache?, pace: PcPace?, goSettings
     val now by produceState(System.currentTimeMillis(), own, shared) {
         while (true) {
             value = System.currentTimeMillis()
-            val next = (own.values.filter { it.on }.map { it.lockUntil } + SharedHome.locks(shared, value).values).filter { it > value }.minOrNull() ?: break
+            val next = (own.values.map { it.expiry } + SharedHome.locks(shared, value).values).filter { it > value }.minOrNull() ?: break
             delay((next - value + 100).coerceAtMost(60_000))
         }
     }
@@ -63,7 +63,7 @@ fun HomeScreen(lib: LibraryModel, covers: CoverCache?, pace: PcPace?, goSettings
     val hero = Titles.hero(titles, held, planned, totals)
     ProvideTextStyle(Look.base) {
         Column(Modifier.fillMaxSize().background(Look.page).verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            if (hero != null) Hero(hero, covers, openTitle, read)
+            if (hero != null) Hero(hero, covers, openTitle, read, pace?.reading?.titles?.collectAsState()?.value?.get(hero.entry?.mediaId))
             if (lib.token == null) {
                 Column(Modifier.fillMaxWidth().background(Look.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Log in to AniList to see your lists", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -82,17 +82,18 @@ fun HomeScreen(lib: LibraryModel, covers: CoverCache?, pace: PcPace?, goSettings
 }
 
 @Composable
-private fun Hero(t: PcTitle, covers: CoverCache?, openTitle: (PcTitle) -> Unit, read: (Series, File) -> Unit) {
-    val next = t.next()
+private fun Hero(t: PcTitle, covers: CoverCache?, openTitle: (PcTitle) -> Unit, read: (Series, File) -> Unit, reading: chimahon.anilist.ReadingTitle?) {
+    val chapters = reading?.chapters == true
+    val next = t.next().takeUnless { chapters }
     Row(Modifier.fillMaxWidth().background(Look.raised).padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Cover(covers, t.entry?.cover, Modifier.size(150.dp, 215.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Caps(if (t.place != null && t.unreadHere) "Continue reading" else if (t.entry?.status in Shelf.PLANNING.statuses) "Plan to read" else "Reading")
             Text(t.name, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(heroLine(t, next), color = Look.quiet)
+            Text(if (chapters) reading?.position ?: "Chapters on Android" else heroLine(t, next), color = Look.quiet)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (next?.file != null && t.series != null) Btn("Resume", primary = true) { read(t.series, next.file) }
-                Btn("Volumes", primary = next?.file == null) { openTitle(t) }
+                Btn(if (chapters) "Chapters" else "Volumes", primary = next?.file == null) { openTitle(t) }
             }
         }
     }

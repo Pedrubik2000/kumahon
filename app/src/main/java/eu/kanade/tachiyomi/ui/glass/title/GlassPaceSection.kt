@@ -46,16 +46,16 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
+internal fun GlassPaceSection(entry: AniListLibraryEntry) {
     val key = entry.mediaId
     val all by Pace.all.collectAsStateWithLifecycle()
     val s = all[key] ?: PaceState()
     var change by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf(false) }
-    LaunchedEffect(key, complete) {
+    LaunchedEffect(key) {
         Pace.loaded.await()
         Pace.detect(key, entry)
-        if (complete) Pace.completeIf(key, true)
+        Pace.refreshNow()
     }
     val c = s.cadence
     val locked = s.locked(rememberPaceNow())
@@ -76,11 +76,14 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry, complete: Boolean) {
             val usable = c?.ready == true && !locked
             GlassToggle(s.on, { if (usable) Pace.toggle(key, it) }, Modifier.alpha(if (usable) 1f else 0.4f))
         }
+        s.undoable(rememberPaceNow()).forEach { pause ->
+            Text("Undo pause " + (pause.limit.chapter?.let { "after Ch. $it" } ?: "at p. ${pause.limit.page}"),
+                Modifier.clickable { Pace.reading.undo(key, pause) }.padding(vertical = 8.dp), color = Glass.ice)
+        }
         val status = when {
-            s.complete -> "Complete: pace off"
             c != null && !c.ready -> "Set next release"
-            locked -> "Paused until ${PaceLogic.until(paceAt(s.lockUntil))}"
-            s.on -> "Open · next chapter after you press +1"
+            locked -> "Paused until ${PaceLogic.until(paceAt(s.expiry))}"
+            s.on -> "Pause in the reader"
             else -> null
         }
         if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

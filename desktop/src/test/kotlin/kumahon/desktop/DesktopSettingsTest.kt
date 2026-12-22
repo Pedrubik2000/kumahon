@@ -17,6 +17,33 @@ class DesktopSettingsTest {
 
     private fun answer(vararg e: Pair<String, JSONObject>) = JSONObject().put("settings", JSONObject().also { o -> e.forEach { o.put(it.first, it.second) } })
 
+    @Test fun readingSurvivesBothSyncPaths() {
+        val a = DesktopSettings(File(dir, "one"), { "a" }) { 100 }
+        val b = DesktopSettings(File(dir, "two"), { "b" }) { 200 }
+        a.reading.mode(7, true)
+        a.reading.position(7, "Ch. 221 · p. 4")
+        val full = JSONObject()
+        a.put(full)
+        b.take(full)
+        assertEquals(true, b.reading.title(7).chapters)
+        assertEquals("Ch. 221 · p. 4", b.reading.title(7).position)
+        b.reading.mode(7, false)
+        a.takePart(b.part())
+        a.take(full)
+        assertEquals(false, DesktopSettings(File(dir, "one"), { "a" }).reading.title(7).chapters)
+        assertEquals(200L, a.part().getJSONObject("kumahon.read1.7.mode").getLong("t"))
+    }
+
+    @Test fun pageOrderAndDamage() {
+        val names = listOf("a", "b", "c")
+        fun pages(damage: String? = null) = Pages(names, { names[it].toByteArray() }, damage)
+        assertEquals("17dbe7e10452e11c0b561e0af017e5de6506539776bf24c2c75fd07d4beba62e", pages().proof(2))
+        assertNull(pages("cut short: 3 pages").proof(2))
+        assertNull(pages("damaged page 2").proof(2))
+        assertEquals(pages().proof(2), pages("damaged page 3").proof(2))
+        assertNull(Pages(names + "a", { byteArrayOf(1) }).proof(2))
+    }
+
     @Test fun theTwoSharedKeysArriveAndAreReadBack(): Unit {
         val s = DesktopSettings(dir, { "pc" })
         assertEquals(setOf("rd_token", "anilist_token"), s.take(answer("shared.rd_token" to entry("rd", 5), "shared.anilist_token" to entry("al", 5))))

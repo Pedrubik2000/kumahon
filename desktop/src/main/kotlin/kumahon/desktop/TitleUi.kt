@@ -55,6 +55,10 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
     val onSources = t.entry?.let { e -> fetch?.sources?.of(e.mediaId) }.orEmpty()
         .filter { it.state == Coverage.State.FOUND }.maxOfOrNull { it.volumes.keys.maxOrNull() ?: 0 } ?: 0
     val cells = t.cells(onSources)
+    val reading = pace?.reading?.titles?.collectAsState()?.value?.get(t.entry?.mediaId)
+    val chapters = reading?.chapters == true
+    val now = pace?.engine?.now?.collectAsState()?.value ?: System.currentTimeMillis()
+    val paused = reading?.active(now)?.isNotEmpty() == true
     var cadence by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     var picked by remember(t.key) { mutableStateOf(emptySet<Int>()) }
@@ -72,7 +76,14 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(t.name, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(pretty(t.entry?.format), pretty(t.entry?.mediaStatus), t.total?.let { plural(it, "volume") }).joinToString(" · "), color = Look.quiet)
-                        if (next?.file != null && t.series != null) {
+                        if (pace != null && t.entry != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Btn("Volumes", primary = !chapters) { pace.reading.mode(t.entry.mediaId, false) }
+                                Btn("Chapters", primary = chapters) { pace.reading.mode(t.entry.mediaId, true) }
+                            }
+                            if (chapters) Text(reading.position ?: "Open Chapters on Android")
+                        }
+                        if (!paused && !chapters && next?.file != null && t.series != null) {
                             val p = t.place?.takeIf { it.volume == next.number.toDouble() }
                             Row(Modifier.padding(top = 8.dp)) {
                                 Btn(if (p != null) "Resume · Vol. ${next.number} · p. ${p.page + 1}" else "Read Vol. ${next.number}", primary = true) { read(t.series, next.file) }
@@ -82,10 +93,14 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                         if (e == null) {
                             Text("This folder isn't linked to an AniList title yet.", color = Look.quiet)
                             if (t.series != null) Row { Btn("Link to AniList") { linking = true } }
-                        } else if (lib.token != null) AniListPanel(t, e, lib, pace) { cadence = true }
+                        } else if (lib.token != null) {
+                            AniListPanel(t, e, lib, pace) { cadence = true }
+                        } else if (pace != null) {
+                            PaceSection(e, pace) { cadence = true }
+                        }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!chapters) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(plural(cells.size, "volume"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${t.here} on this PC", color = Look.quiet)
                     Legend()
@@ -176,6 +191,7 @@ internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Uni
     val usable = c?.ready == true && !locked
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Caps("Pace")
+        PauseUndo(pace, e.mediaId)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", fontWeight = FontWeight.Bold)
@@ -188,10 +204,9 @@ internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Uni
             Toggle(s.on, Modifier.alpha(if (usable) 1f else 0.4f)) { if (usable) pace.engine.toggle(e.mediaId, it) }
         }
         val status = when {
-            s.complete -> "Complete: pace off"
             c != null && !c.ready -> "Set next release"
-            locked -> "Paused until ${PaceLogic.until(java.time.Instant.ofEpochMilli(s.lockUntil).atZone(java.time.ZoneId.systemDefault()))}"
-            s.on -> "Open · next chapter after you press +1"
+            locked -> "Paused until ${PaceLogic.until(java.time.Instant.ofEpochMilli(s.expiry).atZone(java.time.ZoneId.systemDefault()))}"
+            s.on -> "Pause in the reader"
             else -> null
         }
         status?.let { Text(it) }

@@ -161,10 +161,20 @@ private fun decode(bytes: ByteArray): ImageBitmap? =
 @Composable
 fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, onFullscreen: () -> Unit, initialPage: Int = 0, ocr: PageOcr? = null, lookup: LookupHost? = null, hd: HdMode? = null, cards: KumapieCards? = null, pace: PaceLink? = null, colours: KumapieCards? = null, prefs: ReaderPrefs? = null, initialView: Int = 1, sharpen: PcSharpen? = null, onView: (List<Int>) -> Unit = {}, onPage: (Int) -> Unit = {}) {
     var page by remember { mutableStateOf(initialPage) }
-    LaunchedEffect(page) { onPage(page) }
+    val limit = readingLimit(pace, pages)
     var view by remember { mutableStateOf(initialView) }
-    val count = pages.count
-    val list = rememberLazyListState(initialPage)
+    if (limit <= 0 || page >= limit) {
+        Column {
+            Text(if (limit < 0) "Checking pages…" else "Paused here")
+            if (limit > 0) Btn("Back to page $limit") { page = limit - 1 }
+            if (pace != null) PauseUndo(pace.pace, pace.mediaId)
+            Btn("Back", onClick = onBack)
+        }
+        return
+    }
+    LaunchedEffect(page) { onPage(page) }
+    val count = minOf(limit, pages.count)
+    val list = rememberLazyListState(page)
     val scope = rememberCoroutineScope()
     val sizes = remember { mutableStateMapOf<Int, Size>() }
     var boxSize by remember { mutableStateOf(Size.Zero) }
@@ -196,20 +206,13 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     val viewIds = if (view == SCROLL) listOf(page) else listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
     LaunchedEffect(viewIds, paused) { onView(if (paused) emptyList() else viewIds) }
     LaunchedEffect(pace) { pace?.let { it.pace.open(it.mediaId) } }
-    var sent by remember { mutableStateOf(false) }
-    LaunchedEffect(page, view, paused) {
-        if (pace != null && !paused && !sent && finished(page, view, count)) {
-            sent = true
-            pace.volume?.let { pace.pace.finish(pace.mediaId, it) }
-        }
-    }
     DisposableEffect(hd) { onDispose { hd?.hide() } }
     LaunchedEffect(page, view) {
         lookup?.close()
         hd?.hide()
         ocr?.fill((page until minOf(count, page + view + 2)).toList())
     }
-    val shown by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view, ready) {
+    val decoded by produceState<List<Pair<Int, ImageBitmap?>>>(emptyList(), page, view, ready, count) {
         val ids = if (view == SCROLL) emptyList() else listOfNotNull(page, (page + 1).takeIf { view == 2 && page > 0 && it < count })
         value = withContext(Dispatchers.IO) { ids.map { it to runCatching { decode(pageBytes(it)) }.getOrNull() } }
     }
@@ -234,6 +237,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
     val focus = remember { FocusRequester() }
     val wheel = remember { WheelGate() }
     LaunchedEffect(paceUi.typing) { if (!paceUi.typing) focus.requestFocus() }
+    val shown = decoded.filter { it.first < count }
     val shownRtl = shown.reversed()
     val rects = pageRects(boxSize, shownRtl.map { (_, b) -> b?.let { Size(it.width.toFloat(), it.height.toFloat()) } })
     val placed: List<Pair<Int, Rect?>> = if (view == SCROLL) {
@@ -395,7 +399,7 @@ fun ReaderView(pages: Pages, title: String, volume: String, onBack: () -> Unit, 
                     PaceSheets(pace, paceUi, title)
                 }
             }
-            BottomBar(page, count, prefs?.let { marks }, { goTo(spreadStart(it - 1, view)) }, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
+            BottomBar(page, count, prefs?.let { marks }, { goTo(spreadStart(it - 1, view)) }, lookup != null, ocr?.failed?.value?.let { "OCR failed, retrying on page turn" }, pace?.let { { PaceBar(it, paceUi, pages, (if (view == 2 && page > 0) minOf(page + 1, count - 1) else page) + 1) } })
         }
     }
 }

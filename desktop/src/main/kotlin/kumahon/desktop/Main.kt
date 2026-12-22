@@ -40,7 +40,12 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     val readerPrefs = ReaderPrefs(File(dir, "reader.json"))
     val readingLog = ReadingLog(File(dir, "reading-sessions.json"))
     val settings: DesktopSettings = DesktopSettings(dir, { sync.deviceName() })
-    private val peerPrefs = FilePeerPrefs(File(dir, "peer.properties"))
+    private val peerPrefs = FilePeerPrefs(File(dir, "peer.properties")).also {
+        if (!File(dir, "read1.json").isFile) {
+            it.put(PeerSync.SINCE, null)
+            it.put(kumahub.settings.QuickSettings.SINCE, null)
+        }
+    }
     val sync: PeerSync = PeerSync(peerPrefs, { syncStore }, model, log = { System.err.println(it) },
         body = { settings.put(it); kumahub.stats.ReadingSessions.addTo(it, sync.deviceName(), readingLog.own(sync.deviceName())) },
         answered = { places.take(it); settings.take(it); readingLog.take(kumahub.stats.ReadingSessions.others(it, sync.deviceName()), sync.deviceName()) })
@@ -64,7 +69,7 @@ class Backend(private val dir: File, private val model: String, val dict: Dictio
     }
     private val anilist = AniListClient(OkHttpClient(), { settings.anilistToken }, "kumahon-desktop")
     private val filler = LinkFiller(File(dir, "links.json"), SeriesLinker(anilist::searchTitles))
-    val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) })
+    val pace = PcPace(dir, anilist, { settings.anilistToken }, places::mediaId, CoroutineScope(SupervisorJob() + Dispatchers.IO), { id, v -> lib.raised(id, v) }, settings.reading)
     val lib = LibraryModel(dir, libraryDir(dir), anilist, settings, places, CoroutineScope(SupervisorJob() + Dispatchers.IO), { t -> AniListClient(OkHttpClient(), { t }, "kumahon-desktop").getCurrentUser().third })
     init {
         readingLog.mediaOf = { lib.links[it] }

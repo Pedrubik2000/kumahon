@@ -189,6 +189,10 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         val nearbyHas = nearbyView?.volumes.orEmpty().filterKeys { it in missing }
         val nearbyFor = { sourceId: Long, v: Int -> nearbyHas[v]?.takeIf { model.nearbyFirst(sourceId) } }
         // only volumes 1..AniList's total can be resumed (cells and counts keep every file)
+        val pace = eu.kanade.tachiyomi.data.pace.Pace
+        val limits by pace.all.collectAsStateWithLifecycle()
+        val now by pace.now.collectAsStateWithLifecycle()
+        val paused = limits[mediaId]?.locked(now) == true
         val primary = GlassTitleState.primary(
             GlassTitleState.inRange(volumes, entry?.volumes ?: 0),
             entry?.progressVolumes ?: 0,
@@ -196,6 +200,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             active.keys,
             markedUnread.mapNotNullTo(mutableSetOf()) { it.toLongOrNull() },
         )
+        val continueAction = if (paused && primary is Primary.Resume) Primary.None else primary
         val current = when (primary) {
             is Primary.Resume -> primary.volume.number
             is Primary.Fetch -> primary.volume
@@ -410,15 +415,19 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
 
         val paceBlock: @Composable () -> Unit = {
             val e = entry
-            if (local != null && e != null) {
-                val last = e.volumes ?: 0
-                val haveLast = last > 0 && (last in here || coverage.values.any { it.state == Coverage.State.FOUND && last in it.volumes.keys })
-                GlassPaceSection(e, complete = e.mediaStatus == "FINISHED" && haveLast)
+            if (e != null) {
+                GlassPaceSection(e)
             }
         }
 
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-        val chapterResume by androidx.compose.runtime.produceState<ChapterResume?>(null, mediaId, local?.manga?.id) {
+        val readingStore = eu.kanade.tachiyomi.data.pace.Pace.reading
+        val choices by readingStore.titles.collectAsStateWithLifecycle()
+        val showChapters = choices[mediaId]?.chapters == true
+        androidx.compose.runtime.LaunchedEffect(mediaId, local?.manga?.id) { seedMode(mediaId, local?.manga?.id) }
+        val chapterResume by androidx.compose.runtime.produceState<ChapterResume?>(null, mediaId, local?.manga?.id, showChapters) {
+            value = null
+            if (!showChapters) return@produceState
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 chapterResumeChanges(mediaId, local?.manga?.id).collect { value = it }
             }
@@ -430,7 +439,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             }
         }
         val heroButtons: @Composable () -> Unit = {
-            chapterResume?.let { resume ->
+            if (showChapters) chapterResume?.takeUnless { paused }?.let { resume ->
                 Pill(
                     stringResource(MR.strings.glass_chapters_resume, resume.number, resume.page),
                     onClick = { openChapter(resume) },
@@ -439,7 +448,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                     icon = "play",
                     centered = true,
                 )
-            } ?: Box(localAlpha) { when (primary) {
+            } else Box(localAlpha) { when (val primary = continueAction) {
                 is Primary.Resume -> Pill(
                     stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
                     onClick = { openVolume(primary.volume) },
@@ -490,8 +499,6 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val phone = !isTabletUi()
-        val chapterTab = remember(mediaId) { Injekt.get<eu.kanade.domain.ui.UiPreferences>().chapterTab(mediaId) }
-        val showChapters by chapterTab.collectAsState()
         val canBrowse = !entry?.native.isNullOrBlank() && !selecting
         val chapterRows = if (canBrowse && showChapters) chapterLines(entry!!, covers, localCovers) else null
         val sourcePart: @Composable () -> Unit = {
@@ -572,7 +579,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 if (phone) paceBlock()
                 if (canBrowse) {
                     Spacer(Modifier.height(12.dp))
-                    ChapterTabs(showChapters) { chapterTab.set(it) }
+                    ChapterTabs(showChapters) { readingStore.mode(mediaId, it) }
                 }
             }
         }
@@ -656,7 +663,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
             if (phone) GlassPhoneTitle(
                 entry = entry,
                 fallbackTitle = local?.manga?.title,
-                primary = primary,
+                primary = continueAction,
                 current = current,
                 count = count,
                 cells = cells,
@@ -686,7 +693,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 onToggle = toggle,
                 bar = aniListBlock,
                 chapterRows = chapterRows,
-                chapterResume = chapterResume,
+                chapterResume = chapterResume.takeIf { showChapters && !paused },
                 onChapter = openChapter,
                 links = { links?.let { linksRows(it, true) } },
             ) else BoxWithConstraints(

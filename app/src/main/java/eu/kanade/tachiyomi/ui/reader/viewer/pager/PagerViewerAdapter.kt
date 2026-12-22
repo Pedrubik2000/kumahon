@@ -80,7 +80,7 @@ class PagerViewerAdapter(
         val nextHasMissingChapters = calculateChapterGap(chapters.nextChapter, chapters.currChapter) > 0
 
         // Add previous chapter pages and transition
-        chapters.prevChapter?.pages?.let(newItems::addAll)
+        chapters.prevChapter?.pages?.filterNot { viewer.activity.viewModel.paceBlocks(it) }?.let(newItems::addAll)
 
         // Skip transition page if the chapter is loaded & current page is not a transition page
         if (prevHasMissingChapters || forceTransition || chapters.prevChapter?.state !is ReaderChapter.State.Loaded) {
@@ -126,7 +126,14 @@ class PagerViewerAdapter(
 
         val stop = paceNext?.takeIf { it.from == chapters.currChapter }
             ?: ChapterTransition.Next(chapters.currChapter, null).also { paceNext = it }
-        val cut = chimahon.anilist.PaceLogic.cut(newItems, { it is ReaderPage && viewer.activity.viewModel.paceBlocks(it) }, stop)
+        val prompt = viewer.activity.viewModel.askAfter(chapters.currChapter)
+        if (prompt && newItems.none { it is ChapterTransition.Next || it is ReaderPage && it.chapter == chapters.nextChapter }) {
+            newItems.add(stop)
+        }
+        val cut = chimahon.anilist.PaceLogic.cut(newItems, {
+            (it is ReaderPage && viewer.activity.viewModel.paceBlocks(it)) ||
+                (prompt && (it is ChapterTransition.Next || it is ReaderPage && it.chapter == chapters.nextChapter))
+        }, stop)
         paceCut = cut != null
         if (cut != null) {
             newItems.clear()

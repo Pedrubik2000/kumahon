@@ -59,7 +59,8 @@ class GlassTitlesModel(
             trackRepository.getTracksAsFlow().onEach { step("tracks read") },
             getLibraryManga.subscribe().onEach { step("library read") },
             flow { eu.kanade.tachiyomi.data.pace.Pace.loaded.await(); emitAll(eu.kanade.tachiyomi.data.sync.HomeShare.held) },
-        ) { entries, tracks, library, held -> step("AniList list + tracks + library read"); load(entries, tracks, library, held).also { step("titles built"); firstLoad = false } },
+            eu.kanade.tachiyomi.data.pace.Pace.reading.titles,
+        ) { entries, tracks, library, held, _ -> step("AniList list + tracks + library read"); load(entries, tracks, library, held).also { step("titles built"); firstLoad = false } },
         // the background filler learns a count every ~2 s: recompute the grid at most once a second
         flow { emitAll(volumeCounts.counts) }.conflate().transform { emit(it); delay(1_000) },
         // what the cached source coverage has, read once per Home load (files: off the main thread, as the flow is)
@@ -132,13 +133,15 @@ class GlassTitlesModel(
         val elsewhere = chimahon.srs.Cards.received(Injekt.get<android.app.Application>())
         val chapterRead = eu.kanade.tachiyomi.ui.glass.title.chaptersLastRead()
         val chapterOpen = eu.kanade.tachiyomi.ui.glass.title.chaptersOpen()
+        val reading = eu.kanade.tachiyomi.data.pace.Pace.reading
         val list = GlassTitles.build(entries, linked).map { t ->
             val at = elsewhere.readAt(kumahub.srs.SyncProtocol.itemKey(t.mediaId, t.name))?.takeIf { it > 0 }
             val streamed = chapterRead[t.mediaId]?.takeIf { it > (t.lastRead ?: 0L) }
+            if (t.mediaId in chapterRead && reading.title(t.mediaId).chapters == null) reading.mode(t.mediaId, streamed != null, seed = true)
             (if (at == null) t else t.copy(readElsewhere = at)).let { if (streamed == null) it else it.copy(lastRead = streamed) }
                 .let {
-                    if (t.mediaId in chapterOpen) {
-                        it.copy(chaptersOpen = true, chapter = eu.kanade.tachiyomi.ui.glass.title.chapterResume(t.mediaId, t.localMangaId))
+                    if (reading.title(t.mediaId).chapters == true) {
+                        it.copy(chaptersOpen = t.mediaId in chapterOpen, chapter = eu.kanade.tachiyomi.ui.glass.title.chapterResume(t.mediaId, t.localMangaId))
                     } else {
                         it
                     }
@@ -148,7 +151,7 @@ class GlassTitlesModel(
         val next = mutableMapOf<Long, NextVolume>()
         val markedUnread = Injekt.get<tachiyomi.core.common.preference.PreferenceStore>()
             .getStringSet("glass_marked_unread", emptySet()).get().mapNotNullTo(mutableSetOf()) { it.toLongOrNull() }
-        val candidates = GlassTitles.heroCandidates(list, held) { t ->
+        val candidates = GlassTitles.heroCandidates(list.filter { reading.title(it.mediaId).chapters != true }, held) { t ->
             t.localMangaId?.let { local[it] }?.let { it.readCount < it.totalChapters } == true
         }
         // five at a time side by side (a query + a folder listing each, ~40 ms): 200 ms one after another at start

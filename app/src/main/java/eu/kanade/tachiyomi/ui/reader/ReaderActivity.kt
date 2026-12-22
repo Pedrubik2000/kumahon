@@ -533,13 +533,9 @@ class ReaderActivity : BaseActivity() {
             val paceCtx = rememberPaceCtx(state)
             val paceAll by Pace.all.collectAsState()
             val paceNow = rememberPaceNow()
-            val paceLocked = state.paceKey?.let { paceAll[it]?.locked(paceNow) } == true
-            var paceWas by remember { mutableStateOf(paceLocked) }
-            LaunchedEffect(paceLocked) {
-                if (paceLocked != paceWas) {
-                    paceWas = paceLocked
-                    state.viewerChapters?.let { state.viewer?.setChapters(it) }
-                }
+            val active = state.paceKey?.let { paceAll[it] }
+            LaunchedEffect(active, paceNow) {
+                state.viewerChapters?.let { state.viewer?.setChapters(it) }
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -567,6 +563,26 @@ class ReaderActivity : BaseActivity() {
                 ContentOverlay(state = state)
 
                 paceCtx?.let { PaceBlock(it, paceUi) }
+                if (state.prompt) {
+                    val current = state.currentChapter?.chapter?.chapter_number ?: 0f
+                    val next = state.viewerChapters?.nextChapter?.chapter?.chapter_number
+                    val gap = next != null && next > kotlin.math.floor(current.toDouble()) + 1
+                    val label = current.toString().removeSuffix(".0")
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { viewModel.endChoice(false, false); finish() },
+                        title = { Text("Finished Ch. $label") },
+                        text = { Text(if (gap) "Chapter ${current.toInt() + 1} is missing. Choose another source on the title page." else "Pause until the next scheduled release?") },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { viewModel.endChoice(true, false); finish() }) { Text("Pause") }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = {
+                                viewModel.endChoice(false, next != null && !gap)
+                                if (next == null || gap) finish()
+                            }) { Text(if (next == null) "Done" else if (gap) "Choose source" else "Read next") }
+                        },
+                    )
+                }
 
                 val barCtx = paceCtx?.takeIf { glassUi && it.mediaId != null }
                 val paceTools = barCtx?.takeIf { rememberPaceTools(it) }
@@ -1680,7 +1696,7 @@ class ReaderActivity : BaseActivity() {
         val library = remember { Injekt.get<AniListLibrary>() }
         val linked by androidx.compose.runtime.produceState<Long?>(null, manga.id) { value = library.mediaId(manga.id) }
         val entries by library.entries.collectAsState()
-        val mediaId = linked?.takeIf { id -> entries.any { it.mediaId == id } }
+        val mediaId = linked?.takeIf { id -> entries.any { it.mediaId == id } } ?: key.takeIf { it > 0L }
         LaunchedEffect(mediaId) { mediaId?.let { Pace.flush(key, it) } }
         val current = state.currentChapter?.chapter
         val chapterId = state.currentPageChapterId.takeIf { it >= 0 } ?: current?.id ?: return null
@@ -1702,9 +1718,12 @@ class ReaderActivity : BaseActivity() {
             page = pages.minOrNull() ?: 0,
             lastPage = pages.maxOrNull() ?: 0,
             stopped = stopped,
+            pause = if (viewModel.isChapterSource || volume == null) null else {
+                { viewModel.pauseVolume(chapterId, volume, pages.maxOrNull() ?: 0) }
+            },
             order = viewModel.paceOrderOf(chapterId),
             backToMark = {
-                val (target, page) = viewModel.paceTarget() ?: return@PaceCtx
+                val (target, page) = viewModel.paceTarget() ?: run { finish(); return@PaceCtx }
                 if (target == current?.id) {
                     moveToPageIndex(page ?: ((state.currentChapter?.pages?.lastIndex) ?: 0))
                 } else {

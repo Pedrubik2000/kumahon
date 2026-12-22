@@ -354,6 +354,15 @@ internal fun resumeAt(chapters: List<Chapter>, lastId: Long): Chapter? {
     return chapters.filter { it.chapterNumber > last.chapterNumber }.minByOrNull { it.chapterNumber }
 }
 
+internal fun continueChapter(all: List<Chapter>, latest: Chapter?, progress: Int): Chapter? {
+    if (latest != null && !latest.read) return latest
+    val partial = all.filter { !it.read && it.lastPageRead > 0 }.maxByOrNull { it.number }
+    val done = all.filter { it.read }.maxOfOrNull { it.number }
+    if (partial != null && partial.number > (done ?: 0.0)) return partial
+    if (done == null) return all.firstOrNull { progress > 0 && it.number == progress + 1.0 }
+    return all.filter { it.number > done && it.number <= kotlin.math.floor(done) + 1 }.minByOrNull { it.number }
+}
+
 internal fun resumeCopy(open: Chapter, copies: List<Chapter>): Chapter =
     copies.firstOrNull { open.chapterNumber >= 0 && it.number == open.number && it.lastPageRead == open.lastPageRead && it.read == open.read } ?: open
 
@@ -368,18 +377,28 @@ internal fun chapterResumeChanges(mediaId: Long, localMangaId: Long?): Flow<Chap
     ) { _, _, _, _, _ -> chapterResume(mediaId, localMangaId) }
 }
 
+internal suspend fun seedMode(id: Long, local: Long?) = withIOContext {
+    val store = eu.kanade.tachiyomi.data.pace.Pace.reading
+    if (store.title(id).chapters == null) {
+        val history = Injekt.get<HistoryRepository>()
+        suspend fun latest(manga: Long) = history.getHistoryByMangaId(manga).maxOfOrNull { it.readAt?.time ?: 0 } ?: 0
+        val volumes = local?.let { latest(it) } ?: 0
+        val chapters = Injekt.get<UiPreferences>().chapterMangas(id).get().mapNotNull { it.toLongOrNull() }.maxOfOrNull { latest(it) } ?: 0
+        store.mode(id, chapters > volumes, seed = true)
+    }
+}
+
 internal suspend fun chapterResume(mediaId: Long, localMangaId: Long?): ChapterResume? = withIOContext {
     val history = Injekt.get<HistoryRepository>()
     suspend fun newest(mangaId: Long) = history.getHistoryByMangaId(mangaId).filter { (it.readAt?.time ?: 0) > 0 }.maxByOrNull { it.readAt!! }
-    val last = Injekt.get<UiPreferences>().chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
-        .mapNotNull { id -> newest(id)?.let { id to it } }
-        .maxByOrNull { it.second.readAt!! } ?: return@withIOContext null
-    val local = localMangaId?.let { newest(it) }
-    if (local != null && local.readAt!! >= last.second.readAt!!) return@withIOContext null
-    val repository = Injekt.get<ChapterRepository>()
-    val open = resumeAt(repository.getChapterByMangaId(last.first), last.second.chapterId)
-        ?: return@withIOContext null
     val prefs = Injekt.get<UiPreferences>()
+    val ids = prefs.chapterMangas(mediaId).get().mapNotNull { it.toLongOrNull() }
+    val last = ids.mapNotNull { id -> newest(id)?.let { id to it } }.maxByOrNull { it.second.readAt!! }
+    val repository = Injekt.get<ChapterRepository>()
+    val all = ids.flatMap { repository.getChapterByMangaId(it) }
+    val latest = last?.let { pair -> all.firstOrNull { it.id == pair.second.chapterId } }
+    val progress = Injekt.get<eu.kanade.tachiyomi.data.anilist.AniListLibrary>().get(mediaId)?.progress ?: 0
+    val open = continueChapter(all, latest, progress) ?: return@withIOContext null
     val pick = ChapterPick.read(prefs.chapterPick(mediaId).get())
     val source = pick?.let { p -> chapterSources.firstOrNull { it.chapterName == p.source } }
     val preferred = if (source == null) null else prefs.chapterMangas(mediaId).get()

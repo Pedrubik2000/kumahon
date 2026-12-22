@@ -64,6 +64,14 @@ object AppSettings {
         val profiles by lazy { Injekt.get<DictionaryPreferences>().profileStore }
         val al by lazy { Injekt.get<TrackerManager>().aniList }
         val settings = sync(app)
+        if (!File(app.filesDir, "kumasync/read1.json").isFile) {
+            val prefs = chimahon.srs.AndroidPeerPrefs(app)
+            prefs.put(kumahub.srs.PeerSync.SINCE, null)
+            prefs.put(kumahub.settings.QuickSettings.SINCE, null)
+            File(app.filesDir, "kumasync/hub_parts.json").delete()
+        }
+        val reading = eu.kanade.tachiyomi.data.pace.Pace.reading
+        reading.changed = { SyncTrigger.quick(app, "reading choice") }
         HomeShare.me = { Cards.peer(app).deviceName() }
         HomeShare.state(File(app.filesDir, "kumasync/settings.json"))
         fun values(): Map<String, Any?> = ankiOut(profiles, settings::recorded) + mapOf(
@@ -74,8 +82,8 @@ object AppSettings {
         ) + HomeShare.values()
         val seen = AtomicReference<String>()
         val state = File(app.filesDir, "kumasync/settings.json")
-        fun out() = settings.outgoing(values()).also { HomeShare.load(state); seen.set(values().toString()) }
-        fun take(part: JSONObject?) = settings.incoming(part, values()) { changes ->
+        fun out() = reading.outgoing(settings.outgoing(values())).also { HomeShare.load(state); seen.set(values().toString()) }
+        fun take(part: JSONObject?) = settings.incoming(part.also { reading.incoming(it) }, values()) { changes ->
             val failed = mutableSetOf<String>()
             for ((k, v) in changes) {
                 runCatching {

@@ -55,7 +55,7 @@ object HomeShare {
     private fun mine(before: SharedHome.Part): SharedHome.Part {
         if (!Pace.loaded.isCompleted) return before
         val now = System.currentTimeMillis()
-        val locks = Pace.all.value.filter { (key, state) -> key > 0 && state.locked(now) }.mapValues { it.value.lockUntil }
+        val locks = Pace.all.value.filter { (key, state) -> key > 0 && state.on && state.lockUntil > now }.mapValues { it.value.lockUntil }
         val max = runCatching { Injekt.get<SourceCoverage>().freshMaxVolumes() }.getOrDefault(emptyMap())
         val t = titles ?: Titles(before.done, before.unread, before.total)
         return SharedHome.Part(locks, max, t.done, t.unread, t.total, ChapterSync.mine ?: before.chapters)

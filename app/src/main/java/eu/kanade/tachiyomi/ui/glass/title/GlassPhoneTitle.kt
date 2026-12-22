@@ -151,7 +151,7 @@ internal fun GlassPhoneTitle(
                                 primary = true,
                                 icon = "play",
                             )
-                        } else when (primary) {
+                        } else if (chapterRows == null) when (primary) {
                             is Primary.Resume -> Pill(
                                 stringResource(MR.strings.glass_title_resume, primary.volume.number, primary.volume.lastPageRead + 1),
                                 onClick = { onOpen(primary.volume) },

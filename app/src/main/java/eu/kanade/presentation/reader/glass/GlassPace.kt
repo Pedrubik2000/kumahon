@@ -87,6 +87,7 @@ class PaceCtx(
     val lastPage: Int,
     val order: Int,
     val stopped: Boolean,
+    val pause: (() -> Unit)?,
     val backToMark: () -> Unit,
     val toast: (String) -> Unit,
 )
@@ -177,19 +178,24 @@ private fun paceWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 60
 
 @Composable
 private fun PaceStop(ctx: PaceCtx, pad: Dp = 12.dp) {
-    val media = ctx.mediaId ?: return
     val s = ctx.state()
+    val time = rememberPaceNow()
+    if (s.undoable(time).isNotEmpty()) {
+        for (p in s.undoable(time)) BarButton("Undo", Modifier.clickable { Pace.reading.undo(ctx.key, p) }, pad = pad)
+        return
+    }
+    val pause = ctx.pause ?: return
     val cadence = s.cadence?.takeIf { s.on && it.ready } ?: return
     val now = rememberPaceNow()
     val zoned = paceAt(now)
     when {
         !s.locked(now) -> BarButton(
-            "Stop until ${PaceLogic.day(zoned, PaceLogic.unlockAt(zoned, cadence))}",
-            Modifier.clickable { Pace.stop(ctx.key, ctx.mangaId, media, ctx.chapterId, ctx.volume ?: 0, ctx.order, ctx.lastPage) },
+            "Pause until ${PaceLogic.day(zoned, PaceLogic.unlockAt(zoned, cadence))}",
+            Modifier.clickable { pause() },
             pad = pad,
         )
         PaceLogic.undoMinutes(s.plusOneAt, now) != null -> BarButton("Undo", Modifier.clickable { Pace.unstop(ctx.key) }, pad = pad)
-        else -> BarButton("Until ${PaceLogic.day(zoned, paceAt(s.lockUntil))}", enabled = false, pad = pad)
+        else -> BarButton("Until ${PaceLogic.day(zoned, paceAt(s.expiry))}", enabled = false, pad = pad)
     }
 }
 
@@ -230,7 +236,8 @@ fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val c = s.cadence
     Box(Modifier.fillMaxSize().background(Glass.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", color = Glass.ink, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            s.undoable(now).forEach { p -> BarButton("Undo", Modifier.clickable { Pace.reading.undo(ctx.key, p) }, pad = 12.dp) }
+            Text("Paused until ${PaceLogic.until(paceAt(s.expiry))}", color = Glass.ink, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(
                 listOfNotNull("Magazine pace", s.magazine, c?.let { "new chapter ${it.phrase}" }).joinToString(" · "),
                 color = Glass.secondary,
@@ -239,7 +246,7 @@ fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Pill("Back to page ${s.markPage}", ctx.backToMark, small = true)
+                Pill(if (s.pauses.any { it.until > now }) "Back" else "Back to page ${s.markPage}", ctx.backToMark, small = true)
                 Pill("Notes", { ui.notes = true }, icon = "notePencil", small = true)
             }
         }

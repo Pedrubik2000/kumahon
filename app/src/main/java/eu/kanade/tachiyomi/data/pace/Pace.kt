@@ -50,6 +50,8 @@ object Pace {
 
     private val library get() = Injekt.get<AniListLibrary>()
 
+    val reading = chimahon.anilist.ReadingStore(java.io.File(Injekt.get<Application>().filesDir, "kumasync/read1.json"))
+
     private val engine = PaceEngine(
         scope,
         object : PaceStorage {
@@ -69,6 +71,7 @@ object Pace {
 
             override suspend fun set(mediaId: Long, chapter: Int) = library.setChapter(mediaId, chapter)
         },
+        reading,
     )
 
     val loaded get() = engine.loaded
@@ -83,7 +86,8 @@ object Pace {
 
     suspend fun keyOf(mangaId: Long): Long {
         loaded.await()
-        return library.mediaId(mangaId) ?: -mangaId
+        val prefs = Injekt.get<eu.kanade.domain.ui.UiPreferences>()
+        return prefs.chapterTitle(mangaId).get().lineSequence().first().toLongOrNull() ?: library.mediaId(mangaId) ?: -mangaId
     }
 
     fun of(key: Long): PaceState = engine.of(key)

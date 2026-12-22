@@ -26,7 +26,7 @@ interface PaceRemote {
     suspend fun set(mediaId: Long, chapter: Int): Boolean
 }
 
-class PaceEngine(private val scope: CoroutineScope, private val storage: PaceStorage, private val remote: PaceRemote) {
+class PaceEngine(private val scope: CoroutineScope, private val storage: PaceStorage, private val remote: PaceRemote, val reading: ReadingStore? = null) {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -76,9 +76,31 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
                     state.update { read + it }
                     early.forEach { (k, change) -> commit(k, change) }
                     early.clear()
+                    reading?.let { store ->
+                        for ((key, s) in read) {
+                            s.cadence?.let { store.cadence(key, it, seed = true) }
+                            if (s.on) store.enabled(key, true, seed = true)
+                        }
+                        applyReading(store.titles.value)
+                    }
                     loaded.complete(Unit)
                 }
             }
+        }
+    }
+
+    private fun applyReading(titles: Map<Long, ReadingTitle>) {
+        state.value = state.value + titles.mapValues { (id, title) ->
+            val old = of(id)
+            old.copy(on = title.enabled ?: old.on, cadence = title.cadence ?: old.cadence, pauses = title.pauses, complete = false)
+        }
+        if (titles.values.any { it.pauses.isNotEmpty() }) refreshNow()
+    }
+
+    init {
+        if (reading != null) scope.launch {
+            loaded.await()
+            reading.titles.collectLatest { synchronized(lock) { applyReading(reading.titles.value) } }
         }
     }
 
@@ -243,12 +265,23 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
 
     fun previouslySeen(key: Long) = update(key) { it.copy(lockUntil = 0) }
 
-    fun toggle(key: Long, on: Boolean) =
+    fun toggle(key: Long, on: Boolean) {
+        if (reading != null) {
+            val c = of(key).cadence
+            if (on && c?.ready != true) return
+            if (c != null) reading.cadence(key, c, seed = true)
+            reading.enabled(key, on)
+            return
+        }
         update(key) { if (it.locked(System.currentTimeMillis())) it else it.copy(on = on && it.cadence?.ready == true, complete = false, lockUntil = 0, plusOneAt = 0) }
 
-    fun setCadence(key: Long, c: Cadence) = update(key) { it.copy(cadence = c) }
+    }
+
+    fun setCadence(key: Long, c: Cadence) {
+        if (reading != null) reading.cadence(key, c) else update(key) { it.copy(cadence = c) }
+    }
 
     fun completeIf(key: Long, finished: Boolean) {
-        if (finished && of(key).on) update(key) { it.copy(on = false, complete = true, lockUntil = 0, plusOneAt = 0) }
+        if (reading == null && finished && of(key).on) update(key) { it.copy(on = false, complete = true, lockUntil = 0, plusOneAt = 0) }
     }
 }

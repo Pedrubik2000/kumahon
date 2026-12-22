@@ -327,7 +327,7 @@ internal fun ReadCaption(t: GlassTitle) {
     if (s != null && s.locked(rememberPaceNow())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             GlassIcon("lock", size = 14.dp, tint = Glass.ice)
-            Text(PaceLogic.short(paceAt(s.lockUntil)), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(PaceLogic.short(paceAt(s.expiry)), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         return
     }
