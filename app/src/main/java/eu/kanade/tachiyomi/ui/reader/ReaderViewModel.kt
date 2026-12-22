@@ -898,19 +898,25 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun pauseVolume(id: Long, volume: Int, n: Int) {
         val key = state.value.paceKey ?: return
-        val c = pace.of(key).cadence ?: return
+        val at = System.currentTimeMillis()
+        val c = pace.of(key).volumePauseCadence(at, state.value.pausing) ?: return
+        if (pace.reading.title(key).active(at).isNotEmpty()) return
         val chapters = state.value.viewerChapters ?: return
         val chapter = listOfNotNull(chapters.currChapter, chapters.prevChapter, chapters.nextChapter).firstOrNull { it.chapter.id == id } ?: return
         if (isChapterSource || n !in 1..(chapter.pages?.size ?: 0) || volume <= 0) return
-        val at = System.currentTimeMillis()
         val first = chapter.pages?.firstOrNull() ?: return
+        mutableState.update { it.copy(pausing = true) }
         viewModelScope.launch {
-            val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
-            if (chapter.pages?.firstOrNull() !== first) return@launch
-            if (hash != null) proofs.getOrPut(first) { mutableMapOf() }[n] = hash
-            val anchor = if (hash == null) kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n, local = true) } else null
-            if (anchor != null) proofs.getOrPut(first) { mutableMapOf() }[-n] = anchor
-            pace.reading.pause(key, chimahon.anilist.Boundary(volume, n, hash), c, at = at, anchor = anchor)
+            try {
+                val hash = kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n) }
+                if (chapter.pages?.firstOrNull() !== first) return@launch
+                if (hash != null) proofs.getOrPut(first) { mutableMapOf() }[n] = hash
+                val anchor = if (hash == null) kotlinx.coroutines.withContext(Dispatchers.IO) { chapter.proof(n, local = true) } else null
+                if (anchor != null) proofs.getOrPut(first) { mutableMapOf() }[-n] = anchor
+                pace.reading.pause(key, chimahon.anilist.Boundary(volume, n, hash), c, at = at, anchor = anchor)
+            } finally {
+                mutableState.update { it.copy(pausing = false) }
+            }
         }
     }
 
@@ -2383,6 +2389,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val paceKey: Long? = null,
         val prompt: Boolean = false,
         val paceStop: Boolean = false,
+        val pausing: Boolean = false,
         val meta: RaisedSearchMetadata? = null,
         val mergedManga: Map<Long, Manga>? = null,
         val ehUtilsVisible: Boolean = false,

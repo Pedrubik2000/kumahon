@@ -73,6 +73,8 @@ data class PaceState(
     val expiry get() = maxOf(lockUntil, pauses.maxOfOrNull { it.until } ?: 0L)
     fun locked(now: Long) = (on && lockUntil > now) || pauses.any { it.until > now }
     fun undoable(now: Long) = pauses.filter { it.until > now && it.undoable(now) }
+    fun readerUndo(now: Long) = undoable(now).maxByOrNull { it.created }
+    fun volumePauseCadence(now: Long, pending: Boolean) = cadence?.takeIf { on && it.ready && !pending && !locked(now) }
 
     fun previouslyDue(now: Long) = on && lockUntil in 1..now && notes.isNotEmpty()
 }

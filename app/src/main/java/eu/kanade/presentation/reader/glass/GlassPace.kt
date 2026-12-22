@@ -88,6 +88,7 @@ class PaceCtx(
     val order: Int,
     val stopped: Boolean,
     val pause: (() -> Unit)?,
+    val pausing: Boolean,
     val backToMark: () -> Unit,
     val toast: (String) -> Unit,
 )
@@ -180,8 +181,13 @@ private fun paceWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 60
 private fun PaceStop(ctx: PaceCtx, pad: Dp = 12.dp) {
     val s = ctx.state()
     val time = rememberPaceNow()
-    if (s.undoable(time).isNotEmpty()) {
-        for (p in s.undoable(time)) BarButton("Undo", Modifier.clickable { Pace.reading.undo(ctx.key, p) }, pad = pad)
+    if (ctx.pausing) {
+        BarButton("Pausing…", enabled = false, pad = pad)
+        return
+    }
+    val undo = s.readerUndo(time)
+    if (undo != null) {
+        BarButton("Undo", Modifier.clickable { Pace.reading.undo(ctx.key, undo) }, pad = pad)
         return
     }
     val pause = ctx.pause ?: return

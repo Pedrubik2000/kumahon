@@ -15,6 +15,20 @@ class PaceLogicTest {
     private val monday = Cadence(Speed.WEEKLY, 1)
 
     @Test
+    fun `repeat taps cannot start a second volume check or pause`() {
+        val ready = PaceState(on = true, cadence = monday)
+        ready.volumePauseCadence(5, pending = false) shouldBe monday
+        repeat(12) { ready.volumePauseCadence(5, pending = true) shouldBe null }
+        val first = ReadingPause("a", 5, 100, Boundary(1, 172))
+        val second = first.copy(id = "b", created = 6)
+        val paused = ready.copy(pauses = listOf(second, first))
+        paused.volumePauseCadence(7, pending = false) shouldBe null
+        paused.readerUndo(7) shouldBe second
+        paused.copy(pauses = listOf(first)).readerUndo(7) shouldBe first
+        paused.volumePauseCadence(101, pending = false) shouldBe monday
+    }
+
+    @Test
     fun `sunday night waits for monday 4 the next day`() {
         PaceLogic.unlockAt(at(2026, 12, 6, 23), monday) shouldBe at(2026, 12, 7, 4)
     }

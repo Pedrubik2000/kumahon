@@ -1722,6 +1722,7 @@ class ReaderActivity : BaseActivity() {
             page = pages.minOrNull() ?: 0,
             lastPage = pages.maxOrNull() ?: 0,
             stopped = stopped,
+            pausing = state.pausing,
             pause = if (viewModel.isChapterSource || volume == null) null else {
                 { viewModel.pauseVolume(chapterId, volume, pages.maxOrNull() ?: 0) }
             },
