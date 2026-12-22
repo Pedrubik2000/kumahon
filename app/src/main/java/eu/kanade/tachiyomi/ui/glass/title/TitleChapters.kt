@@ -184,18 +184,39 @@ internal fun chapterLines(
                             toggled = toggled + (volume to !expanded)
                         }
                     })
-                    if (expanded) chapters.forEach { chapter ->
-                        val kept = current.kept[chapter.id] ?: Kept.NO
-                        add(ChapterLine("chapter:${chapter.id}") {
-                            ChapterItem(
-                                chapter,
-                                kept,
-                                { keepChapter(current.manga, chapter, kept) },
-                                { scope.launch { markChapter(entry.mediaId, chapter, !chapter.read) } },
-                            ) {
-                                context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
+                    if (!expanded) continue
+                    val stories = if (volume == EXTRAS) {
+                        chapters.groupBy { extraStory(entry.mediaId, current.source, current.manga.url, it.number) }
+                    } else {
+                        mapOf(null to chapters)
+                    }
+                    for ((story, versions) in stories) {
+                        if (story != null) add(ChapterLine("extra:$story") {
+                            val title = when (story) {
+                                ExtraStory.KICK_THE_CAN -> MR.strings.glass_extra_kick
+                                ExtraStory.LOVE -> MR.strings.glass_extra_love
+                                ExtraStory.GOD -> MR.strings.glass_extra_god
                             }
+                            Text(
+                                stringResource(title),
+                                Modifier.padding(start = 16.dp, top = 12.dp),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = Glass.label,
+                            )
                         })
+                        for (chapter in versions) {
+                            val kept = current.kept[chapter.id] ?: Kept.NO
+                            add(ChapterLine("chapter:${chapter.id}") {
+                                ChapterItem(
+                                    chapter,
+                                    kept,
+                                    { keepChapter(current.manga, chapter, kept) },
+                                    { scope.launch { markChapter(entry.mediaId, chapter, !chapter.read) } },
+                                ) {
+                                    context.startActivity(ReaderActivity.newIntent(context, current.manga.id, chapter.id))
+                                }
+                            })
+                        }
                     }
                 }
             }
@@ -216,6 +237,7 @@ private fun ChapterHeading(volume: Int, chapters: List<Chapter>, expanded: Boole
         }
         Text(
             when {
+                volume == EXTRAS -> stringResource(MR.strings.glass_chapters_extras)
                 volume > 0 -> stringResource(MR.strings.glass_chapters_volume, volume)
                 volume == 0 -> stringResource(MR.strings.glass_chapters_no_volume)
                 chapters.size == 1 -> stringResource(MR.strings.glass_chapters_chapter, chapters.first().numberText())

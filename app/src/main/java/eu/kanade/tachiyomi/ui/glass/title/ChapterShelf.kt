@@ -89,10 +89,29 @@ internal sealed interface Lookup<out S> {
     data object Down : Lookup<kotlin.Nothing>
 }
 
-internal fun chapterGroups(chapters: List<Chapter>, volumes: Map<Double, Int>): Map<Int, List<Chapter>> =
-    chapters.sortedByDescending { it.chapterNumber }
-        .groupBy { volumes[it.number] ?: chapterBlock(it.chapterNumber) }
-        .toSortedMap(compareByDescending<Int> { it <= 0 }.thenByDescending { Math.abs(it) })
+internal const val EXTRAS = Int.MIN_VALUE
+
+internal enum class ExtraStory { KICK_THE_CAN, LOVE, GOD }
+
+internal fun extraStory(mediaId: Long, source: String, url: String, number: Double): ExtraStory? {
+    if (mediaId != 132029L || source != "Manga Rw" || url.substringBefore('?').trimEnd('/').substringAfterLast('/') != "1424") return null
+    return when (number) {
+        26.5, 41.5 -> ExtraStory.KICK_THE_CAN
+        30.5 -> ExtraStory.LOVE
+        61.5 -> ExtraStory.GOD
+        else -> null
+    }
+}
+
+internal fun chapterGroups(chapters: List<Chapter>, volumes: Map<Double, Int>): Map<Int, List<Chapter>> {
+    val last = volumes.keys.maxOrNull() ?: 0.0
+    return chapters.sortedByDescending { it.chapterNumber }
+        .groupBy {
+            val n = it.number
+            volumes[n] ?: if (n < last && n % 1.0 == 0.5 && n - 0.5 in volumes) EXTRAS else chapterBlock(n)
+        }
+        .toSortedMap(compareBy<Int> { it == EXTRAS }.thenByDescending { it <= 0 }.thenByDescending { Math.abs(it) })
+}
 
 internal const val CHAPTER_BLOCK = 10
 
@@ -100,7 +119,7 @@ internal fun chapterBlock(number: Double): Int =
     if (number < 0) 0 else -(((Math.floor(number).toInt() - 1).coerceAtLeast(0) / CHAPTER_BLOCK) + 1)
 
 internal fun openGroup(groups: Map<Int, List<Chapter>>): Int? {
-    val numbered = groups.flatMap { (group, chapters) -> chapters.filter { it.chapterNumber >= 0 }.map { group to it } }
+    val numbered = groups.filterKeys { it != EXTRAS }.flatMap { (group, chapters) -> chapters.filter { it.chapterNumber >= 0 }.map { group to it } }
     val last = numbered.filter { it.second.read || it.second.lastPageRead > 0 }.maxOfOrNull { it.second.number }
     val next = if (last == null) {
         null

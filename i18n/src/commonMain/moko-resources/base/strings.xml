@@ -979,6 +979,10 @@
     <string name="glass_chapters_failed">Couldn\'t load chapters.</string>
     <string name="glass_chapters_choose">Choose the series on %1$s</string>
     <string name="glass_chapters_no_volume">Not in a volume yet</string>
+    <string name="glass_chapters_extras">Extras</string>
+    <string name="glass_extra_kick">Kick the Can · Vol. 5</string>
+    <string name="glass_extra_love">恋愛栽培法</string>
+    <string name="glass_extra_god">神様のいる街</string>
     <string name="glass_chapters_volume">Vol. %1$d</string>
     <string name="glass_chapters_block">Ch. %1$s–%2$s</string>
     <string name="glass_chapters_range">Ch. %1$s–%2$s · %3$s</string>

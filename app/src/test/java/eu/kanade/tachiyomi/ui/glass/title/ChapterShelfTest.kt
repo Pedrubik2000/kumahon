@@ -11,6 +11,33 @@ import tachiyomi.domain.chapter.model.Chapter
 
 class ChapterShelfTest {
     @Test
+    fun `older unmapped half chapters follow volumes while new chapters and mapped extras keep their places`() {
+        val chapters = listOf(24.0, 26.0, 26.5, 27.0, 27.5, 28.0, 28.5, 29.0).map {
+            Chapter.create().copy(chapterNumber = it, read = it == 26.0)
+        }
+        val groups = chapterGroups(chapters, mapOf(26.0 to 4, 27.0 to 4, 27.5 to 4, 28.0 to 4))
+        groups.keys.toList() shouldBe listOf(-3, 4, EXTRAS)
+        groups.getValue(EXTRAS).single().number shouldBe 26.5
+        groups.getValue(-3).map { it.number } shouldBe listOf(29.0, 28.5, 24.0)
+        groups.getValue(4).first().number shouldBe 28.0
+        openGroup(groups) shouldBe 4
+        chapterGroups(chapters, emptyMap()).keys.toList() shouldBe listOf(-3)
+    }
+
+    @Test
+    fun `only the verified series gets story labels and both scans retain their own progress`() {
+        fun story(n: Double) = extraStory(132029, "Manga Rw", "/manga/ダンダダン/1424", n)
+        val copies = listOf(26.5, 30.5, 41.5, 61.5).mapIndexed { index, n ->
+            Chapter.create().copy(id = index.toLong(), chapterNumber = n, lastPageRead = index.toLong())
+        }.groupBy { story(it.number) }
+        copies.keys.toList() shouldBe listOf(ExtraStory.KICK_THE_CAN, ExtraStory.LOVE, ExtraStory.GOD)
+        copies.getValue(ExtraStory.KICK_THE_CAN).map { it.id to it.lastPageRead } shouldBe listOf(0L to 0L, 2L to 2L)
+        extraStory(132029, "KissRaw", "/1424", 26.5) shouldBe null
+        extraStory(132029, "Manga Rw", "/another", 26.5) shouldBe null
+        extraStory(1, "Manga Rw", "/1424", 26.5) shouldBe null
+    }
+
+    @Test
     fun `keep unmapped and conflicting chapters visible above confirmed volumes`() {
         val mapping = VolumeCovers.parseChapterVolumes(
             """{"volumes":{
