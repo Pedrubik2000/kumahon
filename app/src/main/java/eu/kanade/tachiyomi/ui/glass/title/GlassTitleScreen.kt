@@ -468,6 +468,9 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
         }
 
         val phone = !isTabletUi()
+        var showChapters by androidx.compose.runtime.saveable.rememberSaveable(mediaId) { mutableStateOf(false) }
+        val canBrowse = !entry?.native.isNullOrBlank() && !selecting
+        val chapterRows = if (canBrowse && showChapters) chapterLines(entry!!, covers, localCovers) else null
         val sourcePart: @Composable () -> Unit = {
             // while a volume is neither on the device nor queued; or a source needs a visit; or none is on
             val visit = sources.firstOrNull { coverage[it.id]?.state == Coverage.State.NEEDS_VISIT }
@@ -538,12 +541,16 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                         onVolumeOpen = model::resetVolumeSave,
                         onVolumeFlush = model::flushVolume,
                         onOpen = { uriHandler.openUri(AniListClient.mangaUrl(mediaId)) },
-                        source = sourcePart,
+                        source = { if (chapterRows == null) sourcePart() },
                     )
                 } else {
                     Text(stringResource(MR.strings.glass_title_unknown), color = Glass.secondary, fontSize = Glass.body)
                 }
                 if (phone) paceBlock()
+                if (canBrowse) {
+                    Spacer(Modifier.height(12.dp))
+                    ChapterTabs(showChapters) { showChapters = it }
+                }
             }
         }
         val aniList: LazyGridScope.() -> Unit = {
@@ -599,6 +606,11 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 ).joinToString(" ")
                 if (note.isNotEmpty()) Text(note, color = Glass.secondary, fontSize = Glass.caption)
             }
+        }
+        val titleGrid: LazyGridScope.() -> Unit = {
+            if (chapterRows == null) volumeGrid(this) else {
+                items(chapterRows, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { it.draw() }
+            }
             links?.takeUnless { it.isEmpty }?.let { l -> fullSpan { linksRows(l, false) } }
         }
 
@@ -650,6 +662,7 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                 select = selectOf,
                 onToggle = toggle,
                 bar = aniListBlock,
+                chapterRows = chapterRows,
                 links = { links?.let { linksRows(it, true) } },
             ) else BoxWithConstraints(
                 Modifier.fillMaxSize().padding(start = if (phone) 16.dp else 108.dp, end = if (phone) 16.dp else 32.dp),
@@ -666,11 +679,10 @@ class GlassTitleScreen(private val mediaId: Long) : Screen() {
                             // header → AniList + sources bar → volumes
                             fullSpan { header(true) }
                             aniList(this)
-                            volumeGrid(this)
                         } else {
                             aniList(this)
-                            volumeGrid(this)
                         }
+                        titleGrid(this)
                     }
                 }
                 if (maxWidth >= 900.dp && maxWidth >= maxHeight) {

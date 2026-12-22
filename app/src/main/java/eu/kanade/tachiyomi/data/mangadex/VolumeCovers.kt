@@ -63,6 +63,13 @@ class VolumeCovers(private val app: Application) {
         }
     }
 
+    suspend fun chapterVolumes(entry: AniListLibraryEntry): Map<Double, Int> = withIOContext {
+        get(entry)
+        val id = json.decodeFromString<Saved>(file(entry.mediaId).readText()).mangaDexId
+            ?: return@withIOContext emptyMap()
+        parseChapterVolumes(text(GET("$API/manga/$id/aggregate")))
+    }
+
     private suspend fun fetch(entry: AniListLibraryEntry): Saved {
         val mangaDexId = listOfNotNull(entry.romaji, entry.english, entry.native).distinct()
             .firstNotNullOfOrNull { title ->
@@ -104,6 +111,20 @@ class VolumeCovers(private val app: Application) {
     data class CoverPage(val total: Int, val covers: List<Cover>)
 
     companion object {
+        internal fun parseChapterVolumes(body: String): Map<Double, Int> {
+            val volumes = json.parseToJsonElement(body).jsonObject["volumes"] as? JsonObject ?: return emptyMap()
+            val matches = mutableMapOf<Double, MutableSet<Int>>()
+            for ((key, value) in volumes) {
+                val volume = key.toIntOrNull()?.takeIf { it > 0 } ?: continue
+                val chapters = value.jsonObject["chapters"] as? JsonObject ?: continue
+                for (number in chapters.keys) {
+                    val chapter = number.toDoubleOrNull() ?: continue
+                    matches.getOrPut(chapter) { mutableSetOf() }.add(volume)
+                }
+            }
+            return matches.filterValues { it.size == 1 }.mapValues { it.value.single() }
+        }
+
         val USER_AGENT = "Chimahon/v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})"
 
         /** For loading a cover image: the image host answers the app's default User-Agent with the same challenge. */

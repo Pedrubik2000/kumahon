@@ -96,6 +96,7 @@ internal fun GlassPhoneTitle(
     onToggle: (Int) -> Unit,
     /** The slim bar: AniList controls + the source summary, above the volumes. */
     bar: @Composable () -> Unit,
+    chapterRows: List<ChapterLine>?,
     links: @Composable () -> Unit,
     /** Extra room under the list (the Select dock). */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
@@ -170,6 +171,14 @@ internal fun GlassPhoneTitle(
             } }
 
             item { Box(pad) { bar() } }
+
+            if (chapterRows != null) {
+                items(chapterRows, key = { it.key }) { line ->
+                    Box(Modifier.padding(horizontal = 16.dp)) { line.draw() }
+                }
+                item { Box(Modifier.padding(start = 16.dp)) { links() } }
+                return@LazyColumn
+            }
 
             item {
                 Box(pad) { volumesHeader() }
