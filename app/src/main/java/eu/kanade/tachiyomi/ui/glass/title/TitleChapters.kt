@@ -80,7 +80,7 @@ internal fun chapterLines(
         chapterShelf(entry, pick, ask).catch { emit(ChapterShelf.Failed) }
     }
     val state by shelf.collectAsState(ChapterShelf.Loading)
-    var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptySet<Int>()) }
+    var toggled by remember(entry.mediaId, saved) { mutableStateOf(emptyMap<Int, Boolean>()) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val automatic = stringResource(MR.strings.glass_chapters_automatic)
@@ -165,15 +165,15 @@ internal fun chapterLines(
                 }
             }
             is ChapterShelf.Ready -> {
-                val open = remember(current.manga.id, current.volumes.keys) { openGroup(current.volumes) }
+                val open = openGroup(current.volumes)
                 for ((volume, chapters) in current.volumes) {
-                    val expanded = (volume == open) xor (volume in toggled)
+                    val expanded = toggled[volume] ?: (volume == open)
                     add(ChapterLine("volume:$volume") {
                         ChapterHeading(
                             volume, chapters, expanded,
                             volumeImage(localCovers[volume], covers[volume], null),
                         ) {
-                            toggled = if (volume in toggled) toggled - volume else toggled + volume
+                            toggled = toggled + (volume to !expanded)
                         }
                     })
                     if (expanded) chapters.forEach { chapter ->
