@@ -1,11 +1,25 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
+import chimahon.reader.SharpenedPage
+
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PageUpscalerTest {
+    @Test
+    fun `JaNai skips old copies and uncorrected responses while other models keep their cache`() {
+        for (name in listOf("illustrationjanai", "mangajanai48")) {
+            assertEquals("$name-aligned", SharpenedPage.cacheName(name))
+            assertFalse(SharpenedPage.accepts(name, null))
+            assertTrue(SharpenedPage.accepts(name, "1"))
+        }
+        for (name in listOf("cugan-clean", "waifu2x", "up2x-denoise3x")) {
+            assertEquals(name, SharpenedPage.cacheName(name))
+            assertTrue(SharpenedPage.accepts(name, null))
+        }
+    }
 
     @Test
     fun `only small pages are redrawn`() {

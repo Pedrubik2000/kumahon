@@ -3,6 +3,7 @@ package kumahon.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import chimahon.reader.SharpenedPage
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -45,6 +46,9 @@ fun sharpenOnThisPc(page: ByteArray, model: String): ByteArray {
         .build()
     val r = sharpenClient.send(req, HttpResponse.BodyHandlers.ofByteArray())
     check(r.statusCode() == 200) { "sharpen server answered ${r.statusCode()}" }
+    check(SharpenedPage.accepts(model, r.headers().firstValue(SharpenedPage.ALIGNMENT_HEADER).orElse(null))) {
+        "Update kumahon-sharpen for aligned JaNai pages"
+    }
     return r.body()
 }
 
@@ -60,7 +64,7 @@ class PcSharpen(private val dir: File, private val send: (ByteArray, String) -> 
     }
 
     private fun file(raw: ByteArray, m: String = sharperModel(model())) =
-        File(dir, MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } + (if (m == "cugan-clean") "" else "-$m") + ".jpg")
+        File(dir, MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } + (if (m == "cugan-clean") "" else "-${SharpenedPage.cacheName(m)}") + ".jpg")
 
     fun copy(raw: ByteArray): ByteArray? = file(raw).takeIf { it.length() > 0 }?.readBytes()
 

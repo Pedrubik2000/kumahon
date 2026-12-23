@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import chimahon.reader.SharpenedPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.CancellationException
@@ -99,7 +100,7 @@ object PageUpscaler {
             val dir = File(context.cacheDir, "sharper_export").apply { mkdirs() }
             val hash = image.sha256().hex()
             val picked = modelName(prefs.sharperPagesModel().get())
-            (if (pc().isNotEmpty()) exportOnPc(image, picked, File(dir, "$hash-pc-$picked.png")) else null)
+            (if (pc().isNotEmpty()) exportOnPc(image, picked, File(dir, "$hash-pc-${SharpenedPage.cacheName(picked)}.png")) else null)
                 ?: exportHere(context.applicationContext, image, tabletModel(picked), dir, hash)
         }
     } catch (e: CancellationException) {
@@ -118,6 +119,7 @@ object PageUpscaler {
                     Log.w(TAG, "export: the PC answered ${response.code} ${response.body.string().take(120)}")
                     return null
                 }
+                if (!SharpenedPage.accepts(picked, response.header(SharpenedPage.ALIGNMENT_HEADER))) return null
                 val bytes = response.body.bytes()
                 if (ImageUtil.findImageType(bytes.inputStream()) == ImageUtil.ImageType.PNG) {
                     keepExport(file) { it.write(bytes) }
@@ -412,6 +414,10 @@ object PageUpscaler {
                 Log.w(TAG, "page ${job.index}: the PC answered ${response.code} ${response.body.string().take(120)}")
                 return false
             }
+            if (!SharpenedPage.accepts(job.model.asset.removePrefix("pc/"), response.header(SharpenedPage.ALIGNMENT_HEADER))) {
+                Log.w(TAG, "Update kumahon-sharpen for aligned JaNai pages")
+                return false
+            }
             val dir = job.file.parentFile!!
             dir.mkdirs()
             val tmp = File(dir, job.file.name + ".tmp")
@@ -505,7 +511,7 @@ object PageUpscaler {
         // Animated pages would lose their animation.
         if (ImageUtil.isAnimatedAndSupported(image.peek())) return null
 
-        val key = image.sha256().hex() + "-" + model.asset.substringAfterLast('/')
+        val key = image.sha256().hex() + "-" + SharpenedPage.cacheName(model.asset.substringAfterLast('/'))
         val file = File(File(context.cacheDir, "sharper_pages"), "$key.jpg")
         fun cached(): Buffer? {
             if (file.length() == 0L) return null

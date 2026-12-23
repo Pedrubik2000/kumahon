@@ -457,7 +457,7 @@ class PagerPageHolder(
             MergeKey(
                 chapterId, page.index, extraPage?.index ?: -1, imageSource.buffer.size, imageSource2.buffer.size,
                 isLTR, this.height, viewer.config.centerMarginType, viewer.config.imageCropBorders,
-                viewer.config.pageCanvasColor, 2,
+                viewer.config.pageCanvasColor, 3,
             )
         }
         cacheKey?.let { k -> mergeCache[k] ?: MergeDiskCache.get(context, k)?.also { mergeCache.put(k, it) } }?.let { hit ->
