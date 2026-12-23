@@ -138,23 +138,7 @@ object PaceLogic {
         }
     }
 
-    fun fromDates(dates: List<LocalDate>): Cadence? {
-        val recent = dates.distinct().sortedDescending().take(16)
-        if (recent.size < 4) return null
-        val gaps = recent.zipWithNext { a, b -> java.time.temporal.ChronoUnit.DAYS.between(b, a) }.filter { it > 0 }.sorted()
-        val gap = gaps.getOrNull(gaps.size / 2) ?: return null
-        val weekday = recent.groupingBy { it.dayOfWeek.value }.eachCount().maxBy { it.value }.key
-        val last = recent.first().with(TemporalAdjusters.previousOrSame(DayOfWeek.of(weekday)))
-        return when (gap) {
-            in 5..9 -> Cadence(Speed.WEEKLY, weekday)
-            in 10..20 -> Cadence(Speed.BIWEEKLY, weekday, last.toEpochDay())
-            in 21..45 -> Cadence(Speed.MONTHLY, recent.map { it.dayOfMonth }.sorted()[recent.size / 2])
-            else -> null
-        }
-    }
 
-    fun guessDay(dates: List<LocalDate>): Int? =
-        dates.distinct().takeIf { it.isNotEmpty() }?.groupingBy { it.dayOfWeek.value }?.eachCount()?.maxBy { it.value }?.key
 
     fun firstReadingDate(now: ZonedDateTime = ZonedDateTime.now()): LocalDate =
         now.toLocalDate().plusDays(if (now.hour < 4) 0 else 1)

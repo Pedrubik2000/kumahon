@@ -8,14 +8,7 @@ import org.junit.jupiter.api.Test
 
 class MangaUpdatesTest {
 
-    @Test fun `only numbered complete chapters contribute dates`() {
-        val records = listOf("43-44", "45", "45.5", "46-48.5", "49 extra", "50a", "0", "52-51", "special").joinToString {
-            """{"record":{"chapter":"$it","release_date":"2021-09-27"}}"""
-        }
-        val releases = MangaUpdates.parseReleases("""{"results":[$records,{"record":{"chapter":"50","release_date":"bad"}}]}""")
-        releases.map { it.number } shouldBe listOf(43, 44, 45)
-        chimahon.anilist.PaceLogic.estimate(releases, java.time.LocalDate.of(2026, 12, 22)) shouldBe null
-    }
+
 
     private fun resource(name: String) = javaClass.getResource(name)!!.readText()
 

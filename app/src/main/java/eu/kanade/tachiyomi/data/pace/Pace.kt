@@ -127,20 +127,13 @@ object Pace {
         val series = found.getOrNull()
         val names = series?.magazines.orEmpty()
         val table = Magazines.find(names)?.second
-        val official = if (table == null && of(key).cadence == null && entry.mediaStatus != "FINISHED") official(key, entry.mediaId) else null
-        val releases = if (table != null || official != null || series == null || of(key).cadence != null) {
-            emptyList()
-        } else {
-            runCatching { MangaUpdates().chapterReleases(series.candidate.seriesId) }
-                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }
-                .getOrNull().orEmpty()
-        }
+        val official = if (table == null && of(key).cadence == null) official(key, entry.mediaId) else null
         update(key) {
             it.copy(
                 looked = true,
-                magazine = official?.site ?: Magazines.name(names),
+                magazine = if (official?.cadence != null) official.site else Magazines.name(names),
                 cadence = it.cadence ?: table ?: official?.cadence,
-                suggestedDays = PaceLogic.estimate(releases, LocalDate.now()) ?: 7,
+                suggestedDays = official?.suggestedDays ?: 7,
                 guessDay = official?.guessDay ?: it.guessDay,
             )
         }

@@ -297,22 +297,6 @@ class PaceLogicTest {
         monday.phrase shouldBe "every Monday"
         Cadence(Speed.MONTHLY, 22).phrase shouldBe "every month on the 22nd"
     }
-    @Test
-    fun `the speed comes from chapter release dates when the magazine is unknown`() {
-        val slave = listOf("2026-10-03", "2026-09-21", "2026-09-04", "2026-08-22", "2026-07-24", "2026-07-10", "2026-06-27", "2026-06-13", "2026-05-29", "2026-05-01").map(LocalDate::parse)
-        val c = PaceLogic.fromDates(slave)!!
-        c.speed shouldBe Speed.BIWEEKLY
-        c.ready shouldBe true
-        PaceLogic.fromDates(listOf("2026-12-01", "2026-11-24", "2026-11-17", "2026-11-10").map(LocalDate::parse))!!.let {
-            it.speed shouldBe Speed.WEEKLY
-            it.day shouldBe 2
-        }
-        PaceLogic.fromDates(listOf("2026-12-25", "2026-11-25", "2026-10-25", "2026-09-25").map(LocalDate::parse))!!.let {
-            it.speed shouldBe Speed.MONTHLY
-            it.day shouldBe 25
-        }
-        PaceLogic.fromDates(slave.take(3)) shouldBe null
-    }
 
     @Test
     fun `holding a stepper button waits, then counts, then counts faster`() {
@@ -411,9 +395,4 @@ class PaceLogicTest {
             .filter { Magazines.lookup(listOf(it)) != null } shouldBe emptyList()
     }
 
-    @Test
-    fun `the weekday guess is the most common release weekday`() {
-        PaceLogic.guessDay(emptyList()) shouldBe null
-        PaceLogic.guessDay(listOf(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 7))) shouldBe 5
-    }
 }

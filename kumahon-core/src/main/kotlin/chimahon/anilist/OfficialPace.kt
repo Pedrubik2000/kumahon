@@ -10,7 +10,7 @@ import kotlin.math.abs
 
 object OfficialPace {
 
-    data class Found(val site: String, val cadence: Cadence, val guessDay: Int?)
+    data class Found(val site: String, val cadence: Cadence?, val guessDay: Int?, val suggestedDays: Int? = null)
 
     private const val POCKET = "pocket.shonenmagazine.com"
 
@@ -37,7 +37,8 @@ object OfficialPace {
 
     private fun host(url: String) = runCatching { URI(url).takeIf { it.scheme == "https" }?.host }.getOrNull()
 
-    fun pageOf(links: List<String>): String? = links.firstOrNull { host(it) in sites }
+    private fun pages(links: List<String>) = links.distinct().filter { host(it) in sites }
+        .sortedBy { if (host(it) == POCKET || sites[host(it)] == MANGA_ONE) 0 else 1 }
 
     fun pocket(html: String): Cadence? =
         weekly.find(html)?.let { Cadence(Speed.WEEKLY, DAYS.indexOf(it.groupValues[1]) + 1) }
@@ -54,33 +55,38 @@ object OfficialPace {
         return if (every == "毎") Cadence(Speed.WEEKLY, weekday) else Cadence(Speed.BIWEEKLY, weekday, release.toEpochDay())
     }
 
-    fun feedOf(host: String, html: String): String? = Regex("https://${Regex.escape(host)}/rss/series/\\d+").find(html)?.value
+    fun feedOf(host: String, html: String): String? =
+        Regex("""https://${Regex.escape(host)}/rss/series/\d+(?=["'\s<>]|$)""").find(html)?.value
 
-    fun dates(rss: String): List<LocalDate> = item.findAll(rss).mapNotNull { published.find(it.value) }.mapNotNull {
-        runCatching { ZonedDateTime.parse(it.groupValues[1].trim(), DateTimeFormatter.RFC_1123_DATE_TIME) }.getOrNull()
-            ?.withZoneSameInstant(japan)?.toLocalDate()
+    private val title = Regex("""<title>(.*?)</title>""", RegexOption.DOT_MATCHES_ALL)
+    private val chapter = Regex("""^第?([0-9]+)話(?:$| [^\s\d(（【].*)""")
+    private val other = Regex("""無料|再掲|再配信|再公開|復刻|前編|中編|後編|前半|後半|分割|番外|特別|おまけ|オマケ|告知|予告|[①-⑳]""")
+
+    fun releases(rss: String): List<ChapterRelease> = item.findAll(rss).mapNotNull { block ->
+        val raw = title.find(block.value)?.groupValues?.get(1)?.trim() ?: return@mapNotNull null
+        if (other.containsMatchIn(raw)) return@mapNotNull null
+        val name = java.text.Normalizer.normalize(raw.removeSurrounding("<![CDATA[", "]]>").trim(), java.text.Normalizer.Form.NFKC)
+        val number = chapter.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+        val stamp = published.find(block.value)?.groupValues?.get(1)?.trim() ?: return@mapNotNull null
+        val date = runCatching { ZonedDateTime.parse(stamp, DateTimeFormatter.RFC_1123_DATE_TIME) }.getOrNull()
+            ?.withZoneSameInstant(japan)?.toLocalDate() ?: return@mapNotNull null
+        ChapterRelease(number, date)
     }.toList()
 
-    fun steady(dates: List<LocalDate>, today: LocalDate): Cadence? {
-        val cadence = PaceLogic.fromDates(dates) ?: return null
-        val (gap, silence) = when (cadence.speed) {
-            Speed.WEEKLY -> 5L..9L to 28
-            Speed.BIWEEKLY -> 10L..20L to 42
-            Speed.MONTHLY -> 21L..45L to 90
+    suspend fun find(links: List<String>, today: LocalDate, get: suspend (String) -> String): Found? {
+        for (page in pages(links)) {
+            readPage(page, today, get)?.let { return it }
         }
-        val recent = dates.distinct().sortedDescending().take(16)
-        val gaps = recent.zipWithNext { a, b -> ChronoUnit.DAYS.between(b, a) }
-        return cadence.takeIf { gaps.count { it in gap } * 2 >= gaps.size && ChronoUnit.DAYS.between(recent.first(), today) <= silence }
+        return null
     }
 
-    suspend fun find(links: List<String>, today: LocalDate, get: suspend (String) -> String): Found? {
-        val page = pageOf(links) ?: return null
+    private suspend fun readPage(page: String, today: LocalDate, get: suspend (String) -> String): Found? {
         val host = host(page) ?: return null
         val site = sites.getValue(host)
         if (site == MANGA_ONE) return mangaOne(get(mangaOneOf(page) ?: return null), today)?.let { Found(site, it, it.day) }
         val html = get(page)
         if (host == POCKET) return pocket(html)?.let { Found(site, it, it.day) }
-        val dates = dates(get(feedOf(host, html) ?: return null))
-        return steady(dates, today)?.let { Found(site, it, PaceLogic.guessDay(dates)) }
+        val chapters = releases(get(feedOf(host, html) ?: return null))
+        return PaceLogic.estimate(chapters, today)?.let { Found(site, null, null, it) }
     }
 }
