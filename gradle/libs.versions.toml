@@ -1,6 +1,5 @@
 [versions]
 aboutlib_version = "13.2.1"
-newpipe-extractor = "v0.26.2"
 protobuf-javalite = "4.35.1"
 leakcanary = "2.14"
 moko = "0.26.4"
@@ -44,7 +43,6 @@ quickjs-android = { group = "com.github.zhanghai.quickjs-java", name = "quickjs-
 
 jsoup = "org.jsoup:jsoup:1.22.2"
 
-newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipe-extractor" }
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobuf-javalite" }
 
 disklrucache = "com.jakewharton:disklrucache:2.0.2"
