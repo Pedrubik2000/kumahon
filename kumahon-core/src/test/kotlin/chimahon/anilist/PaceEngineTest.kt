@@ -8,6 +8,27 @@ import org.junit.jupiter.api.Test
 
 class PaceEngineTest {
 
+    @Test fun `suggestion is opt in and a later estimate cannot move a saved pause`(@org.junit.jupiter.api.io.TempDir dir: java.io.File) {
+        val file = dir.resolve("reading.json")
+        val store = ReadingStore(file)
+        val e = engine(store)
+        e.update(9) { it.copy(suggestedDays = 10) }
+        store.title(9).cadence shouldBe null
+        e.of(9).on shouldBe false
+        e.toggle(9, true)
+        val c = checkNotNull(store.title(9).cadence)
+        c.intervalDays shouldBe 10
+        val zone = java.time.ZoneOffset.UTC
+        val now = java.time.ZonedDateTime.now(zone)
+        val pause = store.pause(9, Boundary(1, 17), c, zone, now.toInstant().toEpochMilli())
+        pause.until shouldBe now.plusDays(10).toInstant().toEpochMilli()
+        val reopened = engine(ReadingStore(file))
+        reopened.update(9) { it.copy(suggestedDays = 5) }
+        reopened.of(9).on shouldBe true
+        reopened.of(9).offered shouldBe c
+        reopened.of(9).expiry shouldBe pause.until
+    }
+
     private val saved = HashMap<Long, String>()
     private val sent = ArrayList<Pair<Long, Int>>()
     private var live: Int? = 4

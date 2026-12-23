@@ -8,6 +8,28 @@ import java.time.ZonedDateTime
 
 class PaceLogicTest {
 
+    @Test fun `six recent chapters give five gaps and duplicates do not move the original date`() {
+        val today = LocalDate.of(2026, 12, 22)
+        fun releases(vararg ages: Int) = ages.mapIndexed { i, age -> ChapterRelease(20 + i, today.minusDays(age.toLong())) }
+        val recent = releases(120, 52, 40, 30, 30, 12, 0)
+        PaceLogic.estimate(recent.reversed() + ChapterRelease(21, today), today) shouldBe 10
+        PaceLogic.estimate(releases(53, 35, 26, 14, 7, 0), today) shouldBe 11
+        PaceLogic.estimate(releases(5, 4, 3, 2, 1, 0), today) shouldBe 1
+        listOf(
+            emptyList(), recent.takeLast(5), releases(0, 0, 0, 0, 0, 0), releases(50, 40, 30, 10, 12, 0),
+            releases(125, 118, 111, 104, 97, 91), releases(160, 40, 30, 20, 10, 0),
+            releases(40, 30, 20, 10, 0, -1), recent.filter { it.number != 23 },
+        ).forEach { PaceLogic.estimate(it, today) shouldBe null }
+    }
+
+    @Test fun `suggestions start at pause time even across daylight saving`() {
+        val state = PaceState(suggestedDays = 10)
+        state.description shouldBe "Suggested · Every 10 days"
+        PaceLogic.unlockAt(at(2026, 3, 24, 15, 35), state.offered) shouldBe at(2026, 4, 3, 15, 35)
+        PaceState().description shouldBe "Suggested · Weekly"
+        PaceLogic.cadenceFor(state.offered, Speed.WEEKLY, 3, false, LocalDate.now()) shouldBe Cadence(Speed.WEEKLY, 3)
+    }
+
     private val zone = ZoneId.of("Europe/Madrid")
 
     private fun at(y: Int, m: Int, d: Int, h: Int, min: Int = 0) = ZonedDateTime.of(y, m, d, h, min, 0, 0, zone)

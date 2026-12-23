@@ -123,11 +123,10 @@ fun PaceBlock(link: PaceLink, ui: PaceUi, page: Int, goTo: (Int) -> Unit, leave:
     val now by link.pace.engine.now.collectAsState()
     val v = link.volume
     if (!s.locked(now) || !PaceLogic.blocked(s, now, (v ?: -1).toLong(), v, v ?: -1, link.mediaId, page)) return
-    val c = s.cadence
     Box(Modifier.fillMaxSize().background(Look.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Paused until ${PaceLogic.until(paceAt(s.lockUntil))}", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(listOfNotNull("Magazine pace", s.magazine, c?.let { "new chapter ${it.phrase}" }).joinToString(" · "), color = Look.quiet, textAlign = TextAlign.Center)
+            Text(s.readerDescription, color = Look.quiet, textAlign = TextAlign.Center)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PaceButton("Back to page ${s.markPage}", { if (s.markVolume == (v ?: 0)) goTo(s.markPage - 1) else leave() })
                 PaceButton("Notes", { ui.notes = true })

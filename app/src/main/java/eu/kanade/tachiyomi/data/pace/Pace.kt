@@ -122,26 +122,26 @@ object Pace {
         val found = runCatching { MangaUpdates().series(entry) }
         if (found.isFailure) {
             synchronized(lookedRun) { lookedRun.remove(key) }
-            return
+            found.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         }
         val series = found.getOrNull()
         val names = series?.magazines.orEmpty()
         val table = Magazines.find(names)?.second
-        val dates = if (table != null || series == null) {
+        val official = if (table == null && of(key).cadence == null && entry.mediaStatus != "FINISHED") official(key, entry.mediaId) else null
+        val releases = if (table != null || official != null || series == null || of(key).cadence != null) {
             emptyList()
         } else {
-            runCatching { MangaUpdates().releaseDates(series.candidate.seriesId) }
+            runCatching { MangaUpdates().chapterReleases(series.candidate.seriesId) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }
                 .getOrNull().orEmpty()
         }
-        val match = table ?: PaceLogic.fromDates(dates)
-        val official = if (match == null && of(key).cadence == null && entry.mediaStatus != "FINISHED") official(key, entry.mediaId) else null
         update(key) {
             it.copy(
                 looked = true,
                 magazine = official?.site ?: Magazines.name(names),
-                cadence = it.cadence ?: match ?: official?.cadence,
-                guessDay = official?.guessDay ?: PaceLogic.guessDay(dates) ?: it.guessDay,
+                cadence = it.cadence ?: table ?: official?.cadence,
+                suggestedDays = PaceLogic.estimate(releases, LocalDate.now()) ?: 7,
+                guessDay = official?.guessDay ?: it.guessDay,
             )
         }
     }

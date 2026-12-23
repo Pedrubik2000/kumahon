@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.mangaupdates
 
 import chimahon.anilist.AniListLibraryEntry
+import chimahon.anilist.ChapterRelease
 import eu.kanade.tachiyomi.data.anilist.AniListLibrary
 import eu.kanade.tachiyomi.data.mangadex.VolumeCovers
 import eu.kanade.tachiyomi.network.GET
@@ -50,7 +51,7 @@ class MangaUpdates {
         series.takeIf { confident(it.candidate, entry) }
     }
 
-    suspend fun releaseDates(seriesId: Long): List<java.time.LocalDate> = withIOContext {
+    suspend fun chapterReleases(seriesId: Long): List<ChapterRelease> = withIOContext {
         val body = buildJsonObject {
             put("search", seriesId.toString())
             put("search_type", "series")
@@ -103,7 +104,7 @@ class MangaUpdates {
     private data class ReleaseHit(val record: Release)
 
     @Serializable
-    private data class Release(@SerialName("release_date") val date: String? = null)
+    private data class Release(@SerialName("release_date") val date: String? = null, val chapter: String? = null)
 
     @Serializable
     private data class Publication(@SerialName("publication_name") val name: String? = null)
@@ -133,9 +134,18 @@ class MangaUpdates {
                 Candidate(r.seriesId, listOfNotNull(r.title, hit.hitTitle).map(::clean), r.type, r.year?.trim()?.toIntOrNull())
             }
 
-        fun parseReleases(body: String): List<java.time.LocalDate> =
+        private val chapters = Regex("""(\d+)(?:\s*-\s*(\d+))?""")
+
+        fun parseReleases(body: String): List<ChapterRelease> =
             json.decodeFromString<ReleasePage>(body).results.orEmpty()
-                .mapNotNull { it.record.date?.let { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() } }
+                .flatMap { (record) ->
+                    val date = runCatching { java.time.LocalDate.parse(record.date) }.getOrNull() ?: return@flatMap emptyList()
+                    val range = chapters.matchEntire(record.chapter.orEmpty().trim()) ?: return@flatMap emptyList()
+                    val first = range.groupValues[1].toIntOrNull() ?: return@flatMap emptyList()
+                    val last = range.groupValues[2].ifEmpty { range.groupValues[1] }.toIntOrNull() ?: return@flatMap emptyList()
+                    if (first < 1 || last < first) return@flatMap emptyList()
+                    (maxOf(first, last - 5)..last).map { ChapterRelease(it, date) }
+                }
 
         fun parseSeries(body: String): Series {
             val r = json.decodeFromString<Record>(body)

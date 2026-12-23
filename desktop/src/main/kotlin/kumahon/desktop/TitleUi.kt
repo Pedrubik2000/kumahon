@@ -193,15 +193,14 @@ internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, edit: (PaceState)
         PauseUndo(pace, e.mediaId)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Magazine pace", fontWeight = FontWeight.Bold)
-                if (c == null) Text(PaceLogic.unset(e.mediaStatus, "Not set"), Modifier.clickable(enabled = !locked, onClick = change), color = Look.accent, fontSize = 13.sp)
-                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
+                Text(s.heading, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.description, color = Look.quiet, fontSize = 13.sp)
                     if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Toggle(s.on, Modifier.alpha(if (locked) 0.4f else 1f)) {
-                if (s.needsSetup) change() else if (!locked) pace.engine.toggle(e.mediaId, it)
+                if (s.needsSetup && c != null) change() else if (!locked) pace.engine.toggle(e.mediaId, it)
             }
         }
         val status = when {

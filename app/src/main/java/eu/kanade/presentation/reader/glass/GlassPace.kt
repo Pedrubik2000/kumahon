@@ -196,7 +196,7 @@ private fun PaceStop(ctx: PaceCtx, pad: Dp = 12.dp) {
     val zoned = paceAt(now)
     when {
         !s.locked(now) -> BarButton(
-            "Pause until ${PaceLogic.day(zoned, PaceLogic.unlockAt(zoned, cadence))}",
+            if (cadence.suggested) "Pause for ${cadence.duration}" else "Pause until ${PaceLogic.day(zoned, PaceLogic.unlockAt(zoned, cadence))}",
             Modifier.clickable { pause() },
             pad = pad,
         )
@@ -239,13 +239,12 @@ fun PaceBlock(ctx: PaceCtx, ui: PaceUi) {
     val s = ctx.state()
     val now = rememberPaceNow()
     if (!s.locked(now) || !(ctx.stopped || PaceLogic.blocked(s, now, ctx.chapterId, ctx.volume, ctx.order, ctx.mangaId, ctx.page))) return
-    val c = s.cadence
     Box(Modifier.fillMaxSize().background(Glass.page).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(32.dp).widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.undoable(now).forEach { p -> BarButton("Undo", Modifier.clickable { Pace.reading.undo(ctx.key, p) }, pad = 12.dp) }
             Text("Paused until ${PaceLogic.until(paceAt(s.expiry))}", color = Glass.ink, fontSize = Glass.title, lineHeight = Glass.titleLine, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(
-                listOfNotNull("Magazine pace", s.magazine, c?.let { "new chapter ${it.phrase}" }).joinToString(" · "),
+                s.readerDescription,
                 color = Glass.secondary,
                 fontSize = Glass.body,
                 textAlign = TextAlign.Center,

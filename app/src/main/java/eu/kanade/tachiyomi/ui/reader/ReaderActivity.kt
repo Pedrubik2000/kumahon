@@ -575,7 +575,14 @@ class ReaderActivity : BaseActivity() {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { viewModel.endChoice(false, false); finish() },
                         title = { Text("Finished Ch. $label") },
-                        text = { Text(if (gap) "Chapter ${current.toInt() + 1} is missing. Choose another source on the title page." else "Pause until the next scheduled release?") },
+                        text = {
+                            val cadence = active?.cadence
+                            Text(when {
+                                gap -> "Chapter ${current.toInt() + 1} is missing. Choose another source on the title page."
+                                cadence?.suggested == true -> "Pause for ${cadence.duration}?"
+                                else -> "Pause until the next scheduled release?"
+                            })
+                        },
                         confirmButton = {
                             androidx.compose.material3.TextButton(onClick = { viewModel.endChoice(true, false); finish() }) { Text("Pause") }
                         },

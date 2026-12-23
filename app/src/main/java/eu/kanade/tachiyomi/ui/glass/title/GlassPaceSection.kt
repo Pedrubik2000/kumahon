@@ -54,9 +54,14 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry) {
     val s = all[key] ?: PaceState()
     var editing by remember(key) { mutableStateOf<PaceState?>(null) }
     var notes by remember { mutableStateOf(false) }
+    var checking by remember(key) { mutableStateOf(true) }
     LaunchedEffect(key) {
         Pace.loaded.await()
-        Pace.detect(key, entry)
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(15_000L) { Pace.detect(key, entry) }
+        } finally {
+            checking = false
+        }
         Pace.refreshNow()
     }
     val c = s.cadence
@@ -66,18 +71,14 @@ internal fun GlassPaceSection(entry: AniListLibraryEntry) {
         Text("PACE", color = Glass.secondary, fontSize = Glass.caption, letterSpacing = 1.4.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Magazine pace", color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
-                if (c == null) {
-                    Text(PaceLogic.unset(entry.mediaStatus, "Speed not found"), Modifier.clickable(enabled = !locked, onClick = change), color = Glass.ice, fontSize = Glass.caption)
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
-                        if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
-                    }
+                Text(s.heading, color = Glass.ink, fontSize = Glass.label, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (checking && c == null) "Checking pace…" else s.description, Modifier.weight(1f, fill = false), color = Glass.secondary, fontSize = Glass.caption, maxLines = 2)
+                    if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Glass.ice, fontSize = Glass.caption, fontWeight = FontWeight.SemiBold)
                 }
             }
             GlassToggle(s.on, {
-                if (s.needsSetup) change() else if (!locked) Pace.toggle(key, it)
+                if (s.needsSetup && (checking || c != null)) change() else if (!locked) Pace.toggle(key, it)
             }, Modifier.alpha(if (locked) 0.4f else 1f))
         }
         s.undoable(rememberPaceNow()).forEach { pause ->

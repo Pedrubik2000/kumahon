@@ -198,8 +198,8 @@ internal fun chapterLines(
                             Text("Finish ${partial.numberText()} to pause.", color = Glass.secondary)
                         } else if (done != null && !(entry.mediaStatus == "FINISHED" && entry.chapters?.toDouble() == done.number)) {
                             val at = java.time.ZonedDateTime.now()
-                            val day = chimahon.anilist.PaceLogic.day(at, chimahon.anilist.PaceLogic.unlockAt(at, c))
-                            Text("Pause after ${done.numberText()} until $day", Modifier.clickable {
+                            val whenNext = if (c.suggested) "for ${c.duration}" else "until " + chimahon.anilist.PaceLogic.day(at, chimahon.anilist.PaceLogic.unlockAt(at, c))
+                            Text("Pause after ${done.numberText()} $whenNext", Modifier.clickable {
                                 val volume = readVolumes(prefs.chapterVolumes(entry.mediaId).get())[done.number] ?: 0
                                 pace.reading.pause(entry.mediaId, chimahon.anilist.Boundary(volume, chapter = done.numberText(), source = current.manga.source.toString()), c)
                             }.padding(vertical = 12.dp), color = Glass.ice)

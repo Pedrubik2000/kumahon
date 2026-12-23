@@ -267,7 +267,9 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
 
     fun toggle(key: Long, on: Boolean) {
         if (reading != null) {
-            val c = of(key).cadence
+            val state = of(key)
+            if (state.locked(System.currentTimeMillis())) return
+            val c = reading.title(key).cadence ?: state.cadence ?: state.offered.takeIf { on }
             if (on && c?.ready != true) return
             if (c != null) reading.cadence(key, c, seed = true)
             reading.enabled(key, on)

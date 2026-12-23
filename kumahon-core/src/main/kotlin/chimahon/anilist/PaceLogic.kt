@@ -18,12 +18,20 @@ enum class Speed(val label: String) {
 }
 
 @Serializable
-data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0, val day2: Int = 0) {
+data class Cadence(val speed: Speed, val day: Int, val anchor: Long = 0, val day2: Int = 0, val intervalDays: Int = 0) {
+    val suggested get() = intervalDays > 0
+    val duration get() = if (intervalDays == 1) "1 day" else "$intervalDays days"
     val ready: Boolean get() = speed != Speed.BIWEEKLY || anchor != 0L
 
     val twice: Boolean get() = speed == Speed.MONTHLY && day2 in 1..31 && day2 != day
 
-    val label: String get() = if (twice) TWICE_LABEL else speed.label
+    val label: String get() = when {
+        intervalDays == 7 -> "Suggested · Weekly"
+        intervalDays == 1 -> "Suggested · Daily"
+        suggested -> "Suggested · Every $duration"
+        twice -> TWICE_LABEL
+        else -> speed.label
+    }
 
     val days: List<Int> get() = if (twice) listOf(safeDay, day2).sorted() else listOf(safeDay)
 
@@ -69,7 +77,13 @@ data class PaceState(
     val complete: Boolean = false,
     val guessDay: Int = 0,
     @kotlinx.serialization.Transient val pauses: List<ReadingPause> = emptyList(),
+    @kotlinx.serialization.Transient val suggestedDays: Int = 7,
 ) {
+    val offered get() = cadence ?: Cadence(Speed.WEEKLY, 1, intervalDays = suggestedDays)
+    val heading get() = if (offered.suggested) "Reading pace" else "Magazine pace"
+    val description get() = if (offered.suggested) offered.label else listOfNotNull(offered.label, magazine).joinToString(" · ")
+    val readerDescription get() = if (offered.suggested) "$heading · $description" else
+        listOfNotNull(heading, magazine, "new chapter ${offered.phrase}").joinToString(" · ")
     val expiry get() = maxOf(lockUntil, pauses.maxOfOrNull { it.until } ?: 0L)
     val needsSetup get() = !on && cadence?.ready != true
     val saveLabel get() = if (needsSetup) "Save and turn on" else "Save"
@@ -81,7 +95,21 @@ data class PaceState(
     fun previouslyDue(now: Long) = on && lockUntil in 1..now && notes.isNotEmpty()
 }
 
+data class ChapterRelease(val number: Int, val date: LocalDate)
+
 object PaceLogic {
+
+    fun estimate(releases: List<ChapterRelease>, today: LocalDate): Int? {
+        val six = releases.filter { it.number > 0 && it.date <= today }
+            .groupBy { it.number }.toSortedMap().values.toList().takeLast(6)
+            .map { editions -> editions.minBy { it.date } }
+        if (six.size < 6 || six.last().date < today.minusDays(90)) return null
+        if (six.zipWithNext().any { (a, b) ->
+                b.number != a.number + 1 || b.date < a.date || b.date > a.date.plusDays(90)
+            }) return null
+        val span = six.last().date.toEpochDay() - six.first().date.toEpochDay()
+        return if (span == 0L) null else ((span + 2) / 5).toInt().coerceAtLeast(1)
+    }
 
     const val UNDO_MS = 10 * 60_000L
 
@@ -93,6 +121,7 @@ object PaceLogic {
         at.format(DateTimeFormatter.ofPattern(if (at.isBefore(now.plusDays(7))) "EEE" else "d MMM", Locale.ENGLISH))
 
     fun unlockAt(now: ZonedDateTime, c: Cadence): ZonedDateTime {
+        if (c.suggested) return now.plusDays(c.intervalDays.toLong())
         val day = c.safeDay
         val weekday = c.day.coerceIn(1, 7)
         val base = LocalDate.ofEpochDay(c.anchor).with(TemporalAdjusters.nextOrSame(DayOfWeek.of(weekday)))

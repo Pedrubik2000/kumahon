@@ -26,7 +26,7 @@ class ReadingScreenTest {
         val client = AniListClient(OkHttpClient(), { null }, "test")
         val pace = PcPace(dir, client, { null }, { 7L }, scope)
         try {
-            for (entry in listOf(AniListLibraryEntry(7, "CURRENT", mediaStatus = "FINISHED"), AniListLibraryEntry(8, "CURRENT", mediaStatus = "HIATUS"))) {
+            for (entry in listOf(AniListLibraryEntry(7, "CURRENT", mediaStatus = "FINISHED"), AniListLibraryEntry(8, "CURRENT", mediaStatus = "HIATUS"), AniListLibraryEntry(9, "CURRENT", mediaStatus = "RELEASING"))) {
                 val key = entry.mediaId
                 if (key == 7L) pace.engine.update(key) { it.copy(cadence = Cadence(Speed.BIWEEKLY, 5), magazine = "Young Animal") }
                 val edit = androidx.compose.runtime.mutableStateOf<chimahon.anilist.PaceState?>(null)
@@ -52,7 +52,18 @@ class ReadingScreenTest {
                         scene.sendPointerEvent(PointerEventType.Release, p, timeMillis = time + 20)
                     }
                     frame("before")
-                    click(572f, 54f)
+                    if (key == 9L) {
+                        click(572f, 54f)
+                        frame("suggested")
+                        val accepted = chimahon.anilist.ReadingStore(dir.resolve("read1.json")).title(key)
+                        assertTrue(accepted.enabled == true && accepted.cadence?.intervalDays == 7)
+                        click(572f, 54f)
+                        frame("off")
+                        assertTrue(pace.reading.title(key).enabled == false)
+                        continue
+                    }
+                    fun setup() = if (key == 8L) click(155f, 66f) else click(572f, 54f)
+                    setup()
                     frame("edit")
                     assertTrue(edit.value?.needsSetup == true)
                     assertTrue(pace.reading.title(key).enabled != true)
@@ -60,7 +71,7 @@ class ReadingScreenTest {
                     click(400f, saveY)
                     frame("cancel")
                     assertTrue(edit.value == null && pace.reading.title(key).enabled != true)
-                    click(572f, 54f)
+                    setup()
                     frame("reopen")
                     if (key == 7L) click(208f, 300f) else click(189f, 257f)
                     frame("choice")
