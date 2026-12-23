@@ -83,7 +83,10 @@ object AppSettings {
         val seen = AtomicReference<String>()
         val state = File(app.filesDir, "kumasync/settings.json")
         fun out() = reading.outgoing(settings.outgoing(values())).also { HomeShare.load(state); seen.set(values().toString()) }
-        fun take(part: JSONObject?) = settings.incoming(part.also { reading.incoming(it) }, values()) { changes ->
+        fun take(part: JSONObject?) = KumahonSettings.receive(settings, part.also { reading.incoming(it) }, values(), {
+            HomeShare.load(state)
+            seen.set(values().toString())
+        }) { changes ->
             val failed = mutableSetOf<String>()
             for ((k, v) in changes) {
                 runCatching {
@@ -96,12 +99,12 @@ object AppSettings {
                 }.onFailure { failed += k }
             }
             val anki = changes.filterKeys { it in KumahonSettings.ANKI }
-            failed += anki.filterValues { it == null }.keys
+            val ignored = anki.filterValues { it == null }.keys
             if (anki.any { it.value != null }) {
-                runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys }
+                runCatching { check(!profiles.isCorrupt()); profiles.edit { withAnki(this, anki) } }.onFailure { failed += anki.keys - ignored }
             }
-            failed
-        }.also { HomeShare.load(state); seen.set(values().toString()) }
+            KumahonSettings.WriteResult(failed, ignored)
+        }
         Cards.settingsOut = { req -> req.put(SettingsSync.PART, out()) }
         Cards.settingsIn = { answer -> take(answer.optJSONObject(SettingsSync.PART)) }
         Cards.settingsPart = Cards.SettingsPart(::out) { take(it) }

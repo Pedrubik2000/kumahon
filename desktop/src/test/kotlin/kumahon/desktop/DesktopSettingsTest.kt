@@ -59,8 +59,22 @@ class DesktopSettingsTest {
         val req = JSONObject()
         s.put(req)
         assertFalse(req.has("settings"))
-        assertEquals(emptySet<String>(), s.take(answer("shared.anilist_token" to entry("al", 9))))
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException::class.java) {
+            s.take(answer("shared.anilist_token" to entry("al", 9)))
+        }
         assertEquals("{\"rd_tok", File(dir, "settings.json").readText())
+    }
+
+    @Test fun failedHomeWriteCanBeReplayed() {
+        val settings = DesktopSettings(dir, { "pc" })
+        val answer = answer("kumahon.home_shared.tab" to entry("{}", 9))
+        val blocked = File(dir, "home-shared.json.part")
+        check(blocked.mkdir())
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException::class.java) { settings.take(answer) }
+        assertEquals(0, settings.home.size)
+        check(blocked.delete())
+        settings.take(answer)
+        assertEquals(1, DesktopSettings(dir, { "pc" }).home.size)
     }
 
     @Test fun kumahonOnlyKeysAreIgnoredOnThePc(): Unit {

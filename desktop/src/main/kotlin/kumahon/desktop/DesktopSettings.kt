@@ -29,9 +29,9 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     private fun takeHome(part: JSONObject?) {
         val next = homeRaw + KumahonSettings.homeParts(part)
         if (next == homeRaw) return
+        replace(homeFile, JSONObject(next).toString())
         homeRaw = next
         home = next.values.mapNotNull(SharedHome::decode)
-        runCatching { replace(homeFile, JSONObject(next).toString()) }.onFailure { System.err.println("shared home save: $it") }
     }
 
     private val loggedOut get() = File(dir, "anilist-logged-out")
@@ -50,7 +50,7 @@ class DesktopSettings(private val dir: File, device: () -> String, now: () -> Lo
     @Synchronized fun takePart(part: JSONObject?): Set<String> {
         reading.incoming(part)
         takeHome(part)
-        val have = values() ?: return emptySet()
+        val have = checkNotNull(values()) { "settings.json is unreadable" }
         return sync.incoming(part, have) { changes ->
             write(have, changes)
             emptySet()
