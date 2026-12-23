@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(androidx.gradle)
+    runtimeOnly(androidx.r8)
     implementation(kotlinx.gradle)
     implementation(kotlinx.compose.compiler.gradle)
     implementation(libs.spotless.gradle)
