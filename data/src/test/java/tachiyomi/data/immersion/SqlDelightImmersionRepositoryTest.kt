@@ -1652,6 +1652,47 @@ class SqlDelightImmersionRepositoryTest {
     }
 
     @Test
+    fun `recovery adds a session to the overview without duplicating daily totals`() = runTest {
+        val midnight = 86_400_000L
+        val range = LocalDateRange(ImmersionLocalDate(0), ImmersionLocalDate(1))
+        val end = midnight + 400
+        repository.upsertTitle(title())
+        repository.createSession(sessionStart(startedAt = midnight - 600))
+        repository.appendExposure(
+            exposure(sequence = 1, eventNumber = 1).copy(
+                occurredAtEpochMillis = end,
+                source = source(end).copy(firstExposedAtEpochMillis = end),
+            ),
+        )
+        repository.rebuildRollups(range, 2, end + 1)
+
+        fun revision() = queryLong("SELECT revision FROM immersion_rollup_state WHERE scope_key = 'global'")
+        val before = revision()
+        repository.overview().sessions.value shouldBe 0
+        repository.availableDateRange(StatsFilter()) shouldBe range
+        val daily = repository.dailyRollups(range)
+        daily.map { it.metrics.activeTime.value } shouldBe listOf(600L, 400L)
+        daily.map { it.metrics.characters.gross.value } shouldBe listOf(0L, 100L)
+        revision() shouldBe before
+
+        repository.recoverAbandonedSessions(end + 2) shouldBe 1
+        revision() shouldBe before + 1
+        repository.rebuildRollups(range, 2, end + 3)
+        val after = revision()
+        repository.overview().let {
+            it.sessions.value shouldBe 1
+            it.activeDuration.value shouldBe 1_000
+            it.grossCharacters.value shouldBe 100
+            it.uniqueSourceCharacters.value shouldBe 90
+            it.netCharacters.value shouldBe 80
+        }
+        repository.availableDateRange(StatsFilter()) shouldBe range
+        repository.availableDateRange(StatsFilter(mediaKinds = setOf(MediaKind.MANGA))) shouldBe null
+        repository.dailyRollups(range) shouldBe daily
+        revision() shouldBe after
+    }
+
+    @Test
     fun `abandoned recovery only finalizes sessions before the heartbeat cutoff`() = runTest {
         repository.upsertTitle(title())
         val stale = sessionId(1)

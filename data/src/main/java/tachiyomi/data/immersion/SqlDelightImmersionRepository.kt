@@ -11,7 +11,6 @@ import tachiyomi.data.Database
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.Immersion_anki_item
 import tachiyomi.data.Immersion_anki_snapshot
-import tachiyomi.data.Immersion_daily_rollup
 import tachiyomi.data.Immersion_goal
 import tachiyomi.data.Immersion_import_ledger
 import tachiyomi.data.Immersion_session
@@ -54,7 +53,6 @@ import tachiyomi.domain.immersion.model.AnkiOperationStatus
 import tachiyomi.domain.immersion.model.AnkiOperationType
 import tachiyomi.domain.immersion.model.AnkiSnapshotStatus
 import tachiyomi.domain.immersion.model.CapabilityState
-import tachiyomi.domain.immersion.model.CharacterCoverage
 import tachiyomi.domain.immersion.model.CharacterVolume
 import tachiyomi.domain.immersion.model.EventId
 import tachiyomi.domain.immersion.model.EventType
@@ -163,6 +161,8 @@ class SqlDelightImmersionRepository(
     ImmersionAnkiRepository,
     ImmersionLegacyImportRepository,
     ImmersionPeerSessionRepository {
+
+    private val reports = ImmersionReports(handler)
 
     private val ankiSummaryCache =
         object : LinkedHashMap<AnkiSummaryCacheKey, AnalyticsAnkiSummary>(
@@ -587,22 +587,7 @@ class SqlDelightImmersionRepository(
         }
     }
 
-    override suspend fun overview(): ImmersionOverview =
-        handler.await {
-            val row = immersionQueries.selectImmersionOverview().executeAsOne()
-            mapCorruption("immersion overview") {
-                ImmersionOverview(
-                    activeDuration = MillisecondDuration(row.active_duration_ms),
-                    grossCharacters = NonNegativeCounter(row.gross_characters),
-                    uniqueSourceCharacters = NonNegativeCounter(row.unique_source_characters),
-                    netCharacters = NetCharacterProgress(row.net_characters),
-                    sourceUnits = NonNegativeCounter(row.source_units),
-                    cardsCreated = NonNegativeCounter(row.cards_created),
-                    cardsUpdated = NonNegativeCounter(row.cards_updated),
-                    sessions = NonNegativeCounter(row.sessions),
-                )
-            }
-        }
+    override suspend fun overview(): ImmersionOverview = reports.overview()
 
     override suspend fun sessionsPage(cursor: SessionCursor?, limit: Int): SessionPage {
         require(limit in 1..MAX_PAGE_SIZE) { "Session page limit must be between 1 and $MAX_PAGE_SIZE" }
@@ -632,42 +617,11 @@ class SqlDelightImmersionRepository(
     override fun observeRevision(): Flow<Long> =
         handler.subscribeToOne { immersionQueries.selectImmersionRevision() }
 
-    override suspend fun availableDateRange(
-        filter: StatsFilter,
-    ): tachiyomi.domain.immersion.model.LocalDateRange? =
-        handler.await {
-            val args = filter.sqlArgs()
-            val row = immersionQueries.selectImmersionAnalyticsDateBounds(
-                filterMediaKinds = args.filterMediaKinds,
-                mediaKinds = args.mediaKinds,
-                filterProfileIds = args.filterProfileIds,
-                profileIds = args.profileIds,
-                filterLanguageTags = args.filterLanguageTags,
-                languageTags = args.languageTags,
-                filterTitleIds = args.filterTitleIds,
-                titleIds = args.titleIds,
-                includeLegacy = filter.includeLegacyAggregates.toLong(),
-                filterProvenance = args.filterProvenance,
-                provenanceStates = args.provenanceStates,
-                includeRereads = filter.includeRereadsAndReplays.toLong(),
-            ).executeAsOne()
-            val start = row.first_date ?: return@await null
-            val end = row.last_date ?: return@await null
-            LocalDateRange(
-                ImmersionLocalDate(start),
-                ImmersionLocalDate(end),
-            )
-        }
+    override suspend fun availableDateRange(filter: StatsFilter): LocalDateRange? =
+        reports.availableDateRange(filter)
 
-    override suspend fun dailyRollups(
-        range: tachiyomi.domain.immersion.model.LocalDateRange,
-    ): List<ImmersionDailyRollup> =
-        handler.await {
-            immersionQueries.selectImmersionDailyRollups(
-                range.start.epochDay,
-                range.endInclusive.epochDay,
-            ).executeAsList().map(Immersion_daily_rollup::toDomain)
-        }
+    override suspend fun dailyRollups(range: LocalDateRange): List<ImmersionDailyRollup> =
+        reports.dailyRollups(range)
 
     override suspend fun inventoryMetrics(filter: StatsFilter): AnalyticsInventoryMetrics =
         handler.await {
@@ -5041,22 +4995,6 @@ private data class HeartbeatCompactionWindow(
     val timezoneOffsetSeconds: Long,
 )
 
-private data class AnalyticsSqlArgs(
-    val filterMediaKinds: Long,
-    val mediaKinds: Collection<String>,
-    val filterProfileIds: Long,
-    val profileIds: Collection<String>,
-    val filterLanguageTags: Long,
-    val languageTags: Collection<String>,
-    val filterTitleIds: Long,
-    val titleIds: Collection<String>,
-    val filterProvenance: Long,
-    val provenanceStates: Collection<String>,
-    val filterMaturity: Long,
-    val maturityTiers: Collection<String>,
-    val maturityAggregation: String,
-)
-
 private data class TimelineAccumulator(
     var eventCount: Long = 0,
     var activeDuration: Long = 0,
@@ -5084,23 +5022,6 @@ private data class TimelineAccumulator(
 /** How long a claimed index work item stays leased before it can be reclaimed. */
 internal const val INDEX_WORK_LEASE_MILLIS = 10 * 60 * 1_000L
 
-private fun StatsFilter.sqlArgs(): AnalyticsSqlArgs =
-    AnalyticsSqlArgs(
-        filterMediaKinds = mediaKinds.isNotEmpty().toLong(),
-        mediaKinds = mediaKinds.map { it.name }.ifEmpty { listOf("") },
-        filterProfileIds = profileIds.isNotEmpty().toLong(),
-        profileIds = profileIds.ifEmpty { setOf("") },
-        filterLanguageTags = languageTags.isNotEmpty().toLong(),
-        languageTags = languageTags.map { it.value }.ifEmpty { listOf("") },
-        filterTitleIds = titleIds.isNotEmpty().toLong(),
-        titleIds = titleIds.map { it.value }.ifEmpty { listOf("") },
-        filterProvenance = provenanceStates.isNotEmpty().toLong(),
-        provenanceStates = provenanceStates.map { it.name }.ifEmpty { listOf("") },
-        filterMaturity = maturityTiers.isNotEmpty().toLong(),
-        maturityTiers = maturityTiers.map { it.name }.ifEmpty { listOf("") },
-        maturityAggregation = ankiMaturityAggregation.name,
-    )
-
 private fun AnalyticsSort.analyticsSqlSort(): String =
     when (this) {
         AnalyticsSort.MOST_TIME, AnalyticsSort.MOST_CHARACTERS -> AnalyticsSort.MOST_OCCURRENCES.name
@@ -5111,35 +5032,6 @@ private fun RecordedImmersionEvent.localDateEpochDay(): Long =
     ImmersionAnalyticsCalendar()
         .localDate(occurredAtEpochMillis, timezoneOffsetSeconds)
         .epochDay
-
-private fun Immersion_daily_rollup.toDomain(): ImmersionDailyRollup =
-    mapCorruption("daily rollup $scope_key") {
-        ImmersionDailyRollup(
-            date = ImmersionLocalDate(local_date),
-            profileId = profile_id,
-            languageTag = language_tag.takeIf(String::isNotBlank)?.let(::LanguageTag),
-            mediaKind = MediaKind.valueOf(media_kind),
-            titleId = TitleId(title_id),
-            metrics = ReadingMetrics(
-                activeTime = MillisecondDuration(active_duration_ms),
-                characters = CharacterVolume(
-                    gross = NonNegativeCounter(gross_characters),
-                    uniqueSource = NonNegativeCounter(unique_source_characters),
-                    netProgress = NetCharacterProgress(net_characters),
-                ),
-                distinctCharacters = NonNegativeCounter(distinct_characters),
-                newCharacters = NonNegativeCounter(new_characters),
-                sourceUnits = NonNegativeCounter(source_units),
-                sessions = NonNegativeCounter(sessions),
-                cardsCreated = NonNegativeCounter(cards_created),
-                cardsUpdated = NonNegativeCounter(cards_updated),
-                characterCoverage = CharacterCoverage(),
-            ),
-            provenanceState = ProvenanceState.valueOf(provenance_state),
-            replay = replay_state == "REPLAY",
-            rollupVersion = rollup_version.toIntExact("rollup version"),
-        )
-    }
 
 private fun ensureSessionIdentity(existing: Immersion_session, expected: ImmersionSessionStart) {
     if (
@@ -5733,34 +5625,12 @@ private fun String.portableAffinity(): ImmersionPortableAffinity {
 
 private fun String.quotedIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 
-private inline fun <T> mapCorruption(subject: String, block: () -> T): T =
-    try {
-        block()
-    } catch (error: ImmersionDataException) {
-        throw error
-    } catch (error: RuntimeException) {
-        throw ImmersionDataException(
-            PersistenceErrorCode.CORRUPT_VALUE,
-            "Invalid value stored for $subject",
-            error,
-        )
-    }
-
-private fun Long.toIntExact(field: String): Int =
-    try {
-        Math.toIntExact(this)
-    } catch (error: ArithmeticException) {
-        throw IllegalArgumentException("$field is outside the supported range", error)
-    }
-
 private fun Long.toBooleanExact(field: String): Boolean =
     when (this) {
         0L -> false
         1L -> true
         else -> throw IllegalArgumentException("$field must be zero or one")
     }
-
-private fun Boolean.toLong(): Long = if (this) 1 else 0
 
 private fun identityConflict(message: String) =
     ImmersionDataException(PersistenceErrorCode.IDENTITY_CONFLICT, message)
