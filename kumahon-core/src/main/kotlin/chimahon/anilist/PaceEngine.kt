@@ -277,8 +277,14 @@ class PaceEngine(private val scope: CoroutineScope, private val storage: PaceSto
 
     }
 
-    fun setCadence(key: Long, c: Cadence) {
-        if (reading != null) reading.cadence(key, c) else update(key) { it.copy(cadence = c) }
+    fun setCadence(key: Long, c: Cadence, enable: Boolean = false) {
+        if (!c.ready || of(key).locked(System.currentTimeMillis())) return
+        if (reading != null) {
+            reading.cadence(key, c)
+            if (enable) reading.enabled(key, true)
+        } else {
+            update(key) { it.copy(cadence = c, on = it.on || enable, complete = false) }
+        }
     }
 
     fun completeIf(key: Long, finished: Boolean) {

@@ -13,7 +13,7 @@ class PaceEngineTest {
     private var live: Int? = 4
     private var online = true
 
-    private fun engine() = PaceEngine(
+    private fun engine(reading: ReadingStore? = null) = PaceEngine(
         CoroutineScope(Dispatchers.Unconfined),
         object : PaceStorage {
             override fun readAll() = saved.toMap()
@@ -25,7 +25,50 @@ class PaceEngineTest {
             override suspend fun live(mediaId: Long) = live
             override suspend fun set(mediaId: Long, chapter: Int) = online.also { if (it) sent += mediaId to chapter }
         },
+        reading,
     ).also { runBlocking { it.loaded.await() } }
+
+    @Test
+    fun `Young Animal setup enables a chosen Friday across restart and pause`(@org.junit.jupiter.api.io.TempDir dir: java.io.File) {
+        val file = dir.resolve("reading.json")
+        val e = engine(ReadingStore(file))
+        e.update(7) { it.copy(cadence = Magazines.lookup(listOf("Young Animal")), complete = true) }
+        val initial = e.of(7)
+        initial.cadence shouldBe Cadence(Speed.BIWEEKLY, 5)
+        initial.needsSetup shouldBe true
+        val zone = java.time.ZoneId.of("Asia/Tokyo")
+        val now = java.time.ZonedDateTime.of(2026, 12, 25, 4, 0, 0, 0, zone)
+        PaceLogic.firstReadingDate(now.minusMinutes(1)) shouldBe now.toLocalDate()
+        val start = PaceLogic.firstReadingDate(now)
+        val chosen = PaceLogic.cadenceFor(initial.cadence, Speed.BIWEEKLY, 5, true, start)
+        e.setCadence(7, chosen, initial.needsSetup)
+        e.completeIf(7, true)
+        val store = ReadingStore(file)
+        val reopened = engine(store)
+        reopened.of(7).on shouldBe true
+        val savedPace = reopened.of(7).volumePauseCadence(now.toInstant().toEpochMilli(), false)
+        savedPace shouldBe chosen
+        val pause = store.pause(7, Boundary(1, 17), checkNotNull(savedPace), zone, now.toInstant().toEpochMilli())
+        pause.until shouldBe now.plusWeeks(2).toInstant().toEpochMilli()
+        sent.isEmpty() shouldBe true
+    }
+
+    @Test
+    fun `unknown schedule allows manual setup and later edits respect explicit off`(@org.junit.jupiter.api.io.TempDir dir: java.io.File) {
+        val e = engine(ReadingStore(dir.resolve("read.json")))
+        e.of(1).needsSetup shouldBe true
+        e.setCadence(1, Cadence(Speed.WEEKLY, 2), e.of(1).needsSetup)
+        e.of(1).on shouldBe true
+        e.toggle(1, false)
+        e.of(1).needsSetup shouldBe false
+        e.setCadence(1, Cadence(Speed.MONTHLY, 8), e.of(1).needsSetup)
+        e.of(1).on shouldBe false
+        e.toggle(1, true)
+        e.of(1).on shouldBe true
+        e.update(1) { it.copy(lockUntil = Long.MAX_VALUE) }
+        e.setCadence(1, Cadence(Speed.WEEKLY, 5))
+        e.of(1).cadence shouldBe Cadence(Speed.MONTHLY, 8)
+    }
 
     @Test
     fun `plus one counts from the highest of cached and live and sends it`() {

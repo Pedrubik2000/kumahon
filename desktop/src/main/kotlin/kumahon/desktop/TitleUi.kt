@@ -59,7 +59,7 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
     val chapters = reading?.chapters == true
     val now = pace?.engine?.now?.collectAsState()?.value ?: System.currentTimeMillis()
     val paused = reading?.active(now)?.isNotEmpty() == true
-    var cadence by remember { mutableStateOf(false) }
+    var editing by remember(t.entry?.mediaId) { mutableStateOf<PaceState?>(null) }
     var linking by remember { mutableStateOf(false) }
     var picked by remember(t.key) { mutableStateOf(emptySet<Int>()) }
     LaunchedEffect(t.entry?.mediaId, lib.token) { t.entry?.let { if (lib.token != null) lib.reload(it.mediaId) } }
@@ -94,9 +94,9 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
                             Text("This folder isn't linked to an AniList title yet.", color = Look.quiet)
                             if (t.series != null) Row { Btn("Link to AniList") { linking = true } }
                         } else if (lib.token != null) {
-                            AniListPanel(t, e, lib, pace) { cadence = true }
+                            AniListPanel(t, e, lib, pace) { editing = it }
                         } else if (pace != null) {
-                            PaceSection(e, pace) { cadence = true }
+                            PaceSection(e, pace) { editing = it }
                         }
                     }
                 }
@@ -128,9 +128,8 @@ fun TitleScreen(t: PcTitle, lib: LibraryModel, covers: CoverCache?, pace: PcPace
             }
             lib.message?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Look.raised).padding(horizontal = 16.dp, vertical = 12.dp)) }
             if (linking && t.series != null) LinkDialog(lib, t.series) { linking = false }
-            if (cadence && t.entry != null && pace != null) {
-                val st = pace.engine.of(t.entry.mediaId)
-                CadenceDialog(st.cadence, st.guessDay, { pace.engine.setCadence(t.entry.mediaId, it) }) { cadence = false }
+            if (t.entry != null && pace != null) editing?.let { initial ->
+                CadenceDialog(initial, { pace.engine.setCadence(t.entry.mediaId, it, initial.needsSetup) }) { editing = null }
             }
         }
     }
@@ -163,7 +162,7 @@ private fun VolumeTile(c: Cell, selected: Boolean, enabled: Boolean, open: () ->
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, pace: PcPace?, changeCadence: () -> Unit) {
+private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, pace: PcPace?, changeCadence: (PaceState) -> Unit) {
     var draft by remember(e.mediaId, e.progressVolumes) { mutableStateOf(e.progressVolumes) }
     val max = t.total ?: maxOf(t.cells().size, e.progressVolumes + 1, 1)
     fun save(v: Int) { if (v != e.progressVolumes) lib.setVolumes(e.mediaId, v) }
@@ -182,45 +181,52 @@ private fun AniListPanel(t: PcTitle, e: AniListLibraryEntry, lib: LibraryModel, 
 }
 
 @Composable
-internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, change: () -> Unit) {
+internal fun PaceSection(e: AniListLibraryEntry, pace: PcPace, edit: (PaceState) -> Unit) {
     val all by pace.engine.all.collectAsState()
     val now by pace.engine.now.collectAsState()
     val s = all[e.mediaId] ?: PaceState()
     val c = s.cadence
     val locked = s.locked(now)
-    val usable = c?.ready == true && !locked
+    val change = { if (!locked) edit(s) }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Caps("Pace")
         PauseUndo(pace, e.mediaId)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Magazine pace", fontWeight = FontWeight.Bold)
-                if (c == null) Text(PaceLogic.unset(e.mediaStatus, "Not set"), Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp)
+                if (c == null) Text(PaceLogic.unset(e.mediaStatus, "Not set"), Modifier.clickable(enabled = !locked, onClick = change), color = Look.accent, fontSize = 13.sp)
                 else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(listOfNotNull(c.label, s.magazine).joinToString(" · "), color = Look.quiet, fontSize = 13.sp)
                     if (!locked) Text("Change", Modifier.clickable(onClick = change), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Toggle(s.on, Modifier.alpha(if (usable) 1f else 0.4f)) { if (usable) pace.engine.toggle(e.mediaId, it) }
+            Toggle(s.on, Modifier.alpha(if (locked) 0.4f else 1f)) {
+                if (s.needsSetup) change() else if (!locked) pace.engine.toggle(e.mediaId, it)
+            }
         }
         val status = when {
-            c != null && !c.ready -> "Set next release"
             locked -> "Paused until ${PaceLogic.until(java.time.Instant.ofEpochMilli(s.expiry).atZone(java.time.ZoneId.systemDefault()))}"
+            c != null && !c.ready -> "Choose a start date"
             s.on -> "Pause in the reader"
             else -> null
         }
-        status?.let { Text(it) }
+        status?.let {
+            if (!locked && c?.ready == false) Text(it, Modifier.clickable(onClick = change), color = Look.accent)
+            else Text(it)
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CadenceDialog(old: Cadence?, guess: Int, apply: (Cadence) -> Unit, close: () -> Unit) {
+internal fun CadenceDialog(initial: PaceState, apply: (Cadence) -> Unit, close: () -> Unit) {
+    val old = initial.cadence
+    val guess = initial.guessDay
     var speed by remember { mutableStateOf(old?.speed ?: Speed.WEEKLY) }
     var twice by remember { mutableStateOf(old?.twice == true) }
     var day by remember { mutableStateOf(old?.day ?: guess.takeIf { it in 1..7 } ?: 1) }
     var day2 by remember { mutableStateOf(old?.day2?.takeIf { it in 1..31 } ?: ((old?.day ?: 1) + 14).let { if (it > 28) it - 28 else it }) }
-    val today = LocalDate.now()
+    val today = remember { PaceLogic.firstReadingDate() }
     var second by remember(day) { mutableStateOf(PaceLogic.startsSecond(old, day, today)) }
     val first = LocalDate.ofEpochDay(PaceLogic.anchorFor(today, day))
     Overlay(close) {
@@ -239,11 +245,11 @@ internal fun CadenceDialog(old: Cadence?, guess: Int, apply: (Cadence) -> Unit, 
                 }
             } else FlowRow { (1..7).forEach { d -> Opt(DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, Locale.ENGLISH), d == day) { day = d } } }
             if (speed == Speed.BIWEEKLY) {
-                Text("Next release on", color = Look.quiet, fontSize = 13.sp)
+                Text("Next reading day", color = Look.quiet, fontSize = 13.sp)
                 FlowRow { listOf(first, first.plusDays(7)).forEachIndexed { i, d -> Opt(d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)), second == (i == 1)) { second = i == 1 } } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Btn("Save", Modifier.weight(1f), primary = true) { apply(PaceLogic.cadenceFor(old, speed, day, second, today, if (twice) day2 else 0)); close() }
+                Btn(initial.saveLabel, Modifier.weight(1f), primary = true) { apply(PaceLogic.cadenceFor(old, speed, day, second, today, if (twice) day2 else 0)); close() }
                 Btn("Cancel", Modifier.weight(1f), onClick = close)
             }
         }

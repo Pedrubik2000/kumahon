@@ -71,6 +71,8 @@ data class PaceState(
     @kotlinx.serialization.Transient val pauses: List<ReadingPause> = emptyList(),
 ) {
     val expiry get() = maxOf(lockUntil, pauses.maxOfOrNull { it.until } ?: 0L)
+    val needsSetup get() = !on && cadence?.ready != true
+    val saveLabel get() = if (needsSetup) "Save and turn on" else "Save"
     fun locked(now: Long) = (on && lockUntil > now) || pauses.any { it.until > now }
     fun undoable(now: Long) = pauses.filter { it.until > now && it.undoable(now) }
     fun readerUndo(now: Long) = undoable(now).maxByOrNull { it.created }
@@ -124,6 +126,9 @@ object PaceLogic {
 
     fun guessDay(dates: List<LocalDate>): Int? =
         dates.distinct().takeIf { it.isNotEmpty() }?.groupingBy { it.dayOfWeek.value }?.eachCount()?.maxBy { it.value }?.key
+
+    fun firstReadingDate(now: ZonedDateTime = ZonedDateTime.now()): LocalDate =
+        now.toLocalDate().plusDays(if (now.hour < 4) 0 else 1)
 
     fun anchorFor(today: LocalDate, day: Int): Long =
         today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(day.coerceIn(1, 7)))).toEpochDay()

@@ -115,7 +115,7 @@ object Pace {
 
     fun toggle(key: Long, on: Boolean) = engine.toggle(key, on)
 
-    fun setCadence(key: Long, c: Cadence) = engine.setCadence(key, c)
+    fun setCadence(key: Long, c: Cadence, enable: Boolean) = engine.setCadence(key, c, enable)
 
     suspend fun detect(key: Long, entry: AniListLibraryEntry) {
         if (!PaceLogic.lookAgain(of(key), !synchronized(lookedRun) { lookedRun.add(key) })) return
