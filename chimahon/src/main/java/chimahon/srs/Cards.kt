@@ -41,11 +41,7 @@ object Cards {
                 runCatching { settingsOut?.invoke(req) }.onFailure { Log.w("kumahon", "settings out: $it") }
                 sessionsOf(req.optString("device"))?.let { (device, own) -> ReadingSessions.addTo(req, device, own) }
             },
-            answered = {
-                received(app).take(it, peer?.deviceName().orEmpty())
-                runCatching { settingsIn?.invoke(it) }.onFailure { e -> Log.w("kumahon", "settings in: $e") }
-                sessionsIn?.let { take -> runCatching { take(ReadingSessions.others(it, peer?.deviceName().orEmpty())) }.onFailure { e -> Log.w("kumahon", "sessions in: $e") } }
-            }).also {
+            answered = { receive(it, received(app), peer?.deviceName().orEmpty()) }).also {
             it.places = {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 placesOf(app).also { Log.i("KumahonTiming", "sync: places read ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
@@ -57,6 +53,14 @@ object Cards {
 
     @Volatile var settingsOut: ((JSONObject) -> Unit)? = null
     @Volatile var settingsIn: ((JSONObject) -> Unit)? = null
+
+    internal fun receive(answer: JSONObject, places: ReceivedPlaces, device: String) {
+        places.take(answer, device)
+        settingsIn?.invoke(answer)
+        sessionsIn?.let { take ->
+            runCatching { take(ReadingSessions.others(answer, device)) }.onFailure { e -> Log.w("kumahon", "sessions in: $e") }
+        }
+    }
 
     class SettingsPart(val out: () -> JSONObject, val into: (JSONObject) -> Unit)
 
